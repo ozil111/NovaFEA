@@ -8,7 +8,6 @@
 #include "output/CsvExporter.h"
 #include "DataContext.h"
 #include "components/mesh_components.h"
-#include "components/simdroid_components.h"
 #include "components/material_components.h"
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
 #include "TopologyData.h"
@@ -111,12 +110,11 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             ed.eid = eid;
             ed.valid = false;
 
-            if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_part_map.size())
+            if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size())
                 { elem_data.push_back(ed); continue; }
-            entt::entity part_entity = topology.element_uid_to_part_map[static_cast<size_t>(eid)];
-            if (part_entity == entt::null || !registry.all_of<Component::SimdroidPart>(part_entity))
+            entt::entity mat_entity = topology.element_uid_to_material_map[static_cast<size_t>(eid)];
+            if (mat_entity == entt::null)
                 { elem_data.push_back(ed); continue; }
-            entt::entity mat_entity = registry.get<Component::SimdroidPart>(part_entity).material;
             if (!registry.all_of<Component::LinearElasticMatrix>(mat_entity))
                 { elem_data.push_back(ed); continue; }
             const auto& mat = registry.get<Component::LinearElasticMatrix>(mat_entity);

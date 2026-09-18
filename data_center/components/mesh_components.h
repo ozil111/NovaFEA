@@ -187,15 +187,15 @@ namespace Component {
 
     /**
      * @brief [New] Attached to Element entity, points to its associated Property (section) entity
-     * @details Section parameters (integration, hourglass, etc.) are obtained from here; material is bound through SimdroidPart.
-     * Get Part from TopologyData.element_uid_to_part_map, then get part.material.
-     * 
+     * @details Section parameters (integration, hourglass, etc.) are obtained from here;
+     * material is obtained via TopologyData.element_uid_to_material_map (built by
+     * TopologySystems::extract_topology from Part element-set bindings).
+     *
      * Usage example (section):
      *   auto section_entity = registry.get<Component::PropertyRef>(element_entity).property_entity;
      *   const auto& property = registry.get<Component::SolidProperty>(section_entity);
-     * Usage example (material, requires TopologyData and Part):
-     *   auto part_entity = topology.element_uid_to_part_map[eid];
-     *   entt::entity material_entity = registry.get<Component::SimdroidPart>(part_entity).material;
+     * Usage example (material, requires TopologyData):
+     *   entt::entity material_entity = topology.element_uid_to_material_map[eid];
      */
     struct PropertyRef {
         entt::entity property_entity;

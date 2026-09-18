@@ -9,7 +9,6 @@
 #include "C3D8RStiffnessMatrix.h"
 #include "../../../data_center/TopologyData.h"
 #include "../../../data_center/components/mesh_components.h"
-#include "../../../data_center/components/simdroid_components.h"
 #include "../../../data_center/components/material_components.h"
 #include <spdlog/spdlog.h>
 #include <cmath>
@@ -865,23 +864,22 @@ Eigen::Matrix<double, 24, 24> compute_c3d8r_stiffness_matrix(
     entt::registry& registry,
     entt::entity element_entity
 ) {
-    // 通过 Part 获取材料 D 矩阵（element -> TopologyData -> Part -> material）
+    // 获取材料 D 矩阵（element -> TopologyData -> material）
     if (!registry.all_of<Component::ElementID>(element_entity)) {
         throw std::runtime_error("Element entity missing ElementID component");
     }
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
-        throw std::runtime_error("TopologyData not found. Run topology extraction and ensure SimdroidPart are built.");
+        throw std::runtime_error("TopologyData not found. Run topology extraction to build element-material bindings.");
     }
     auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
     int eid = registry.get<Component::ElementID>(element_entity).value;
-    if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_part_map.size()) {
-        throw std::runtime_error("Element ID out of range for element_uid_to_part_map");
+    if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size()) {
+        throw std::runtime_error("Element ID out of range for element_uid_to_material_map");
     }
-    entt::entity part_entity = topology.element_uid_to_part_map[static_cast<size_t>(eid)];
-    if (part_entity == entt::null || !registry.all_of<Component::SimdroidPart>(part_entity)) {
-        throw std::runtime_error("No Part found for element");
+    entt::entity material_entity = topology.element_uid_to_material_map[static_cast<size_t>(eid)];
+    if (material_entity == entt::null) {
+        throw std::runtime_error("No material bound to element");
     }
-    entt::entity material_entity = registry.get<Component::SimdroidPart>(part_entity).material;
 
     if (!registry.all_of<Component::LinearElasticMatrix>(material_entity)) {
         throw std::runtime_error("Material entity missing LinearElasticMatrix component. "

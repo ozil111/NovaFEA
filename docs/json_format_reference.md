@@ -388,7 +388,7 @@ Element 实体
                                    └─ Component::SolidProperty
 
 SimdroidPart（绑定器）: element_set + section(Property) + material
-TopologyData.element_uid_to_part_map[eid] ───→ Part 实体 ───→ Material 实体
+TopologyData.element_uid_to_material_map[eid] ───→ Material 实体
                                                              ├─ Component::MaterialID (mid)
                                                              └─ Component::LinearElasticParams
 

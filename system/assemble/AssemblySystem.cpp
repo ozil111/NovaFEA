@@ -12,7 +12,6 @@
 #include "../../data_center/DofMap.h"
 #include "../../data_center/TopologyData.h"
 #include "../../data_center/components/mesh_components.h"
-#include "../../data_center/components/simdroid_components.h"
 #include "../../data_center/components/material_components.h"
 #include <spdlog/spdlog.h>
 
@@ -37,21 +36,20 @@ bool AssemblySystem::compute_element_stiffness_dispatcher(
         return false;
     }
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
-        spdlog::error("TopologyData not found. Run topology extraction and ensure SimdroidPart are built.");
+        spdlog::error("TopologyData not found. Run topology extraction to build element-material bindings.");
         return false;
     }
     auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
     int eid = registry.get<Component::ElementID>(element_entity).value;
-    if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_part_map.size()) {
-        spdlog::error("Element ID {} out of range for element_uid_to_part_map", eid);
+    if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size()) {
+        spdlog::error("Element ID {} out of range for element_uid_to_material_map", eid);
         return false;
     }
-    entt::entity part_entity = topology.element_uid_to_part_map[static_cast<size_t>(eid)];
-    if (part_entity == entt::null || !registry.all_of<Component::SimdroidPart>(part_entity)) {
-        spdlog::error("No Part found for element ID {}", eid);
+    entt::entity mat_entity = topology.element_uid_to_material_map[static_cast<size_t>(eid)];
+    if (mat_entity == entt::null) {
+        spdlog::error("No material bound to element ID {}", eid);
         return false;
     }
-    entt::entity mat_entity = registry.get<Component::SimdroidPart>(part_entity).material;
     
     if (!registry.all_of<Component::LinearElasticMatrix>(mat_entity)) {
         spdlog::error("Material entity missing LinearElasticMatrix component. "

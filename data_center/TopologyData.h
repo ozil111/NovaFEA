@@ -64,15 +64,18 @@ struct TopologyData {
     // `body_to_elements[body_id]` -> get all element entities contained in this contiguous body
     std::unordered_map<BodyID, std::vector<entt::entity>> body_to_elements;
 
-    // ================= Simdroid extensions =================
+    // ================= Reverse lookup maps (solver + tool) =================
 
-    // 1. [Reverse lookup] External Element ID -> Part Entity
-    // Allows O(1) query of which Part any element belongs to
+    // 1. [Reverse lookup] External Element ID -> Material Entity
+    // Allows O(1) query of which material any element is bound to.
+    // Built by TopologySystems::extract_topology from Part element-set bindings.
     // Index: ElementID (external ID)
-    std::vector<entt::entity> element_uid_to_part_map;
+    std::vector<entt::entity> element_uid_to_material_map;
 
     // 2. [Reverse lookup] External Node ID -> List of Part Entities
-    // Allows O(1) query of which Parts share any node (for contact analysis)
+    // Allows O(1) query of which Parts share any node.
+    // Reserved for model-inspection tools (contact / part-graph analysis);
+    // not consumed by the solver.
     // Index: NodeID (external ID)
     std::vector<std::vector<entt::entity>> node_uid_to_parts_map;
 
@@ -80,15 +83,15 @@ struct TopologyData {
     TopologyData() = default;
 
     // Cleanup/reset helper function
-    void clear_simdroid_maps() {
-        element_uid_to_part_map.clear();
+    void clear_maps() {
+        element_uid_to_material_map.clear();
         node_uid_to_parts_map.clear();
     }
 
-    // Pre-allocate memory (call before parsing)
-    void reserve_simdroid_maps(size_t max_element_id, size_t max_node_id) {
-        if (max_element_id >= element_uid_to_part_map.size()) {
-            element_uid_to_part_map.resize(max_element_id + 1, entt::null);
+    // Pre-allocate memory (call before building)
+    void reserve_maps(size_t max_element_id, size_t max_node_id) {
+        if (max_element_id >= element_uid_to_material_map.size()) {
+            element_uid_to_material_map.resize(max_element_id + 1, entt::null);
         }
         if (max_node_id >= node_uid_to_parts_map.size()) {
             node_uid_to_parts_map.resize(max_node_id + 1);
@@ -102,6 +105,6 @@ struct TopologyData {
         face_to_elements.clear();
         element_to_body.clear();
         body_to_elements.clear();
-        clear_simdroid_maps();
+        clear_maps();
     }
 };

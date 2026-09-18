@@ -12,7 +12,7 @@
 #include "DataContext.h"
 #include "components/mesh_components.h"
 #include "components/analysis_component.h"
-#include "components/simdroid_components.h"
+#include "components/material_components.h"
 #include "dof/DofNumberingSystem.h"
 #include "mass/MassSystem.h"
 #include "force/InternalForceSystem.h"
@@ -32,16 +32,16 @@ void run_explicit_solver(DataContext& data_context) {
     spdlog::info("Starting explicit dynamics solver...");
     
     // 1. Initialize material D matrices
-    auto part_view = data_context.registry.view<Component::SimdroidPart>();
-        size_t part_count = 0;
-        for (auto part_entity : part_view) {
-            const auto& part = data_context.registry.get<Component::SimdroidPart>(part_entity);
-            spdlog::info("  Part '{}': computing D matrix for material...", part.name);
-
-            auto material_entity = part.material;
+    {
+        auto material_view = data_context.registry.view<Component::MaterialModel>();
+        size_t material_count = 0;
+        for (auto material_entity : material_view) {
+            spdlog::info("  Material entity {}: computing D matrix...",
+                         static_cast<std::uint64_t>(material_entity));
             dmat_main(data_context.registry, material_entity);
-
-            part_count++;
+            material_count++;
+        }
+        spdlog::info("Computed D matrices for {} material(s).", material_count);
     }
     
     // 2. Build DOF map (needed for boundary conditions)

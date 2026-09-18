@@ -85,7 +85,9 @@ void TopologySystems::extract_topology(entt::registry& registry) {
 
     spdlog::info("Topology extraction complete. Found {} unique faces.", topology.faces.size());
 
-    // 填充 Simdroid 映射：element_uid_to_part_map（单�?-> Part�?
+    // 填充 element -> material 映射：element_uid_to_material_map（单元 -> 材料实体）。
+    // Part 绑定（element_set + material）仍是解析端的权威数据，这里把绑定结果
+    // 提炼为求解器使用的中性单跳映射。
     size_t max_eid = 0;
     size_t max_nid = 0;
     for (auto e : registry.view<const Component::ElementID>()) {
@@ -102,19 +104,20 @@ void TopologySystems::extract_topology(entt::registry& registry) {
             if (uid > max_nid) max_nid = uid;
         }
     }
-    topology.reserve_simdroid_maps(max_eid, max_nid);
+    topology.reserve_maps(max_eid, max_nid);
 
     auto part_view = registry.view<const Component::SimdroidPart>();
     for (auto part_entity : part_view) {
         const auto& part = part_view.get<const Component::SimdroidPart>(part_entity);
+        if (part.material == entt::null) continue;
         if (part.element_set == entt::null) continue;
         if (!registry.all_of<Component::ElementSetMembers>(part.element_set)) continue;
         const auto& members = registry.get<Component::ElementSetMembers>(part.element_set).members;
         for (entt::entity elem_entity : members) {
             if (!registry.all_of<Component::ElementID>(elem_entity)) continue;
             ElementID eid = registry.get<Component::ElementID>(elem_entity).value;
-            if (eid >= 0 && static_cast<size_t>(eid) < topology.element_uid_to_part_map.size()) {
-                topology.element_uid_to_part_map[static_cast<size_t>(eid)] = part_entity;
+            if (eid >= 0 && static_cast<size_t>(eid) < topology.element_uid_to_material_map.size()) {
+                topology.element_uid_to_material_map[static_cast<size_t>(eid)] = part.material;
             }
         }
     }

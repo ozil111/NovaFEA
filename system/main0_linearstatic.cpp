@@ -18,8 +18,7 @@
 #include "load/LoadSystem.h"
 #include "material/dmatMain.h"
 #include "material/mat1/LinearElasticMatrixSystem.h"
-#include "material/dmatMain.h"
-#include "components/simdroid_components.h"
+#include "components/material_components.h"
 #include "mesh/TopologySystems.h"
 #include "output/VtkExporter.h"
 
@@ -135,21 +134,18 @@ void run_linearstatic_solver(DataContext& data_context) {
 
     auto& registry = data_context.registry;
 
-    // 1) Material D matrices per part
-    spdlog::info("Computing material D matrices per part...");
+    // 1) Material D matrices
+    spdlog::info("Computing material D matrices...");
     {
-        auto part_view = registry.view<Component::SimdroidPart>();
-        size_t part_count = 0;
-        for (auto part_entity : part_view) {
-            const auto& part = registry.get<Component::SimdroidPart>(part_entity);
-            spdlog::info("  Part '{}': computing D matrix for material...", part.name);
-
-            auto material_entity = part.material;
+        auto material_view = registry.view<Component::MaterialModel>();
+        size_t material_count = 0;
+        for (auto material_entity : material_view) {
+            spdlog::info("  Material entity {}: computing D matrix...",
+                         static_cast<std::uint64_t>(material_entity));
             dmat_main(registry, material_entity);
-
-            part_count++;
+            material_count++;
         }
-        spdlog::info("Computed D matrices for {} part(s).", part_count);
+        spdlog::info("Computed D matrices for {} material(s).", material_count);
     }
 
     // 2) DOF map
@@ -184,7 +180,7 @@ void run_linearstatic_solver(DataContext& data_context) {
     spdlog::info("Assembling global stiffness matrix...");
     AssemblySystem::SparseMatrix K;
     
-    // AssemblySystem needs TopologyData for (element -> Part -> material) mapping.
+    // AssemblySystem needs TopologyData for (element -> material) mapping.
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
         spdlog::info("TopologyData not found. Building topology before assembly...");
         TopologySystems::extract_topology(registry);
