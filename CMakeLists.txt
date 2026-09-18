@@ -82,33 +82,86 @@ endif()
 # 64-bit entity IDs to support large-scale meshes (default 32-bit caps at ~1M entities)
 add_compile_definitions(ENTT_ID_TYPE=std::uint64_t)
 
-# Collect source files
-file(GLOB_RECURSE NovaFEA_SOURCES
-    system/*.cpp
-    system/*.c
+# ============================================================================
+# Source groups (explicit per-directory grouping; replaces the previous
+# single GLOB_RECURSE over all of system/ so that the solver and the
+# Simdroid tool have separate, auditable dependency closures)
+# ============================================================================
+
+# --- Solver core: kernel + data center + solver-side IO (no TUI, no Simdroid tooling) ---
+set(NOVAFEA_CORE_SUBDIRS
+    element material assemble force mass explicit dof load curve output mesh
+    parser_json parser_abaqus parser_base
+    exporter_json exporter_abaqus exporter_base
 )
 
-# Exclude convenience implementation file, as its content has been separated into individual modules
-list(REMOVE_ITEM NovaFEA_SOURCES "${CMAKE_SOURCE_DIR}/src/NovaFEA_implementations.cpp")
+# --- Simdroid auxiliary tool: inspection / graph / delete / remesh / blueprint export ---
+set(SIMDROID_TOOL_SUBDIRS
+    commands tui simdroid analysis remesh parser_simdroid exporter_simdroid
+)
 
-# Main executable
-add_executable(NovaFEA_app ${NovaFEA_SOURCES})
+set(NOVAFEA_CORE_SOURCES)
+foreach(_dir ${NOVAFEA_CORE_SUBDIRS})
+    file(GLOB_RECURSE _dir_sources
+        ${CMAKE_SOURCE_DIR}/system/${_dir}/*.cpp
+        ${CMAKE_SOURCE_DIR}/system/${_dir}/*.c
+    )
+    list(APPEND NOVAFEA_CORE_SOURCES ${_dir_sources})
+endforeach()
+list(APPEND NOVAFEA_CORE_SOURCES
+    ${CMAKE_SOURCE_DIR}/system/main0_linearstatic.cpp
+    ${CMAKE_SOURCE_DIR}/system/main0_explicit.cpp
+)
+
+set(SIMDROID_TOOL_SOURCES)
+foreach(_dir ${SIMDROID_TOOL_SUBDIRS})
+    file(GLOB_RECURSE _dir_sources
+        ${CMAKE_SOURCE_DIR}/system/${_dir}/*.cpp
+        ${CMAKE_SOURCE_DIR}/system/${_dir}/*.c
+    )
+    list(APPEND SIMDROID_TOOL_SOURCES ${_dir_sources})
+endforeach()
+list(APPEND SIMDROID_TOOL_SOURCES
+    ${CMAKE_SOURCE_DIR}/system/CommandProcessor.cpp
+)
+
+# ============================================================================
+# Targets
+# ============================================================================
+
+# --- Solver core static library (shared by both executables) ---
+add_library(novafea_core STATIC ${NOVAFEA_CORE_SOURCES})
 
 # Link dependencies (spdlog/fmt: header-only targets only — never mix with compiled ::spdlog / ::fmt)
-target_link_libraries(NovaFEA_app PRIVATE
+target_link_libraries(novafea_core PUBLIC
     fmt::fmt-header-only
     spdlog::spdlog_header_only
     Eigen3::Eigen
     nlohmann_json::nlohmann_json
     EnTT::EnTT
     tinyxml2::tinyxml2
+)
+
+# --- Batch solver executable (no ftxui, no tool sources) ---
+add_executable(NovaFEA_app
+    ${CMAKE_SOURCE_DIR}/system/main_novafea.cpp
+)
+target_link_libraries(NovaFEA_app PRIVATE novafea_core)
+
+# --- Simdroid auxiliary tool executable (interactive TUI + script mode) ---
+add_executable(simdroid_tool
+    ${CMAKE_SOURCE_DIR}/system/main_tool.cpp
+    ${SIMDROID_TOOL_SOURCES}
+)
+target_link_libraries(simdroid_tool PRIVATE
+    novafea_core
     ftxui::dom
     ftxui::component
     ftxui::screen
 )
 
-# Set working directory for main program
-set_target_properties(NovaFEA_app PROPERTIES
+# Set working directory for both programs
+set_target_properties(NovaFEA_app simdroid_tool PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )
 
@@ -118,18 +171,20 @@ if(WIN32)
         # MSVC: Copy vcpkg DLLs
         # NOTE: `cmake -E copy_if_different` does not expand globs — "*.dll" is
         # taken literally and fails. copy_directory works without shell globbing.
-        add_custom_command(TARGET NovaFEA_app POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E echo "Copying MSVC DLLs..."
-            COMMAND ${CMAKE_COMMAND} -E copy_directory
-                "${CMAKE_SOURCE_DIR}/vcpkg_installed/x64-windows/$<IF:$<CONFIG:Debug>,debug/,>bin"
-                "$<TARGET_FILE_DIR:NovaFEA_app>"
-            COMMENT "Copying runtime DLLs for MSVC build"
-        )
+        foreach(_exe_target NovaFEA_app simdroid_tool)
+            add_custom_command(TARGET ${_exe_target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E echo "Copying MSVC DLLs..."
+                COMMAND ${CMAKE_COMMAND} -E copy_directory
+                    "${CMAKE_SOURCE_DIR}/vcpkg_installed/x64-windows/$<IF:$<CONFIG:Debug>,debug/,>bin"
+                    "$<TARGET_FILE_DIR:${_exe_target}>"
+                COMMENT "Copying runtime DLLs for MSVC build"
+            )
+        endforeach()
     elseif(WIN32 AND NOT MSVC)
         # MinGW ABI: Copy vcpkg DLLs and MinGW runtime DLLs (Clang driver lives in LLVM bin, not MinGW)
         find_program(MINGW_GXX g++ REQUIRED)
         get_filename_component(MINGW_BIN_DIR ${MINGW_GXX} DIRECTORY)
-        
+
         # vcpkg shared libs for this triplet (must match NOVAFEA_VCPKG_TRIPLET / CMAKE_PREFIX_PATH)
         if(CMAKE_BUILD_TYPE STREQUAL "Debug")
             set(VCPKG_BIN_DIR "${CMAKE_SOURCE_DIR}/vcpkg_installed/${NOVAFEA_VCPKG_TRIPLET}/debug/bin")
@@ -137,24 +192,26 @@ if(WIN32)
             set(VCPKG_BIN_DIR "${CMAKE_SOURCE_DIR}/vcpkg_installed/${NOVAFEA_VCPKG_TRIPLET}/bin")
         endif()
         set(TINYXML2_DLL "libtinyxml2.dll")
-        
-        add_custom_command(TARGET NovaFEA_app POST_BUILD
-            COMMAND ${CMAKE_COMMAND} -E echo "Copying MinGW DLLs for ${CMAKE_BUILD_TYPE} build..."
-            
-            # Copy vcpkg DLLs (spdlog/fmt are header-only; tinyxml2 may still be shared)
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${MINGW_BIN_DIR}/libgcc_s_seh-1.dll"
-                "$<TARGET_FILE_DIR:NovaFEA_app>"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${MINGW_BIN_DIR}/libstdc++-6.dll"
-                "$<TARGET_FILE_DIR:NovaFEA_app>"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${MINGW_BIN_DIR}/libwinpthread-1.dll"
-                "$<TARGET_FILE_DIR:NovaFEA_app>"
-            COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                "${VCPKG_BIN_DIR}/${TINYXML2_DLL}"
-                "$<TARGET_FILE_DIR:NovaFEA_app>"
-            COMMENT "Copying runtime DLLs for MinGW build"
-        )
+
+        foreach(_exe_target NovaFEA_app simdroid_tool)
+            add_custom_command(TARGET ${_exe_target} POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E echo "Copying MinGW DLLs for ${CMAKE_BUILD_TYPE} build..."
+
+                # Copy vcpkg DLLs (spdlog/fmt are header-only; tinyxml2 may still be shared)
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${MINGW_BIN_DIR}/libgcc_s_seh-1.dll"
+                    "$<TARGET_FILE_DIR:${_exe_target}>"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${MINGW_BIN_DIR}/libstdc++-6.dll"
+                    "$<TARGET_FILE_DIR:${_exe_target}>"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${MINGW_BIN_DIR}/libwinpthread-1.dll"
+                    "$<TARGET_FILE_DIR:${_exe_target}>"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${VCPKG_BIN_DIR}/${TINYXML2_DLL}"
+                    "$<TARGET_FILE_DIR:${_exe_target}>"
+                COMMENT "Copying runtime DLLs for MinGW build"
+            )
+        endforeach()
     endif()
 endif()

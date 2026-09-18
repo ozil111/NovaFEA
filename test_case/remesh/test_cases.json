@@ -11,7 +11,7 @@
       "execution": {
         "steps": [
           {
-            "command": "{solver}",
+            "command": "{tool}",
             "args": [
               "-s",
               "remesh/double_part_hex8/remesh.nova"
@@ -61,7 +61,7 @@
       "execution": {
         "steps": [
           {
-            "command": "{solver}",
+            "command": "{tool}",
             "args": [
               "-s",
               "remesh/cantilever_beam_hex8/remesh.nova"
@@ -111,7 +111,7 @@
       "execution": {
         "steps": [
           {
-            "command": "{solver}",
+            "command": "{tool}",
             "args": [
               "-s",
               "remesh/doublepart_tet10/remesh.nova"

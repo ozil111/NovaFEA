@@ -322,6 +322,14 @@ def main():
             return 1
         variables["solver"] = solver_path
 
+    # ---- tool 占位符默认值（Simdroid 辅助工具程序）----
+    # 工具类测试（simdroid_delete_part / remesh）使用 {tool}；
+    # 求解类测试仍使用 {solver}。
+    if "tool" not in variables:
+        tool_dir = "Release" if args.mode == "release" else "Debug"
+        script_dir = os.path.dirname(os.path.abspath(__file__))
+        variables["tool"] = os.path.join(script_dir, "..", "bin", tool_dir, "simdroid_tool.exe")
+
     # ---- 工作区默认值 ----
     workspace = args.workspace
     if workspace is None:

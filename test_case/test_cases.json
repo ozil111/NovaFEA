@@ -128,7 +128,7 @@
       "execution": {
         "steps": [
           {
-            "command": "{solver}",
+            "command": "{tool}",
             "args": [
               "-s",
               "solid_spring/delete_part.nova"
