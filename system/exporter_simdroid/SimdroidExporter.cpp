@@ -8,7 +8,7 @@
 #include "../../data_center/components/simdroid_components.h"
 #include "../../data_center/components/analysis_component.h"
 #include "../../data_center/TopologyData.h"
-#include "../../data_center/DofMap.h"
+#include "../simdroid/ToolData.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <sstream>
@@ -735,7 +735,10 @@ void SimdroidExporter::save_mesh_dat(const std::string& path, entt::registry& re
 void SimdroidExporter::save_control_json(const std::string& path, DataContext& ctx) {
     // 1. 获取蓝图副本 (深拷贝)
     // 如果蓝图是空的（比如是从 .xfem 导入然后想导出为 simdroid），这里就会是一个空 json 对象
-    nlohmann::json output = ctx.simdroid_blueprint;
+    nlohmann::json output;
+    if (auto* blueprint = ctx.registry.ctx().find<SimdroidBlueprint>()) {
+        output = blueprint->json;
+    }
     if (output.is_null()) output = nlohmann::json::object();
 
     entt::registry& registry = ctx.registry;
@@ -892,22 +895,22 @@ void SimdroidExporter::save_control_json(const std::string& path, DataContext& c
         // ------------------------------------------------------------------
         // 超弹性材料同步：
         //  - 直接参数：PolynomialParams / ReducedPolynomialParams / OgdenParams
-        //  - 曲线模式：HyperelasticMode + DofMap 中的 curve 映射
+        //  - 曲线模式：HyperelasticMode + CurveNameMap 中的 curve 映射
         // ------------------------------------------------------------------
         if (registry.all_of<Component::HyperelasticMode>(entity)) {
             const auto& hyper = registry.get<Component::HyperelasticMode>(entity);
 
-            const DofMap* dof_map = nullptr;
-            if (registry.ctx().contains<DofMap>()) {
-                dof_map = &registry.ctx().get<DofMap>();
+            const CurveNameMap* curve_map = nullptr;
+            if (registry.ctx().contains<CurveNameMap>()) {
+                curve_map = &registry.ctx().get<CurveNameMap>();
             }
 
             auto write_curve_entities = [&](const std::vector<entt::entity>& curves, const char* key) {
-                if (curves.empty() || !dof_map) return;
+                if (curves.empty() || !curve_map) return;
                 nlohmann::json arr = nlohmann::json::array();
                 for (auto ce : curves) {
-                    auto it = dof_map->curve_entity_to_name.find(ce);
-                    if (it == dof_map->curve_entity_to_name.end()) continue;
+                    auto it = curve_map->entity_to_name.find(ce);
+                    if (it == curve_map->entity_to_name.end()) continue;
                     arr.push_back(it->second);
                 }
                 if (!arr.empty()) cons[key] = std::move(arr);

@@ -10,7 +10,7 @@
 #include "SimdroidParser.h"
 #include "SimdroidParserDetail.h"
 
-#include "../../data_center/DofMap.h"
+#include "../simdroid/ToolData.h"
 
 #include "nlohmann/json.hpp"
 #include <spdlog/spdlog.h>
@@ -146,7 +146,7 @@ void SimdroidParser::parse_rigid_bodies(const json& j_rbs, entt::registry& regis
 // ---------------------------------------------------------------
 
 void SimdroidParser::parse_loads(const json& j_loads, entt::registry& registry) {
-    DofMap* dof_map = registry.ctx().contains<DofMap>() ? &registry.ctx().get<DofMap>() : nullptr;
+    CurveNameMap* curve_map = registry.ctx().contains<CurveNameMap>() ? &registry.ctx().get<CurveNameMap>() : nullptr;
 
     int next_load_id = 1;
     for (auto& [key, val] : j_loads.items()) {
@@ -228,12 +228,12 @@ void SimdroidParser::parse_loads(const json& j_loads, entt::registry& registry) 
 
             // TimeCurve
             entt::entity curve_entity = entt::null;
-            if (dof_map && val.contains("TimeCurve") && val["TimeCurve"].is_string()) {
+            if (curve_map && val.contains("TimeCurve") && val["TimeCurve"].is_string()) {
                 std::string curve_name = val["TimeCurve"].get<std::string>();
                 trim(curve_name);
                 if (!curve_name.empty()) {
-                    auto it = dof_map->curve_name_to_entity.find(curve_name);
-                    if (it != dof_map->curve_name_to_entity.end() && registry.valid(it->second)) {
+                    auto it = curve_map->name_to_entity.find(curve_name);
+                    if (it != curve_map->name_to_entity.end() && registry.valid(it->second)) {
                         curve_entity = it->second;
                     } else {
                         spdlog::warn("Load '{}' TimeCurve '{}' not found in Function.", key, curve_name);
@@ -282,12 +282,12 @@ void SimdroidParser::parse_loads(const json& j_loads, entt::registry& registry) 
             trim(grav.coord_sys);
 
             auto resolve_curve = [&](const char* field) -> entt::entity {
-                if (!dof_map || !val.contains(field) || !val[field].is_string()) return entt::null;
+                if (!curve_map || !val.contains(field) || !val[field].is_string()) return entt::null;
                 std::string curve_name = val[field].get<std::string>();
                 trim(curve_name);
                 if (curve_name.empty()) return entt::null;
-                auto it = dof_map->curve_name_to_entity.find(curve_name);
-                if (it != dof_map->curve_name_to_entity.end() && registry.valid(it->second)) return it->second;
+                auto it = curve_map->name_to_entity.find(curve_name);
+                if (it != curve_map->name_to_entity.end() && registry.valid(it->second)) return it->second;
                 spdlog::warn("Load '{}' {} '{}' not found in Function.", key, field, curve_name);
                 return entt::null;
             };

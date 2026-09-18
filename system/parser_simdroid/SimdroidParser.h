@@ -8,7 +8,7 @@
 #include <filesystem>
 
 // Forward declarations for pointer/reference parameters in private methods
-class DofMap;
+struct CurveNameMap;
 
 class SimdroidParser {
     public:
@@ -57,19 +57,19 @@ class SimdroidParser {
         // --- Sub-parsers extracted from parse_control_json() ---
         static void parse_cross_sections(const nlohmann::json& j, entt::registry& registry,
                                          std::unordered_map<std::string, entt::entity>& cross_section_map,
-                                         DofMap* dof_map);
+                                         CurveNameMap* curve_map);
         static void parse_materials(const nlohmann::json& j, entt::registry& registry,
-                                    DofMap* dof_map, const std::filesystem::path& control_dir);
+                                    CurveNameMap* curve_map, const std::filesystem::path& control_dir);
         static void parse_part_properties(const nlohmann::json& j, entt::registry& registry,
                                          const std::unordered_map<std::string, entt::entity>& cross_section_map);
         static void parse_contacts(const nlohmann::json& j, entt::registry& registry,
-                                   DofMap* dof_map);
+                                   CurveNameMap* curve_map);
 
         // Curve entity helpers (extracted from lambdas in parse_control_json)
         static entt::entity get_or_create_curve_entity(
             const std::string& fname, entt::registry& registry,
-            DofMap* dof_map, const std::filesystem::path& control_dir);
+            CurveNameMap* curve_map, const std::filesystem::path& control_dir);
         static entt::entity resolve_curve_entity(
-            const std::string& raw_name, entt::registry& registry, DofMap* dof_map);
+            const std::string& raw_name, entt::registry& registry, CurveNameMap* curve_map);
 
     };

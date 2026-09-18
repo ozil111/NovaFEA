@@ -9,7 +9,7 @@
 #include "SimdroidParser.h"
 #include "SimdroidParserDetail.h"
 
-#include "../../data_center/DofMap.h"
+#include "../simdroid/ToolData.h"
 
 #include "nlohmann/json.hpp"
 #include <spdlog/spdlog.h>
@@ -31,11 +31,11 @@ using json = nlohmann::json;
 
 entt::entity SimdroidParser::get_or_create_curve_entity(
     const std::string& fname, entt::registry& registry,
-    DofMap* dof_map, const std::filesystem::path& control_dir)
+    CurveNameMap* curve_map, const std::filesystem::path& control_dir)
 {
     // Already exists -> return directly
-    auto it = dof_map->curve_name_to_entity.find(fname);
-    if (it != dof_map->curve_name_to_entity.end()) {
+    auto it = curve_map->name_to_entity.find(fname);
+    if (it != curve_map->name_to_entity.end()) {
         return it->second;
     }
 
@@ -43,7 +43,7 @@ entt::entity SimdroidParser::get_or_create_curve_entity(
     entt::entity curve_e = registry.create();
 
     // CurveID is for debug/distinction; use mapping size as simple ID
-    int cid = static_cast<int>(dof_map->curve_name_to_entity.size());
+    int cid = static_cast<int>(curve_map->name_to_entity.size());
     registry.emplace<Component::CurveID>(curve_e, cid);
 
     Component::Curve curve{};
@@ -74,24 +74,24 @@ entt::entity SimdroidParser::get_or_create_curve_entity(
     }
 
     registry.emplace<Component::Curve>(curve_e, std::move(curve));
-    dof_map->curve_name_to_entity.emplace(fname, curve_e);
-    dof_map->curve_entity_to_name.emplace(curve_e, fname);
+    curve_map->name_to_entity.emplace(fname, curve_e);
+    curve_map->entity_to_name.emplace(curve_e, fname);
 
     return curve_e;
 }
 
 entt::entity SimdroidParser::resolve_curve_entity(
-    const std::string& raw_name, entt::registry& registry, DofMap* dof_map)
+    const std::string& raw_name, entt::registry& registry, CurveNameMap* curve_map)
 {
-    if (!dof_map) return entt::null;
+    if (!curve_map) return entt::null;
     std::string fname = raw_name;
     trim(fname);
     if (fname.empty()) return entt::null;
-    auto it = dof_map->curve_name_to_entity.find(fname);
-    if (it != dof_map->curve_name_to_entity.end()) {
+    auto it = curve_map->name_to_entity.find(fname);
+    if (it != curve_map->name_to_entity.end()) {
         return it->second;
     }
-    return get_or_create_curve_entity(fname, registry, dof_map, std::filesystem::path());
+    return get_or_create_curve_entity(fname, registry, curve_map, std::filesystem::path());
 }
 
 // ---------------------------------------------------------------
@@ -101,7 +101,7 @@ entt::entity SimdroidParser::resolve_curve_entity(
 void SimdroidParser::parse_cross_sections(
     const nlohmann::json& j, entt::registry& registry,
     std::unordered_map<std::string, entt::entity>& cross_section_map,
-    DofMap* dof_map)
+    CurveNameMap* curve_map)
 {
     if (!j.contains("CrossSection") || !j["CrossSection"].is_object()) return;
 
@@ -422,10 +422,10 @@ void SimdroidParser::parse_cross_sections(
                 prop.hardening_flag = cs_val["HardeningFlag"].get<std::string>();
             }
             if (cs_val.contains("Load_DeflectionCurve") && cs_val["Load_DeflectionCurve"].is_string()) {
-                prop.stiffness_curve = resolve_curve_entity(cs_val["Load_DeflectionCurve"].get<std::string>(), registry, dof_map);
+                prop.stiffness_curve = resolve_curve_entity(cs_val["Load_DeflectionCurve"].get<std::string>(), registry, curve_map);
             }
             if (cs_val.contains("DampingCurve") && cs_val["DampingCurve"].is_string()) {
-                prop.damping_curve = resolve_curve_entity(cs_val["DampingCurve"].get<std::string>(), registry, dof_map);
+                prop.damping_curve = resolve_curve_entity(cs_val["DampingCurve"].get<std::string>(), registry, curve_map);
             }
             registry.emplace<Component::AxialSpringDamperProperty>(cs_entity, std::move(prop));
         }
@@ -469,7 +469,7 @@ void SimdroidParser::parse_cross_sections(
                 const auto& arr = cs_val[key];
                 for (size_t i = 0; i < std::min<std::size_t>(6, arr.size()); ++i) {
                     if (arr[i].is_string()) {
-                        dst[i] = resolve_curve_entity(arr[i].get<std::string>(), registry, dof_map);
+                        dst[i] = resolve_curve_entity(arr[i].get<std::string>(), registry, curve_map);
                     }
                 }
             };
@@ -519,7 +519,7 @@ void SimdroidParser::parse_cross_sections(
 
 void SimdroidParser::parse_materials(
     const nlohmann::json& j, entt::registry& registry,
-    DofMap* dof_map, const std::filesystem::path& control_dir)
+    CurveNameMap* curve_map, const std::filesystem::path& control_dir)
 {
     if (!j.contains("Material") || !j["Material"].is_object()) return;
 
@@ -599,7 +599,7 @@ void SimdroidParser::parse_materials(
                 for (const auto& name_val : cons[json_key]) {
                     if (!name_val.is_string()) continue;
                     const std::string name = name_val.get<std::string>();
-                    entt::entity curve_e = get_or_create_curve_entity(name, registry, dof_map, control_dir);
+                    entt::entity curve_e = get_or_create_curve_entity(name, registry, curve_map, control_dir);
                     out_entities.push_back(curve_e);
                 }
             };
@@ -801,7 +801,7 @@ void SimdroidParser::parse_part_properties(
 // ---------------------------------------------------------------
 
 void SimdroidParser::parse_contacts(
-    const nlohmann::json& j, entt::registry& registry, DofMap* dof_map)
+    const nlohmann::json& j, entt::registry& registry, CurveNameMap* curve_map)
 {
     if (!j.contains("Contact") || !j["Contact"].is_object()) return;
 
@@ -941,15 +941,15 @@ void SimdroidParser::parse_contacts(
             if (ci.contains("Max_N_Dist")) tie.max_n_dist = ci["Max_N_Dist"].get<double>();
             if (ci.contains("Max_T_Dist")) tie.max_t_dist = ci["Max_T_Dist"].get<double>();
 
-            // Curve references (via DofMap)
+            // Curve references (via CurveNameMap)
             auto resolve_curve = [&](const char* key) -> entt::entity {
                 if (!ci.contains(key) || !ci[key].is_string()) return entt::null;
                 std::string cname = ci[key].get<std::string>();
                 trim(cname);
-                if (cname.empty() || !dof_map) return entt::null;
-                auto cit = dof_map->curve_name_to_entity.find(cname);
-                if (cit != dof_map->curve_name_to_entity.end()) return cit->second;
-                return get_or_create_curve_entity(cname, registry, dof_map, std::filesystem::path());
+                if (cname.empty() || !curve_map) return entt::null;
+                auto cit = curve_map->name_to_entity.find(cname);
+                if (cit != curve_map->name_to_entity.end()) return cit->second;
+                return get_or_create_curve_entity(cname, registry, curve_map, std::filesystem::path());
             };
             tie.stress_vs_stress_rate = resolve_curve("StressVsStressRate");
             tie.nor_stress_vs_disp    = resolve_curve("NorStressVsDisp");
@@ -971,20 +971,21 @@ void SimdroidParser::parse_control_json(const std::string& path, DataContext& ct
     if (!file.is_open()) throw std::runtime_error("cannot open control file");
     json j = json::parse(file, nullptr, true, true);
 
-    // Save raw JSON as blueprint in DataContext
-    ctx.simdroid_blueprint = j;
+    // Save raw JSON as blueprint (tool-side attached data in registry ctx)
+    auto& blueprint = ctx.registry.ctx().emplace<SimdroidBlueprint>();
+    blueprint.json = j;
     spdlog::info("Simdroid blueprint saved. Unknown fields will be preserved during export.");
 
     auto& registry = ctx.registry;
 
     // -----------------------------------------------------------------
-    // Setup DofMap for Curve entity management
+    // Setup CurveNameMap for Curve entity management
     // -----------------------------------------------------------------
-    DofMap* dof_map = nullptr;
-    if (registry.ctx().contains<DofMap>()) {
-        dof_map = &registry.ctx().get<DofMap>();
+    CurveNameMap* curve_map = nullptr;
+    if (registry.ctx().contains<CurveNameMap>()) {
+        curve_map = &registry.ctx().get<CurveNameMap>();
     } else {
-        dof_map = &registry.ctx().emplace<DofMap>();
+        curve_map = &registry.ctx().emplace<CurveNameMap>();
     }
 
     // Control file directory for locating same-name .txt files
@@ -996,21 +997,21 @@ void SimdroidParser::parse_control_json(const std::string& path, DataContext& ct
     if (j.contains("Function") && j["Function"].is_object()) {
         for (auto& [fname, fval] : j["Function"].items()) {
             (void)fval;
-            (void)get_or_create_curve_entity(fname, registry, dof_map, control_dir);
+            (void)get_or_create_curve_entity(fname, registry, curve_map, control_dir);
         }
-        spdlog::info("Simdroid Functions parsed: {} entries mapped to Curve entities.", dof_map->curve_name_to_entity.size());
+        spdlog::info("Simdroid Functions parsed: {} entries mapped to Curve entities.", curve_map->name_to_entity.size());
     }
 
     // -----------------------------------------------------------------
     // CrossSection: section/property definitions -> Property entities
     // -----------------------------------------------------------------
     std::unordered_map<std::string, entt::entity> cross_section_map;
-    parse_cross_sections(j, registry, cross_section_map, dof_map);
+    parse_cross_sections(j, registry, cross_section_map, curve_map);
 
     // -----------------------------------------------------------------
     // Material: material model definitions
     // -----------------------------------------------------------------
-    parse_materials(j, registry, dof_map, control_dir);
+    parse_materials(j, registry, curve_map, control_dir);
 
     // -----------------------------------------------------------------
     // PartProperty: links ElementSet + Material + CrossSection
@@ -1020,7 +1021,7 @@ void SimdroidParser::parse_control_json(const std::string& path, DataContext& ct
     // -----------------------------------------------------------------
     // Contact: contact definitions
     // -----------------------------------------------------------------
-    parse_contacts(j, registry, dof_map);
+    parse_contacts(j, registry, curve_map);
 
     // -----------------------------------------------------------------
     // Constraint dispatch

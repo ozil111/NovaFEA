@@ -14,6 +14,7 @@
 #include "components/mesh_components.h"
 #include "components/property_components.h"
 #include "components/simdroid_components.h"
+#include "simdroid/ToolData.h"
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -25,6 +26,16 @@
 #include <unordered_map>
 
 namespace {
+
+// Blueprint accessor: returns the Simdroid blueprint saved during import,
+// or a null JSON when no blueprint exists (e.g. after clearing the session).
+const nlohmann::json& get_blueprint(const DataContext& ctx) {
+    static const nlohmann::json kNullJson;
+    if (auto* blueprint = ctx.registry.ctx().find<SimdroidBlueprint>()) {
+        return blueprint->json;
+    }
+    return kNullJson;
+}
 
 std::string connection_type_to_string(ConnectionType type) {
     switch (type) {
@@ -252,7 +263,7 @@ std::vector<entt::entity> collect_nodes_from_set(entt::registry& registry,
 
 void reapply_loads_and_boundaries_from_blueprint(DataContext& ctx) {
     auto& registry = ctx.registry;
-    if (ctx.simdroid_blueprint.is_null()) return;
+    if (get_blueprint(ctx).is_null()) return;
 
     auto apply_to_node_set = [&](const std::string& set_name,
                                  const std::vector<entt::entity>& defs,
@@ -272,8 +283,8 @@ void reapply_loads_and_boundaries_from_blueprint(DataContext& ctx) {
         }
     };
 
-    if (ctx.simdroid_blueprint.contains("Load") && ctx.simdroid_blueprint["Load"].is_object()) {
-        for (auto it = ctx.simdroid_blueprint["Load"].begin(); it != ctx.simdroid_blueprint["Load"].end(); ++it) {
+    if (get_blueprint(ctx).contains("Load") && get_blueprint(ctx)["Load"].is_object()) {
+        for (auto it = get_blueprint(ctx)["Load"].begin(); it != get_blueprint(ctx)["Load"].end(); ++it) {
             if (!it.value().is_object()) continue;
             std::string set_name = it.value().value("NodeSet", "");
             if (set_name.empty()) set_name = it.value().value("Set", "");
@@ -292,11 +303,11 @@ void reapply_loads_and_boundaries_from_blueprint(DataContext& ctx) {
         }
     }
 
-    if (ctx.simdroid_blueprint.contains("Constraint") &&
-        ctx.simdroid_blueprint["Constraint"].is_object() &&
-        ctx.simdroid_blueprint["Constraint"].contains("Boundary") &&
-        ctx.simdroid_blueprint["Constraint"]["Boundary"].is_object()) {
-        const auto& boundaries = ctx.simdroid_blueprint["Constraint"]["Boundary"];
+    if (get_blueprint(ctx).contains("Constraint") &&
+        get_blueprint(ctx)["Constraint"].is_object() &&
+        get_blueprint(ctx)["Constraint"].contains("Boundary") &&
+        get_blueprint(ctx)["Constraint"]["Boundary"].is_object()) {
+        const auto& boundaries = get_blueprint(ctx)["Constraint"]["Boundary"];
         for (auto it = boundaries.begin(); it != boundaries.end(); ++it) {
             if (!it.value().is_object()) continue;
             std::string set_name = it.value().value("NodeSet", "");
@@ -1085,8 +1096,8 @@ ConnectionPreservingRemesher::remesh_structured_hex8(DataContext& ctx,
     }
 
     // Rebuild element sets referenced by PartProperty (map EleSet name -> part's new elements).
-    if (ctx.simdroid_blueprint.contains("PartProperty") &&
-        ctx.simdroid_blueprint["PartProperty"].is_object()) {
+    if (get_blueprint(ctx).contains("PartProperty") &&
+        get_blueprint(ctx)["PartProperty"].is_object()) {
         std::map<std::string, const std::vector<entt::entity>*> eset_by_name;
         for (const auto& info : part_infos) {
             if (registry.valid(info.part->element_set) &&
@@ -1094,8 +1105,8 @@ ConnectionPreservingRemesher::remesh_structured_hex8(DataContext& ctx,
                 eset_by_name[registry.get<Component::SetName>(info.part->element_set).value] = &info.new_elements;
             }
         }
-        for (auto it = ctx.simdroid_blueprint["PartProperty"].begin();
-             it != ctx.simdroid_blueprint["PartProperty"].end(); ++it) {
+        for (auto it = get_blueprint(ctx)["PartProperty"].begin();
+             it != get_blueprint(ctx)["PartProperty"].end(); ++it) {
             if (!it.value().is_object()) continue;
             const std::string ele_set_name = it.value().value("EleSet", "");
             if (ele_set_name.empty()) continue;
@@ -1222,7 +1233,7 @@ ConnectionPreservingRemesher::remesh_structured_hex8(DataContext& ctx,
     result.after = build_plan(registry, inspector, options);
     result.validation = validate_preservation(result.before, result.after);
 
-    auto detailed = validate_preservation_detailed(registry, ctx.simdroid_blueprint, result.after);
+    auto detailed = validate_preservation_detailed(registry, get_blueprint(ctx), result.after);
     result.validation.errors.insert(result.validation.errors.end(),
                                     detailed.errors.begin(), detailed.errors.end());
     result.validation.warnings.insert(result.validation.warnings.end(),
@@ -1560,8 +1571,8 @@ ConnectionPreservingRemesher::remesh_structured_tet4(DataContext& ctx,
     }
 
     // Rebuild element sets referenced by PartProperty (map EleSet name -> part's new elements).
-    if (ctx.simdroid_blueprint.contains("PartProperty") &&
-        ctx.simdroid_blueprint["PartProperty"].is_object()) {
+    if (get_blueprint(ctx).contains("PartProperty") &&
+        get_blueprint(ctx)["PartProperty"].is_object()) {
         std::map<std::string, const std::vector<entt::entity>*> eset_by_name;
         for (const auto& info : part_infos) {
             if (registry.valid(info.part->element_set) &&
@@ -1569,8 +1580,8 @@ ConnectionPreservingRemesher::remesh_structured_tet4(DataContext& ctx,
                 eset_by_name[registry.get<Component::SetName>(info.part->element_set).value] = &info.new_elements;
             }
         }
-        for (auto it = ctx.simdroid_blueprint["PartProperty"].begin();
-             it != ctx.simdroid_blueprint["PartProperty"].end(); ++it) {
+        for (auto it = get_blueprint(ctx)["PartProperty"].begin();
+             it != get_blueprint(ctx)["PartProperty"].end(); ++it) {
             if (!it.value().is_object()) continue;
             const std::string ele_set_name = it.value().value("EleSet", "");
             if (ele_set_name.empty()) continue;
@@ -1697,7 +1708,7 @@ ConnectionPreservingRemesher::remesh_structured_tet4(DataContext& ctx,
     result.after = build_plan(registry, inspector, options);
     result.validation = validate_preservation(result.before, result.after);
 
-    auto detailed = validate_preservation_detailed(registry, ctx.simdroid_blueprint, result.after);
+    auto detailed = validate_preservation_detailed(registry, get_blueprint(ctx), result.after);
     result.validation.errors.insert(result.validation.errors.end(),
                                     detailed.errors.begin(), detailed.errors.end());
     result.validation.warnings.insert(result.validation.warnings.end(),

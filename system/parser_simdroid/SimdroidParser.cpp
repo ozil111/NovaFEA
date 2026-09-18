@@ -1,8 +1,6 @@
 #include "SimdroidParser.h"
 #include "SimdroidParserDetail.h"
 
-#include "../../data_center/DofMap.h"
-
 #include <nlohmann/json.hpp>
 #include <spdlog/spdlog.h>
 

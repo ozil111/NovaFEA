@@ -9,12 +9,15 @@
 #pragma once
 #include "DataContext.h"
 #include "TopologyData.h"
-#include <simdroid/SimdroidInspector.h>
+#include "simdroid/ToolData.h"
+#include "simdroid/SimdroidInspector.h"
 
 /**
- * @brief Application session state machine
+ * @brief Application session state machine (interactive tool layer)
  * @details Manages the lifecycle of the mesh data and topology analysis.
  * All mesh data is stored in the DataContext's registry using ECS components.
+ * This session type belongs to the interactive/model-editing tool layer;
+ * the batch solver entry points consume DataContext directly.
  */
 struct AppSession {
     bool is_running = true;
@@ -34,6 +37,10 @@ struct AppSession {
         if (data.registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
             data.registry.ctx().erase<std::unique_ptr<TopologyData>>();
         }
+
+        // Erase tool-side attached data from context (blueprint / curve names)
+        data.registry.ctx().erase<SimdroidBlueprint>();
+        data.registry.ctx().erase<CurveNameMap>();
         
         // Clear all entities and components
         data.clear();

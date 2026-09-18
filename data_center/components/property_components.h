@@ -243,7 +243,7 @@ namespace Component {
         bool nonlinear_damper = false;   // NonlinearDamper
         std::string hardening_flag;      // HardeningFlag
 
-        // Curve references (resolved via DofMap's curve_name_to_entity)
+        // Curve references (resolved via CurveNameMap::name_to_entity, tool-side)
         entt::entity stiffness_curve = entt::null; // Load_DeflectionCurve
         entt::entity damping_curve   = entt::null; // DampingCurve
     };
