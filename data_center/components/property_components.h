@@ -47,10 +47,12 @@ namespace Component {
     //  Common small components (reusable by multiple Property types)
     // ------------------------------------------------------------------
 
-    // Element formulation/recipe (e.g. "Shell4", "Hex8R", etc.)
-    struct Type{
+    // Property category marker (e.g. "Truss", "Shell", "SolidShell", ...).
+    // Named PropertyType (not Type) to stay unambiguous alongside Formulation.
+    struct PropertyType {
         std::string value;
     };
+    // Element formulation within a category (e.g. "TShell" / "TShellRPH")
     struct Formulation {
         std::string value;
     };

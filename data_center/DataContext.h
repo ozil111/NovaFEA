@@ -55,6 +55,7 @@ struct DataContext {
         analysis_entity = entt::null;
         output_entity = entt::null;
         cli_output_path.clear();
+        cli_output_csv_prefix.clear();
     }
 };
 

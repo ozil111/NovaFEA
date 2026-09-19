@@ -237,7 +237,7 @@ void process_nodes(const AbaqusBlock& block, ParseCtx& ctx) {
         double z = std::stod(trim_copy(f[3]));
 
         auto e = ctx.registry.create();
-        ctx.registry.emplace<Component::NodeID>(e, id);
+        ctx.registry.emplace<Component::NodeUid>(e, id);
         ctx.registry.emplace<Component::OriginalID>(e, id);
         ctx.registry.emplace<Component::Position>(e, x, y, z);
         ctx.node_id_map[id] = e;
@@ -277,7 +277,7 @@ void process_elements(const AbaqusBlock& block, ParseCtx& ctx) {
         }
 
         auto e = ctx.registry.create();
-        ctx.registry.emplace<Component::ElementID>(e, eid);
+        ctx.registry.emplace<Component::ElementUid>(e, eid);
         ctx.registry.emplace<Component::OriginalID>(e, eid);
         ctx.registry.emplace<Component::ElementType>(e, type_id);
         ctx.element_abaqus_type[e] = type_str;
@@ -745,8 +745,9 @@ void process_step(const AbaqusBlock& block,
                 for (int dof = dof_start; dof <= dof_end; ++dof) {
                     auto b_e = ctx.registry.create();
                     ctx.registry.emplace<Component::BoundaryID>(b_e, ctx.boundary_id_counter++);
+                    const std::string dof_str = dof_int_to_string(dof);
                     ctx.registry.emplace<Component::BoundarySPC>(b_e, 1,
-                        dof_int_to_string(dof), value);
+                        dof_str, Component::parse_dof_mask(dof_str), value);
 
                     auto& members = ctx.registry.get<Component::NodeSetMembers>(sit->second);
                     for (auto node : members.members) {
@@ -776,8 +777,9 @@ void process_step(const AbaqusBlock& block,
 
                 auto l_e = ctx.registry.create();
                 ctx.registry.emplace<Component::LoadID>(l_e, ctx.load_id_counter++);
+                const std::string load_dof_str = dof_int_to_string(dof);
                 ctx.registry.emplace<Component::NodalLoad>(l_e, 1,
-                    dof_int_to_string(dof), value, curve_e);
+                    load_dof_str, Component::parse_dof_mask(load_dof_str), value, curve_e);
 
                 auto sit = ctx.nodeset_name_map.find(set_name);
                 if (sit != ctx.nodeset_name_map.end()) {

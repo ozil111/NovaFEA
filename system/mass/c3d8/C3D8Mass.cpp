@@ -132,7 +132,7 @@ bool compute_c3d8_mass(entt::registry& registry, entt::entity element_entity, in
     }
 
     // Get material density (element -> TopologyData -> material)
-    if (!registry.all_of<Component::ElementID>(element_entity)) {
+    if (!registry.all_of<Component::ElementUid>(element_entity)) {
         spdlog::warn("Element missing ElementID. Skipping mass calculation.");
         return false;
     }
@@ -141,7 +141,7 @@ bool compute_c3d8_mass(entt::registry& registry, entt::entity element_entity, in
         return false;
     }
     auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
-    int eid = registry.get<Component::ElementID>(element_entity).value;
+    int eid = registry.get<Component::ElementUid>(element_entity).value;
     if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size()) {
         spdlog::warn("Element ID out of range. Skipping mass calculation.");
         return false;

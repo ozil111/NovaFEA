@@ -58,11 +58,11 @@ void fill_id_maps_from_registry(
             property_id_to_material[pid] = binding.material;
         }
     }
-    for (auto e : registry.view<Component::NodeID>()) {
-        node_id_map[registry.get<Component::NodeID>(e).value] = e;
+    for (auto e : registry.view<Component::NodeUid>()) {
+        node_id_map[registry.get<Component::NodeUid>(e).value] = e;
     }
-    for (auto e : registry.view<Component::ElementID>()) {
-        element_id_map[registry.get<Component::ElementID>(e).value] = e;
+    for (auto e : registry.view<Component::ElementUid>()) {
+        element_id_map[registry.get<Component::ElementUid>(e).value] = e;
     }
     for (auto e : registry.view<Component::NodeSetID>()) {
         nodeset_id_map[registry.get<Component::NodeSetID>(e).value] = e;
@@ -423,7 +423,7 @@ void JsonParser::parse_nodes(
         }
 
         entt::entity e = registry.create();
-        registry.emplace<Component::NodeID>(e, nid);
+        registry.emplace<Component::NodeUid>(e, nid);
         
         Component::Position pos;
         pos.x = node["x"];
@@ -468,7 +468,7 @@ void JsonParser::parse_elements(
         }
 
         entt::entity e = registry.create();
-        registry.emplace<Component::ElementID>(e, eid);
+        registry.emplace<Component::ElementUid>(e, eid);
         registry.emplace<Component::ElementType>(e, etype);
 
         // 建立连接�?
@@ -728,6 +728,7 @@ void JsonParser::parse_loads(
                 nodal_load.type_id = type_id;
                 nodal_load.dof = load["dof"];
                 nodal_load.value = load["value"];
+                nodal_load.dof_mask = Component::parse_dof_mask(nodal_load.dof);
                 // curve_entity 在下方解�?curve �?patch 写入
                 registry.emplace<Component::NodalLoad>(e, nodal_load);
                 spdlog::debug("  Created NodalLoad {}: dof={}, value={}",
@@ -820,6 +821,7 @@ void JsonParser::parse_boundaries(
                 Component::BoundarySPC spc;
                 spc.type_id = type_id;
                 spc.dof = bnd["dof"];
+                spc.dof_mask = Component::parse_dof_mask(spc.dof);
                 spc.value = bnd["value"];
                 registry.emplace<Component::BoundarySPC>(e, spc);
                 spdlog::debug("  Created BoundarySPC {}: dof={}, value={}", 

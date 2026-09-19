@@ -1,5 +1,5 @@
-// main0_linearstatic.cpp
-// Extracted linear static solver logic from main.cpp
+// linearstatic_runner.cpp
+// Linear static solver driver
 /**
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
  * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
@@ -43,25 +43,12 @@ static inline void mark_dofs_from_string(
     const std::string& dof_str_raw,
     std::array<char, 3>& mask_xyz
 ) {
-    mask_xyz = {0, 0, 0};
-    std::string dof = dof_str_raw;
-    for (auto& c : dof) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-
-    if (dof == "all" || dof == "xyz") {
-        mask_xyz = {1, 1, 1};
-    } else if (dof == "x") {
-        mask_xyz = {1, 0, 0};
-    } else if (dof == "y") {
-        mask_xyz = {0, 1, 0};
-    } else if (dof == "z") {
-        mask_xyz = {0, 0, 1};
-    } else if (dof == "xy" || dof == "yx") {
-        mask_xyz = {1, 1, 0};
-    } else if (dof == "xz" || dof == "zx") {
-        mask_xyz = {1, 0, 1};
-    } else if (dof == "yz" || dof == "zy") {
-        mask_xyz = {0, 1, 1};
-    }
+    const unsigned char mask = Component::parse_dof_mask(dof_str_raw);
+    mask_xyz = {
+        static_cast<char>((mask & Component::DOF_MASK_X) ? 1 : 0),
+        static_cast<char>((mask & Component::DOF_MASK_Y) ? 1 : 0),
+        static_cast<char>((mask & Component::DOF_MASK_Z) ? 1 : 0)
+    };
 }
 
 static ConstraintInfo build_constraints(entt::registry& registry, int ndof) {

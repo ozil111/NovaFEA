@@ -24,8 +24,8 @@
 #include "components/analysis_component.h"
 #include "output/VtkExporter.h"           // Legacy VTK result output
 #include "output/CsvExporter.h"           // CSV result output (Abaqus format)
-#include "main0_explicit.h"               // Explicit solver logic
-#include "main0_linearstatic.h"           // Linear static solver logic
+#include "explicit_runner.h"              // Explicit solver logic
+#include "linearstatic_runner.h"          // Linear static solver logic
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -54,7 +54,7 @@ static void print_banner() {
 static void print_help() {
     std::cout << "Usage: NovaFEA_app [options]" << std::endl;
     std::cout << "Options:" << std::endl;
-    std::cout << "  --input-file, -i <file>    Specify input file (.json/.jsonc)" << std::endl;
+    std::cout << "  --input-file, -i <file>    Specify input file (.json/.jsonc/.inp)" << std::endl;
     std::cout << "  --export, -e <file>        Export preprocessed mesh (.json/.jsonc)" << std::endl;
     std::cout << "  --output, -o <file>        Output result file (.vtk)" << std::endl;
     std::cout << "  --output-csv <prefix>      Output CSV results with given prefix (<prefix>_disp.csv, <prefix>_elements.csv)" << std::endl;
@@ -67,6 +67,7 @@ static void print_help() {
     std::cout << "Supported Input Formats:" << std::endl;
     std::cout << "  .json  - JSON format (recommended)" << std::endl;
     std::cout << "  .jsonc - JSON with comments (recommended)" << std::endl;
+    std::cout << "  .inp   - Abaqus input format" << std::endl;
     std::cout << std::endl;
     std::cout << "Examples:" << std::endl;
     std::cout << "  NovaFEA_app --input-file case/model.jsonc --export case/output.jsonc" << std::endl;
@@ -266,11 +267,12 @@ int main(int argc, char* argv[]) {
             if (i + 1 < argc) {
                 input_file_path = argv[++i];
 
-                // Validate file extension (supports .json, .jsonc)
+                // Validate file extension (supports .json, .jsonc, .inp —
+                // same formats as script-mode "import")
                 std::filesystem::path file_path(input_file_path);
                 std::string extension = file_path.extension().string();
-                if (extension != ".json" && extension != ".jsonc") {
-                    std::cerr << "Error: Input file must have .json or .jsonc extension" << std::endl;
+                if (extension != ".json" && extension != ".jsonc" && extension != ".inp") {
+                    std::cerr << "Error: Input file must have .json, .jsonc or .inp extension" << std::endl;
                     std::cerr << "Provided file: " << input_file_path << std::endl;
                     return 1;
                 }
@@ -402,6 +404,9 @@ int main(int argc, char* argv[]) {
         if (extension == ".json" || extension == ".jsonc") {
             spdlog::info("Detected JSON format, using JsonParser...");
             parse_success = JsonParser::parse(input_file_path, data_context);
+        } else if (extension == ".inp") {
+            spdlog::info("Detected Abaqus .inp format, using AbaqusParser...");
+            parse_success = AbaqusParser::parse(input_file_path, data_context);
         }
 
         if (parse_success) {

@@ -44,11 +44,11 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         out << "instance,node_label,u1,u2,u3,mag\n";
 
         // Collect nodes with NodeID, sorted by NodeID
-        auto node_view = registry.view<Component::NodeID>();
+        auto node_view = registry.view<Component::NodeUid>();
         std::vector<std::pair<int, entt::entity>> sorted_nodes;
         sorted_nodes.reserve(node_view.size());
         for (auto e : node_view) {
-            sorted_nodes.emplace_back(registry.get<Component::NodeID>(e).value, e);
+            sorted_nodes.emplace_back(registry.get<Component::NodeUid>(e).value, e);
         }
         std::sort(sorted_nodes.begin(), sorted_nodes.end(),
                   [](const auto& a, const auto& b) { return a.first < b.first; });
@@ -87,10 +87,10 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
 
         // Collect elements with ElementID, sorted
-        auto elem_view = registry.view<Component::ElementID, Component::ElementType>();
+        auto elem_view = registry.view<Component::ElementUid, Component::ElementType>();
         std::vector<std::tuple<int, entt::entity, int>> sorted_elems;
         for (auto e : elem_view) {
-            int eid = registry.get<Component::ElementID>(e).value;
+            int eid = registry.get<Component::ElementUid>(e).value;
             int type_id = registry.get<Component::ElementType>(e).type_id;
             sorted_elems.emplace_back(eid, e, type_id);
         }

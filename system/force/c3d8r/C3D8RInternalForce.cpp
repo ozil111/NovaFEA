@@ -94,14 +94,14 @@ bool compute_c3d8r_internal_forces(entt::registry& registry, entt::entity elemen
     }
 
     // Get material D matrix (element -> TopologyData -> material)
-    if (!registry.all_of<Component::ElementID>(element_entity)) {
+    if (!registry.all_of<Component::ElementUid>(element_entity)) {
         return false;
     }
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
         return false;
     }
     auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
-    int eid = registry.get<Component::ElementID>(element_entity).value;
+    int eid = registry.get<Component::ElementUid>(element_entity).value;
     if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size()) {
         return false;
     }

@@ -103,8 +103,8 @@ foreach(_dir ${NOVAFEA_CORE_SUBDIRS})
     list(APPEND NOVAFEA_CORE_SOURCES ${_dir_sources})
 endforeach()
 list(APPEND NOVAFEA_CORE_SOURCES
-    ${CMAKE_SOURCE_DIR}/system/main0_linearstatic.cpp
-    ${CMAKE_SOURCE_DIR}/system/main0_explicit.cpp
+    ${CMAKE_SOURCE_DIR}/system/linearstatic_runner.cpp
+    ${CMAKE_SOURCE_DIR}/system/explicit_runner.cpp
 )
 
 # ============================================================================

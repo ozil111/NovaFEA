@@ -87,8 +87,8 @@ std::vector<int> collect_node_ids(const entt::registry& reg, entt::entity set_e)
     if (reg.all_of<Component::NodeSetMembers>(set_e)) {
         const auto& members = reg.get<Component::NodeSetMembers>(set_e);
         for (auto node : members.members) {
-            if (reg.all_of<Component::NodeID>(node)) {
-                ids.push_back(reg.get<Component::NodeID>(node).value);
+            if (reg.all_of<Component::NodeUid>(node)) {
+                ids.push_back(reg.get<Component::NodeUid>(node).value);
             }
         }
     }
@@ -101,8 +101,8 @@ std::vector<int> collect_element_ids(const entt::registry& reg, entt::entity set
     if (reg.all_of<Component::ElementSetMembers>(set_e)) {
         const auto& members = reg.get<Component::ElementSetMembers>(set_e);
         for (auto elem : members.members) {
-            if (reg.all_of<Component::ElementID>(elem)) {
-                ids.push_back(reg.get<Component::ElementID>(elem).value);
+            if (reg.all_of<Component::ElementUid>(elem)) {
+                ids.push_back(reg.get<Component::ElementUid>(elem).value);
             }
         }
     }
@@ -202,11 +202,11 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
     // -----------------------------------------------------------------------
     out << "*NODE\n";
     {
-        auto view = registry.view<const Component::NodeID, const Component::Position>();
+        auto view = registry.view<const Component::NodeUid, const Component::Position>();
         // Sort by node ID for deterministic output
         std::vector<std::pair<int, std::tuple<double, double, double>>> nodes;
         for (auto e : view) {
-            int id = view.get<const Component::NodeID>(e).value;
+            int id = view.get<const Component::NodeUid>(e).value;
             const auto& pos = view.get<const Component::Position>(e);
             nodes.emplace_back(id, std::make_tuple(pos.x, pos.y, pos.z));
         }
@@ -223,7 +223,7 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
     {
         // Group elements by type to emit one *ELEMENT block per type
         std::map<int, std::vector<entt::entity>> by_type;
-        auto view = registry.view<const Component::ElementID, const Component::ElementType>();
+        auto view = registry.view<const Component::ElementUid, const Component::ElementType>();
         for (auto e : view) {
             int tid = view.get<const Component::ElementType>(e).type_id;
             by_type[tid].push_back(e);
@@ -236,7 +236,7 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
             // Sort by element ID
             std::vector<std::pair<int, entt::entity>> elems;
             for (auto e : entities) {
-                int eid = registry.get<Component::ElementID>(e).value;
+                int eid = registry.get<Component::ElementUid>(e).value;
                 elems.emplace_back(eid, e);
             }
             std::sort(elems.begin(), elems.end(),
@@ -247,8 +247,8 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
                 if (registry.all_of<Component::Connectivity>(e)) {
                     const auto& conn = registry.get<Component::Connectivity>(e);
                     for (auto node : conn.nodes) {
-                        if (registry.all_of<Component::NodeID>(node)) {
-                            write_int_field(out, registry.get<Component::NodeID>(node).value);
+                        if (registry.all_of<Component::NodeUid>(node)) {
+                            write_int_field(out, registry.get<Component::NodeUid>(node).value);
                         }
                     }
                 }
@@ -458,9 +458,9 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
                 // Simpler: iterate nodes, find AppliedBoundaryRef, collect unique boundary entities
                 // and the node IDs they apply to. Then group by boundary entity.
                 std::map<entt::entity, std::vector<int>> b_to_nodes;
-                auto node_view = registry.view<const Component::NodeID, const Component::AppliedBoundaryRef>();
+                auto node_view = registry.view<const Component::NodeUid, const Component::AppliedBoundaryRef>();
                 for (auto n : node_view) {
-                    int nid = node_view.get<const Component::NodeID>(n).value;
+                    int nid = node_view.get<const Component::NodeUid>(n).value;
                     const auto& ref = node_view.get<const Component::AppliedBoundaryRef>(n);
                     for (auto b : ref.boundary_entities) {
                         b_to_nodes[b].push_back(nid);
@@ -493,9 +493,9 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
             // *CLOAD
             {
                 std::map<entt::entity, std::vector<int>> l_to_nodes;
-                auto node_view = registry.view<const Component::NodeID, const Component::AppliedLoadRef>();
+                auto node_view = registry.view<const Component::NodeUid, const Component::AppliedLoadRef>();
                 for (auto n : node_view) {
-                    int nid = node_view.get<const Component::NodeID>(n).value;
+                    int nid = node_view.get<const Component::NodeUid>(n).value;
                     const auto& ref = node_view.get<const Component::AppliedLoadRef>(n);
                     for (auto l : ref.load_entities) {
                         l_to_nodes[l].push_back(nid);

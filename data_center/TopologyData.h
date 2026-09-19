@@ -12,9 +12,11 @@
 #include <unordered_map>
 #include <entt/entt.hpp>
 
+#include "components/mesh_components.h"  // canonical NodeID / ElementID aliases
+
 // --- Type aliases to enhance code clarity ---
-using NodeID = int;       // External ID from input file
-using ElementID = int;    // External ID from input file
+// Note: NodeID / ElementID (external int IDs from the input file) are defined
+// exactly once, in mesh_components.h. Do not re-define them here.
 
 using FaceID = size_t;       // Internal index for face entities (0 to N-1)
 using BodyID = int;          // ID for contiguous mesh bodies

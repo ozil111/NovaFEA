@@ -11,11 +11,12 @@
 #include <entt/entt.hpp>
 #include <Eigen/Sparse>
 #include <Eigen/Dense>
+#include <string>
 
 // -------------------------------------------------------------------
 // **组装系统 (Assembly System)**
-// 负责将单元刚度矩阵组装到全局刚度矩阵中�?
-// 包含分发器（Dispatcher）和组装循环（Assembly Loop）�?
+// 负责将单元刚度矩阵组装到全局刚度矩阵中。
+// 包含分发器（Dispatcher）和组装循环（Assembly Loop）。
 // -------------------------------------------------------------------
 
 class AssemblySystem {
@@ -30,15 +31,18 @@ public:
      * @brief [Dispatcher] 根据单元类型分发到相应的刚度矩阵计算函数
      * @param registry EnTT registry
      * @param element_entity 单元实体句柄
-     * @param Ke_raw 输出的单元刚度矩阵缓冲区（row-major, 至少 MAX_ELEMENT_DOFS^2�?
-     * @param element_dofs 输出的单元自由度�?
-     * @return true 如果成功计算，false 如果不支持的单元类型
+     * @param Ke_raw 输出的单元刚度矩阵缓冲区（row-major, 至少 MAX_ELEMENT_DOFS^2）
+     * @param element_dofs 输出的单元自由度数
+     * @param error_msg 可选输出参数：失败原因。批量组装（assemble_stiffness）
+     *        传入该参数以聚合错误，避免逐单元刷错误日志。
+     * @return true 如果成功计算，false 如果失败（原因写入 error_msg）
      */
     static bool compute_element_stiffness_dispatcher(
         entt::registry& registry,
         entt::entity element_entity,
         double* Ke_raw,
-        int& element_dofs
+        int& element_dofs,
+        std::string* error_msg = nullptr
     );
 
     /**

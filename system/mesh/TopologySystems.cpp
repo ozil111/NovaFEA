@@ -44,9 +44,9 @@ void TopologySystems::extract_topology(entt::registry& registry) {
         element_node_ids.reserve(connectivity.nodes.size());
         
         for (entt::entity node_entity : connectivity.nodes) {
-            // NOTE: JSON parser uses Component::NodeID, legacy uses Component::OriginalID.
-            if (registry.all_of<Component::NodeID>(node_entity)) {
-                const auto& nid = registry.get<Component::NodeID>(node_entity);
+            // NOTE: JSON parser uses Component::NodeUid, legacy uses Component::OriginalID.
+            if (registry.all_of<Component::NodeUid>(node_entity)) {
+                const auto& nid = registry.get<Component::NodeUid>(node_entity);
                 element_node_ids.push_back(nid.value);
             } else if (registry.all_of<Component::OriginalID>(node_entity)) {
                 const auto& oid = registry.get<Component::OriginalID>(node_entity);
@@ -90,12 +90,12 @@ void TopologySystems::extract_topology(entt::registry& registry) {
     // 提炼为求解器使用的中性单跳映射。
     size_t max_eid = 0;
     size_t max_nid = 0;
-    for (auto e : registry.view<const Component::ElementID>()) {
-        size_t uid = static_cast<size_t>(registry.get<Component::ElementID>(e).value);
+    for (auto e : registry.view<const Component::ElementUid>()) {
+        size_t uid = static_cast<size_t>(registry.get<Component::ElementUid>(e).value);
         if (uid > max_eid) max_eid = uid;
     }
-    for (auto e : registry.view<const Component::NodeID>()) {
-        size_t uid = static_cast<size_t>(registry.get<Component::NodeID>(e).value);
+    for (auto e : registry.view<const Component::NodeUid>()) {
+        size_t uid = static_cast<size_t>(registry.get<Component::NodeUid>(e).value);
         if (uid > max_nid) max_nid = uid;
     }
     if (max_nid == 0) {
@@ -115,8 +115,8 @@ void TopologySystems::extract_topology(entt::registry& registry) {
         if (!registry.all_of<Component::ElementSetMembers>(part.element_set)) continue;
         const auto& members = registry.get<Component::ElementSetMembers>(part.element_set).members;
         for (entt::entity elem_entity : members) {
-            if (!registry.all_of<Component::ElementID>(elem_entity)) continue;
-            ElementID eid = registry.get<Component::ElementID>(elem_entity).value;
+            if (!registry.all_of<Component::ElementUid>(elem_entity)) continue;
+            ElementID eid = registry.get<Component::ElementUid>(elem_entity).value;
             if (eid >= 0 && static_cast<size_t>(eid) < topology.element_uid_to_material_map.size()) {
                 topology.element_uid_to_material_map[static_cast<size_t>(eid)] = binding.material;
             }

@@ -380,7 +380,7 @@ NovaFEA_app -i model.jsonc -e output.jsonc
 
 ```
 Element 实体
-  ├─ Component::ElementID (eid)
+  ├─ Component::ElementUid (eid)
   ├─ Component::ElementType (etype)
   ├─ Component::Connectivity (nids[])
   └─ Component::PropertyRef ─────→ Property 实体（截面/积分）
@@ -393,7 +393,7 @@ TopologyData.element_uid_to_material_map[eid] ───→ Material 实体
                                                              └─ Component::LinearElasticParams
 
 Node 实体
-  ├─ Component::NodeID (nid)
+  ├─ Component::NodeUid (nid)
   ├─ Component::Position (x, y, z)
   ├─ Component::AppliedLoadRef     ──→ [Load 实体（含 NodalLoad + Curve 引用）]
   └─ Component::AppliedBoundaryRef ──→ [Boundary 实体（含 BoundarySPC）]

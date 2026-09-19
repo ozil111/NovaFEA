@@ -12,7 +12,11 @@
 #include <string>
 #include <entt/entt.hpp>
 
-// Type aliases for clarity and consistency
+// Type aliases for external (input-file) IDs — the single definition site.
+// Do NOT re-define these aliases in other headers.
+// Note: the ECS component structs carrying these IDs are Component::NodeUid
+// and Component::ElementUid (distinct names to avoid confusion with the
+// plain integer aliases).
 using NodeID = int;
 using ElementID = int;
 
@@ -53,17 +57,19 @@ namespace Component {
 
     /**
      * @brief [New] Attached to Node entity, stores its user-defined ID (nid)
-     * @details Used to identify Node entity, avoiding ID conflicts with other types of entities
+     * @details Used to identify Node entity, avoiding ID conflicts with other types of entities.
+     * Named NodeUid (not NodeID) to stay distinct from the ::NodeID int alias.
      */
-    struct NodeID {
+    struct NodeUid {
         int value;
     };
 
     /**
      * @brief [New] Attached to Element entity, stores its user-defined ID (eid)
-     * @details Used to identify Element entity, avoiding ID conflicts with other types of entities
+     * @details Used to identify Element entity, avoiding ID conflicts with other types of entities.
+     * Named ElementUid (not ElementID) to stay distinct from the ::ElementID int alias.
      */
-    struct ElementID {
+    struct ElementUid {
         int value;
     };
 

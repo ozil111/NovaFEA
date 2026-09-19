@@ -1,5 +1,5 @@
-// main0_explicit.cpp
-// Extracted explicit solver logic from main.cpp
+// explicit_runner.cpp
+// Explicit dynamics solver driver
 /**
  * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0. 
  * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
@@ -72,7 +72,10 @@ void run_explicit_solver(DataContext& data_context) {
         }
     }
     
-    // 5. Initialize velocity and acceleration to zero
+    // 5. Initialize velocity, acceleration, displacement and external force to
+    //    zero. ExplicitSolver::integrate() requires these components to exist
+    //    on every node; creating them here (once) keeps the hot loop free of
+    //    component emplacement.
     spdlog::info("Initializing velocity and acceleration...");
     for (auto node_entity : node_view) {
         if (!data_context.registry.all_of<Component::Velocity>(node_entity)) {
@@ -80,6 +83,12 @@ void run_explicit_solver(DataContext& data_context) {
         }
         if (!data_context.registry.all_of<Component::Acceleration>(node_entity)) {
             data_context.registry.emplace<Component::Acceleration>(node_entity, 0.0, 0.0, 0.0);
+        }
+        if (!data_context.registry.all_of<Component::Displacement>(node_entity)) {
+            data_context.registry.emplace<Component::Displacement>(node_entity, 0.0, 0.0, 0.0);
+        }
+        if (!data_context.registry.all_of<Component::ExternalForce>(node_entity)) {
+            data_context.registry.emplace<Component::ExternalForce>(node_entity, 0.0, 0.0, 0.0);
         }
     }
     

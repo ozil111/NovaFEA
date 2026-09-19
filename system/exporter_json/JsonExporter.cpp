@@ -86,9 +86,9 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
     // --- 3. Export Mesh (Nodes and Elements) ---
     j["mesh"] = json::object();
     j["mesh"]["nodes"] = json::array();
-    auto node_view = registry.view<Component::NodeID, Component::Position>();
+    auto node_view = registry.view<Component::NodeUid, Component::Position>();
     for (auto e : node_view) {
-        const auto& id = registry.get<Component::NodeID>(e);
+        const auto& id = registry.get<Component::NodeUid>(e);
         const auto& pos = registry.get<Component::Position>(e);
         json node_j;
         node_j["nid"] = id.value;
@@ -99,9 +99,9 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
     }
 
     j["mesh"]["elements"] = json::array();
-    auto elem_view = registry.view<Component::ElementID, Component::ElementType, Component::Connectivity, Component::PropertyRef>();
+    auto elem_view = registry.view<Component::ElementUid, Component::ElementType, Component::Connectivity, Component::PropertyRef>();
     for (auto e : elem_view) {
-        const auto& id = registry.get<Component::ElementID>(e);
+        const auto& id = registry.get<Component::ElementUid>(e);
         const auto& type = registry.get<Component::ElementType>(e);
         const auto& conn = registry.get<Component::Connectivity>(e);
         const auto& prop_ref = registry.get<Component::PropertyRef>(e);
@@ -118,8 +118,8 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
 
         elem_j["nids"] = json::array();
         for (auto node_e : conn.nodes) {
-            if (registry.valid(node_e) && registry.all_of<Component::NodeID>(node_e)) {
-                elem_j["nids"].push_back(registry.get<Component::NodeID>(node_e).value);
+            if (registry.valid(node_e) && registry.all_of<Component::NodeUid>(node_e)) {
+                elem_j["nids"].push_back(registry.get<Component::NodeUid>(node_e).value);
             }
         }
         j["mesh"]["elements"].push_back(elem_j);
@@ -139,8 +139,8 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
         }
         ns_j["nids"] = json::array();
         for (auto node_e : members.members) {
-            if (registry.valid(node_e) && registry.all_of<Component::NodeID>(node_e)) {
-                ns_j["nids"].push_back(registry.get<Component::NodeID>(node_e).value);
+            if (registry.valid(node_e) && registry.all_of<Component::NodeUid>(node_e)) {
+                ns_j["nids"].push_back(registry.get<Component::NodeUid>(node_e).value);
             }
         }
         j["nodeset"].push_back(ns_j);
@@ -160,8 +160,8 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
         }
         es_j["eids"] = json::array();
         for (auto elem_e : members.members) {
-            if (registry.valid(elem_e) && registry.all_of<Component::ElementID>(elem_e)) {
-                es_j["eids"].push_back(registry.get<Component::ElementID>(elem_e).value);
+            if (registry.valid(elem_e) && registry.all_of<Component::ElementUid>(elem_e)) {
+                es_j["eids"].push_back(registry.get<Component::ElementUid>(elem_e).value);
             }
         }
         j["eleset"].push_back(es_j);
