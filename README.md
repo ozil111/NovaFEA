@@ -2,7 +2,9 @@
 
 [![License](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
-**NovaFEA** 是一个实验性的工业有限元软件的开源替代项目。包括TUI前处理、隐式结构求解器和显式结构求解器。
+**NovaFEA** 是一个实验性的工业有限元软件的开源替代项目。包括隐式结构求解器和显式结构求解器。
+
+> 注：Simdroid 模型检查/修改工具（模型导入、Part 连接图、部件删除、连接保持缩减、蓝图回写导出、TUI 交互）已拆分至独立的 **simdroid-tool** 仓库，两仓库仅通过文件协作。
 
 ## 核心特性
 
@@ -118,7 +120,7 @@ python test.py --test-target tet4_mat1_im --tag solver
 
 ```markdown
 .
-├── system/             # C++ 核心系统（求解器、装配、IO 等）
+├── system/             # C++ 求解系统（单元、材料、装配、时间积分、IO 等）
 ├── data_center/        # C++ 核心数据（网格、组件、上下文等）
 ├── extern/fea_codegen/ # FEA 代码生成器（git submodule）
 ├── docs/demos/jax/     # JAX 示例脚本
