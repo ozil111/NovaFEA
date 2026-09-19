@@ -167,7 +167,7 @@ bool script_save(DataContext& data, bool mesh_loaded, const std::string& file_pa
 
 bool script_export_abaqus(DataContext& data, bool mesh_loaded, const std::string& file_path) {
     if (!mesh_loaded) {
-        spdlog::error("No mesh loaded. Please 'import' or 'import_simdroid' first.");
+        spdlog::error("No mesh loaded. Please 'import' a mesh first.");
         return false;
     }
     std::filesystem::path out_path(file_path);

@@ -120,54 +120,10 @@
       }
     },
     {
-      "name": "simdroid_delete_part",
-      "tags": [
-        "simdroid",
-        "delete_part"
-      ],
-      "execution": {
-        "steps": [
-          {
-            "command": "{tool}",
-            "args": [
-              "-s",
-              "solid_spring/delete_part.nova"
-            ],
-            "timeout": 60,
-            "expected": {
-              "output_contains": [
-                "Application finished successfully"
-              ]
-            }
-          }
-        ]
-      },
-      "expected": {
-        "compare_files": [
-          {
-            "baseline": "solid_spring/benchmark/control.json",
-            "actual": "solid_spring/result/control.json",
-            "type": "json"
-          },
-          {
-            "baseline": "solid_spring/benchmark/mesh.dat",
-            "actual": "solid_spring/result/mesh.dat",
-            "type": "text"
-          }
-        ]
-      }
-    },
-    {
       "tags": [
         "implicit"
       ],
       "import": "implicit_c3d8r/test_cases.json"
-    },
-    {
-      "tags": [
-        "remesh"
-      ],
-      "import": "remesh/test_cases.json"
     }
   ]
 }

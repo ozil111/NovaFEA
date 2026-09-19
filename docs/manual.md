@@ -4,19 +4,20 @@ NovaFEA 是一个现代、高性能的有限元分析引擎。本手册介绍可
 
 **相关文档**：
 - [JSON 格式参考](./json_format_reference.md) —— JSON 输入文件格式详细定义
-- [交互模式使用手册](./交互模式使用手册.md) —— 交互/脚本模式命令详解
+- 交互式模型检查/编辑命令已迁至 **simdroid-tool** 仓库（`simdroid_tool`），其命令文档随该仓库维护
 
 ---
 
 ## 1. 概述
 
-`NovaFEA_app` 支持三种运行模式，按优先级依次为：
+`NovaFEA_app` 支持两种运行模式，按优先级依次为：
 
 | 优先级 | 模式 | 触发参数 | 适用场景 |
 |:------:|------|----------|----------|
-| 1 | 脚本模式 | `--script` / `-s <file>` | 回归测试、批量操作序列、操作文档化 |
+| 1 | 脚本模式 | `--script` / `-s <file>` | 模型准备流水线（import/save/export_abaqus/info/json_apply） |
 | 2 | 批处理模式 | `--input-file` / `-i <file>` | 直接求解、解析输入文件并运行求解器 |
-| 3 | 交互模式 | 无上述参数 | 手动交互探索、使用 FTXUI 终端界面 |
+
+交互式模型编辑（TUI）、Simdroid 导入/删除/缩减/回写等命令已拆分至 simdroid-tool 仓库，不在 `NovaFEA_app` 中。
 
 若同时指定了 `--script` 和 `--input-file`，脚本模式优先执行。
 
@@ -131,14 +132,14 @@ NovaFEA_app -s basic_mesh_workflow.nova
 
 - **日志可见**：每条命令执行前会打印 `[script:行号]> 命令内容`，便于定位
 - **正常退出**：`quit` / `exit` 或文件末尾都会正常退出
-- **复用交互命令**：脚本中可使用全部交互模式命令，详见 [交互模式使用手册](./交互模式使用手册.md)
+- **命令集**：`NovaFEA_app` 脚本模式支持模型准备命令：`import` / `save` / `export_abaqus` / `json_apply` / `info` / `quit`；模型编辑命令见 simdroid-tool 仓库
 
 ### 脚本模式用于回归测试
 
 脚本模式天然适合端到端回归测试。典型流程：
 
 1. 编写 `.nova` 脚本描述操作序列
-2. 脚本末尾用 `export_abaqus` / `save` / `export_simdroid` 导出结果文件
+2. 脚本末尾用 `export_abaqus` / `save` 导出结果文件
 3. 将导出文件与 golden 参考文件对比
 
 ```
@@ -156,39 +157,25 @@ diff test/output/regression_out.inp test/golden/regression_out.inp
 
 ---
 
-## 5. 交互模式
+## 5. 交互模式（已迁出）
 
-不带 `--input-file` 或 `--script` 参数启动时进入交互模式，提供 FTXUI 终端界面。
-
-### 用法
-
-```bash
-NovaFEA_app
-```
-
-启动后显示 `NovaFEA>` 提示符，逐行输入命令执行。支持网格导入导出、节点/单元增删改、集合操作、材料/截面参数编辑、拓扑分析、部件检查等全部交互命令。
-
-完整命令参考请见 [交互模式使用手册](./交互模式使用手册.md)。
+交互式模型编辑（FTXUI 终端界面）与 Simdroid 模型工作流命令已拆分至 **simdroid-tool** 仓库。`NovaFEA_app` 不带参数启动时仅打印帮助信息。
 
 ---
 
 ## 6. 命令速查
 
+`NovaFEA_app` 脚本模式支持的命令：
+
 | 分类 | 命令 |
 |------|------|
-| 网格导入/导出 | `import`、`import_simdroid`、`export_simdroid`、`export_abaqus`、`save`、`json_apply` |
-| 信息与拓扑 | `info`、`build_topology`、`list_bodies`、`show_body` |
-| 部件与图分析 | `list_parts`、`delete_part`、`graph`、`remesh_plan`、`remesh_generate` |
-| 约束检查 | `validate_constraints`、`list_constraint_warnings` |
-| 节点操作 | `node`、`node_add`、`node_move`、`node_delete`、`list_nodes` |
-| 单元操作 | `elem`、`elem_add`、`elem_delete`、`list_elements` |
-| 集合操作 | `list_sets`、`set_info`、`set_addnode`、`set_addelem`、`set_removenode`、`set_removeelem` |
-| 材料编辑 | `set_material` |
-| 截面编辑 | `set_section` |
-| 检查面板 | `panel` |
-| 其他 | `help`、`quit` / `exit` |
+| 网格导入 | `import`（.json/.jsonc/.xfem/.inp） |
+| 网格导出 | `save`、`export_abaqus` |
+| 片段合并 | `json_apply` |
+| 信息 | `info` |
+| 其他 | `quit` / `exit` |
 
-> 各命令的详细参数说明请参考 [交互模式使用手册](./交互模式使用手册.md)。
+以下命令已迁至 simdroid-tool 仓库：`import_simdroid`、`export_simdroid`、`list_parts`、`delete_part`、`graph`、`remesh_plan`、`remesh_generate`、`validate_constraints`、`list_constraint_warnings`、节点/单元/集合编辑、`set_material`、`set_section`、`panel`、`build_topology`、`list_bodies`、`show_body`。
 
 ---
 

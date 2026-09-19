@@ -23,3 +23,4 @@ test_case/test_report.txt
 # (曾导致 test_case/implicit_c3d8r/tools/run_abaqus_benchmark.py 未入库, CI 报 exit 2)
 /tools
 *.odb_f
+test_case/junit_report.xml
