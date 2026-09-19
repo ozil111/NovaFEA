@@ -1,8 +1,8 @@
 variable,component,location,instance,element_label,node_label,integration_point,value
 S,S11,element,PART-1-1,1,,1,-1.4210854715202004e-14
 S,S22,element,PART-1-1,1,,1,385.54217529296875
-S,S33,element,PART-1-1,1,,1,-2.842170943040401e-14
-S,S12,element,PART-1-1,1,,1,-2.736567957374418e-14
+S,S33,element,PART-1-1,1,,1,-2.8421709430404007e-14
+S,S12,element,PART-1-1,1,,1,-2.7365679573744181e-14
 S,S13,element,PART-1-1,1,,1,1.282766261782994e-14
 S,S23,element,PART-1-1,1,,1,-1.4538017802947188e-14
 E,E11,element,PART-1-1,1,,1,-5.507745299837552e-06
