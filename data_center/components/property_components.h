@@ -20,7 +20,7 @@
  * @namespace Component
  * @brief ECS components - Property (section properties) section
  * @details Property is decoupled from Material, storing only section and integration related parameters (integration scheme, hourglass control, etc.).
- * Material is bound through SimdroidPart, see simdroid_components.h.
+ * Material is bound through MaterialBinding (attached to Part entities), see simdroid_components.h.
  */
 namespace Component {
 

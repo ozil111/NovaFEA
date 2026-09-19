@@ -44,14 +44,18 @@ void fill_id_maps_from_registry(
     for (auto e : registry.view<Component::PropertyID>()) {
         property_id_map[registry.get<Component::PropertyID>(e).value] = e;
     }
-    for (auto e : registry.view<Component::SimdroidPart>()) {
-        const auto& part = registry.get<Component::SimdroidPart>(e);
-        if (!registry.valid(part.section) || !registry.all_of<Component::PropertyID>(part.section)) {
+    for (auto e : registry.view<Component::Part>()) {
+        if (!registry.all_of<Component::MaterialBinding>(e)) {
             continue;
         }
-        int pid = registry.get<Component::PropertyID>(part.section).value;
-        if (registry.valid(part.material)) {
-            property_id_to_material[pid] = part.material;
+        const auto& part = registry.get<Component::Part>(e);
+        const auto& binding = registry.get<Component::MaterialBinding>(e);
+        if (!registry.valid(binding.section) || !registry.all_of<Component::PropertyID>(binding.section)) {
+            continue;
+        }
+        int pid = registry.get<Component::PropertyID>(binding.section).value;
+        if (registry.valid(binding.material)) {
+            property_id_to_material[pid] = binding.material;
         }
     }
     for (auto e : registry.view<Component::NodeID>()) {
@@ -81,24 +85,25 @@ void fill_id_maps_from_registry(
 }
 
 void destroy_json_derived_simdroid_parts(entt::registry& registry) {
-    std::vector<std::pair<entt::entity, entt::entity>> part_and_sets;
-    for (auto e : registry.view<Component::SimdroidPart>()) {
-        const auto& part = registry.get<Component::SimdroidPart>(e);
-        if (part.name.size() >= 9 && part.name.compare(0, 9, "Part_pid_") == 0) {
-            part_and_sets.emplace_back(e, part.element_set);
+    // Ownership of JsonParser-derived entities is tracked by the JsonDerived
+    // tag component (not by the "Part_pid_" name prefix). Both the derived
+    // Part entities and their auto-created element sets carry the tag.
+    // Entities created by other parsers (e.g. AbaqusParser) never carry the
+    // tag and are therefore never destroyed here.
+    std::vector<entt::entity> set_entities;
+    std::vector<entt::entity> part_entities;
+    for (auto e : registry.view<Component::JsonDerived>()) {
+        if (registry.all_of<Component::Part>(e)) {
+            part_entities.push_back(e);
+        } else {
+            set_entities.push_back(e);
         }
     }
-    for (const auto& [part_e, set_e] : part_and_sets) {
-        (void)part_e;
-        if (registry.valid(set_e)) {
-            registry.destroy(set_e);
-        }
+    for (auto set_e : set_entities) {
+        registry.destroy(set_e);
     }
-    for (const auto& [part_e, set_e] : part_and_sets) {
-        (void)set_e;
-        if (registry.valid(part_e)) {
-            registry.destroy(part_e);
-        }
+    for (auto part_e : part_entities) {
+        registry.destroy(part_e);
     }
 }
 
@@ -177,7 +182,7 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
             parse_elements(j, registry, node_id_map, property_id_map, element_id_map);
         }
 
-        // Step 4.5: Build SimdroidPart and element sets from Property (materials bound through Part)
+        // Step 4.5: Build Part and element sets from Property (materials bound through MaterialBinding)
         if (j.contains("property") && j.contains("mesh") && j["mesh"].contains("elements")) {
             if (!replace_context) {
                 destroy_json_derived_simdroid_parts(registry);
@@ -389,7 +394,7 @@ void JsonParser::parse_properties(
                 break;
         }
 
-        // 材料通过 SimdroidPart 绑定，此处仅记录 pid -> material 供后续创�?Part 使用
+        // 材料通过 MaterialBinding 绑定，此处仅记录 pid -> material 供后续创建 Part 使用
         property_id_to_material[pid] = mat_it->second;
 
         property_id_map[pid] = e;
@@ -487,7 +492,7 @@ void JsonParser::parse_elements(
 }
 
 // ============================================================================
-// Step 4.5: Build SimdroidPart and element sets from Property
+// Step 4.5: Build Part and element sets from Property
 // ============================================================================
 void JsonParser::build_parts_from_properties(
     entt::registry& registry,
@@ -495,7 +500,7 @@ void JsonParser::build_parts_from_properties(
     const std::unordered_map<int, entt::entity>& property_id_to_material,
     const std::unordered_map<int, entt::entity>& element_id_map
 ) {
-    spdlog::debug("--> Building SimdroidPart from properties...");
+    spdlog::debug("--> Building Part from properties...");
 
     for (const auto& [pid, section_entity] : property_id_map) {
         auto mat_it = property_id_to_material.find(pid);
@@ -526,20 +531,24 @@ void JsonParser::build_parts_from_properties(
         // 创建单元�?
         entt::entity ele_set_entity = registry.create();
         registry.emplace<Component::SetName>(ele_set_entity, "Part_pid_" + std::to_string(pid));
+        registry.emplace<Component::JsonDerived>(ele_set_entity);
         auto& set_members = registry.emplace<Component::ElementSetMembers>(ele_set_entity);
         set_members.members = std::move(members);
 
-        // 创建 Part（绑�?几何/截面/材料�?
-        Component::SimdroidPart part;
+        // 创建 Part（绑定几何/截面/材料）
+        entt::entity part_entity = registry.create();
+        Component::Part part;
         part.name = "Part_pid_" + std::to_string(pid);
         part.element_set = ele_set_entity;
-        part.material = material_entity;
-        part.section = section_entity;
-        entt::entity part_entity = registry.create();
-        registry.emplace<Component::SimdroidPart>(part_entity, std::move(part));
+        registry.emplace<Component::Part>(part_entity, std::move(part));
+        Component::MaterialBinding binding;
+        binding.material = material_entity;
+        binding.section = section_entity;
+        registry.emplace<Component::MaterialBinding>(part_entity, std::move(binding));
+        registry.emplace<Component::JsonDerived>(part_entity);
     }
 
-    spdlog::debug("<-- SimdroidPart build done.");
+    spdlog::debug("<-- Part build done.");
 }
 
 // ============================================================================

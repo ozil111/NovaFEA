@@ -53,14 +53,14 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
     auto prop_view = registry.view<Component::PropertyID>();
     
     // We need to find mid for each property. 
-    // In JsonParser, mid is linked via SimdroidPart.
+    // In JsonParser, mid is linked via MaterialBinding (attached to Part entities).
     // Let's build a map from property entity to material mid.
     std::unordered_map<entt::entity, int> prop_to_mid;
-    auto part_view = registry.view<Component::SimdroidPart>();
+    auto part_view = registry.view<Component::MaterialBinding>();
     for (auto e : part_view) {
-        const auto& part = registry.get<Component::SimdroidPart>(e);
-        if (registry.valid(part.section) && registry.valid(part.material) && registry.all_of<Component::MaterialID>(part.material)) {
-            prop_to_mid[part.section] = registry.get<Component::MaterialID>(part.material).value;
+        const auto& binding = registry.get<Component::MaterialBinding>(e);
+        if (registry.valid(binding.section) && registry.valid(binding.material) && registry.all_of<Component::MaterialID>(binding.material)) {
+            prop_to_mid[binding.section] = registry.get<Component::MaterialID>(binding.material).value;
         }
     }
 

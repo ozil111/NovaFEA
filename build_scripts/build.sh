@@ -9,8 +9,8 @@ if ! command -v cmake &> /dev/null; then
 fi
 
 # Check if vcpkg is available
-if [ ! -f "/path/to/vcpkg/vcpkg" ]; then
-    echo "Warning: vcpkg not found. You may need to install dependencies manually."
+if [ -n "$VCPKG_ROOT" ] && [ ! -f "$VCPKG_ROOT/vcpkg" ]; then
+    echo "Warning: vcpkg not found at \$VCPKG_ROOT=$VCPKG_ROOT. You may need to install dependencies manually."
 fi
 
 # Parse command line arguments
@@ -39,6 +39,17 @@ while [[ $# -gt 0 ]]; do
             BUILD_TYPE="Release"
             shift
             ;;
+        --gcc)
+            BUILD_MODE="gcc"
+            PRESET_NAME="gcc"
+            shift
+            ;;
+        --gcc-release)
+            BUILD_MODE="gcc_release"
+            PRESET_NAME="gcc-release"
+            BUILD_TYPE="Release"
+            shift
+            ;;
         *)
             echo "Unknown option: $1"
             exit 1
@@ -52,6 +63,13 @@ if [ "$BUILD_MODE" = "default" ]; then
         PRESET_NAME="release"
     else
         PRESET_NAME="default"
+    fi
+fi
+if [ "$BUILD_MODE" = "gcc" ]; then
+    if [ "$BUILD_TYPE" = "Release" ]; then
+        PRESET_NAME="gcc-release"
+    else
+        PRESET_NAME="gcc"
     fi
 fi
 

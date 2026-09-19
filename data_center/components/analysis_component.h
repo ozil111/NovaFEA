@@ -12,9 +12,6 @@
 #include <string>
 #include <entt/entt.hpp>
 
-// Type aliases for clarity and consistency
-using AnalysisID = int;
-
 /**
  * @namespace Component
  * @brief Contains all ECS components for analysis representation

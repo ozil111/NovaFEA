@@ -110,16 +110,16 @@ std::vector<int> collect_element_ids(const entt::registry& reg, entt::entity set
     return ids;
 }
 
-// Find material name for a property via SimdroidPart linkage
+// Find material name for a property via MaterialBinding linkage
 std::string find_material_name(const entt::registry& reg, entt::entity prop_e) {
-    auto view = reg.view<const Component::SimdroidPart>();
+    auto view = reg.view<const Component::MaterialBinding>();
     for (auto e : view) {
-        const auto& part = reg.get<Component::SimdroidPart>(e);
-        if (part.section == prop_e && reg.valid(part.material)) {
+        const auto& binding = reg.get<const Component::MaterialBinding>(e);
+        if (binding.section == prop_e && reg.valid(binding.material)) {
             // Abaqus material is identified by NAME, not ID.
             // We synthesize "Material-<mid>" to keep it deterministic.
-            if (reg.all_of<Component::MaterialID>(part.material)) {
-                int mid = reg.get<Component::MaterialID>(part.material).value;
+            if (reg.all_of<Component::MaterialID>(binding.material)) {
+                int mid = reg.get<Component::MaterialID>(binding.material).value;
                 return "Material-" + std::to_string(mid);
             }
         }
@@ -261,16 +261,17 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
     // *ELSET / *SOLID SECTION (for each property/part)
     // -----------------------------------------------------------------------
     {
-        // Build property -> element_set mapping from SimdroidPart
-        auto part_view = registry.view<const Component::SimdroidPart>();
+        // Build property -> element_set mapping from Part + MaterialBinding
+        auto part_view = registry.view<const Component::Part, const Component::MaterialBinding>();
         for (auto e : part_view) {
-            const auto& part = registry.get<Component::SimdroidPart>(e);
-            if (!registry.valid(part.section) || !registry.valid(part.element_set)) continue;
+            const auto& part = registry.get<const Component::Part>(e);
+            const auto& binding = registry.get<const Component::MaterialBinding>(e);
+            if (!registry.valid(binding.section) || !registry.valid(part.element_set)) continue;
 
             // Generate a unique elset name for this section
             std::string elset_name = "ELSET_PROP_";
-            if (registry.all_of<Component::PropertyID>(part.section)) {
-                elset_name += std::to_string(registry.get<Component::PropertyID>(part.section).value);
+            if (registry.all_of<Component::PropertyID>(binding.section)) {
+                elset_name += std::to_string(registry.get<Component::PropertyID>(binding.section).value);
             } else {
                 elset_name += "1";
             }
@@ -288,18 +289,18 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
             // Emit *SECTION CONTROLS (if the property has HourglassScaleFactors,
             // indicating it was parsed from an Abaqus input with CONTROLS)
             std::string controls_name;
-            if (registry.all_of<Component::HourglassScaleFactors>(part.section)) {
+            if (registry.all_of<Component::HourglassScaleFactors>(binding.section)) {
                 int pid = 1;
-                if (registry.all_of<Component::PropertyID>(part.section)) {
-                    pid = registry.get<Component::PropertyID>(part.section).value;
+                if (registry.all_of<Component::PropertyID>(binding.section)) {
+                    pid = registry.get<Component::PropertyID>(binding.section).value;
                 }
                 controls_name = "EC-" + std::to_string(pid);
 
                 out << "*SECTION CONTROLS, NAME=" << controls_name;
 
                 // Hourglass control
-                if (registry.all_of<Component::HourglassControl>(part.section)) {
-                    std::string hg = registry.get<Component::HourglassControl>(part.section).value;
+                if (registry.all_of<Component::HourglassControl>(binding.section)) {
+                    std::string hg = registry.get<Component::HourglassControl>(binding.section).value;
                     if (!hg.empty()) {
                         // Uppercase for Abaqus convention (parser lowercases it)
                         for (auto& c : hg) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
@@ -308,20 +309,20 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
                 }
 
                 // Distortion control
-                bool distortion = registry.all_of<Component::DistortionControl>(part.section);
+                bool distortion = registry.all_of<Component::DistortionControl>(binding.section);
                 out << ", DISTORTION CONTROL=" << (distortion ? "YES" : "NO");
 
                 // Element deletion
                 bool elem_del = false;
-                if (registry.all_of<Component::ElementDeletion>(part.section)) {
-                    elem_del = registry.get<Component::ElementDeletion>(part.section).value;
+                if (registry.all_of<Component::ElementDeletion>(binding.section)) {
+                    elem_del = registry.get<Component::ElementDeletion>(binding.section).value;
                 }
                 out << ", ELEMENT DELETION=" << (elem_del ? "YES" : "NO");
 
                 // Element conversion
                 bool elem_conv = false;
-                if (registry.all_of<Component::ElementConversion>(part.section)) {
-                    elem_conv = registry.get<Component::ElementConversion>(part.section).value;
+                if (registry.all_of<Component::ElementConversion>(binding.section)) {
+                    elem_conv = registry.get<Component::ElementConversion>(binding.section).value;
                 }
                 out << ", ELEMENT CONVERSION=" << (elem_conv ? "YES" : "NO");
 
@@ -329,7 +330,7 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
 
                 // Data line: display scale, rot scale, zero-display scale,
                 //            linear viscosity scale, quadratic viscosity scale
-                const auto& hsf = registry.get<Component::HourglassScaleFactors>(part.section);
+                const auto& hsf = registry.get<Component::HourglassScaleFactors>(binding.section);
                 out << std::setprecision(6) << std::showpoint << hsf.display_scale << ","
                     << std::setprecision(6) << std::showpoint << hsf.rot_scale << ","
                     << std::setprecision(6) << std::showpoint << hsf.zero_display_scale << ","
@@ -338,7 +339,7 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
             }
 
             // Emit *SOLID SECTION
-            std::string mat_name = find_material_name(registry, part.section);
+            std::string mat_name = find_material_name(registry, binding.section);
             out << "*SOLID SECTION, ELSET=" << elset_name;
             if (!controls_name.empty()) {
                 out << ", CONTROLS=" << controls_name;

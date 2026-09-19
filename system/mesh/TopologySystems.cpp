@@ -106,10 +106,11 @@ void TopologySystems::extract_topology(entt::registry& registry) {
     }
     topology.reserve_maps(max_eid, max_nid);
 
-    auto part_view = registry.view<const Component::SimdroidPart>();
+    auto part_view = registry.view<const Component::Part, const Component::MaterialBinding>();
     for (auto part_entity : part_view) {
-        const auto& part = part_view.get<const Component::SimdroidPart>(part_entity);
-        if (part.material == entt::null) continue;
+        const auto& part = part_view.get<const Component::Part>(part_entity);
+        const auto& binding = part_view.get<const Component::MaterialBinding>(part_entity);
+        if (binding.material == entt::null) continue;
         if (part.element_set == entt::null) continue;
         if (!registry.all_of<Component::ElementSetMembers>(part.element_set)) continue;
         const auto& members = registry.get<Component::ElementSetMembers>(part.element_set).members;
@@ -117,7 +118,7 @@ void TopologySystems::extract_topology(entt::registry& registry) {
             if (!registry.all_of<Component::ElementID>(elem_entity)) continue;
             ElementID eid = registry.get<Component::ElementID>(elem_entity).value;
             if (eid >= 0 && static_cast<size_t>(eid) < topology.element_uid_to_material_map.size()) {
-                topology.element_uid_to_material_map[static_cast<size_t>(eid)] = part.material;
+                topology.element_uid_to_material_map[static_cast<size_t>(eid)] = binding.material;
             }
         }
     }

@@ -609,12 +609,14 @@ void process_solid_section(const AbaqusBlock& block, ParseCtx& ctx) {
 
     // Create Part binding element-set + material + section
     auto part_e = ctx.registry.create();
-    Component::SimdroidPart part;
+    Component::Part part;
     part.name        = elset_name;
     part.element_set = elset_e;
-    part.material    = mat_e;
-    part.section     = prop_e;
-    ctx.registry.emplace<Component::SimdroidPart>(part_e, std::move(part));
+    ctx.registry.emplace<Component::Part>(part_e, std::move(part));
+    Component::MaterialBinding binding;
+    binding.material = mat_e;
+    binding.section  = prop_e;
+    ctx.registry.emplace<Component::MaterialBinding>(part_e, std::move(binding));
 
     // Attach PropertyRef to every element in the elset
     if (ctx.registry.all_of<Component::ElementSetMembers>(elset_e)) {

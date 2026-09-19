@@ -15,10 +15,9 @@
 #include <spdlog/spdlog.h>
 #include "spdlog/sinks/basic_file_sink.h"
 #include "spdlog/sinks/stdout_color_sinks.h"
-#include "parser_base/parserBase.h"       // Legacy .xfem parser (backward compatible)
-#include "parser_json/JsonParser.h"       // New JSON parser
+#include "parser_json/JsonParser.h"       // JSON parser
 #include "parser_abaqus/AbaqusParser.h"   // Abaqus .inp parser
-#include "exporter_base/exporterBase.h"
+#include "exporter_json/JsonExporter.h"
 #include "exporter_abaqus/AbaqusExporter.h"
 #include "DataContext.h"                  // Introduce ECS data center
 #include "components/mesh_components.h"   // Introduce component definitions
@@ -55,25 +54,23 @@ static void print_banner() {
 static void print_help() {
     std::cout << "Usage: NovaFEA_app [options]" << std::endl;
     std::cout << "Options:" << std::endl;
-    std::cout << "  --input-file, -i <file>    Specify input file (.xfem or .json/.jsonc)" << std::endl;
-    std::cout << "  --export, -e <file>        Export preprocessed mesh (.xfem or .jsonc)" << std::endl;
+    std::cout << "  --input-file, -i <file>    Specify input file (.json/.jsonc)" << std::endl;
+    std::cout << "  --export, -e <file>        Export preprocessed mesh (.json/.jsonc)" << std::endl;
     std::cout << "  --output, -o <file>        Output result file (.vtk)" << std::endl;
     std::cout << "  --output-csv <prefix>      Output CSV results with given prefix (<prefix>_disp.csv, <prefix>_elements.csv)" << std::endl;
-    std::cout << "  --output-file <file>       [deprecated] Alias for --export (.xfem or .jsonc)" << std::endl;
+    std::cout << "  --output-file <file>       [deprecated] Alias for --export (.json/.jsonc)" << std::endl;
     std::cout << "  --log-level, -l <level>    Set log level (trace, debug, info, warn, error, critical)" << std::endl;
     std::cout << "  --log-directory, -d <path> Set log file path" << std::endl;
     std::cout << "  --script, -s <file>        Run model-prep commands from a script file (import/save/export_abaqus/json_apply/info)" << std::endl;
     std::cout << "  --help, -h                 Show this help message" << std::endl;
     std::cout << std::endl;
     std::cout << "Supported Input Formats:" << std::endl;
-    std::cout << "  .xfem  - Legacy text format (backward compatible)" << std::endl;
     std::cout << "  .json  - JSON format (recommended)" << std::endl;
     std::cout << "  .jsonc - JSON with comments (recommended)" << std::endl;
     std::cout << std::endl;
     std::cout << "Examples:" << std::endl;
-    std::cout << "  NovaFEA_app --input-file case/model.jsonc --export case/output.xfem" << std::endl;
+    std::cout << "  NovaFEA_app --input-file case/model.jsonc --export case/output.jsonc" << std::endl;
     std::cout << "  NovaFEA_app --input-file case/model.jsonc --output case/result.vtk" << std::endl;
-    std::cout << "  NovaFEA_app --input-file case/node.xfem --export case/output.xfem" << std::endl;
 }
 
 namespace {
@@ -106,14 +103,11 @@ bool script_import(DataContext& data, bool& mesh_loaded, const std::string& file
     if (extension == ".json" || extension == ".jsonc") {
         spdlog::info("Detected JSON format, using JsonParser...");
         parse_success = JsonParser::parse(file_path, data);
-    } else if (extension == ".xfem") {
-        spdlog::info("Detected XFEM format, using FemParser (legacy)...");
-        parse_success = FemParser::parse(file_path, data);
     } else if (extension == ".inp") {
         spdlog::info("Detected Abaqus .inp format, using AbaqusParser...");
         parse_success = AbaqusParser::parse(file_path, data);
     } else {
-        spdlog::error("Unsupported file format: {}. Supported: .json, .jsonc, .xfem, .inp", extension);
+        spdlog::error("Unsupported file format: {}. Supported: .json, .jsonc, .inp", extension);
         return false;
     }
 
@@ -157,7 +151,7 @@ bool script_save(DataContext& data, bool mesh_loaded, const std::string& file_pa
         return false;
     }
     spdlog::info("Exporting mesh data to: {}", file_path);
-    if (FemExporter::save(file_path, data)) {
+    if (JsonExporter::save(file_path, data)) {
         spdlog::info("Successfully exported mesh data.");
         return true;
     }
@@ -272,11 +266,11 @@ int main(int argc, char* argv[]) {
             if (i + 1 < argc) {
                 input_file_path = argv[++i];
 
-                // Validate file extension (supports .xfem, .json, .jsonc)
+                // Validate file extension (supports .json, .jsonc)
                 std::filesystem::path file_path(input_file_path);
                 std::string extension = file_path.extension().string();
-                if (extension != ".xfem" && extension != ".json" && extension != ".jsonc") {
-                    std::cerr << "Error: Input file must have .xfem, .json, or .jsonc extension" << std::endl;
+                if (extension != ".json" && extension != ".jsonc") {
+                    std::cerr << "Error: Input file must have .json or .jsonc extension" << std::endl;
                     std::cerr << "Provided file: " << input_file_path << std::endl;
                     return 1;
                 }
@@ -315,11 +309,11 @@ int main(int argc, char* argv[]) {
             if (i + 1 < argc) {
                 export_file_path = argv[++i];
 
-                // Validate file extension (supports .xfem, .jsonc)
+                // Validate file extension (supports .json, .jsonc)
                 std::filesystem::path file_path(export_file_path);
                 auto ext = file_path.extension().string();
-                if (ext != ".xfem" && ext != ".jsonc") {
-                    std::cerr << "Error: Export file must have .xfem or .jsonc extension" << std::endl;
+                if (ext != ".json" && ext != ".jsonc") {
+                    std::cerr << "Error: Export file must have .json or .jsonc extension" << std::endl;
                     std::cerr << "Provided file: " << export_file_path << std::endl;
                     return 1;
                 }
@@ -408,9 +402,6 @@ int main(int argc, char* argv[]) {
         if (extension == ".json" || extension == ".jsonc") {
             spdlog::info("Detected JSON format, using JsonParser...");
             parse_success = JsonParser::parse(input_file_path, data_context);
-        } else if (extension == ".xfem") {
-            spdlog::info("Detected XFEM format, using FemParser (legacy)...");
-            parse_success = FemParser::parse(input_file_path, data_context);
         }
 
         if (parse_success) {
@@ -440,7 +431,7 @@ int main(int argc, char* argv[]) {
             // --- Export the mesh if an export file is specified ---
             if (!export_file_path.empty()) {
                 spdlog::info("Exporting mesh data to: {}", export_file_path);
-                if (FemExporter::save(export_file_path, data_context)) {
+                if (JsonExporter::save(export_file_path, data_context)) {
                     spdlog::info("Successfully exported mesh data.");
                 } else {
                     spdlog::error("Failed to export mesh data to: {}", export_file_path);

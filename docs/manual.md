@@ -31,8 +31,8 @@ Usage: NovaFEA_app [options]
 
 | 参数 | 简写 | 说明 |
 |------|------|------|
-| `--input-file` | `-i` | 指定输入文件（`.xfem`、`.json`、`.jsonc`），进入批处理模式 |
-| `--export` | `-e` | 导出预处理后的网格（`.xfem` 或 `.jsonc`） |
+| `--input-file` | `-i` | 指定输入文件（`.json`、`.jsonc`），进入批处理模式 |
+| `--export` | `-e` | 导出预处理后的网格（`.json` 或 `.jsonc`） |
 | `--output` | `-o` | 指定结果输出文件（`.vtk`） |
 | `--output-file` | - | [已废弃] `--export` 的别名 |
 | `--script` | `-s` | 指定脚本文件，进入脚本模式 |
@@ -49,18 +49,17 @@ Usage: NovaFEA_app [options]
 ### 用法
 
 ```bash
-NovaFEA_app -i case/model.jsonc -e case/output.xfem -o case/result.vtk
+NovaFEA_app -i case/model.jsonc -e case/output.jsonc -o case/result.vtk
 ```
 
 ### 执行流程
 
 1. 根据文件扩展名自动选择解析器：
    - `.json` / `.jsonc` → `JsonParser`
-   - `.xfem` → `FemParser`（传统格式）
 2. 解析成功后，根据分析类型自动调用求解器：
    - `explicit` → 显式求解器
    - `static` → 线性静力求解器
-3. 若指定了 `--export`，将网格导出为 `.xfem` 或 `.jsonc`
+3. 若指定了 `--export`，将网格导出为 `.json` 或 `.jsonc`
 4. 若指定了 `--output`，将结果导出为 `.vtk`
 
 ### 支持的输入格式
@@ -68,7 +67,6 @@ NovaFEA_app -i case/model.jsonc -e case/output.xfem -o case/result.vtk
 | 格式 | 扩展名 | 说明 |
 |------|--------|------|
 | JSON | `.json` / `.jsonc` | 推荐格式，支持注释 |
-| XFEM | `.xfem` | 传统文本格式，向后兼容 |
 
 > JSON 输入文件的完整语法（材料、属性、网格、集合、曲线、载荷、边界条件、分析设置、输出请求等各字段的详细定义）请参考 [JSON 格式参考](./json_format_reference.md)。
 
@@ -169,7 +167,7 @@ diff test/output/regression_out.inp test/golden/regression_out.inp
 
 | 分类 | 命令 |
 |------|------|
-| 网格导入 | `import`（.json/.jsonc/.xfem/.inp） |
+| 网格导入 | `import`（.json/.jsonc/.inp） |
 | 网格导出 | `save`、`export_abaqus` |
 | 片段合并 | `json_apply` |
 | 信息 | `info` |
@@ -203,7 +201,7 @@ NovaFEA_app -i case/beam_analysis.jsonc -o result/beam.vtk
 ### 场景 2：网格格式转换
 
 ```bash
-NovaFEA_app -i case/model.inp -e case/model.xfem
+NovaFEA_app -i case/model.inp -e case/model.jsonc
 ```
 
 ### 场景 3：批量修改并导出（脚本模式）

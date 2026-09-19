@@ -5,14 +5,25 @@
 
 namespace Component {
 
-    // 1. Simdroid-specific Part definition (binder: geometry + section + material)
+    // 1. Neutral Part definition (split from the former SimdroidPart):
+    //    Part carries the geometric scope, MaterialBinding carries the
+    //    material/section linkage. A Part entity always has a
+    //    MaterialBinding attached (one-to-one).
     // In Python, Part here is an Entity, connecting ElementSet, Property, Material
-    struct SimdroidPart {
+    struct Part {
         std::string name;
         entt::entity element_set; // Geometric scope (element set)
+    };
+
+    struct MaterialBinding {
         entt::entity material;    // Points to Material entity
         entt::entity section;     // Points to Property (section properties) entity
     };
+
+    // Empty tag: marks entities (derived Part + its element set) that were
+    // auto-created by JsonParser, so they can be found and destroyed on
+    // re-parse. Ownership is tracked via this tag, not via name prefixes.
+    struct JsonDerived {};
 
     // ===================================================================
     // 2. Contact definition — split into multiple fine-grained ECS components

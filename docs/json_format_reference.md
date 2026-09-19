@@ -82,7 +82,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 
 ### 2. Property（属性 / 截面）
 
-属性定义单元的截面与积分特性，并通过 `mid` 引用材料。材料绑定实际通过 `SimdroidPart` 完成（解析器在 Step 4.5 自动为每个 Property 建立 Part）。
+属性定义单元的截面与积分特性，并通过 `mid` 引用材料。材料绑定实际通过 `MaterialBinding` 完成（解析器在 Step 4.5 自动为每个 Property 建立 Part 与绑定关系）。
 
 #### 2.1 固体单元属性 (typeid: 1)
 
@@ -102,7 +102,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 
 **说明**：
 - 一个 Material 可以被多个 Property 引用
-- 每个 Property 自动生成名为 `Part_pid_<pid>` 的 SimdroidPart 和对应单元集
+- 每个 Property 自动生成名为 `Part_pid_<pid>` 的 Part（含 `MaterialBinding`）和对应单元集，派生实体带 `Component::JsonDerived` 标记
 - 未来可扩展 Shell Property、Beam Property 等
 
 ### 3. Mesh（网格）
@@ -329,12 +329,12 @@ NovaFEA_app -i model.jsonc --output result.vtk
 NovaFEA_app -i model.jsonc --output-csv result
 
 # 仅导入并导出预处理网格
-NovaFEA_app -i model.jsonc -e output.xfem
+NovaFEA_app -i model.jsonc -e output.jsonc
 ```
 
 主要选项（`NovaFEA_app --help`）：
-- `--input-file, -i <file>`：输入文件（`.xfem` / `.json` / `.jsonc`，按扩展名自动选择解析器）
-- `--export, -e <file>`：导出预处理网格（`.xfem` / `.jsonc`）
+- `--input-file, -i <file>`：输入文件（`.json` / `.jsonc`，按扩展名自动选择解析器）
+- `--export, -e <file>`：导出预处理网格（`.json` / `.jsonc`）
 - `--output, -o <file>`：输出结果文件（`.vtk`）
 - `--output-csv <prefix>`：输出 CSV 结果前缀
 - `--script, -s <file>`：脚本模式（每行一条命令，`#` 为注释）
@@ -343,11 +343,11 @@ NovaFEA_app -i model.jsonc -e output.xfem
 ### 交互 / 脚本模式
 
 ```text
-> import model.jsonc        # 导入模型（清空后解析，支持 .json/.jsonc/.xfem/.inp）
+> import model.jsonc        # 导入模型（清空后解析，支持 .json/.jsonc/.inp）
 > json_apply patch.jsonc    # 将 JSON 片段合并进当前模型（不清空、可引用已有实体）
 > build_topology            # 构建拓扑
 > list_bodies               # 列出 Part
-> save output.xfem          # 保存
+> save output.jsonc         # 保存
 > quit
 ```
 
@@ -387,7 +387,7 @@ Element 实体
                                    ├─ Component::PropertyID (pid)
                                    └─ Component::SolidProperty
 
-SimdroidPart（绑定器）: element_set + section(Property) + material
+Part（绑定器）: element_set（+ MaterialBinding: section(Property) + material）
 TopologyData.element_uid_to_material_map[eid] ───→ Material 实体
                                                              ├─ Component::MaterialID (mid)
                                                              └─ Component::LinearElasticParams
@@ -427,4 +427,4 @@ Node 实体
 | 工具支持 | 少 | 丰富 (编辑器高亮、验证) |
 | 层级关系 | 难以表达 | 清晰 |
 
-推荐在新项目中使用 JSON 格式，旧的 `.xfem` 文件仍然受支持以保证向后兼容。
+推荐使用 JSON 格式。历史上的 `.xfem` 文本格式已被移除（如需迁移，可将旧文件内容转换为 JSON 结构后使用）。

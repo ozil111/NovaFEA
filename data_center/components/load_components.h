@@ -76,14 +76,6 @@ namespace Component {
     };
 
     /**
-     * @brief [Deprecated] Please use NodalLoad::curve_entity. Retained only for compatibility with old data.
-     * @details If present, load value will be scaled according to curve and time.
-     */
-    struct CurveRef {
-        entt::entity curve_entity;  // Reference to Curve entity
-    };
-
-    /**
      * @brief [New] Attached to Boundary entity, stores definition of single-point constraint (SPC)
      * @details Corresponds to "boundary" object in JSON
      * A Boundary entity represents an abstract boundary condition definition, can be applied to multiple nodes

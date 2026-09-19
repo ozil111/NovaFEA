@@ -19,6 +19,7 @@
 #include "load/LoadSystem.h"
 #include "explicit/ExplicitSolver.h"
 #include "material/dmatMain.h"
+#include "mesh/TopologySystems.h"
 #include "output/VtkExporter.h"
 #include <filesystem>
 #include <iomanip>
@@ -47,7 +48,14 @@ void run_explicit_solver(DataContext& data_context) {
     // 2. Build DOF map (needed for boundary conditions)
     spdlog::info("Building DOF map...");
     DofNumberingSystem::build_dof_map(data_context.registry);
-    
+
+    // Mass/internal force systems need TopologyData for the (element -> material)
+    // mapping. Build it lazily like the implicit solver does before assembly.
+    if (!data_context.registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
+        spdlog::info("TopologyData not found. Building topology before explicit solve...");
+        TopologySystems::extract_topology(data_context.registry);
+    }
+
     // 3. Compute lumped mass matrix
     spdlog::info("Computing lumped mass matrix...");
     MassSystem::compute_lumped_mass(data_context.registry);
