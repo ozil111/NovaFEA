@@ -59,11 +59,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description='Abaqus benchmark 生成器')
     ap.add_argument('inp', help='inp 文件路径')
     ap.add_argument('--job', default=None, help='Abaqus job 名 (默认取 inp 文件名 stem)')
+    ap.add_argument('--extractor-dir', type=Path, default=None)
     args = ap.parse_args(argv)
 
     if os.environ.get('NOVAFEA_SKIP_ABAQUS', '').strip().lower() in ('1', 'true', 'yes'):
-        print("[√] 运行完成, NOVAFEA_SKIP_ABAQUS=1 已跳过 Abaqus 基准生成 (沿用仓库内 benchmark CSV)")
-        return
+        sys.exit("错误: validation 必须运行 Abaqus；无 Abaqus 请运行 --suite regression")
 
     inp = Path(args.inp).resolve()
     if not inp.exists():
@@ -75,8 +75,15 @@ def main(argv=None):
     # ---- 定位 extractODB 脚本 ----
     # 相对于本脚本: tools/ -> extern/vuel/extractODB/
     script_dir = Path(__file__).resolve().parent.parent.parent.parent / 'extern' / 'vuel' / 'extractODB'
+    script_dir = args.extractor_dir or script_dir
     extract_disp = script_dir / 'extract_displacement_csv.py'
     extract_elem = script_dir / 'extract_validation_csv.py'
+
+    for script in (extract_disp, extract_elem):
+        if not script.is_file():
+            sys.exit(f'错误: 提取脚本不存在: {script}')
+    for suffix in ('.odb', '_abaqus_disp.csv', '_abaqus_elements.csv'):
+        (job_dir / f'{job}{suffix}').unlink(missing_ok=True)
 
     # ---- Step 1: 运行 Abaqus (标准 C3D8R, 不用 VUEL) ----
     cmd = f'abaqus job={job} int ask=off'
@@ -101,7 +108,7 @@ def main(argv=None):
         ext_ret = subprocess.run(ext_cmd, cwd=str(job_dir), shell=True)
         print('-' * 60)
         if ext_ret.returncode != 0:
-            print(f"[!] 警告: 位移提取失败 (返回码 {ext_ret.returncode})")
+            sys.exit(f"错误: 位移提取失败 (返回码 {ext_ret.returncode})")
     else:
         print(f"[!] 跳过位移提取: 脚本不存在 ({extract_disp})")
 
@@ -114,9 +121,13 @@ def main(argv=None):
         ext_ret = subprocess.run(ext_cmd, cwd=str(job_dir), shell=True)
         print('-' * 60)
         if ext_ret.returncode != 0:
-            print(f"[!] 警告: 单元场提取失败 (返回码 {ext_ret.returncode})")
+            sys.exit(f"错误: 单元场提取失败 (返回码 {ext_ret.returncode})")
     else:
         print(f"[!] 跳过单元场提取: 脚本不存在 ({extract_elem})")
+
+    for output in (disp_csv, job_dir / f'{job}_abaqus_elements.csv'):
+        if not output.is_file() or output.stat().st_size == 0:
+            sys.exit(f'错误: 提取结果不存在或为空: {output}')
 
     # ---- Step 4: 清理 ----
     removed = cleanup(job_dir, job)

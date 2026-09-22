@@ -71,8 +71,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     if os.environ.get('NOVAFEA_SKIP_ABAQUS', '').strip().lower() in ('1', 'true', 'yes'):
-        print("[√] 运行完成, NOVAFEA_SKIP_ABAQUS=1 已跳过 Abaqus 求解")
-        return
+        sys.exit("错误: validation 必须运行 Abaqus；无 Abaqus 请运行 --suite regression")
 
     inp = Path(args.input).resolve()
     if not inp.exists():
@@ -80,6 +79,8 @@ def main(argv=None):
 
     job_dir = inp.parent
     job = args.job or inp.stem
+    odb = job_dir / f'{job}.odb'
+    odb.unlink(missing_ok=True)
 
     # 构造 abaqus 命令
     cmd = f'abaqus job={job} int ask=off'
@@ -94,6 +95,8 @@ def main(argv=None):
     if ret.returncode != 0:
         sys.exit(f"错误: Abaqus 运行失败（返回码 {ret.returncode}），已保留中间文件以便排查。")
 
+    if not odb.is_file():
+        sys.exit(f'错误: ODB 未生成: {odb}')
     removed = cleanup(job_dir, job)
     summary = ', '.join(removed) if removed else '无'
     print(f"[√] 运行完成，已清理 {len(removed)} 个中间文件: {summary}")

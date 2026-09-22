@@ -1,0 +1,631 @@
+{
+  "created_utc": "2026-09-22T03:02:47.404690+00:00",
+  "git_commit": "87b94020848c0f14b39330b3799b053ea162adf4",
+  "git_status": "A  .gitattributes\nM  .github/workflows/ci.yml\nM  .gitignore\nM  README.md\nA  docs/testing.md\nA  docs/validation/20260922T023033970155Z.json\nA  docs/validation/20260922T023033970155Z.md\nA  docs/validation/README.md\nM  extern/vuel\nM  run_build_and_test.py\nM  test_case/abaqus_T01_explicit/run_abaqus.py\nA  test_case/baselines/novafea/abaqus_parser_t01_explicit/abaqus_T01_export.inp\nA  test_case/baselines/novafea/abaqus_parser_t01_implicit/abaqus_T01_implicit_export.inp\nA  test_case/baselines/novafea/c3d8r_im_t01/T01_im_disp.csv\nA  test_case/baselines/novafea/c3d8r_im_t01/T01_im_elements.csv\nA  test_case/baselines/novafea/c3d8r_im_t01d_affine_skew/T01D_affine_skew_im_disp.csv\nA  test_case/baselines/novafea/c3d8r_im_t01d_affine_skew/T01D_affine_skew_im_elements.csv\nA  test_case/baselines/novafea/c3d8r_im_t01d_one_node_warped/T01D_one_node_warped_im_disp.csv\nA  test_case/baselines/novafea/c3d8r_im_t01d_one_node_warped/T01D_one_node_warped_im_elements.csv\nA  test_case/baselines/novafea/c3d8r_im_t02/T02_im_disp.csv\nA  test_case/baselines/novafea/c3d8r_im_t02/T02_im_elements.csv\nA  test_case/baselines/novafea/c3d8r_im_t05/T05_im_disp.csv\nA  test_case/baselines/novafea/c3d8r_im_t05/T05_im_elements.csv\nA  test_case/baselines/novafea/c3d8r_im_t07/T07_im_disp.csv\nA  test_case/baselines/novafea/c3d8r_im_t07/T07_im_elements.csv\nA  test_case/baselines/novafea/manifest.json\nA  test_case/baselines/novafea/tet4_mat1_im/tet4_mat1_im.vtk\nM  test_case/implicit_c3d8r/test_cases.json\nM  test_case/implicit_c3d8r/tools/run_abaqus_benchmark.py\nA  test_case/implicit_c3d8r/validation_cases.json\nA  test_case/prepare_case.py\nM  test_case/test.py\nM  test_case/test_cases.json\nA  test_case/test_workflow.py\nA  test_case/validation_cases.json\nA  test_case/workflow_support.py",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "python": "3.12.7",
+  "symtest": "1.5.1",
+  "solver": {
+    "name": "NovaFEA_app.exe",
+    "sha256": "1862fcd9c6605330fa29e301b5169f4910a497c20f762abbad8359c9186fa2d7"
+  },
+  "inputs_sha256": {
+    "prepare_case.py": "009e8ee634e21089a520ba1f59dae61930738e1491724e12ad07aa6a18a74895",
+    "test.py": "6fb5c4cdd7436e92445311b1d803ee264edf204511831d0327765bb1c75b23b8",
+    "test_workflow.py": "5067a96c4e1c0c9ae0e7c2ccd9275b7fe426d3850af5ee9bd8fa94d4a43b2450",
+    "workflow_support.py": "95f007b497b92b1a97fd3ea95f48331cddb1f40e96ae5b929165203cd7d28fbe",
+    "abaqus_T01_explicit/abaqus_T01.inp": "df1b9f01ec86398726f78bceacd769b2d04c1a7b5275b651cbaf72fe8b7b2440",
+    "abaqus_T01_explicit/abaqus_T01_implicit.inp": "0434b32eb599d7ae757c30f58f23af1a37454068cfd9d090966ff856d669928e",
+    "abaqus_T01_explicit/import_export.nova": "8ccfb24f0a893a8fb5accfe891fb60bf4a357a55d1f8387decad793c58fdbd6d",
+    "abaqus_T01_explicit/import_export_implicit.nova": "b2a1b408c5e90f46406917f849f8b508c8f30e83013321659051eb0527eb8cd7",
+    "abaqus_T01_explicit/run_abaqus.py": "5f0111af0ad87a9b32c19290d5a1947101daaa0b360f6933a89effa4f6068b68",
+    "hex8_mat1_ex/hex8_mat1_ex.inp": "ef48f543bdfb069cf1e919e8b755033b88a5d4d4cdbbf62275d3e840e6cc8293",
+    "hex8_mat1_ex/hex8_mat1_ex.jsonc": "4e112c878a9f0461d7219118a9c1785645f79f6f2d93e619cdac8b3fbb2327f7",
+    "hex8_mat1_im/hex8_mat1_im.jsonc": "d4f86f4e836f7e3d86d43d0b5df82d4d93dc86aedb4d64f2a4e9068698debaee",
+    "tet4_mat1_ex/tet4_mat1_ex.inp": "48f19bcdef086aa30e5b9a700b50c9ee45a856c67ab5db3d7d3a0e84ac500222",
+    "tet4_mat1_ex/tet4_mat1_ex.jsonc": "4f004a260e244ad1a2c14324229d7a2c8a9187842fbf8d45b22aea4205823c6c",
+    "tet4_mat1_im/tet4_mat1.bdf": "f62ba22936453106671525434dbb224f9fb4f79a0ad27d1ba95c9f04f1576601",
+    "tet4_mat1_im/tet4_mat1.f06": "712ee8528927d33cac578378a579d4a83b019527df0b1ee8eaff42862ff354dd",
+    "tet4_mat1_im/tet4_mat1_im.jsonc": "c7da27445d3227a2fd44c8b762a43c8c932c0cee3e750048d328e6c9c1ffb72c",
+    "implicit_c3d8r/T01/import_export.nova": "06955ca33ef61e973b8ee21c1f24bfcc81fc8ec03be5da90cb9dd6fac54840a3",
+    "implicit_c3d8r/T01/T01_im.inp": "0434b32eb599d7ae757c30f58f23af1a37454068cfd9d090966ff856d669928e",
+    "implicit_c3d8r/T01D_affine_skew/import_export.nova": "b830127e6df2f83cbf3568eb9d71501b1e15763c93b5a1ce5c2fed776a4d8edd",
+    "implicit_c3d8r/T01D_affine_skew/T01D_affine_skew_im.inp": "eaea1052dbe7474eb946c7c60fa84eda0e9c53fd5889d1190d7954d25a6499bd",
+    "implicit_c3d8r/T01D_one_node_warped/import_export.nova": "fc405ee50edb0c20da93666ecd0a7367256dcfd6140f06a14008fc5cb7eef61f",
+    "implicit_c3d8r/T01D_one_node_warped/T01D_one_node_warped_im.inp": "a63caec4f0355ee3c8d505179b50c170b2843666cad4a3c64d87164a9296f0f4",
+    "implicit_c3d8r/T02/import_export.nova": "6963c9c571555faac1862a140e0bd1fdbfa1522486001363773c1c9999ab9897",
+    "implicit_c3d8r/T02/T02_im.inp": "e94dd092aaf60ed5a5590c0db4bbad952c011c95a6bf8aa239385196bc8ba848",
+    "implicit_c3d8r/T05/import_export.nova": "e0f4469dd3693ec379fd9e51bb02573ca1e9ffbd7fff6bc3645e570f7bcdc7a5",
+    "implicit_c3d8r/T05/T05_im.inp": "0452a664d7aed9aebe184a8d25e244d4423191d93f15df14eb6191c775956613",
+    "implicit_c3d8r/T07/import_export.nova": "ca5f6a2e27fe94b06cb6dd845abfefa07672a2d23c457c6fcc5167b68f789354",
+    "implicit_c3d8r/T07/T07_im.inp": "5174d9dd797feb305e4c615f23e78b0a3ddf0e7ce18315d83dde4ba4e05ba274",
+    "implicit_c3d8r/tools/run_abaqus_benchmark.py": "df01567a97ebb7227e6a23f98a594c4052259e1899410bb0e26fa91338e95906",
+    "tet4_mat1_im/benchmark/tet4_mat1_im.vtk": "edcf5ff5e5d1749f3062ab02b64b2087382e5f97029aacc29848c95838b5d986"
+  },
+  "config_sha256": {
+    "test_cases.json": "2cd1d5bc63ae41b299078cc6ed1f0585ebeef8ef4dd7b96eaca680cbc260cf0d",
+    "validation_cases.json": "fefd8437471f357e5a95c7c53277adf1ac3f12aaed94899670c08f3d58f566f7",
+    "implicit_c3d8r/test_cases.json": "2e001e7ba3d8c34026b377c460b816188cc498ec81d3da5d1b34f09281c4bc60",
+    "implicit_c3d8r/validation_cases.json": "fa44dd58b0b2129a31b9309e5b7f2191eb8d7a603687d67d8d88ac78c35578b1"
+  },
+  "extractors_sha256": {
+    "binary_convert.py": "0a4c4a8204347b1685a4653c4eef57034c18e44f8aa2f39dbca99ce4cf82cd7b",
+    "element_type_map.py": "85016778fe64549e59978549f982d4ab2d1f02e4cc4a03c9963b0ae7368bac2c",
+    "extract_displacement_csv.py": "b78236d91d824fa0e97f327f1974c986a32eecdb0ed81bb09437bb72a01b1516",
+    "extract_odb.py": "2098c70c5d7b261a082ffe0fb065f1bfa6219692a53d60f727b2fe09fcadeb2f",
+    "extract_validation_csv.py": "f365469697dc4857e7a65462458078608d7ca7e705286cfaffb16823ffecf2a0",
+    "general_path.py": "c948d545aaa480fd21f9dedfaa13472a67d6169b7e28eb5488cab9a23a5434de",
+    "general_result.py": "8bdfb6cd299704c2fb0d33e9a615e7688eb197b3c5d906ebda4703079b6dd5bd",
+    "info.py": "19e776f6e4ecad5a50a1f0f69e9f6af958363de32c4ecab8ccdae1bd55b6fa55",
+    "mesh.py": "43f1ff9cdc4de42eec744a9b1b573dedb279ad57771e08ffe4dc1febddbf7ace",
+    "pre_store.py": "153fc897bc957295790a5cccefac3505b0c9ff044d90b95b8e40886e41b3d72c",
+    "read_ensight.py": "0bb7d0c6fd6a283b793bb3a30793c78ada6f8bf430e420935c3cbcd0ec093a55",
+    "read_ensight_v1.py": "b5eddb1b5e10da8f634a1e2db61ca05fcc4ef4cd461c7e8bedd0f63eea5f2996",
+    "read_nforc.py": "ba0e0718f9c99547958df446ae0824ece02800fcdd1580a478bfc3024925c748",
+    "read_weld_xml.py": "ef9c954424175b8d8ac3e506d3d831d2d2016089c68900d5364696995e6f1dbf",
+    "read_xml.py": "12874689a013a17cd48eeaa7ad03535c8266124173cbc61cadd88a6de7286291",
+    "step.py": "7f18137f168a8264270ad243af6cbf6df86799e04eed7e764462d80eb4fb2b42",
+    "weld_result.py": "d079dc33e29b1c5f7dd05d3a4340cfb5c0ec43e04df9b5280418a7d95ed3ab4f",
+    "write_ensight.py": "b1dd7efb5d17350d1f613c80b9c5b1111ffba7d4ae44866937eddd710ec465be",
+    "write_nforc.py": "7c9e13661ab3ed0881b09217d2c7458c32869ff63c5709a3186fe62815666e0d",
+    "write_set.py": "427420802873b4c3962736707109dc3905f8b4b71b01ebc3a383336009f03a99",
+    "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "abaqus_release": "Abaqus 2019",
+  "reference_mode": "live-abaqus",
+  "cases": [
+    {
+      "name": "c3d8r_im_t01",
+      "status": "passed",
+      "reference": "Abaqus",
+      "assertions": [
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 40,
+            "mismatched_cells": 0,
+            "max_abs_error": 1.8479817173988047e-11,
+            "max_abs_error_at": "row 2, column 4",
+            "max_rel_error": 1.0986660935125943,
+            "max_rel_error_at": "row 8, column 3",
+            "mean_abs_error": 3.7774017704653166e-12,
+            "rms_abs_error": 7.085261015128791e-12
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        },
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 36,
+            "mismatched_cells": 0,
+            "max_abs_error": 0.011000000000024102,
+            "max_abs_error_at": "row 3, column 8",
+            "max_rel_error": "inf",
+            "max_rel_error_at": "row 2, column 8",
+            "mean_abs_error": 0.0006230116774250049,
+            "rms_abs_error": 0.002274889446941782
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        }
+      ],
+      "comparisons": [
+        {
+          "baseline": "./implicit_c3d8r/T01/T01_im_abaqus_disp.csv",
+          "actual": "./implicit_c3d8r/T01/T01_im_disp.csv",
+          "type": "csv",
+          "rtol": 0.02,
+          "atol": 1e-08
+        },
+        {
+          "baseline": "./implicit_c3d8r/T01/T01_im_abaqus_elements.csv",
+          "actual": "./implicit_c3d8r/T01/T01_im_elements.csv",
+          "type": "csv",
+          "rtol": 0.02,
+          "atol": 0.01
+        }
+      ],
+      "artifacts_sha256": {
+        "./implicit_c3d8r/T01/T01_im_disp.csv": "11c17f3edbadce5e087d1528ca69a2d371dfd65835857d77ff2135a5a32ad121",
+        "./implicit_c3d8r/T01/T01_im_abaqus_disp.csv": "945c845cc89b19fbfe961324718574a650f0f692ab77e7999020ed6e6dcc2e4b",
+        "./implicit_c3d8r/T01/T01_im_elements.csv": "9aa9d38cad4940f0b36619d9cbf215c4807682ba6b66e09f975de7c4520ebef6",
+        "./implicit_c3d8r/T01/T01_im_abaqus_elements.csv": "1213981dbd80d856b5546faa5b92fed3ce1b428800c1618ca79bb0612ce732ba"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "status": "passed"
+        },
+        {
+          "step": 2,
+          "status": "passed"
+        },
+        {
+          "step": 3,
+          "status": "passed"
+        },
+        {
+          "step": 4,
+          "status": "passed"
+        }
+      ],
+      "failure_kind": null
+    },
+    {
+      "name": "c3d8r_im_t01d_affine_skew",
+      "status": "passed",
+      "reference": "Abaqus",
+      "assertions": [
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 40,
+            "mismatched_cells": 0,
+            "max_abs_error": 4.9464136583075077e-11,
+            "max_abs_error_at": "row 2, column 6",
+            "max_rel_error": 1.0,
+            "max_rel_error_at": "row 3, column 4",
+            "mean_abs_error": 7.786533485337507e-12,
+            "rms_abs_error": 1.5383507495588308e-11
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        },
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 36,
+            "mismatched_cells": 0,
+            "max_abs_error": 0.0049999999999954525,
+            "max_abs_error_at": "row 3, column 8",
+            "max_rel_error": "inf",
+            "max_rel_error_at": "row 5, column 8",
+            "mean_abs_error": 0.00022100606678579002,
+            "rms_abs_error": 0.0009278956901965595
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        }
+      ],
+      "comparisons": [
+        {
+          "baseline": "./implicit_c3d8r/T01D_affine_skew/T01D_affine_skew_im_abaqus_disp.csv",
+          "actual": "./implicit_c3d8r/T01D_affine_skew/T01D_affine_skew_im_disp.csv",
+          "type": "csv",
+          "rtol": 0.02,
+          "atol": 1e-08
+        },
+        {
+          "baseline": "./implicit_c3d8r/T01D_affine_skew/T01D_affine_skew_im_abaqus_elements.csv",
+          "actual": "./implicit_c3d8r/T01D_affine_skew/T01D_affine_skew_im_elements.csv",
+          "type": "csv",
+          "rtol": 0.02,
+          "atol": 0.01
+        }
+      ],
+      "artifacts_sha256": {
+        "./implicit_c3d8r/T01D_affine_skew/T01D_affine_skew_im_disp.csv": "271a9b811e3d066d5b8471752330ce8498f3bde80ab586875c6649c90cbf1646",
+        "./implicit_c3d8r/T01D_affine_skew/T01D_affine_skew_im_abaqus_disp.csv": "dbf38d31a41cbaf289738185e3b8c4c9232349bca8ce7bd835bf47ba41106c7d",
+        "./implicit_c3d8r/T01D_affine_skew/T01D_affine_skew_im_elements.csv": "c330b52c05e69be9e55ae360f0d14ec70364ad10d270bec410accf7527c5dadf",
+        "./implicit_c3d8r/T01D_affine_skew/T01D_affine_skew_im_abaqus_elements.csv": "1b5880f4fa04959e4fc16547b57749e2d06bdbeddfe033e1c68b4c7904e1fd89"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "status": "passed"
+        },
+        {
+          "step": 2,
+          "status": "passed"
+        },
+        {
+          "step": 3,
+          "status": "passed"
+        },
+        {
+          "step": 4,
+          "status": "passed"
+        }
+      ],
+      "failure_kind": null
+    },
+    {
+      "name": "c3d8r_im_t07",
+      "status": "passed",
+      "reference": "Abaqus",
+      "assertions": [
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 180,
+            "mismatched_cells": 0,
+            "max_abs_error": 0.00023335050883621644,
+            "max_abs_error_at": "row 36, column 6",
+            "max_rel_error": 1.0,
+            "max_rel_error_at": "row 2, column 3",
+            "mean_abs_error": 3.87471679728109e-05,
+            "rms_abs_error": 7.443246081103601e-05
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        }
+      ],
+      "comparisons": [
+        {
+          "baseline": "./implicit_c3d8r/T07/T07_im_abaqus_disp.csv",
+          "actual": "./implicit_c3d8r/T07/T07_im_disp.csv",
+          "type": "csv",
+          "rtol": 0.02,
+          "atol": 1e-08
+        }
+      ],
+      "artifacts_sha256": {
+        "./implicit_c3d8r/T07/T07_im_disp.csv": "ea136262e1dd6f51919835f97526d8f3d4602a72e881bc14f1b0a666f649935d",
+        "./implicit_c3d8r/T07/T07_im_abaqus_disp.csv": "2fd92a33fc98b782d433a68e6f005167e2faa67fa9ac8b8de3c1029118998e89"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "status": "passed"
+        },
+        {
+          "step": 2,
+          "status": "passed"
+        },
+        {
+          "step": 3,
+          "status": "passed"
+        },
+        {
+          "step": 4,
+          "status": "passed"
+        }
+      ],
+      "failure_kind": null
+    },
+    {
+      "name": "abaqus_parser_t01_explicit",
+      "status": "passed",
+      "reference": "Abaqus",
+      "assertions": [],
+      "comparisons": [],
+      "artifacts_sha256": {},
+      "steps": [
+        {
+          "step": 1,
+          "status": "passed"
+        },
+        {
+          "step": 2,
+          "status": "passed"
+        },
+        {
+          "step": 3,
+          "status": "passed"
+        }
+      ],
+      "failure_kind": null
+    },
+    {
+      "name": "abaqus_parser_t01_implicit",
+      "status": "passed",
+      "reference": "Abaqus",
+      "assertions": [],
+      "comparisons": [],
+      "artifacts_sha256": {},
+      "steps": [
+        {
+          "step": 1,
+          "status": "passed"
+        },
+        {
+          "step": 2,
+          "status": "passed"
+        },
+        {
+          "step": 3,
+          "status": "passed"
+        }
+      ],
+      "failure_kind": null
+    },
+    {
+      "name": "tet4_mat1_im",
+      "status": "passed",
+      "reference": "legacy NovaFEA VTK",
+      "assertions": [
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": null,
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        }
+      ],
+      "comparisons": [
+        {
+          "actual": "tet4_mat1_im/tet4_mat1_im.vtk",
+          "baseline": "tet4_mat1_im/benchmark/tet4_mat1_im.vtk",
+          "type": "text"
+        }
+      ],
+      "artifacts_sha256": {
+        "tet4_mat1_im/tet4_mat1_im.vtk": "edcf5ff5e5d1749f3062ab02b64b2087382e5f97029aacc29848c95838b5d986",
+        "tet4_mat1_im/benchmark/tet4_mat1_im.vtk": "edcf5ff5e5d1749f3062ab02b64b2087382e5f97029aacc29848c95838b5d986"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "status": "passed"
+        },
+        {
+          "step": 2,
+          "status": "passed"
+        }
+      ],
+      "failure_kind": null
+    },
+    {
+      "name": "c3d8r_im_t01d_one_node_warped",
+      "status": "passed",
+      "reference": "Abaqus",
+      "assertions": [
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 40,
+            "mismatched_cells": 0,
+            "max_abs_error": 2.956021118569194e-09,
+            "max_abs_error_at": "row 6, column 3",
+            "max_rel_error": 1.0,
+            "max_rel_error_at": "row 3, column 4",
+            "mean_abs_error": 5.83035338306795e-10,
+            "rms_abs_error": 8.861485832238761e-10
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        },
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 36,
+            "mismatched_cells": 0,
+            "max_abs_error": 0.010175292968767735,
+            "max_abs_error_at": "row 3, column 8",
+            "max_rel_error": 361024730940.1798,
+            "max_rel_error_at": "row 2, column 8",
+            "mean_abs_error": 0.000570205058835599,
+            "rms_abs_error": 0.0020875278768859706
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        }
+      ],
+      "comparisons": [
+        {
+          "baseline": "./implicit_c3d8r/T01D_one_node_warped/T01D_one_node_warped_im_abaqus_disp.csv",
+          "actual": "./implicit_c3d8r/T01D_one_node_warped/T01D_one_node_warped_im_disp.csv",
+          "type": "csv",
+          "rtol": 0.02,
+          "atol": 1e-08
+        },
+        {
+          "baseline": "./implicit_c3d8r/T01D_one_node_warped/T01D_one_node_warped_im_abaqus_elements.csv",
+          "actual": "./implicit_c3d8r/T01D_one_node_warped/T01D_one_node_warped_im_elements.csv",
+          "type": "csv",
+          "rtol": 0.02,
+          "atol": 0.01
+        }
+      ],
+      "artifacts_sha256": {
+        "./implicit_c3d8r/T01D_one_node_warped/T01D_one_node_warped_im_disp.csv": "c88d15bb86c60297a2a2e9c94d68764ba2f8c536e1bb19c27c781a7af5a4c990",
+        "./implicit_c3d8r/T01D_one_node_warped/T01D_one_node_warped_im_abaqus_disp.csv": "57c9d178450cb209ca21f2b2d6c5f3a7b465cb4700021d7a3b3e77087bb285fa",
+        "./implicit_c3d8r/T01D_one_node_warped/T01D_one_node_warped_im_elements.csv": "6d9d6a6ef4c5546cfe3156e28be9df4dc760d9f32c8b51981197c5701c3e0def",
+        "./implicit_c3d8r/T01D_one_node_warped/T01D_one_node_warped_im_abaqus_elements.csv": "9fcc99c2a3f6556481adc07c8430db88742b5a2299a6e12014e502c5e11a7dda"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "status": "passed"
+        },
+        {
+          "step": 2,
+          "status": "passed"
+        },
+        {
+          "step": 3,
+          "status": "passed"
+        },
+        {
+          "step": 4,
+          "status": "passed"
+        }
+      ],
+      "failure_kind": null
+    },
+    {
+      "name": "c3d8r_im_t05",
+      "status": "passed",
+      "reference": "Abaqus",
+      "assertions": [
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 180,
+            "mismatched_cells": 0,
+            "max_abs_error": 4.5197868348001435e-07,
+            "max_abs_error_at": "row 18, column 4",
+            "max_rel_error": 1.0,
+            "max_rel_error_at": "row 2, column 3",
+            "mean_abs_error": 6.02992743858203e-08,
+            "rms_abs_error": 1.3154456658052763e-07
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        }
+      ],
+      "comparisons": [
+        {
+          "baseline": "./implicit_c3d8r/T05/T05_im_abaqus_disp.csv",
+          "actual": "./implicit_c3d8r/T05/T05_im_disp.csv",
+          "type": "csv",
+          "rtol": 0.02,
+          "atol": 1e-08
+        }
+      ],
+      "artifacts_sha256": {
+        "./implicit_c3d8r/T05/T05_im_disp.csv": "03d05c15ab47f029e4e045292b2b3479b1e951ca94a248b94a1d275953ffb5cf",
+        "./implicit_c3d8r/T05/T05_im_abaqus_disp.csv": "21df4f3be737228f100ad7100d512edbf647b299d4ff440fb51d1b73874ce8ba"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "status": "passed"
+        },
+        {
+          "step": 2,
+          "status": "passed"
+        },
+        {
+          "step": 3,
+          "status": "passed"
+        },
+        {
+          "step": 4,
+          "status": "passed"
+        }
+      ],
+      "failure_kind": null
+    },
+    {
+      "name": "c3d8r_im_t02",
+      "status": "passed",
+      "reference": "Abaqus",
+      "assertions": [
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 40,
+            "mismatched_cells": 0,
+            "max_abs_error": 1.1321705584762393e-10,
+            "max_abs_error_at": "row 2, column 3",
+            "max_rel_error": 1.0,
+            "max_rel_error_at": "row 2, column 4",
+            "mean_abs_error": 2.2643411169524786e-11,
+            "rms_abs_error": 5.063220661753543e-11
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        },
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 36,
+            "mismatched_cells": 0,
+            "max_abs_error": 1.1321705584762393e-10,
+            "max_abs_error_at": "row 10, column 8",
+            "max_rel_error": "inf",
+            "max_rel_error_at": "row 11, column 8",
+            "mean_abs_error": 3.2300558688979558e-12,
+            "rms_abs_error": 1.8871908033499773e-11
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        }
+      ],
+      "comparisons": [
+        {
+          "baseline": "./implicit_c3d8r/T02/T02_im_abaqus_disp.csv",
+          "actual": "./implicit_c3d8r/T02/T02_im_disp.csv",
+          "type": "csv",
+          "rtol": 0.02,
+          "atol": 1e-08
+        },
+        {
+          "baseline": "./implicit_c3d8r/T02/T02_im_abaqus_elements.csv",
+          "actual": "./implicit_c3d8r/T02/T02_im_elements.csv",
+          "type": "csv",
+          "rtol": 0.02,
+          "start_line": 2,
+          "end_line": 13,
+          "atol": 1e-08
+        }
+      ],
+      "artifacts_sha256": {
+        "./implicit_c3d8r/T02/T02_im_disp.csv": "9077ed87f4a97ee0482482881d3571d56286366c73bf00496bd018dc31c95917",
+        "./implicit_c3d8r/T02/T02_im_abaqus_disp.csv": "d3bf0c066343887f03924c94f7a9beeb22e6f3e48e672bf5df26dbb43fe091d3",
+        "./implicit_c3d8r/T02/T02_im_elements.csv": "1948454cba3b1d2a0311b19cdb3f960c3ec9a8c619e0b60c7fbebdcacb3b8084",
+        "./implicit_c3d8r/T02/T02_im_abaqus_elements.csv": "e4a6cdb48da12f57c450025c97a78ac9faf62aaa4c93177ab7f36238b6436cfa"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "status": "passed"
+        },
+        {
+          "step": 2,
+          "status": "passed"
+        },
+        {
+          "step": 3,
+          "status": "passed"
+        },
+        {
+          "step": 4,
+          "status": "passed"
+        }
+      ],
+      "failure_kind": null
+    }
+  ],
+  "promoted_baselines_sha256": {
+    "baselines/novafea/c3d8r_im_t01/T01_im_disp.csv": "11c17f3edbadce5e087d1528ca69a2d371dfd65835857d77ff2135a5a32ad121",
+    "baselines/novafea/c3d8r_im_t01/T01_im_elements.csv": "9aa9d38cad4940f0b36619d9cbf215c4807682ba6b66e09f975de7c4520ebef6",
+    "baselines/novafea/c3d8r_im_t01d_affine_skew/T01D_affine_skew_im_disp.csv": "271a9b811e3d066d5b8471752330ce8498f3bde80ab586875c6649c90cbf1646",
+    "baselines/novafea/c3d8r_im_t01d_affine_skew/T01D_affine_skew_im_elements.csv": "c330b52c05e69be9e55ae360f0d14ec70364ad10d270bec410accf7527c5dadf",
+    "baselines/novafea/c3d8r_im_t07/T07_im_disp.csv": "ea136262e1dd6f51919835f97526d8f3d4602a72e881bc14f1b0a666f649935d",
+    "baselines/novafea/c3d8r_im_t07/T07_im_elements.csv": "652ce66040ec2f2a39acfb00649bff62c0dfd6829938c3fc2c0fcb60322a6c19",
+    "baselines/novafea/abaqus_parser_t01_explicit/abaqus_T01_export.inp": "0bb8eda882fd3b1ddfa45b9800685e038c204de1d04ca31021ac1776c48f4770",
+    "baselines/novafea/abaqus_parser_t01_implicit/abaqus_T01_implicit_export.inp": "1c5fbf6a72bd9d1aada847bba4a021c410297c303a1e4031bf4568e03df4b565",
+    "baselines/novafea/tet4_mat1_im/tet4_mat1_im.vtk": "edcf5ff5e5d1749f3062ab02b64b2087382e5f97029aacc29848c95838b5d986",
+    "baselines/novafea/c3d8r_im_t01d_one_node_warped/T01D_one_node_warped_im_disp.csv": "c88d15bb86c60297a2a2e9c94d68764ba2f8c536e1bb19c27c781a7af5a4c990",
+    "baselines/novafea/c3d8r_im_t01d_one_node_warped/T01D_one_node_warped_im_elements.csv": "6d9d6a6ef4c5546cfe3156e28be9df4dc760d9f32c8b51981197c5701c3e0def",
+    "baselines/novafea/c3d8r_im_t05/T05_im_disp.csv": "03d05c15ab47f029e4e045292b2b3479b1e951ca94a248b94a1d275953ffb5cf",
+    "baselines/novafea/c3d8r_im_t05/T05_im_elements.csv": "32b3f41a54be1899a5f0c7401f98c5c8c722e30a725e8d9325cbcdac5eef6468",
+    "baselines/novafea/c3d8r_im_t02/T02_im_disp.csv": "9077ed87f4a97ee0482482881d3571d56286366c73bf00496bd018dc31c95917",
+    "baselines/novafea/c3d8r_im_t02/T02_im_elements.csv": "1948454cba3b1d2a0311b19cdb3f960c3ec9a8c619e0b60c7fbebdcacb3b8084"
+  }
+}

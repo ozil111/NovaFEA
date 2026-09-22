@@ -24,3 +24,7 @@ test_case/test_report.txt
 /tools
 *.odb_f
 test_case/junit_report.xml
+
+# Isolated test execution and ephemeral reports
+/test_case/.work/
+/test_case/reports/

@@ -9,7 +9,7 @@
 ## 核心特性
 
 - **高性能hex8r_EAS单元**：参考Puso, Michael A.. “A highly efficient enhanced assumed strain physically stabilized hexahedral element.” International Journal for Numerical Methods in Engineering 49 (2000): 1029-1064.构建了工业级的单点积分六面体单元
-- **高精度回归测试**: 使用[symtest_cli](https://github.com/ozil111/symtest-cli)进行回归测试，可以进行高精度有限元结果对比，保证结果的正确性
+- **验证与回归分离**：开发时使用 Abaqus 校核；日常与 CI 使用已冻结的 NovaFEA 输出回归。[测试流程](docs/testing.md) · [验证记录](docs/validation/README.md)
 
 ## 安装与构建
 
@@ -49,7 +49,8 @@ python run_build_and_test.py [OPTIONS]
 **常用选项：**
 
 - `--build`: 执行 CMake 构建流程。
-- `--itest`: 运行集成测试（位于 `test_case/`目录）。
+- `--itest`: 运行回归测试（位于 `test_case/`目录，默认不需要 Abaqus）。
+- `--suite {regression, validation}`: 选择回归或开发阶段的 Abaqus 验证。
 - `--mode {debug, release, gcc, gcc-release, msvc, msvc-release}`: 指定构建模式（默认为 `debug`）。
 - `--rebuild`: 在构建前清理之前的构建目录。
 
@@ -62,59 +63,19 @@ python run_build_and_test.py --build --itest
 
 ## 测试框架
 
-### 集成测试 (symtest_cli)
+基于 `symtest-cli`，默认回归无需安装 Abaqus；开发阶段保留显式选择的 Abaqus 验证。
 
-位于 `test_case/`目录，基于 symtest_cli 开发。
-
-该框架通过 `test_case/test_cases.json`定义测试矩阵，自动运行 `NovaFEA`命令行工具并验证输出结果。
-
-- **运行方式**：
-
-```bash
-python run_build_and_test.py --itest
+```powershell
+python -m pip install "symtest-cli==1.4.0" "numpy<2.5"
+# 日常 / CI：当前 NovaFEA 与冻结的 NovaFEA 结果比较
+python run_build_and_test.py --itest --mode release
+# 开发：重新运行 Abaqus 校核
+python test_case/test.py --suite validation --mode release --workers 1
+# 验证全部通过后更新 NovaFEA 回归基准，并保存验证文档
+python test_case/test.py --suite validation --mode release --promote-baseline --workers 1
 ```
 
-- **手动运行**（需激活 Python 环境）：
-
-**依赖安装：**
-
-```bash
-pip install cli_test_framework==0.9.0
-```
-
-`test.py` 基于 `cli_test_framework`，支持按案例名称和标签筛选运行。
-
-**用法：**
-
-```bash
-cd test_case
-python test.py [--test-target <name...>] [--tag <tag...>]
-```
-
-**参数说明：**
-
-| 参数 | 说明 |
-|------|------|
-| `--test-target` | 指定要运行的测试案例名称，支持多个，例如：`--test-target tet4_mat1_im` |
-| `--tag` | 按标签过滤测试案例，支持多个（OR 关系），例如：`--tag solver implicit` |
-
-**示例：**
-
-```bash
-# 运行所有测试
-python test.py
-
-# 只运行指定案例
-python test.py --test-target tet4_mat1_im
-
-# 按标签过滤（运行 implicit 标签的案例）
-python test.py --tag implicit
-
-# 组合筛选
-python test.py --test-target tet4_mat1_im --tag solver
-```
-
-测试结果将自动生成报告并保存于 `test_case/test_report.txt`。
+详细命令、容差、产物与提交规则见 [测试说明](docs/testing.md)。实际 Abaqus 对照结果见 [验证记录](docs/validation/README.md)。
 
 ## 目录结构
 

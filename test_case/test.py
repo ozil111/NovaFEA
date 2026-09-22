@@ -1,52 +1,22 @@
 #!/usr/bin/env python
-"""
-完整 runner 示例脚本。
+"""NovaFEA tests: regression by default, live Abaqus validation on request.
 
-可直接复制到你的项目中，按需修改配置后使用。建议将其重命名为项目入口脚本
-（例如 test.py 或 run_tests.py），放在项目根目录。
+python test_case/test.py --suite regression
+python test_case/test.py --suite validation --workers 1
+python test_case/test.py --suite validation --promote-baseline
 
-核心能力：
-  - 支持 JSON 和 YAML 配置文件（自动按扩展名识别）
-  - 全参数 CLI 透传：--test-target / --tag / --last-failed / --resume /
-    --update-baseline / --yes / --update-history / --junit-xml / --workers
-  - 可选 venv 环境 PATH 注入（解决 Windows 下 compare-files 子进程
-    WinError 2 问题，详见下方注释）
-  - --error-analysis 启用 CSV/HDF5 数值比较的流式误差统计
-  - 文本报告落盘 + JUnit XML 报告（CI 集成）+ 退出码处理
-
-用法示例：
-  # 全量运行
-  python run_tests.py test_cases.json --workers 4
-
-  # 只运行指定用例
-  python run_tests.py test_cases.json --test-target alpha gamma
-
-  # 按标签过滤
-  python run_tests.py test_cases.json --tag smoke
-
-  # 只跑上次失败的用例（AI 迭代修复场景）
-  python run_tests.py test_cases.json --last-failed
-
-  # 断点续跑序列用例（跳过已通过的步骤）
-  python run_tests.py test_cases.json --resume -t BS-U_01
-
-  # 比较失败时自动更新基线文件
-  python run_tests.py test_cases.json --update-baseline
-
-  # 清零历史耗时记录，重新建立回归基线
-  python run_tests.py test_cases.json --update-history
-
-  # 启用误差分析（CSV/HDF5 数值比较的统计信息）
-  python run_tests.py test_cases.json --error-analysis
-
-  # 输出 JUnit XML 供 Jenkins/GitLab CI 解析
-  python run_tests.py test_cases.json --junit-xml report.xml
+Built-in suites run in separate .work/<suite>/<mode> workspaces.
+Reports are written to reports/<suite>/<mode>.
 """
 
 import argparse
 import logging
 import os
 import sys
+
+from workflow_support import (stage_workspace, provenance, validation_evidence,
+                              render_markdown, write_json, load_cases, promote,
+                              add_python_scripts_to_path)
 from pathlib import Path
 
 from symtest.runners import (
@@ -55,26 +25,6 @@ from symtest.runners import (
 )
 from symtest.utils.report_generator import ReportGenerator
 from symtest import write_junit_xml, setup_console_logging
-
-
-# ---------------------------------------------------------------------------
-# 可选：确保 venv 中的 console-script 命令可见
-# ---------------------------------------------------------------------------
-# 如果你的项目使用虚拟环境且测试配置文件中的 command 引用了 console-script
-# 命令（例如 compare-files、symtest），在 Windows 下直接双击运行或通过
-# 未激活的环境启动脚本时，子进程可能找不到这些命令，报错 WinError 2
-# （系统找不到指定的文件）。
-#
-# 解决方案：将 venv/Scripts 目录前置到 PATH，让子进程继承后能正确定位。
-# 如果你的剧本始终在已激活的环境中运行，可以安全删除此段代码。
-#
-# 具体示例（按你的项目结构调整路径）：
-#
-# venv_scripts = os.path.abspath(os.path.join(
-#     os.path.dirname(__file__), "..", ".venv", "Scripts"))
-# if os.path.isdir(venv_scripts):
-#     os.environ["PATH"] = venv_scripts + os.pathsep + os.environ.get("PATH", "")
-# ---------------------------------------------------------------------------
 
 
 def _auto_create_runner(config_file, workspace, max_workers, execution_mode,
@@ -112,26 +62,15 @@ def _auto_create_runner(config_file, workspace, max_workers, execution_mode,
 
 
 def main():
-    # ---- 可选：venv PATH 注入（取消注释以启用） ----
-    # 说明见文件头部注释。如果你的环境已激活，无需此段代码。
-    # venv_scripts = os.path.abspath(os.path.join(
-    #     os.path.dirname(__file__), "..", ".venv", "Scripts"))
-    # if os.path.isdir(venv_scripts):
-    #     os.environ["PATH"] = venv_scripts + os.pathsep + os.environ.get("PATH", "")
-
     parser = argparse.ArgumentParser(
-        description="CLI test runner — 项目入口脚本示例",
+        description="NovaFEA 回归 / Abaqus 验证",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 示例:
-  python run_tests.py test_cases.json
-  python run_tests.py test_cases.json --test-target alpha gamma
-  python run_tests.py test_cases.json --tag smoke
-  python run_tests.py test_cases.json --last-failed
-  python run_tests.py test_cases.json --resume -t BS-U_01
-  python run_tests.py test_cases.json --update-baseline
-  python run_tests.py test_cases.json --update-history
-  python run_tests.py test_cases.json --junit-xml report.xml --workers 4
+  python test_case/test.py --suite regression --mode release
+  python test_case/test.py --suite validation -t c3d8r_im_t01 --workers 1
+  python test_case/test.py --suite validation --promote-baseline
+  python test_case/test.py --suite regression --last-failed
         """,
     )
 
@@ -140,7 +79,7 @@ def main():
         "config",
         nargs="?",
         default=None,
-        help="测试配置文件路径（.json 或 .yaml），默认使用脚本所在目录下的 test_cases.json",
+        help="测试配置文件路径（.json 或 .yaml），默认按 --suite 选择内置配置",
     )
 
     # ---- 用例过滤 ----
@@ -175,7 +114,7 @@ def main():
         "--update-baseline",
         action="store_true",
         default=False,
-        help="比较失败时自动更新基线文件（建议搭配版本控制使用）",
+        help="已禁用；请使用 --suite validation --promote-baseline",
     )
     parser.add_argument(
         "--yes", "-y",
@@ -207,9 +146,9 @@ def main():
     )
     parser.add_argument(
         "--report",
-        default="test_report.txt",
+        default=None,
         metavar="PATH",
-        help="文本报告输出路径，默认 test_report.txt",
+        help="文本报告路径，默认 reports/<suite>/<mode>/test_report.txt",
     )
     parser.add_argument(
         "--verbose", "-v",
@@ -235,8 +174,8 @@ def main():
     # ---- 工作区与高级选项 ----
     parser.add_argument(
         "--workspace",
-        default=os.path.dirname(os.path.abspath(__file__)),
-        help="测试工作目录，默认脚本所在目录",
+        default=None,
+        help="测试工作目录，内置套件默认 .work/<suite>/<mode>，与输入目录隔离",
     )
     parser.add_argument(
         "--history-dir",
@@ -277,21 +216,22 @@ def main():
              "工作区 comparators/ 目录始终自动探测。",
     )
 
+    parser.add_argument("--suite", choices=["regression", "validation"], default="regression",
+                        help="regression 使用 NovaFEA 冻结基准；validation 实际运行 Abaqus")
+    parser.add_argument("--promote-baseline", action="store_true",
+                        help="本次选中的 validation 用例全部通过后，晋升这些用例的 NovaFEA 基准并保存验证文档")
     args = parser.parse_args()
+    source = Path(__file__).resolve().parent
+    if args.update_baseline:
+        parser.error("本项目使用 --suite validation --promote-baseline 更新基准，禁止覆盖独立参考结果")
+    if args.suite == "validation" and args.resume:
+        parser.error("选中的 validation 用例必须完整执行全部步骤；--resume 仅供 regression 使用")
+    if args.promote_baseline and (args.suite != "validation" or args.config or args.last_failed):
+        parser.error("--promote-baseline 仅支持内置 validation，可用 -t 选择用例，不可与 --last-failed 混用")
+    if args.suite == "validation" and os.environ.get("NOVAFEA_SKIP_ABAQUS", "").strip().lower() in ("1", "true", "yes"):
+        parser.error("validation 不能跳过 Abaqus；请移除 NOVAFEA_SKIP_ABAQUS 或运行 regression")
+    add_python_scripts_to_path()
 
-    if args.update_baseline and not args.yes:
-        if not sys.stdin.isatty():
-            parser.error("非交互环境使用 --update-baseline 时必须同时传入 --yes")
-        try:
-            confirmed = input(
-                "警告：--update-baseline 可能覆盖参考文件。\n"
-                "输入 'yes' 继续："
-            )
-        except (EOFError, KeyboardInterrupt):
-            confirmed = ""
-        if confirmed.strip().lower() != "yes":
-            print("已取消基线更新。", file=sys.stderr)
-            return 1
 
     # ---- 日志配置 ----
     log_level = logging.DEBUG if args.verbose else logging.INFO
@@ -322,15 +262,20 @@ def main():
             return 1
         variables["solver"] = solver_path
 
-    # ---- 工作区默认值 ----
-    workspace = args.workspace
-    if workspace is None:
-        workspace = os.path.dirname(os.path.abspath(__file__))
+    variables["solver"] = str(Path(variables["solver"]).resolve())
+    variables.setdefault("python", sys.executable)
+    variables.setdefault("extractor_dir", str(source.parent / "extern" / "vuel" / "extractODB"))
 
-    # ---- 配置文件默认值 ----
-    config_file = args.config
-    if config_file is None:
-        config_file = os.path.join(workspace, "test_cases.json")
+    mode_name = args.mode or "debug"
+    workspace = Path(args.workspace).resolve() if args.workspace else source / ".work" / args.suite / mode_name
+    config_file = str(Path(args.config).resolve()) if args.config else str(source / ("test_cases.json" if args.suite == "regression" else "validation_cases.json"))
+    try:
+        inputs = stage_workspace(source, workspace) if not args.config else {}
+    except ValueError as exc:
+        parser.error(str(exc))
+    report_dir = source / "reports" / args.suite / mode_name
+    report_dir.mkdir(parents=True, exist_ok=True)
+    metadata = provenance(source, variables["solver"], inputs, variables["extractor_dir"]) if args.suite == "validation" and not args.config else None
 
     # ---- 创建 runner ----
     runner = _auto_create_runner(
@@ -348,21 +293,22 @@ def main():
         regression_threshold=args.regression_threshold,
         variables=variables,
         plugin_dirs=args.plugin_dir,
-        error_analysis=args.error_analysis,
+        error_analysis=args.error_analysis or args.suite == "validation",
     )
 
     # ---- 运行测试 ----
     success = runner.run_tests()
 
     # ---- 文本报告落盘 ----
-    report_path = os.path.join(workspace, args.report) if not os.path.isabs(args.report) else args.report
+    report_path = report_dir / (args.report or "test_report.txt")
+    report_path.parent.mkdir(parents=True, exist_ok=True)
     report = ReportGenerator(runner.results, report_path)
     report.save_report()
 
     # ---- JUnit XML 报告（CI 集成） ----
     if args.junit_xml:
         junit_path = (
-            os.path.join(workspace, args.junit_xml)
+            str(report_dir / args.junit_xml)
             if not os.path.isabs(args.junit_xml)
             else args.junit_xml
         )
@@ -371,6 +317,20 @@ def main():
             junit_path,
             suite_name=os.path.splitext(os.path.basename(config_file))[0],
         )
+
+    write_json(report_dir / "results.json", runner.results)
+    if metadata is not None:
+        evidence = validation_evidence(metadata, runner.results, workspace, load_cases(config_file))
+        write_json(report_dir / "validation.json", evidence)
+        (report_dir / "validation.md").write_text(render_markdown(evidence), encoding="utf-8")
+        if args.promote_baseline and success:
+            try:
+                record = promote(source, workspace, evidence)
+                print(f"NovaFEA baselines promoted. Validation record: {record}")
+            except (ValueError, OSError, KeyError) as exc:
+                print(f"Baseline promotion failed: {exc}", file=sys.stderr)
+                return 1
+    print(f"Reports: {report_dir}")
 
     # ---- 退出码 ----
     return 0 if success else 1
