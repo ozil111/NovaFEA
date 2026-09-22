@@ -1,0 +1,115 @@
+{
+  "test_cases": [
+    {
+      "name": "json_roundtrip_duplicate_nodes",
+      "description": "重复 nodeset 成员不得导致载荷和约束在 JSON 往返后消失。",
+      "tags": ["json", "roundtrip", "regression", "core-regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py", "core_regressions/duplicate_nodes_roundtrip.json"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": ["-s", "core_regressions/duplicate_nodes_roundtrip.nova"],
+            "timeout": 60,
+            "expected": {
+              "return_code": 0,
+              "output_contains": ["Successfully exported mesh data.", "Application finished successfully"]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": ["core_regressions/assert_regression.py", "roundtrip", "core_regressions/duplicate_nodes_roundtrip.json"],
+            "expected": {"return_code": 0}
+          }
+        ]
+      }
+    },
+    {
+      "name": "nlgeom_displacement_control_reaction_scale",
+      "description": "无节点力的高模量位移控制立方体应使用反力归一化，并允许横向自由收缩。",
+      "tags": ["c3d8r", "nonlinear-static", "nlgeom", "displacement-controlled", "regression", "core-regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "core_regressions/displacement_control_disp.csv",
+              "core_regressions/displacement_control_elements.csv"
+            ],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "core_regressions/displacement_control.jsonc",
+              "--output-csv", "core_regressions/displacement_control"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": ["Nonlinear static solver completed.", "Application finished successfully"]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": ["core_regressions/assert_regression.py", "displacement", "core_regressions/displacement_control_disp.csv"],
+            "expected": {"return_code": 0}
+          }
+        ]
+      }
+    },
+    {
+      "name": "nlgeom_failure_stops_exports",
+      "description": "非线性求解失败必须返回非零状态，且不得写出 JSON、VTK 或 CSV 正常结果。",
+      "tags": ["nonlinear-static", "nlgeom", "failure-path", "regression", "core-regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "core_regressions/failed_export.json",
+              "core_regressions/failed_result.vtk",
+              "core_regressions/failed_result_disp.csv",
+              "core_regressions/failed_result_elements.csv"
+            ],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "core_regressions/time_step_below_minimum.jsonc",
+              "--export", "core_regressions/failed_export.json",
+              "--output", "core_regressions/failed_result.vtk",
+              "--output-csv", "core_regressions/failed_result"
+            ],
+            "timeout": 60,
+            "expected": {
+              "return_code": 1,
+              "output_contains": [
+                "NonlinearStatic: time step",
+                "Nonlinear static analysis failed; result export aborted."
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "core_regressions/assert_regression.py", "absent",
+              "core_regressions/failed_export.json",
+              "core_regressions/failed_result.vtk",
+              "core_regressions/failed_result_disp.csv",
+              "core_regressions/failed_result_elements.csv"
+            ],
+            "expected": {"return_code": 0}
+          }
+        ]
+      }
+    }
+  ]
+}

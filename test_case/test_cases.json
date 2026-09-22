@@ -143,6 +143,19 @@
         "implicit"
       ],
       "import": "implicit_c3d8r/test_cases.json"
+    },
+    {
+      "tags": [
+        "implicit",
+        "nlgeom"
+      ],
+      "import": "implicit_c3d8r_lg/test_cases.json"
+    },
+    {
+      "tags": [
+        "core-regression"
+      ],
+      "import": "core_regressions/test_cases.json"
     }
   ]
 }

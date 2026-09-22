@@ -1,0 +1,22 @@
+{
+  "analysis": [],
+  "boundary": [
+    {"bid": 1, "typeid": 1, "nsid": 1, "dof": "x", "value": 0.0}
+  ],
+  "curve": [],
+  "eleset": [],
+  "load": [
+    {"lid": 1, "typeid": 1, "nsid": 1, "dof": "y", "value": 12.5}
+  ],
+  "material": [],
+  "mesh": {
+    "elements": [],
+    "nodes": [
+      {"nid": 1, "x": 0.0, "y": 0.0, "z": 0.0}
+    ]
+  },
+  "nodeset": [
+    {"nsid": 1, "name": "duplicate-node", "nids": [1, 1]}
+  ],
+  "property": []
+}

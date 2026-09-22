@@ -60,6 +60,10 @@ def main(argv=None):
     ap.add_argument('inp', help='inp 文件路径')
     ap.add_argument('--job', default=None, help='Abaqus job 名 (默认取 inp 文件名 stem)')
     ap.add_argument('--extractor-dir', type=Path, default=None)
+    ap.add_argument('--element-fields', default=None,
+                    help='单元场变量列表(逗号分隔), 透传给 extract_validation_csv.py。'
+                         '默认不传, 使用提取脚本的内置默认 (S,LE,E,SDV,EVOL,ENER)。'
+                         'NLGEOM 基准可传 "S,LE,EVOL"')
     args = ap.parse_args(argv)
 
     if os.environ.get('NOVAFEA_SKIP_ABAQUS', '').strip().lower() in ('1', 'true', 'yes'):
@@ -116,6 +120,8 @@ def main(argv=None):
     elem_prefix = job_dir / f'{job}_abaqus'
     if extract_elem.exists():
         ext_cmd = f'abaqus python "{extract_elem}" "{odb_file}" --prefix "{elem_prefix}"'
+        if args.element_fields:
+            ext_cmd += f' --element-fields "{args.element_fields}"'
         print(f"[*] 提取单元场: {ext_cmd}")
         print('-' * 60)
         ext_ret = subprocess.run(ext_cmd, cwd=str(job_dir), shell=True)

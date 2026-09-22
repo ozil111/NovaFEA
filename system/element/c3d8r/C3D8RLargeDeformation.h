@@ -1,0 +1,53 @@
+// C3D8RLargeDeformation.h
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Copyright (c) 2025 NovaFEA. All rights reserved.
+ */
+#pragma once
+
+#include "components/element_state_components.h"
+
+// -------------------------------------------------------------------
+// **C3D8R 大变形 (NLGEOM) 单元内核**
+// 移植自 extern/vuel/src/uel_implicit*.for 的 NLGEOM=YES / MAT_MODEL=0
+// 生产路径（Puso §5.1 当前构形递推稳定化 + Hughes-Winget 均值场应力更新
+// + FD 均值场切线）。与 UEL 的语义映射：
+//   UEL rhs    = -f_int
+//   UEL amatrx = ke = K_uu(FD, 对称化) + K_hg
+//   UEL SVARS  = C3D8LGState（trial 由调用方在增量收敛后提交）
+//   UEL pnewdt = geom_ok == false 时由调用方执行 cutback
+// -------------------------------------------------------------------
+
+namespace c3d8r_lg {
+
+struct C3D8LGElementResult {
+    bool geom_ok = false;        // false -> 调用方触发 cutback（对应 UEL pnewdt=0.25）
+    bool tangent_valid = false;  // need_tangent 且成功计算时为 true
+    double ke[24 * 24] = {};     // row-major 切线刚度 K_t
+    double f_int[24] = {};       // 内力（正号，对应 UEL rhs 的相反数）
+    Component::C3D8LGState trial;  // 收敛候选状态（NEED_STATE_UPDATE 语义）
+};
+
+/**
+ * @brief 计算 C3D8R 单元的大变形 (NLGEOM) 内力、切线与 trial 状态
+ * @param coords0  初始坐标，node-major（A*3+i），24 个 double
+ * @param u_trial  增量终点试位移（总位移），node-major
+ * @param u_n      增量起点总位移（收敛值），node-major
+ * @param state_n  增量起点的收敛状态（对应 UEL SVARS）
+ * @param E, nu    线弹性材料参数（MAT_MODEL=0）
+ * @param invert_method  EAS K_aa 求逆方式：0=全逆，1=对角逆（props(2)）
+ * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
+ * @return 结果结构体；geom_ok=false 时其余输出无意义
+ */
+C3D8LGElementResult compute_c3d8r_lg_element(
+    const double* coords0,
+    const double* u_trial,
+    const double* u_n,
+    const Component::C3D8LGState& state_n,
+    double E, double nu,
+    int invert_method,
+    bool need_tangent);
+
+}  // namespace c3d8r_lg

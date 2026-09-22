@@ -1,0 +1,4 @@
+# NovaFEA preprocessing pipeline: Abaqus inp -> NovaFEA jsonc
+import implicit_c3d8r_lg/T07_LG/T07_LG.inp
+info
+save implicit_c3d8r_lg/T07_LG/T07_LG.jsonc

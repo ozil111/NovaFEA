@@ -26,6 +26,7 @@
 #include "output/CsvExporter.h"           // CSV result output (Abaqus format)
 #include "explicit_runner.h"              // Explicit solver logic
 #include "linearstatic_runner.h"          // Linear static solver logic
+#include "nonlinearstatic_runner.h"       // Nonlinear static (NLGEOM) solver logic
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -430,7 +431,17 @@ int main(int argc, char* argv[]) {
                 && data_context.registry.valid(data_context.analysis_entity)
                 && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)
                 && data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity).value == "static") {
-                run_linearstatic_solver(data_context);
+                // static 分支按 NLGEOM 标志分流: 非线性走 Newton 增量求解器
+                const bool nlgeom = data_context.registry.all_of<Component::Nlgeom>(data_context.analysis_entity)
+                    && data_context.registry.get<Component::Nlgeom>(data_context.analysis_entity).value;
+                if (nlgeom) {
+                    if (!run_nonlinearstatic_solver(data_context)) {
+                        spdlog::error("Nonlinear static analysis failed; result export aborted.");
+                        return 1;
+                    }
+                } else {
+                    run_linearstatic_solver(data_context);
+                }
             }
 
             // --- Export the mesh if an export file is specified ---

@@ -1,0 +1,678 @@
+{
+    "analysis": [
+        {
+            "aid": 1,
+            "analysis_type": "static",
+            "endtime": 1.0,
+            "fixed_time_step": 0.1,
+            "nlgeom": true
+        }
+    ],
+    "boundary": [
+        {
+            "bid": 1,
+            "dof": "x",
+            "nsid": 16,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 2,
+            "dof": "y",
+            "nsid": 16,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 3,
+            "dof": "z",
+            "nsid": 16,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 4,
+            "dof": "x",
+            "nsid": 15,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 5,
+            "dof": "y",
+            "nsid": 15,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 6,
+            "dof": "z",
+            "nsid": 15,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 7,
+            "dof": "x",
+            "nsid": 14,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 8,
+            "dof": "y",
+            "nsid": 14,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 9,
+            "dof": "z",
+            "nsid": 14,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 10,
+            "dof": "x",
+            "nsid": 13,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 11,
+            "dof": "y",
+            "nsid": 13,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 12,
+            "dof": "z",
+            "nsid": 13,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 13,
+            "dof": "x",
+            "nsid": 12,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 14,
+            "dof": "y",
+            "nsid": 12,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 15,
+            "dof": "z",
+            "nsid": 12,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 16,
+            "dof": "x",
+            "nsid": 11,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 17,
+            "dof": "y",
+            "nsid": 11,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 18,
+            "dof": "z",
+            "nsid": 11,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 19,
+            "dof": "x",
+            "nsid": 10,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 20,
+            "dof": "y",
+            "nsid": 10,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 21,
+            "dof": "z",
+            "nsid": 10,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 22,
+            "dof": "x",
+            "nsid": 9,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 23,
+            "dof": "y",
+            "nsid": 9,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 24,
+            "dof": "z",
+            "nsid": 9,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 25,
+            "dof": "x",
+            "nsid": 8,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 26,
+            "dof": "y",
+            "nsid": 8,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 27,
+            "dof": "z",
+            "nsid": 8,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 28,
+            "dof": "x",
+            "nsid": 7,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 29,
+            "dof": "y",
+            "nsid": 7,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 30,
+            "dof": "z",
+            "nsid": 7,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 31,
+            "dof": "x",
+            "nsid": 6,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 32,
+            "dof": "y",
+            "nsid": 6,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 33,
+            "dof": "z",
+            "nsid": 6,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 34,
+            "dof": "x",
+            "nsid": 5,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 35,
+            "dof": "y",
+            "nsid": 5,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 36,
+            "dof": "z",
+            "nsid": 5,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 37,
+            "dof": "x",
+            "nsid": 4,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 38,
+            "dof": "y",
+            "nsid": 4,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 39,
+            "dof": "z",
+            "nsid": 4,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 40,
+            "dof": "x",
+            "nsid": 3,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 41,
+            "dof": "y",
+            "nsid": 3,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 42,
+            "dof": "z",
+            "nsid": 3,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 43,
+            "dof": "x",
+            "nsid": 2,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 44,
+            "dof": "y",
+            "nsid": 2,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 45,
+            "dof": "z",
+            "nsid": 2,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 46,
+            "dof": "x",
+            "nsid": 1,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 47,
+            "dof": "y",
+            "nsid": 1,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 48,
+            "dof": "z",
+            "nsid": 1,
+            "typeid": 1,
+            "value": 0.0
+        }
+    ],
+    "curve": [
+        {
+            "cid": 1,
+            "type": "linear",
+            "x": [
+                0.0,
+                1.0
+            ],
+            "y": [
+                0.0,
+                1.0
+            ]
+        }
+    ],
+    "eleset": [
+        {
+            "eids": [
+                1
+            ],
+            "esid": 4,
+            "name": "PART-1-1_SET-1"
+        },
+        {
+            "eids": [
+                1
+            ],
+            "esid": 3,
+            "name": "FIX"
+        },
+        {
+            "eids": [
+                1
+            ],
+            "esid": 2,
+            "name": "PART-1-1_PART-1-1_HMPROP_PART-1-1_SET-1"
+        },
+        {
+            "eids": [
+                1
+            ],
+            "esid": 1,
+            "name": "HMprop_PART-1-1_PART-1-1_HMPROP_PART-1-1_SET-1"
+        }
+    ],
+    "load": [],
+    "material": [
+        {
+            "E": 21000000.0,
+            "mid": 1,
+            "nu": 0.3,
+            "rho": 1000.0,
+            "typeid": 1
+        }
+    ],
+    "mesh": {
+        "elements": [
+            {
+                "eid": 1,
+                "etype": 308,
+                "nids": [
+                    5,
+                    6,
+                    8,
+                    7,
+                    1,
+                    2,
+                    4,
+                    3
+                ],
+                "pid": 1
+            }
+        ],
+        "nodes": [
+            {
+                "nid": 8,
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            {
+                "nid": 7,
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            {
+                "nid": 6,
+                "x": 0.0,
+                "y": 0.0,
+                "z": 1.0
+            },
+            {
+                "nid": 5,
+                "x": 0.0,
+                "y": 1.0,
+                "z": 1.0
+            },
+            {
+                "nid": 4,
+                "x": 1.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            {
+                "nid": 3,
+                "x": 1.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            {
+                "nid": 2,
+                "x": 1.0,
+                "y": 0.0,
+                "z": 1.0
+            },
+            {
+                "nid": 1,
+                "x": 1.0,
+                "y": 1.0,
+                "z": 1.0
+            }
+        ]
+    },
+    "nodeset": [
+        {
+            "name": "all_node",
+            "nids": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "nsid": 16
+        },
+        {
+            "name": "PART-1_PART-1-1-9",
+            "nids": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "nsid": 15
+        },
+        {
+            "name": "SET-4",
+            "nids": [
+                4
+            ],
+            "nsid": 14
+        },
+        {
+            "name": "SET-3",
+            "nids": [
+                6
+            ],
+            "nsid": 13
+        },
+        {
+            "name": "PART-1_PART-1-1-8",
+            "nids": [
+                1,
+                3,
+                5,
+                7
+            ],
+            "nsid": 12
+        },
+        {
+            "name": "PART-1_PART-1-1-7",
+            "nids": [
+                2,
+                4,
+                6,
+                8
+            ],
+            "nsid": 11
+        },
+        {
+            "name": "PART-1_PART-1-1-6",
+            "nids": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "nsid": 10
+        },
+        {
+            "name": "PART-1_PART-1-1-5",
+            "nids": [
+                1,
+                3,
+                5,
+                7,
+                1,
+                3,
+                5,
+                7
+            ],
+            "nsid": 9
+        },
+        {
+            "name": "PART-1_PART-1-1-4",
+            "nids": [
+                2,
+                4,
+                6,
+                8,
+                2,
+                4,
+                6,
+                8
+            ],
+            "nsid": 8
+        },
+        {
+            "name": "PART-1-1_SET-1",
+            "nids": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "nsid": 7
+        },
+        {
+            "name": "PART-1_PART-1-1-3",
+            "nids": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "nsid": 6
+        },
+        {
+            "name": "LOAD",
+            "nids": [
+                1,
+                3,
+                5,
+                7
+            ],
+            "nsid": 5
+        },
+        {
+            "name": "PART-1_PART-1-1-2",
+            "nids": [
+                1,
+                3,
+                5,
+                7,
+                1,
+                3,
+                5,
+                7
+            ],
+            "nsid": 4
+        },
+        {
+            "name": "HGFIX",
+            "nids": [
+                8
+            ],
+            "nsid": 3
+        },
+        {
+            "name": "FIX",
+            "nids": [
+                2,
+                4,
+                6,
+                8
+            ],
+            "nsid": 2
+        },
+        {
+            "name": "PART-1_PART-1-1-1",
+            "nids": [
+                2,
+                4,
+                6,
+                8,
+                2,
+                4,
+                6,
+                8
+            ],
+            "nsid": 1
+        }
+    ],
+    "property": [
+        {
+            "hourglass_control": "enhanced",
+            "integration_network": 1,
+            "mid": 1,
+            "pid": 1,
+            "typeid": 308
+        }
+    ]
+}

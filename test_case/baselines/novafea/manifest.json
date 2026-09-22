@@ -60,6 +60,38 @@
     "baselines/novafea/c3d8r_im_t07/T07_im_elements.csv": {
       "sha256": "652ce66040ec2f2a39acfb00649bff62c0dfd6829938c3fc2c0fcb60322a6c19",
       "validation_record": "docs/validation/20260922T030357136605Z.json"
+    },
+    "baselines/novafea/c3d8r_lg_t07/T07_LG_disp.csv": {
+      "sha256": "15f5aea06e9ac5bb00769dad02b7b6b7f764a78afd1d0a638ec21c0bb8628528",
+      "validation_record": "docs/validation/20260922T073216626004Z.json"
+    },
+    "baselines/novafea/c3d8r_lg_t07/T07_LG_elements.csv": {
+      "sha256": "61c8b1e60bd05de157b9bb3be6ab996c9459509371c9d391ee20e5c4550563ef",
+      "validation_record": "docs/validation/20260922T073216626004Z.json"
+    },
+    "baselines/novafea/c3d8r_lg_t04a/T04a_LG_disp.csv": {
+      "sha256": "820e5f917514e76d5c6f9eade5ce4820c018396fd95c18307c8b4cbd51dfadfd",
+      "validation_record": "docs/validation/20260922T073335952002Z.json"
+    },
+    "baselines/novafea/c3d8r_lg_t04a/T04a_LG_elements.csv": {
+      "sha256": "d3d5e001f60750a844b46e1b2131f5f92430d72b3c3f70bf6a69783298a5b251",
+      "validation_record": "docs/validation/20260922T073335952002Z.json"
+    },
+    "baselines/novafea/c3d8r_lg_t00/T00_LG_disp.csv": {
+      "sha256": "788167cca8a4276d3ebcdcf35549afb64308dedd2330e4ab4e0ecfe41f3096b6",
+      "validation_record": "docs/validation/20260922T073335952002Z.json"
+    },
+    "baselines/novafea/c3d8r_lg_t00/T00_LG_elements.csv": {
+      "sha256": "fef4354ae722f61692ba0c9494e154d4f2e9ba9c29226722fa62ddf60b398e88",
+      "validation_record": "docs/validation/20260922T073335952002Z.json"
+    },
+    "baselines/novafea/c3d8r_lg_t05/T05_LG_disp.csv": {
+      "sha256": "8731e87a86fa71c3a9dca34f1777062dc0af7fcb3f960745c2d5a060daa6b1fe",
+      "validation_record": "docs/validation/20260922T073335952002Z.json"
+    },
+    "baselines/novafea/c3d8r_lg_t05/T05_LG_elements.csv": {
+      "sha256": "dec3132abab67b434f1f83f8cdcd381085fd5964c14ae386028216e182d88e18",
+      "validation_record": "docs/validation/20260922T073335952002Z.json"
     }
   }
 }

@@ -15,8 +15,10 @@
 #include "components/analysis_component.h"
 #include "nlohmann/json.hpp"
 #include <spdlog/spdlog.h>
+#include <algorithm>
 #include <fstream>
 #include <stdexcept>
+#include <unordered_set>
 #include <vector>
 #include "JsonParser.h"
 
@@ -576,15 +578,18 @@ void JsonParser::parse_nodesets(
         registry.emplace<Component::NodeSetID>(e, nsid);
         registry.emplace<Component::SetName>(e, name);
 
-        // 建立 NodeSetMembers
+        // 建立 NodeSetMembers，按节点实体去重，保持首次出现的顺序。
         auto& members = registry.emplace<Component::NodeSetMembers>(e);
+        std::unordered_set<entt::entity> unique_members;
         for (int nid : nset["nids"]) {
             auto node_it = node_id_map.find(nid);
             if (node_it == node_id_map.end()) {
                 spdlog::warn("NodeSet '{}' references undefined Node ID {}.", name, nid);
                 continue;
             }
-            members.members.push_back(node_it->second);
+            if (unique_members.insert(node_it->second).second) {
+                members.members.push_back(node_it->second);
+            }
         }
 
         nodeset_id_map[nsid] = e;
@@ -876,7 +881,10 @@ void JsonParser::apply_loads(
         for (entt::entity node_e : members.members) {
             // 允许一个节点应用多个载荷（1-to-Many�?
             auto& applied = registry.get_or_emplace<Component::AppliedLoadRef>(node_e);
-            applied.load_entities.push_back(load_it->second);
+            if (std::find(applied.load_entities.begin(), applied.load_entities.end(), load_it->second)
+                == applied.load_entities.end()) {
+                applied.load_entities.push_back(load_it->second);
+            }
         }
 
         spdlog::debug("  Applied Load {} to {} nodes.", lid, members.members.size());
@@ -920,7 +928,10 @@ void JsonParser::apply_boundaries(
         // 4. �?Boundary 引用附加到每�?Node 实体上（核心！）
         for (entt::entity node_e : members.members) {
             auto& applied = registry.get_or_emplace<Component::AppliedBoundaryRef>(node_e);
-            applied.boundary_entities.push_back(bnd_it->second);
+            if (std::find(applied.boundary_entities.begin(), applied.boundary_entities.end(), bnd_it->second)
+                == applied.boundary_entities.end()) {
+                applied.boundary_entities.push_back(bnd_it->second);
+            }
         }
 
         spdlog::debug("  Applied Boundary {} to {} nodes.", bid, members.members.size());
@@ -955,6 +966,9 @@ void JsonParser::parse_analysis(const nlohmann::json& j, entt::registry& registr
         }
         if (a.contains("fixed_time_step") && a["fixed_time_step"].is_number()) {
             registry.emplace<Component::FixedTimeStep>(e, a["fixed_time_step"].get<double>());
+        }
+        if (a.contains("nlgeom") && a["nlgeom"].is_boolean()) {
+            registry.emplace_or_replace<Component::Nlgeom>(e, a["nlgeom"].get<bool>());
         }
 
         analysis_id_map[aid] = e;

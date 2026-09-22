@@ -184,45 +184,66 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
 
     // --- 7. Export Loads (Inverse application logic) ---
     j["load"] = json::array();
-    // Use a unique counter for exported LIDs to avoid duplicate-ID issues
-    // when nodes belong to multiple nodesets (the inverse mapping over-expands).
-    // Also filter: only export a load for a nodeset if ALL nodes in that
-    // set have that load applied — prevents superset nodesets from claiming
-    // loads that only apply to a subset.
-    // Dedup: each load entity is exported at most once, even if multiple
-    // nodesets contain the same nodes.
-    int export_lid = 1;
-    std::set<entt::entity> exported_loads;
-    
-    for (auto ns_e : ns_view) {
-        int nsid = registry.get<Component::NodeSetID>(ns_e).value;
-        const auto& members = registry.get<Component::NodeSetMembers>(ns_e);
-        
-        // Count how many nodes in this set have each load
-        std::map<entt::entity, size_t> load_node_count;
-        for (auto node_e : members.members) {
-            if (registry.all_of<Component::AppliedLoadRef>(node_e)) {
-                const auto& applied = registry.get<Component::AppliedLoadRef>(node_e);
-                for (auto load_e : applied.load_entities) {
-                    if (registry.valid(load_e) && registry.all_of<Component::LoadID>(load_e)) {
-                        load_node_count[load_e]++;
+    // Inverse mapping: loads are exported by node set. For each load entity
+    // pick the node set that exactly covers its applied nodes (an
+    // "exact-cover" set). A full-cover set that is only a subset of the
+    // applied nodes would silently shrink the load's scope, and the first
+    // full-cover fallback is only used when no exact cover exists.
+    // Each load entity is exported at most once.
+    {
+        // Total unique applied-node count per load entity (over all nodes).
+        std::map<entt::entity, size_t> load_applied_count;
+        auto applied_view = registry.view<Component::AppliedLoadRef>();
+        for (auto node_e : applied_view) {
+            std::set<entt::entity> unique_loads;
+            for (auto load_e : registry.get<Component::AppliedLoadRef>(node_e).load_entities) {
+                if (registry.valid(load_e) && registry.all_of<Component::LoadID>(load_e)) {
+                    unique_loads.insert(load_e);
+                }
+            }
+            for (auto load_e : unique_loads) load_applied_count[load_e]++;
+        }
+
+        std::map<entt::entity, entt::entity> load_best_ns;  // load_e -> ns_e
+        for (auto ns_e : ns_view) {
+            const auto& members = registry.get<Component::NodeSetMembers>(ns_e);
+
+            // Count unique nodes in this set that have each load. Both the
+            // member list and a node's reference list may contain duplicates.
+            std::map<entt::entity, size_t> load_node_count;
+            std::set<entt::entity> unique_members(members.members.begin(), members.members.end());
+            for (auto node_e : unique_members) {
+                if (registry.all_of<Component::AppliedLoadRef>(node_e)) {
+                    const auto& applied = registry.get<Component::AppliedLoadRef>(node_e);
+                    std::set<entt::entity> unique_loads;
+                    for (auto load_e : applied.load_entities) {
+                        if (registry.valid(load_e) && registry.all_of<Component::LoadID>(load_e)) {
+                            unique_loads.insert(load_e);
+                        }
                     }
+                    for (auto load_e : unique_loads) load_node_count[load_e]++;
+                }
+            }
+
+            const size_t total_nodes = unique_members.size();
+            for (auto [load_e, count] : load_node_count) {
+                // Only consider sets fully covered by this load
+                if (count != total_nodes) continue;
+                if (count == load_applied_count[load_e]) {
+                    load_best_ns[load_e] = ns_e;  // exact cover wins
+                } else if (!load_best_ns.count(load_e)) {
+                    load_best_ns[load_e] = ns_e;  // fallback: first full cover
                 }
             }
         }
-        
-        size_t total_nodes = members.members.size();
-        for (auto [load_e, count] : load_node_count) {
-            // Only export if ALL nodes in this set have this load
-            if (count < total_nodes) continue;
-            // Skip if this load entity has already been exported
-            if (exported_loads.count(load_e)) continue;
-            exported_loads.insert(load_e);
-            
+
+        int export_lid = 1;
+        for (auto& [load_e, ns_e] : load_best_ns) {
+            int nsid = registry.get<Component::NodeSetID>(ns_e).value;
             json load_j;
             load_j["lid"] = export_lid++;
             load_j["nsid"] = nsid;
-            
+
             if (registry.all_of<Component::NodalLoad>(load_e)) {
                 const auto& nl = registry.get<Component::NodalLoad>(load_e);
                 load_j["typeid"] = nl.type_id;
@@ -240,36 +261,63 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
 
     // --- 8. Export Boundaries (Inverse application logic) ---
     j["boundary"] = json::array();
-    // Use a unique counter for exported BIDs to avoid duplicate-ID issues
-    // when nodes belong to multiple nodesets. Also filter: only export a
-    // boundary for a nodeset if ALL nodes in that set have that boundary.
-    int export_bid = 1;
-    for (auto ns_e : ns_view) {
-        int nsid = registry.get<Component::NodeSetID>(ns_e).value;
-        const auto& members = registry.get<Component::NodeSetMembers>(ns_e);
-        
-        // Count how many nodes in this set have each boundary
-        std::map<entt::entity, size_t> bnd_node_count;
-        for (auto node_e : members.members) {
-            if (registry.all_of<Component::AppliedBoundaryRef>(node_e)) {
-                const auto& applied = registry.get<Component::AppliedBoundaryRef>(node_e);
-                for (auto bnd_e : applied.boundary_entities) {
-                    if (registry.valid(bnd_e) && registry.all_of<Component::BoundaryID>(bnd_e)) {
-                        bnd_node_count[bnd_e]++;
+    // Same inverse-mapping strategy as loads: for each boundary entity pick
+    // the node set that exactly covers its applied nodes (fallback to the
+    // first full-cover set). A mere subset cover would silently shrink the
+    // prescribed-DOF scope; exporting once per entity avoids duplicates when
+    // a node is referenced by several sets (explicit + materialised _label_).
+    {
+        // Total unique applied-node count per boundary entity (over all nodes).
+        std::map<entt::entity, size_t> bnd_applied_count;
+        auto applied_view = registry.view<Component::AppliedBoundaryRef>();
+        for (auto node_e : applied_view) {
+            std::set<entt::entity> unique_boundaries;
+            for (auto bnd_e : registry.get<Component::AppliedBoundaryRef>(node_e).boundary_entities) {
+                if (registry.valid(bnd_e) && registry.all_of<Component::BoundaryID>(bnd_e)) {
+                    unique_boundaries.insert(bnd_e);
+                }
+            }
+            for (auto bnd_e : unique_boundaries) bnd_applied_count[bnd_e]++;
+        }
+
+        std::map<entt::entity, entt::entity> bnd_best_ns;  // bnd_e -> ns_e
+        for (auto ns_e : ns_view) {
+            const auto& members = registry.get<Component::NodeSetMembers>(ns_e);
+            // Count unique nodes in this set that have each boundary.
+            std::map<entt::entity, size_t> bnd_node_count;
+            std::set<entt::entity> unique_members(members.members.begin(), members.members.end());
+            for (auto node_e : unique_members) {
+                if (registry.all_of<Component::AppliedBoundaryRef>(node_e)) {
+                    const auto& applied = registry.get<Component::AppliedBoundaryRef>(node_e);
+                    std::set<entt::entity> unique_boundaries;
+                    for (auto bnd_e : applied.boundary_entities) {
+                        if (registry.valid(bnd_e) && registry.all_of<Component::BoundaryID>(bnd_e)) {
+                            unique_boundaries.insert(bnd_e);
+                        }
                     }
+                    for (auto bnd_e : unique_boundaries) bnd_node_count[bnd_e]++;
+                }
+            }
+
+            const size_t total_nodes = unique_members.size();
+            for (auto [bnd_e, count] : bnd_node_count) {
+                // Only consider sets fully covered by this boundary
+                if (count != total_nodes) continue;
+                if (count == bnd_applied_count[bnd_e]) {
+                    bnd_best_ns[bnd_e] = ns_e;  // exact cover wins
+                } else if (!bnd_best_ns.count(bnd_e)) {
+                    bnd_best_ns[bnd_e] = ns_e;  // fallback: first full cover
                 }
             }
         }
-        
-        size_t total_nodes = members.members.size();
-        for (auto [bnd_e, count] : bnd_node_count) {
-            // Only export if ALL nodes in this set have this boundary
-            if (count < total_nodes) continue;
-            
+
+        int export_bid = 1;
+        for (auto& [bnd_e, ns_e] : bnd_best_ns) {
+            int nsid = registry.get<Component::NodeSetID>(ns_e).value;
             json bnd_j;
             bnd_j["bid"] = export_bid++;
             bnd_j["nsid"] = nsid;
-            
+
             if (registry.all_of<Component::BoundarySPC>(bnd_e)) {
                 const auto& spc = registry.get<Component::BoundarySPC>(bnd_e);
                 bnd_j["typeid"] = spc.type_id;
@@ -298,6 +346,10 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
         }
         if (registry.all_of<Component::FixedTimeStep>(e)) {
             a_j["fixed_time_step"] = registry.get<Component::FixedTimeStep>(e).value;
+        }
+        // Only write nlgeom when enabled, so existing small-strain jsonc output is unchanged
+        if (registry.all_of<Component::Nlgeom>(e) && registry.get<Component::Nlgeom>(e).value) {
+            a_j["nlgeom"] = true;
         }
         j["analysis"].push_back(a_j);
     }
