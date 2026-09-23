@@ -27,6 +27,7 @@
 #include "explicit_runner.h"              // Explicit solver logic
 #include "linearstatic_runner.h"          // Linear static solver logic
 #include "nonlinearstatic_runner.h"       // Nonlinear static (NLGEOM) solver logic
+#include <algorithm>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -194,6 +195,19 @@ void script_info(DataContext& data, bool mesh_loaded) {
                  node_count, element_count, set_count);
 }
 
+// Script files authored on Windows use '\' as path separator. POSIX treats it
+// as an ordinary filename character, so such paths never resolve there;
+// translate it to '/' so the same script works on every platform.
+static std::string normalize_script_path(const std::string& path) {
+#if defined(_WIN32)
+    return path;
+#else
+    std::string out(path);
+    std::replace(out.begin(), out.end(), '\\', '/');
+    return out;
+#endif
+}
+
 int run_solver_script(const std::string& script_file_path) {
     spdlog::info("Running in Script Mode.");
     spdlog::info("Executing script file: {}", script_file_path);
@@ -223,7 +237,7 @@ int run_solver_script(const std::string& script_file_path) {
         ss >> command;
         std::string rest;
         std::getline(ss, rest);
-        rest = trim_str(rest);
+        rest = normalize_script_path(trim_str(rest));
 
         if (command == "quit" || command == "exit") {
             break;

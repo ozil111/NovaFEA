@@ -36,6 +36,11 @@ git submodule update --remote --recursive
 
 该脚本会自动下载并引导 vcpkg，随后安装 `vcpkg.json`中定义的所有库。
 
+> **Linux/macOS 前置条件**：需要 `cmake >= 3.19`、`ninja` 和支持 C++20 的编译器（GCC/Clang）；
+> vcpkg 需可通过 `vcpkg` 命令访问，或设置环境变量 `VCPKG_ROOT`（CMake 据此定位 vcpkg 工具链）。
+> Linux 构建使用 `linux` / `linux-release` 预设，即沿用原有命令：
+> `python run_build_and_test.py --build --itest --mode release`。
+
 ### 2. 自动化构建与测试工具
 
 我们推荐使用根目录下的 `run_build_and_test.py`脚本，它整合了构建与集成测试流程。

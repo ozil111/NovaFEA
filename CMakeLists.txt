@@ -8,14 +8,31 @@ set(VCPKG_MANIFEST_INSTALL OFF)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-# Set vcpkg toolchain file path
-set(CMAKE_TOOLCHAIN_FILE "D:/Document/vcpkg/scripts/buildsystems/vcpkg.cmake" CACHE STRING "Vcpkg toolchain file")
+# Set vcpkg toolchain file path.
+# Windows keeps the historical hardcoded location; on other platforms honour
+# $VCPKG_ROOT (or a vcpkg on PATH) so no machine-specific path is committed.
+if(DEFINED ENV{VCPKG_ROOT} AND EXISTS "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake")
+    set(NOVAFEA_DEFAULT_VCPKG_TOOLCHAIN "$ENV{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake")
+else()
+    # Fall back to a vcpkg executable reachable from PATH, then to the
+    # historical Windows location.
+    find_program(NOVAFEA_VCPKG_EXECUTABLE NAMES vcpkg vcpkg.exe)
+    if(NOVAFEA_VCPKG_EXECUTABLE)
+        get_filename_component(NOVAFEA_VCPKG_ROOT_DIR "${NOVAFEA_VCPKG_EXECUTABLE}" DIRECTORY)
+        set(NOVAFEA_DEFAULT_VCPKG_TOOLCHAIN "${NOVAFEA_VCPKG_ROOT_DIR}/scripts/buildsystems/vcpkg.cmake")
+    else()
+        set(NOVAFEA_DEFAULT_VCPKG_TOOLCHAIN "D:/Document/vcpkg/scripts/buildsystems/vcpkg.cmake")
+    endif()
+endif()
+set(CMAKE_TOOLCHAIN_FILE "${NOVAFEA_DEFAULT_VCPKG_TOOLCHAIN}" CACHE STRING "Vcpkg toolchain file")
 
 # Set vcpkg installation path - dynamically based on triplet
 if(DEFINED VCPKG_TARGET_TRIPLET)
     set(NOVAFEA_VCPKG_TRIPLET "${VCPKG_TARGET_TRIPLET}")
-else()
+elseif(WIN32)
     set(NOVAFEA_VCPKG_TRIPLET "x64-mingw-dynamic")
+else()
+    set(NOVAFEA_VCPKG_TRIPLET "x64-linux")
 endif()
 set(CMAKE_PREFIX_PATH "${CMAKE_SOURCE_DIR}/vcpkg_installed/${NOVAFEA_VCPKG_TRIPLET}" "${CMAKE_PREFIX_PATH}")
 
@@ -62,9 +79,12 @@ include_directories(${CMAKE_SOURCE_DIR}/system)
 # Find dependencies
 find_package(spdlog CONFIG REQUIRED)
 find_package(fmt CONFIG REQUIRED)
-find_package(eigen3 CONFIG REQUIRED)
+# NOTE: package names must match the case of the installed config files
+# (Eigen3Config.cmake / EnTTConfig.cmake). Windows filesystems are
+# case-insensitive so a lowercase name works there, but it fails on Linux.
+find_package(Eigen3 CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
-find_package(entt CONFIG REQUIRED)
+find_package(EnTT CONFIG REQUIRED)
 find_package(tinyxml2 CONFIG REQUIRED)
 
 # OpenMP (nonlinearstatic 单元级并行; 可选, 找不到时源码自动退回串行)

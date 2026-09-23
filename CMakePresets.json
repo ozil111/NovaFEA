@@ -155,6 +155,39 @@
         "lhs": "${hostSystemName}",
         "rhs": "Windows"
       }
+    },
+    {
+      "name": "linux",
+      "displayName": "Linux (Debug, GCC)",
+      "description": "Debug build using the system GCC with Ninja; vcpkg deps built for x64-linux",
+      "binaryDir": "build/linux",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "VCPKG_TARGET_TRIPLET": "x64-linux"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "linux-release",
+      "displayName": "Linux Release (Release, GCC)",
+      "description": "Release build using the system GCC with Ninja; vcpkg deps built for x64-linux",
+      "binaryDir": "build/linux-release",
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "VCPKG_TARGET_TRIPLET": "x64-linux",
+        "CMAKE_CXX_FLAGS_RELEASE": "-O3 -DNDEBUG"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
     }
   ],
   "buildPresets": [
@@ -195,6 +228,18 @@
       "description": "Build the 'msvc_release' configuration",
       "configurePreset": "msvc_release",
       "configuration": "Release"
+    },
+    {
+      "name": "build-linux",
+      "displayName": "Build Linux (GCC)",
+      "description": "Build the Linux 'linux' configuration",
+      "configurePreset": "linux"
+    },
+    {
+      "name": "build-linux-release",
+      "displayName": "Build Linux Release (GCC)",
+      "description": "Build the Linux 'linux-release' configuration",
+      "configurePreset": "linux-release"
     }
   ]
 }
