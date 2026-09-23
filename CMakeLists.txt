@@ -67,6 +67,9 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(entt CONFIG REQUIRED)
 find_package(tinyxml2 CONFIG REQUIRED)
 
+# OpenMP (nonlinearstatic 单元级并行; 可选, 找不到时源码自动退回串行)
+find_package(OpenMP QUIET)
+
 # Header-only spdlog + external fmt (no spdlog/fmt shared library usage)
 add_compile_definitions(FMT_HEADER_ONLY)
 add_compile_definitions(SPDLOG_HEADER_ONLY)
@@ -125,6 +128,17 @@ target_link_libraries(novafea_core PUBLIC
     tinyxml2::tinyxml2
 )
 
+if(OpenMP_CXX_FOUND)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND WIN32)
+        # Clang (windows-gnu 目标) 不会自动链接 OpenMP 运行库:
+        # 使用 MinGW sysroot 自带的 libgomp (与本项目 libstdc++ ABI 一致)
+        target_compile_options(novafea_core PUBLIC -fopenmp=libgomp)
+        target_link_options(novafea_core PUBLIC -fopenmp=libgomp -lgomp)
+    else()
+        target_link_libraries(novafea_core PUBLIC OpenMP::OpenMP_CXX)
+    endif()
+endif()
+
 # --- Batch solver executable (no ftxui; model-editing tools live in simdroid-tool repo) ---
 add_executable(NovaFEA_app
     ${CMAKE_SOURCE_DIR}/system/main_novafea.cpp
@@ -161,6 +175,28 @@ if(WIN32)
             set(VCPKG_BIN_DIR "${CMAKE_SOURCE_DIR}/vcpkg_installed/${NOVAFEA_VCPKG_TRIPLET}/bin")
         endif()
         set(TINYXML2_DLL "libtinyxml2.dll")
+
+        # OpenMP 运行库 (clang + MinGW libgomp): 从 libgomp 导入库定位 bin/libgomp-1.dll
+        set(NOVA_GOMP_HINTS)
+        if(OpenMP_libomp_LIBRARY)
+            get_filename_component(NOVA_GOMP_HINTS "${OpenMP_libomp_LIBRARY}" DIRECTORY)
+        endif()
+        find_library(NOVA_LIBGOMP gomp HINTS ${NOVA_GOMP_HINTS})
+        if(NOVA_LIBGOMP)
+            get_filename_component(NOVA_MINGW_LIBDIR "${NOVA_LIBGOMP}" DIRECTORY)
+            get_filename_component(NOVA_MINGW_ROOT "${NOVA_MINGW_LIBDIR}" DIRECTORY)
+            foreach(_omp_dll libgomp-1.dll libgomp.dll)
+                if(EXISTS "${NOVA_MINGW_ROOT}/bin/${_omp_dll}")
+                    add_custom_command(TARGET NovaFEA_app POST_BUILD
+                        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                            "${NOVA_MINGW_ROOT}/bin/${_omp_dll}"
+                            "$<TARGET_FILE_DIR:NovaFEA_app>"
+                        COMMENT "Copying ${_omp_dll} (OpenMP runtime)"
+                    )
+                    break()
+                endif()
+            endforeach()
+        endif()
 
         add_custom_command(TARGET NovaFEA_app POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E echo "Copying MinGW DLLs for ${CMAKE_BUILD_TYPE} build..."
