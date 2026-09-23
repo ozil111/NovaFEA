@@ -338,17 +338,10 @@ static AssembleResult assemble_nonlinear(
 
                 if (is_hyper) {
                     // 超弹 (Reduced Polynomial N=1..3) 内核分支
+                    // 参数标量化由独立材料内核 mat102_rpoly 负责
                     const auto& hp =
                         registry.get<Component::ReducedPolynomialParams>(mat_entity);
-                    c3d8r_hyper53::Hyper53Params mat;
-                    mat.c10 = hp.c_i0.size() > 0 ? hp.c_i0[0] : 0.0;
-                    mat.c20 = hp.c_i0.size() > 1 ? hp.c_i0[1] : 0.0;
-                    mat.c30 = hp.c_i0.size() > 2 ? hp.c_i0[2] : 0.0;
-                    mat.d1 = hp.d_i.size() > 0 ? hp.d_i[0] : 0.0;
-                    mat.d2 = hp.d_i.size() > 1 ? hp.d_i[1] : 0.0;
-                    mat.d3 = hp.d_i.size() > 2 ? hp.d_i[2] : 0.0;
-                    mat.e_hg = hp.e_hg;
-                    mat.nu_hg = hp.nu_hg;
+                    const auto mat = mat102_rpoly::make_scalars(hp);
                     const auto hyper_result = c3d8r_hyper53::compute_c3d8r_hyper53_element(
                         coords0.data(), u_e.data(), u_n_e.data(), state_n,
                         mat, /*invert_method=*/1, need_tangent);

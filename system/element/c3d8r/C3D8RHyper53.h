@@ -8,6 +8,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "material/mat102/ReducedPolynomialKernel.h"
 
 // -------------------------------------------------------------------
 // **C3D8R 超弹 (NLGEOM) 单元内核 — Puso (2000) §5.3 总位移超弹**
@@ -28,17 +29,9 @@
 
 namespace c3d8r_hyper53 {
 
-struct Hyper53Params {
-    double c10 = 0.0;   // C10（N>=1）
-    double c20 = 0.0;   // C20（N>=2，否则 0）
-    double c30 = 0.0;   // C30（N>=3，否则 0）
-    double d1 = 0.0;    // D1（N>=1）
-    double d2 = 0.0;    // D2（N>=2，否则 0）
-    double d3 = 0.0;    // D3（N>=3，否则 0）
-    double e_hg = 0.0;  // 沙漏尺度回退杨氏模量（UEL props(10)）；<=0 时由
-                        // mu0=2*C10、K0=2/D1 推导
-    double nu_hg = 0.3; // 沙漏尺度回退泊松比（UEL props(11)）
-};
+// 材料参数结构由独立材料内核 mat102_rpoly 拥有（本构公式与参数标量化
+// 见 material/mat102/ReducedPolynomialKernel.h）；单元内核只消费标量响应。
+using Hyper53Params = mat102_rpoly::Scalars;
 
 struct C3D8Hyper53ElementResult {
     bool geom_ok = false;        // false -> 调用方触发 cutback（对应 UEL pnewdt=0.25）

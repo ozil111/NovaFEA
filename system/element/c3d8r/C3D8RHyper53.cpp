@@ -38,34 +38,6 @@ using Vec24 = Eigen::Matrix<double, 24, 1>;
 using Mat2424 = Eigen::Matrix<double, 24, 24>;
 
 // ===================================================================
-// 体积响应 (uel_implicit_puso53_const.for)
-// ===================================================================
-
-// Fortran HYPER53_VOLUME_RESPONSE_JM1（体积响应，直接消费 JM1 = J_vol-1）
-void hyper53_volume_response_jm1(double jm1, double D1, double D2, double D3,
-                                 double& pressure, double& dp_dj, double& w_vol) {
-    w_vol = jm1 * jm1 / D1;
-    pressure = 2.0 * jm1 / D1;
-    dp_dj = 2.0 / D1;
-    if (D2 > 1.0e-20) {
-        w_vol += std::pow(jm1, 4) / D2;
-        pressure += 4.0 * std::pow(jm1, 3) / D2;
-        dp_dj += 12.0 * jm1 * jm1 / D2;
-    }
-    if (D3 > 1.0e-20) {
-        w_vol += std::pow(jm1, 6) / D3;
-        pressure += 6.0 * std::pow(jm1, 5) / D3;
-        dp_dj += 30.0 * std::pow(jm1, 4) / D3;
-    }
-}
-
-// Fortran HYPER53_VOLUME_RESPONSE（J_vol 形式薄包装）
-void hyper53_volume_response(double j_vol, double D1, double D2, double D3,
-                             double& pressure, double& dp_dj, double& w_vol) {
-    hyper53_volume_response_jm1(j_vol - 1.0, D1, D2, D3, pressure, dp_dj, w_vol);
-}
-
-// ===================================================================
 // 体积/几何算子 (uel_implicit_puso53_vol.for)
 // ===================================================================
 
@@ -191,15 +163,15 @@ void evaluate_true_volume_meanfield(const Mat83& x0, const Vec24& u_total,
     jacobian_inverse(f_bar, det_fbar, f_bar_inv);
     Matrix3d bbar_c = std::pow(det_fbar, -2.0 / 3.0) * (f_bar * f_bar.transpose());
     const double trb_c = bbar_c.trace();
-    const double w1_cur = m.c10 + 2.0 * m.c20 * (trb_c - 3.0)
-                        + 3.0 * m.c30 * (trb_c - 3.0) * (trb_c - 3.0);
+    double w1_cur, w11_unused;
+    mat102_rpoly::distortional_moduli(trb_c - 3.0, m, w1_cur, w11_unused);
     Matrix3d s_dev = bbar_c;
     s_dev(0, 0) -= trb_c / 3.0;
     s_dev(1, 1) -= trb_c / 3.0;
     s_dev(2, 2) -= trb_c / 3.0;
     s_dev *= (2.0 * w1_cur / j_vol);
     double pressure, dp_dj, w_vol;
-    hyper53_volume_response_jm1(jv_m1, m.d1, m.d2, m.d3, pressure, dp_dj, w_vol);
+    mat102_rpoly::volume_response_jm1(jv_m1, m, pressure, dp_dj, w_vol);
     Matrix3d sigma = s_dev;
     sigma(0, 0) += pressure;
     sigma(1, 1) += pressure;
@@ -252,9 +224,8 @@ void meanfield_tangent_state_formula(const Mat83& x0, const Vec24& u_total,
     jacobian_inverse(f_bar, det_fbar, f_bar_inv);
     Matrix3d bbar_c = std::pow(det_fbar, -2.0 / 3.0) * (f_bar * f_bar.transpose());
     const double trb_c = bbar_c.trace();
-    const double xv = trb_c - 3.0;
-    const double w1 = m.c10 + 2.0 * m.c20 * xv + 3.0 * m.c30 * xv * xv;
-    const double w11 = 2.0 * m.c20 + 6.0 * m.c30 * xv;
+    double w1, w11;
+    mat102_rpoly::distortional_moduli(trb_c - 3.0, m, w1, w11);
 
     Mat83 b_dev;
     for (int a = 0; a < 8; ++a) {
@@ -268,7 +239,7 @@ void meanfield_tangent_state_formula(const Mat83& x0, const Vec24& u_total,
         }
     }
     double pressure, dp_dj, w_vol;
-    hyper53_volume_response_jm1(jv_m1, m.d1, m.d2, m.d3, pressure, dp_dj, w_vol);
+    mat102_rpoly::volume_response_jm1(jv_m1, m, pressure, dp_dj, w_vol);
 
     for (int b = 0; b < 8; ++b) {
         for (int k = 0; k < 3; ++k) {
@@ -421,6 +392,8 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
     }
 
     // ---- T036/T041 状态公式: 沙漏模量冻结在增量起点 u_prev = u - du ----
+    // 材料模量推导 (状态公式 + 回退) 在独立材料内核 mat102_rpoly 中;
+    // 这里只负责运动学标量 (jv_prev / trb_prev / bbar_prev 对角分量)。
     double e_state = mat.e_hg;
     double nu_state = mat.nu_hg;
     {
@@ -442,29 +415,15 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
             Matrix3d bbar_prev = std::pow(jc_prev, -2.0 / 3.0)
                 * (fc_prev * fc_prev.transpose());
             const double trb_prev = bbar_prev.trace();
-            const double w1_prev = mat.c10 + 2.0 * mat.c20 * (trb_prev - 3.0)
-                + 3.0 * mat.c30 * (trb_prev - 3.0) * (trb_prev - 3.0);
-            const double w11_prev = 2.0 * mat.c20 + 6.0 * mat.c30 * (trb_prev - 3.0);
-            double p_prev, dp_dj, w_prev_dummy;
-            hyper53_volume_response(jv_prev, mat.d1, mat.d2, mat.d3,
-                                    p_prev, dp_dj, w_prev_dummy);
-            // T041: 高阶偏量项按 b_ii 对角分量进入剪切尺度
-            const double mu_h = 2.0 / jv_prev
-                * std::max({w1_prev * bbar_prev(0, 0) + w11_prev * bbar_prev(0, 0) * bbar_prev(0, 0),
-                            w1_prev * bbar_prev(1, 1) + w11_prev * bbar_prev(1, 1) * bbar_prev(1, 1),
-                            w1_prev * bbar_prev(2, 2) + w11_prev * bbar_prev(2, 2) * bbar_prev(2, 2)});
-            const double k_h = jv_prev * dp_dj + p_prev;
-            if (mu_h > 1.0e-10 && k_h > 1.0e-10) {
-                e_state = 9.0 * k_h * mu_h / (3.0 * k_h + mu_h);
-                nu_state = (3.0 * k_h - 2.0 * mu_h) / (2.0 * (3.0 * k_h + mu_h));
-            }
+            const double bbar_prev_ii[3] = {bbar_prev(0, 0), bbar_prev(1, 1),
+                                            bbar_prev(2, 2)};
+            mat102_rpoly::hourglass_state_moduli(trb_prev, bbar_prev_ii, jv_prev,
+                                                 mat, e_state, nu_state);
         }
-        // e_hg <= 0 时由 mu0=2*C10、K0=2/D1 推导回退模量（jsonc 未提供 E/nu）
+        // e_hg <= 0 且状态公式失败时由 mu0=2*C10、K0=2/D1 推导回退模量
+        // （jsonc 未提供 E/nu）
         if (e_state <= 0.0) {
-            const double mu0 = 2.0 * mat.c10;
-            const double k0 = 2.0 / mat.d1;
-            nu_state = mat.nu_hg;
-            e_state = 9.0 * k0 * mu0 / (3.0 * k0 + mu0);
+            mat102_rpoly::fallback_hourglass_moduli(mat, e_state, nu_state);
         }
     }
     Mat66 dmat_recursive;
@@ -472,12 +431,11 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
 
     // ---- 均值场内力 (真体积 + T05c 偏量交叉项) ----
     double pressure_vol, dp_dj, w_vol;
-    hyper53_volume_response_jm1(jv_m1, mat.d1, mat.d2, mat.d3,
-                                pressure_vol, dp_dj, w_vol);
+    mat102_rpoly::volume_response_jm1(jv_m1, mat, pressure_vol, dp_dj, w_vol);
     Matrix3d bbar_c = std::pow(j_bar, -2.0 / 3.0) * (f_bar * f_bar.transpose());
     const double trb_c = bbar_c.trace();
-    const double w1_cur = mat.c10 + 2.0 * mat.c20 * (trb_c - 3.0)
-                        + 3.0 * mat.c30 * (trb_c - 3.0) * (trb_c - 3.0);
+    double w1_cur, w11_cur_unused;
+    mat102_rpoly::distortional_moduli(trb_c - 3.0, mat, w1_cur, w11_cur_unused);
     Matrix3d s_dev = bbar_c;
     s_dev(0, 0) -= trb_c / 3.0;
     s_dev(1, 1) -= trb_c / 3.0;
