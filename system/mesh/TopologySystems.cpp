@@ -39,7 +39,7 @@ void TopologySystems::extract_topology(entt::registry& registry) {
         const auto& connectivity = element_view.get<const Component::Connectivity>(element_entity);
         const auto& elem_type = element_view.get<const Component::ElementType>(element_entity);
 
-        // 1. 获取当前单元的节�?(需要转换为外部ID)
+        // 1. 获取当前单元的节点 (需要转换为外部ID)
         std::vector<NodeID> element_node_ids;
         element_node_ids.reserve(connectivity.nodes.size());
         
@@ -56,11 +56,11 @@ void TopologySystems::extract_topology(entt::registry& registry) {
             }
         }
 
-        // 2. 从单元中提取所有的�?
+        // 2. 从单元中提取所有的面
         auto element_faces = get_faces_from_element(element_node_ids, elem_type.type_id);
 
         for (auto& face_key : element_faces) {
-            // 3. 对面的节点ID排序，创建唯一�?FaceKey
+            // 3. 对面的节点ID排序，创建唯一的 FaceKey
             std::sort(face_key.begin(), face_key.end());
 
             FaceID face_id;
@@ -71,13 +71,13 @@ void TopologySystems::extract_topology(entt::registry& registry) {
                 face_id = topology.faces.size();
                 topology.faces.push_back(face_key);
                 topology.face_key_to_id[face_key] = face_id;
-                topology.face_to_elements.emplace_back(); // 为新面创建一个空的单元列�?
+                topology.face_to_elements.emplace_back(); // 为新面创建一个空的单元列表
             } else {
                 // 如果是已存在的面：获取它的FaceID
                 face_id = it->second;
             }
 
-            // 5. 构建双向关系 - 使用entity而不是索�?
+            // 5. 构建双向关系 - 使用entity而不是索引
             topology.element_to_faces[element_entity].push_back(face_id);
             topology.face_to_elements[face_id].push_back(element_entity);
         }
@@ -128,7 +128,7 @@ void TopologySystems::extract_topology(entt::registry& registry) {
 }
 
 // -------------------------------------------------------------------
-// **System 2: 连续体查�?(洪水填充)**
+// **System 2: 连续体查找 (洪水填充)**
 // -------------------------------------------------------------------
 void TopologySystems::find_continuous_bodies(entt::registry& registry) {
     spdlog::info("TopologySystems: Finding continuous bodies...");
@@ -204,13 +204,13 @@ void TopologySystems::find_continuous_bodies(entt::registry& registry) {
 }
 
 // -------------------------------------------------------------------
-// **辅助函数: 从单元提取面 (根据单元库定�?**
+// **辅助函数: 从单元提取面 (根据单元库定义)**
 // -------------------------------------------------------------------
 std::vector<FaceKey> TopologySystems::get_faces_from_element(
     const std::vector<NodeID>& nodes, int element_type) {
     
-    // 对于梁单元，它们�?D实体，没有“面”的概念，因此返回空列表�?
-    // 它们的连接性需要通过其他方式（如节点共享）来定义，而不是面共享�?
+    // 对于梁单元，它们是1D实体，没有“面”的概念，因此返回空列表。
+    // 它们的连接性需要通过其他方式（如节点共享）来定义，而不是面共享。
     // if (element_type == 102 || element_type == 103) {
     //     return {};
     // }
@@ -222,26 +222,26 @@ std::vector<FaceKey> TopologySystems::get_faces_from_element(
         case 103:
             return {{nodes[0]}, {nodes[1]}};
             break;
-        // --- 2D 单元 (面是�? ---
-        case 203: // 3节点平面三角�?
+        // --- 2D 单元 (面是1D) ---
+        case 203: // 3节点平面三角形
             if (nodes.size() == 3) {
                 return { {nodes[0], nodes[1]}, {nodes[1], nodes[2]}, {nodes[2], nodes[0]} };
             }
             break;
-        case 204: // 4节点平面四边�?
+        case 204: // 4节点平面四边形
             if (nodes.size() == 4) {
                 return { {nodes[0], nodes[1]}, {nodes[1], nodes[2]}, {nodes[2], nodes[3]}, {nodes[3], nodes[0]} };
             }
             break;
-        case 208: // 8节点二阶平面四边�?
-            // **关键**: 只使用角点节�?(�?�? 来定义拓扑边界�?
+        case 208: // 8节点二阶平面四边形
+            // **关键**: 只使用角点节点 (1-4) 来定义拓扑边界。
             if (nodes.size() == 8) {
                 return { {nodes[0], nodes[1]}, {nodes[1], nodes[2]}, {nodes[2], nodes[3]}, {nodes[3], nodes[0]} };
             }
             break;
 
-        // --- 3D 单元 (面是2D多边�? ---
-        case 304: // 4节点四面�?
+        // --- 3D 单元 (面是2D多边形) ---
+        case 304: // 4节点四面体
             if (nodes.size() == 4) {
                 return {
                     {nodes[0], nodes[1], nodes[2]},
@@ -254,15 +254,15 @@ std::vector<FaceKey> TopologySystems::get_faces_from_element(
         case 306: // 6节点楔形单元 (Penta)
             if (nodes.size() == 6) {
                 return {
-                    {nodes[0], nodes[1], nodes[2]},          // 底面三角�?
-                    {nodes[3], nodes[4], nodes[5]},          // 顶面三角�?
-                    {nodes[0], nodes[1], nodes[4], nodes[3]},  // 侧面四边�?1
-                    {nodes[1], nodes[2], nodes[5], nodes[4]},  // 侧面四边�?2
-                    {nodes[2], nodes[0], nodes[3], nodes[5]}   // 侧面四边�?3
+                    {nodes[0], nodes[1], nodes[2]},          // 底面三角形
+                    {nodes[3], nodes[4], nodes[5]},          // 顶面三角形
+                    {nodes[0], nodes[1], nodes[4], nodes[3]},  // 侧面四边形 1
+                    {nodes[1], nodes[2], nodes[5], nodes[4]},  // 侧面四边形 2
+                    {nodes[2], nodes[0], nodes[3], nodes[5]}   // 侧面四边形 3
                 };
             }
             break;
-        case 308: // 8节点六面�?
+        case 308: // 8节点六面体
             if (nodes.size() == 8) {
                 return {
                     {nodes[0], nodes[1], nodes[2], nodes[3]}, // 底面
@@ -274,8 +274,8 @@ std::vector<FaceKey> TopologySystems::get_faces_from_element(
                 };
             }
             break;
-        case 310: // 10节点二阶四面�?
-            // **关键**: 只使用角点节�?(�?�? 来定义拓扑面�?
+        case 310: // 10节点二阶四面体
+            // **关键**: 只使用角点节点 (1-4) 来定义拓扑面。
             if (nodes.size() == 10) {
                  return {
                     {nodes[0], nodes[1], nodes[2]},
@@ -285,8 +285,8 @@ std::vector<FaceKey> TopologySystems::get_faces_from_element(
                 };
             }
             break;
-        case 320: // 20节点二阶六面�?
-            // **关键**: 只使用角点节�?(�?�? 来定义拓扑面�?
+        case 320: // 20节点二阶六面体
+            // **关键**: 只使用角点节点 (1-8) 来定义拓扑面。
             if (nodes.size() == 20) {
                 return {
                     {nodes[0], nodes[1], nodes[2], nodes[3]}, // 底面
@@ -305,7 +305,7 @@ std::vector<FaceKey> TopologySystems::get_faces_from_element(
             return {};
     }
 
-    // 如果因为节点数量不匹配而没有进入if语句，则返回空列�?
+    // 如果因为节点数量不匹配而没有进入if语句，则返回空列表。
     spdlog::warn("Warning: Node count mismatch for element type {}", element_type);
     return {};
 }

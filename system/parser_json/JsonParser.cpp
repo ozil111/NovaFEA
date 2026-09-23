@@ -259,7 +259,7 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
         return false;
     }
 
-    // 5. 统计并报�?
+    // 5. 统计并报告
     auto node_count = registry.view<Component::Position>().size();
     auto element_count = registry.view<Component::Connectivity>().size();
     spdlog::info("JsonParser {}. Materials: {}, Properties: {}, Nodes: {}, Elements: {}",
@@ -458,7 +458,7 @@ void JsonParser::parse_elements(
         int etype = elem["etype"];
         int pid = elem["pid"];
 
-        // 检查重�?ID
+        // 检查重复?ID
         if (element_id_map.count(eid)) {
             spdlog::warn("Duplicate element ID {}. Skipping.", eid);
             continue;
@@ -475,7 +475,7 @@ void JsonParser::parse_elements(
         registry.emplace<Component::ElementUid>(e, eid);
         registry.emplace<Component::ElementType>(e, etype);
 
-        // 建立连接�?
+        // 建立连接
         auto& conn = registry.emplace<Component::Connectivity>(e);
         for (int nid : elem["nids"]) {
             auto node_it = node_id_map.find(nid);
@@ -486,7 +486,7 @@ void JsonParser::parse_elements(
             conn.nodes.push_back(node_it->second);
         }
 
-        // 建立�?Property 的引用（核心！）
+        // 建立Property 的引用（核心！）
         registry.emplace<Component::PropertyRef>(e, prop_it->second);
 
         element_id_map[eid] = e;
@@ -513,7 +513,7 @@ void JsonParser::build_parts_from_properties(
         }
         entt::entity material_entity = mat_it->second;
 
-        // 收集使用�?pid 的所有单�?
+        // 收集使用pid 的所有单元
         std::vector<entt::entity> members;
         for (const auto& [eid, element_entity] : element_id_map) {
             if (!registry.all_of<Component::PropertyRef>(element_entity)) {
@@ -532,7 +532,7 @@ void JsonParser::build_parts_from_properties(
             continue;
         }
 
-        // 创建单元�?
+        // 创建单元
         entt::entity ele_set_entity = registry.create();
         registry.emplace<Component::SetName>(ele_set_entity, "Part_pid_" + std::to_string(pid));
         registry.emplace<Component::JsonDerived>(ele_set_entity);
