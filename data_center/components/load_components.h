@@ -125,6 +125,9 @@ namespace Component {
         std::string dof;    // Constrained degrees of freedom: "all", "x", "y", "z", "xy", etc.
         unsigned char dof_mask = 0;  // 3-bit mask parsed from dof (see parse_dof_mask); set by parsers
         double value;       // Constraint value (usually 0.0 means fixed)
+        // Optional amplitude curve (*BOUNDARY, AMPLITUDE=...); null = ramp
+        // with the analysis time fraction (implicit static default).
+        entt::entity curve_entity = entt::null;
     };
 
     /**

@@ -35,7 +35,17 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
         json mat_j;
         mat_j["mid"] = mid;
         
-        if (registry.all_of<Component::LinearElasticParams>(e)) {
+        if (registry.all_of<Component::ReducedPolynomialParams>(e)) {
+            const auto& params = registry.get<Component::ReducedPolynomialParams>(e);
+            mat_j["typeid"] = 102;
+            mat_j["rho"] = params.rho;
+            mat_j["c_i0"] = params.c_i0;
+            mat_j["d_i"] = params.d_i;
+            if (params.e_hg > 0.0) {
+                mat_j["E"] = params.e_hg;
+                mat_j["nu"] = params.nu_hg;
+            }
+        } else if (registry.all_of<Component::LinearElasticParams>(e)) {
             const auto& params = registry.get<Component::LinearElasticParams>(e);
             mat_j["typeid"] = 1;
             mat_j["rho"] = params.rho;
@@ -323,6 +333,10 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
                 bnd_j["typeid"] = spc.type_id;
                 bnd_j["dof"] = spc.dof;
                 bnd_j["value"] = spc.value;
+                if (spc.curve_entity != entt::null &&
+                    registry.all_of<Component::CurveID>(spc.curve_entity)) {
+                    bnd_j["curve"] = registry.get<Component::CurveID>(spc.curve_entity).value;
+                }
             } else {
                 bnd_j["typeid"] = 0;
             }

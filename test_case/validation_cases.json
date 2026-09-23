@@ -114,6 +114,14 @@
         "implicit"
       ],
       "import": "implicit_c3d8r_lg/validation_cases.json"
+    },
+    {
+      "tags": [
+        "nlgeom",
+        "implicit",
+        "hyperelastic"
+      ],
+      "import": "implicit_c3d8r_hyper/validation_cases.json"
     }
   ]
 }

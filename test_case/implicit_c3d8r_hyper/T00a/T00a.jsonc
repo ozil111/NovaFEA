@@ -1,0 +1,191 @@
+{
+    "analysis": [
+        {
+            "aid": 1,
+            "analysis_type": "static",
+            "endtime": 1.0,
+            "fixed_time_step": 0.1,
+            "max_increment": 1.0,
+            "min_increment": 1e-05,
+            "nlgeom": true
+        }
+    ],
+    "boundary": [
+        {
+            "bid": 1,
+            "curve": 1,
+            "dof": "x",
+            "nsid": 1,
+            "typeid": 1,
+            "value": 0.1
+        },
+        {
+            "bid": 2,
+            "curve": 1,
+            "dof": "y",
+            "nsid": 1,
+            "typeid": 1,
+            "value": -0.05
+        },
+        {
+            "bid": 3,
+            "curve": 1,
+            "dof": "z",
+            "nsid": 1,
+            "typeid": 1,
+            "value": 0.08
+        }
+    ],
+    "curve": [
+        {
+            "cid": 1,
+            "type": "linear",
+            "x": [
+                0.0,
+                1.0
+            ],
+            "y": [
+                0.0,
+                1.0
+            ]
+        }
+    ],
+    "eleset": [
+        {
+            "eids": [
+                1
+            ],
+            "esid": 2,
+            "name": "PART-1-1_SOLID"
+        },
+        {
+            "eids": [
+                1
+            ],
+            "esid": 1,
+            "name": "HMprop_PART-1-1_SOLID"
+        }
+    ],
+    "load": [],
+    "material": [
+        {
+            "c_i0": [
+                4038461.5384615385
+            ],
+            "d_i": [
+                1.1428571428571431e-07
+            ],
+            "mid": 1,
+            "rho": 1000.0,
+            "typeid": 102
+        }
+    ],
+    "mesh": {
+        "elements": [
+            {
+                "eid": 1,
+                "etype": 308,
+                "nids": [
+                    5,
+                    6,
+                    8,
+                    7,
+                    1,
+                    2,
+                    4,
+                    3
+                ],
+                "pid": 1
+            }
+        ],
+        "nodes": [
+            {
+                "nid": 8,
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            {
+                "nid": 7,
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            {
+                "nid": 6,
+                "x": 0.0,
+                "y": 0.0,
+                "z": 1.0
+            },
+            {
+                "nid": 5,
+                "x": 0.0,
+                "y": 1.0,
+                "z": 1.0
+            },
+            {
+                "nid": 4,
+                "x": 1.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            {
+                "nid": 3,
+                "x": 1.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            {
+                "nid": 2,
+                "x": 1.0,
+                "y": 0.0,
+                "z": 1.0
+            },
+            {
+                "nid": 1,
+                "x": 1.0,
+                "y": 1.0,
+                "z": 1.0
+            }
+        ]
+    },
+    "nodeset": [
+        {
+            "name": "ALL_NODE",
+            "nids": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "nsid": 2
+        },
+        {
+            "name": "PART-1_PART-1-1-1",
+            "nids": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "nsid": 1
+        }
+    ],
+    "property": [
+        {
+            "hourglass_control": "enhanced",
+            "integration_network": 1,
+            "mid": 1,
+            "pid": 1,
+            "typeid": 1
+        }
+    ]
+}

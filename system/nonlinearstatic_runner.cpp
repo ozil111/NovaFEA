@@ -31,11 +31,13 @@
 #include "components/material_components.h"
 #include "components/element_state_components.h"
 #include "dof/DofNumberingSystem.h"
+#include "curve/CurveSystem.h"
 #include "load/LoadSystem.h"
 #include "material/dmatMain.h"
 #include "mesh/TopologySystems.h"
 #include "output/VtkExporter.h"
 #include "element/c3d8r/C3D8RLargeDeformation.h"
+#include "element/c3d8r/C3D8RHyper53.h"
 
 #include <Eigen/SparseCholesky>
 #include <Eigen/SparseLU>
@@ -58,15 +60,21 @@ namespace {
 
 // ---- 求解控制参数 ----
 constexpr int kMaxNewtonIterations = 30;
-constexpr double kForceTolerance = 1.0e-6;    // 残差力相对容差 (远严于 Abaqus 默认, 保证精度)
+constexpr double kForceTolerance = 1.0e-10;   // 残差力相对容差
+// 超弹 (HYPER53) 校核要求: 单元应力是均值场应力与沙漏稳定化对消后的
+// 微小平衡量 (T01c 横向应力 sigma11 ~ 41.9 出自 p 与 s_dev 各 ~3e6 的
+// 对消, d(sigma11)/d(lambda1) ~ 6e7), Newton 停机过早会在应力输出上
+// 放大为 O(10) 偏差。UEL 参考结果 (Abaqus/Standard 内) 收敛到
+// delta_lambda ~ 1e-9 量级, 因此容差收紧到对应的水平。
 constexpr double kAbsoluteForceTolerance = 1.0e-8; // 近零载荷下的残差力绝对容差
-constexpr double kDispTolerance = 1.0e-5;     // 位移增量相对容差
+constexpr double kDispTolerance = 1.0e-9;     // 位移增量相对容差
 constexpr double kMinTimeStep = 1.0e-5;       // 最小增量步长默认值 (未提供 *STATIC 数据行第 3 项时)
 constexpr double kCutbackFactor = 0.25;       // 对应 UEL pnewdt = 0.25
 
 struct ConstraintInfo {
     std::vector<char> is_constrained;  // 0/1 flags, size = ndof
     std::vector<double> value;         // SPC end-of-step prescribed value
+    std::vector<entt::entity> curve;   // per-dof amplitude curve (null = linear ramp)
 };
 
 static inline void mark_dofs_from_string(
@@ -85,6 +93,7 @@ static ConstraintInfo build_constraints(entt::registry& registry, int ndof) {
     ConstraintInfo info;
     info.is_constrained.assign(static_cast<size_t>(ndof), 0);
     info.value.assign(static_cast<size_t>(ndof), 0.0);
+    info.curve.assign(static_cast<size_t>(ndof), entt::null);
 
     if (!registry.ctx().contains<DofMap>()) {
         spdlog::error("NonlinearStatic: DofMap not found in Context. Build DOF map first.");
@@ -113,6 +122,7 @@ static ConstraintInfo build_constraints(entt::registry& registry, int ndof) {
                 if (gi >= 0 && gi < ndof) {
                     info.is_constrained[static_cast<size_t>(gi)] = 1;
                     info.value[static_cast<size_t>(gi)] = spc.value;
+                    info.curve[static_cast<size_t>(gi)] = spc.curve_entity;
                 }
             }
         }
@@ -265,16 +275,17 @@ static AssembleResult assemble_nonlinear(
                 }
                 const entt::entity mat_entity =
                     topology.element_uid_to_material_map[static_cast<size_t>(eid)];
+                const bool is_hyper =
+                    mat_entity != entt::null &&
+                    registry.all_of<Component::ReducedPolynomialParams>(mat_entity);
                 if (mat_entity == entt::null ||
-                    !registry.all_of<Component::LinearElasticParams>(mat_entity)) {
+                    (!is_hyper &&
+                     !registry.all_of<Component::LinearElasticParams>(mat_entity))) {
                     out.elem_ok = false;
                     out.error = "Element " + std::to_string(eid) +
-                                " has no LinearElasticParams material";
+                                " has no LinearElasticParams/ReducedPolynomialParams material";
                     continue;
                 }
-                const auto& params = registry.get<Component::LinearElasticParams>(mat_entity);
-                const double E_mat = params.E;
-                const double nu_mat = params.nu;
 
                 // 单元数据
                 const auto& conn = registry.get<Component::Connectivity>(entity);
@@ -324,6 +335,54 @@ static AssembleResult assemble_nonlinear(
                 if (registry.all_of<Component::C3D8LGState>(entity)) {
                     state_n = registry.get<Component::C3D8LGState>(entity);
                 }
+
+                if (is_hyper) {
+                    // 超弹 (Reduced Polynomial N=1..3) 内核分支
+                    const auto& hp =
+                        registry.get<Component::ReducedPolynomialParams>(mat_entity);
+                    c3d8r_hyper53::Hyper53Params mat;
+                    mat.c10 = hp.c_i0.size() > 0 ? hp.c_i0[0] : 0.0;
+                    mat.c20 = hp.c_i0.size() > 1 ? hp.c_i0[1] : 0.0;
+                    mat.c30 = hp.c_i0.size() > 2 ? hp.c_i0[2] : 0.0;
+                    mat.d1 = hp.d_i.size() > 0 ? hp.d_i[0] : 0.0;
+                    mat.d2 = hp.d_i.size() > 1 ? hp.d_i[1] : 0.0;
+                    mat.d3 = hp.d_i.size() > 2 ? hp.d_i[2] : 0.0;
+                    mat.e_hg = hp.e_hg;
+                    mat.nu_hg = hp.nu_hg;
+                    const auto hyper_result = c3d8r_hyper53::compute_c3d8r_hyper53_element(
+                        coords0.data(), u_e.data(), u_n_e.data(), state_n,
+                        mat, /*invert_method=*/1, need_tangent);
+                    if (!hyper_result.geom_ok) {
+                        out.geom_ok = false;
+                        continue;
+                    }
+                    out.entity = entity;
+                    std::copy(hyper_result.f_int, hyper_result.f_int + 24,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.trial_state = hyper_result.trial;
+                    if (want_K) {
+                        for (int i = 0; i < 24; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 24; ++j) {
+                                const double v = hyper_result.ke[i * 24 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
+                }
+
+                const auto& params = registry.get<Component::LinearElasticParams>(mat_entity);
+                const double E_mat = params.E;
+                const double nu_mat = params.nu;
 
                 const auto lg_result = c3d8r_lg::compute_c3d8r_lg_element(
                     coords0.data(), u_e.data(), u_n_e.data(), state_n,
@@ -559,12 +618,16 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             const double lambda = (endtime > 0.0) ? (t_new / endtime) : 1.0;
             spdlog::info("Increment {}: t = {} (dt = {})", increment, t_new, t_new - t);
 
-            // 外力与指定位移 (RAMP: 线性缩放)
+            // 外力与指定位移 (RAMP: 线性缩放; 有幅值曲线的约束按曲线求值)
             const Eigen::VectorXd F_ext = build_force_vector_at(registry, ndof, t_new);
             Eigen::VectorXd u_presc = Eigen::VectorXd::Zero(ndof);
             for (int i = 0; i < ndof; ++i) {
                 if (cons.is_constrained[static_cast<size_t>(i)]) {
-                    u_presc[i] = cons.value[static_cast<size_t>(i)] * lambda;
+                    const entt::entity curve_e = cons.curve[static_cast<size_t>(i)];
+                    const double scale = (curve_e != entt::null)
+                        ? CurveSystem::evaluate_curve(registry, curve_e, t_new)
+                        : lambda;
+                    u_presc[i] = cons.value[static_cast<size_t>(i)] * scale;
                 }
             }
 

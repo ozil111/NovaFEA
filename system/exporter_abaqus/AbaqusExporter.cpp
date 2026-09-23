@@ -378,7 +378,26 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
             std::string mat_name = "Material-" + std::to_string(mid);
             out << "*MATERIAL, NAME=" << mat_name << "\n";
 
-            if (registry.all_of<Component::LinearElasticParams>(e)) {
+            if (registry.all_of<Component::ReducedPolynomialParams>(e)) {
+                const auto& p = registry.get<Component::ReducedPolynomialParams>(e);
+                out << "*DENSITY\n";
+                out << std::setprecision(16) << p.rho << ",0.0\n";
+                const int order = static_cast<int>(p.c_i0.size());
+                out << "*HYPERELASTIC, REDUCED POLYNOMIAL";
+                if (order > 1) {
+                    out << ", N=" << order;
+                }
+                out << "\n";
+                // Single data line: all C_i0 first, then all D_i
+                for (size_t i = 0; i < p.c_i0.size(); ++i) {
+                    out << std::setprecision(16) << p.c_i0[i] << ",";
+                }
+                for (size_t i = 0; i < p.d_i.size(); ++i) {
+                    out << std::setprecision(16) << p.d_i[i];
+                    if (i + 1 < p.d_i.size()) out << ",";
+                }
+                out << ",\n";
+            } else if (registry.all_of<Component::LinearElasticParams>(e)) {
                 const auto& p = registry.get<Component::LinearElasticParams>(e);
                 out << "*DENSITY\n";
                 out << std::setprecision(6) << std::showpoint << p.rho << ",0.0\n";
@@ -398,6 +417,19 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
             int cid = registry.get<Component::CurveID>(e).value;
             std::string amp_name = "Amp-" + std::to_string(cid);
             const auto& c = registry.get<Component::Curve>(e);
+            if (c.type == "periodic") {
+                // Abaqus periodic layout: line 1 = N, omega, t0, A0;
+                // following lines = A1, B1, A2, B2, ...
+                out << "*AMPLITUDE, NAME=" << amp_name << ", DEFINITION=PERIODIC\n";
+                out << std::setprecision(16)
+                    << c.x[0] << "," << c.x[1] << "," << c.x[2] << "," << c.x[3] << "\n";
+                for (size_t i = 4; i < c.x.size(); i += 2) {
+                    out << c.x[i] << "," << c.x[i + 1];
+                    if (i + 2 < c.x.size()) out << ",";
+                    out << "\n";
+                }
+                continue;
+            }
             out << "*AMPLITUDE, NAME=" << amp_name << "\n";
             for (size_t i = 0; i < c.x.size(); ++i) {
                 out << std::setprecision(6) << std::showpoint << c.x[i] << ","
@@ -484,8 +516,14 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
                         out << "\n";
                     }
 
-                    out << "*BOUNDARY\n";
-                    out << bset_name << "," << dof << ", ," 
+                    out << "*BOUNDARY";
+                    if (spc.curve_entity != entt::null &&
+                        registry.all_of<Component::CurveID>(spc.curve_entity)) {
+                        int cid = registry.get<Component::CurveID>(spc.curve_entity).value;
+                        out << ", AMPLITUDE=Amp-" << cid;
+                    }
+                    out << "\n";
+                    out << bset_name << "," << dof << ", ,"
                         << std::setprecision(6) << std::showpoint << spc.value << "\n";
                 }
             }

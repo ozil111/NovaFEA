@@ -193,7 +193,8 @@ private:
     static void parse_boundaries(
         const nlohmann::json& j,
         entt::registry& registry,
-        std::unordered_map<int, entt::entity>& boundary_id_map
+        std::unordered_map<int, entt::entity>& boundary_id_map,
+        const std::unordered_map<int, entt::entity>& curve_id_map
     );
 
     /**

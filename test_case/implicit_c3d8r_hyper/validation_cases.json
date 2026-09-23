@@ -1,0 +1,979 @@
+{
+  "test_cases": [
+    {
+      "name": "c3d8r_hyper_t00a",
+      "description": "单单元刚体平移（全节点指定位移 x=0.1/y=-0.05/z=0.08），Puso §5.3 超弹 TL 冒烟：真体积均值场 + 状态公式沙漏模量 + 稳定化回放。基准提取 S,LE,EVOL。",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "single-element",
+        "displacement-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T00a",
+        "path": "implicit_c3d8r_hyper/T00a",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_hyper/T00a/T00a.jsonc",
+              "implicit_c3d8r_hyper/T00a/T00a.vtk",
+              "implicit_c3d8r_hyper/T00a/T00a_disp.csv",
+              "implicit_c3d8r_hyper/T00a/T00a_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T00a/T00a.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T00a/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T00a/T00a.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T00a/T00a.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T00a/T00a"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T00a/T00a_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T00a/T00a_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T00a/T00a_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T00a/T00a_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T00a/T00a_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T00a/T00a_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T00a/T00a_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T00a/T00a_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t00b",
+      "description": "单单元刚体旋转 120 度（绕 (1,1,1) 体对角轴过中心，PERIODIC 周期幅值逐节点驱动），超弹大转动客观性校核：偏量应力随旋转推前、体积响应不受刚体转动影响。容差说明：S 行段 atol 覆盖 Abaqus 收敛停机残差（UEL 侧证据：sigma11 等近零平衡分量为 p 与 s_dev 对消量，Abaqus 自动增量的未收敛瞬态达 O(10)）",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "single-element",
+        "large-rotation",
+        "displacement-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T00b",
+        "path": "implicit_c3d8r_hyper/T00b",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_hyper/T00b/T00b.jsonc",
+              "implicit_c3d8r_hyper/T00b/T00b.vtk",
+              "implicit_c3d8r_hyper/T00b/T00b_disp.csv",
+              "implicit_c3d8r_hyper/T00b/T00b_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T00b/T00b.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T00b/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T00b/T00b.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T00b/T00b.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T00b/T00b"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T00b/T00b_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T00b/T00b_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T00b/T00b_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T00b/T00b_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T00b/T00b_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T00b/T00b_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T00b/T00b_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T00b/T00b_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t01c",
+      "description": "单单元单轴拉伸 50%（大应变），减缩多项式 N=1 本构 + 真体积闭合在中大应变区间校核。S 行段 atol 覆盖 Abaqus 收敛停机残差（横向应力为对消量，Abaqus/UEL 停在 sigma11~41.9，精确平衡为 0）",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "single-element",
+        "large-strain",
+        "displacement-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T01c",
+        "path": "implicit_c3d8r_hyper/T01c",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_hyper/T01c/T01c.jsonc",
+              "implicit_c3d8r_hyper/T01c/T01c.vtk",
+              "implicit_c3d8r_hyper/T01c/T01c_disp.csv",
+              "implicit_c3d8r_hyper/T01c/T01c_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T01c/T01c.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T01c/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T01c/T01c.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T01c/T01c.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T01c/T01c"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c/T01c_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c/T01c_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c/T01c_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c/T01c_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c/T01c_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c/T01c_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c/T01c_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c/T01c_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t02c",
+      "description": "单单元简单剪切 50%（γ=0.5），偏量响应 + 稳定化剪切模量校核",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "single-element",
+        "shear",
+        "displacement-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T02c",
+        "path": "implicit_c3d8r_hyper/T02c",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_hyper/T02c/T02c.jsonc",
+              "implicit_c3d8r_hyper/T02c/T02c.vtk",
+              "implicit_c3d8r_hyper/T02c/T02c_disp.csv",
+              "implicit_c3d8r_hyper/T02c/T02c_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T02c/T02c.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T02c/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T02c/T02c.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T02c/T02c.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T02c/T02c"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T02c/T02c_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T02c/T02c_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T02c/T02c_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T02c/T02c_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T02c/T02c_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T02c/T02c_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T02c/T02c_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T02c/T02c_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t03c",
+      "description": "悬臂梁顶端指定位移 4.0（大挠度弯曲），超弹 Newton 收敛 + 沙漏稳定化刚度校核",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "cantilever",
+        "displacement-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T03c",
+        "path": "implicit_c3d8r_hyper/T03c",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_hyper/T03c/T03c.jsonc",
+              "implicit_c3d8r_hyper/T03c/T03c.vtk",
+              "implicit_c3d8r_hyper/T03c/T03c_disp.csv",
+              "implicit_c3d8r_hyper/T03c/T03c_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T03c/T03c.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 600,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T03c/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T03c/T03c.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T03c/T03c.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T03c/T03c"
+            ],
+            "timeout": 600,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T03c/T03c_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T03c/T03c_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "data_filter": "abs>0.0001"
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T03c/T03c_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T03c/T03c_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 49,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T03c/T03c_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T03c/T03c_elements.csv",
+            "type": "csv",
+            "start_line": 50,
+            "end_line": 97,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T03c/T03c_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T03c/T03c_elements.csv",
+            "type": "csv",
+            "start_line": 98,
+            "end_line": 105,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t05c_warp_t50",
+      "description": "翘曲单单元拉伸 50%（node1→(1.15,1,1)，变 Jacobian），T05c 均值梯度修正 + 偏量交叉项在非规则参考构形下的校核",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "single-element",
+        "distorted",
+        "displacement-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T05c_warp_t50",
+        "path": "implicit_c3d8r_hyper/T05c_warp_t50",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.jsonc",
+              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.vtk",
+              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_disp.csv",
+              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T05c_warp_t50/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t06a_skew_d40",
+      "description": "skew 畸变悬臂梁大挠度 d40，T036/T041 状态公式沙漏模量在非仿射参考构形下的端部挠度与应力校核",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "cantilever",
+        "distorted",
+        "load-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T06a_skew_d40",
+        "path": "implicit_c3d8r_hyper/T06a_skew_d40",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.jsonc",
+              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.vtk",
+              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_disp.csv",
+              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 600,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T06a_skew_d40/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40"
+            ],
+            "timeout": 600,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 49,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_elements.csv",
+            "type": "csv",
+            "start_line": 50,
+            "end_line": 97,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_elements.csv",
+            "type": "csv",
+            "start_line": 98,
+            "end_line": 105,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t06c_warp_d40",
+      "description": "翘曲畸变悬臂梁大挠度 d40（8 单元全单节点翘曲），畸变网格 + 大挠度联合工况，参照 T07_LG 定位的 reference-split 均值力在超弹上的有效性",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "cantilever",
+        "distorted",
+        "load-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T06c_warp_d40",
+        "path": "implicit_c3d8r_hyper/T06c_warp_d40",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.jsonc",
+              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.vtk",
+              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_disp.csv",
+              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 600,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T06c_warp_d40/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40"
+            ],
+            "timeout": 600,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 49,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_elements.csv",
+            "type": "csv",
+            "start_line": 50,
+            "end_line": 97,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_elements.csv",
+            "type": "csv",
+            "start_line": 98,
+            "end_line": 105,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    }
+  ]
+}

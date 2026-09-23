@@ -1,0 +1,71 @@
+// C3D8RHyper53.h
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Copyright (c) 2025 NovaFEA. All rights reserved.
+ */
+#pragma once
+
+#include "components/element_state_components.h"
+
+// -------------------------------------------------------------------
+// **C3D8R 超弹 (NLGEOM) 单元内核 — Puso (2000) §5.3 总位移超弹**
+// 移植自 extern/vuel/src/uel_implicit_puso53*.for 的 MAT_MODEL=1 生产路径
+// （uel_constants.for 生产开关组合：USE_TRUE_VOLUME_MEANFIELD +
+//  USE_HYPER53_STATE_FORMULA(T036/T041) + USE_HYPER53_STAB_REPLAY_TOTAL +
+//  USE_CURRENT_J_PUSH + USE_DIAGONAL_J0_INV；ASQBI / QUAD_HG_TERM /
+//  MULTIPOINT_JACOBIAN / STAB_* 实验分支均为关闭状态，不移植）。
+// 与 UEL 的语义映射：
+//   UEL rhs    = -f_int
+//   UEL amatrx = ke = K_meanfield(解析, 对称化) + K_hg(§5.1 回放内核)
+//   UEL SVARS  = C3D8LGState（trial 由调用方在增量收敛后提交；
+//                svars 49:60 恒零 → hg_force_q 保持零）
+//   UEL pnewdt = geom_ok == false 时由调用方执行 cutback
+// 本构：Abaqus 减缩多项式 N=1..3
+//   W = sum_i C_i0*(I1_bar-3)^i + sum_i (1/D_i)*(J-1)^(2i)
+// -------------------------------------------------------------------
+
+namespace c3d8r_hyper53 {
+
+struct Hyper53Params {
+    double c10 = 0.0;   // C10（N>=1）
+    double c20 = 0.0;   // C20（N>=2，否则 0）
+    double c30 = 0.0;   // C30（N>=3，否则 0）
+    double d1 = 0.0;    // D1（N>=1）
+    double d2 = 0.0;    // D2（N>=2，否则 0）
+    double d3 = 0.0;    // D3（N>=3，否则 0）
+    double e_hg = 0.0;  // 沙漏尺度回退杨氏模量（UEL props(10)）；<=0 时由
+                        // mu0=2*C10、K0=2/D1 推导
+    double nu_hg = 0.3; // 沙漏尺度回退泊松比（UEL props(11)）
+};
+
+struct C3D8Hyper53ElementResult {
+    bool geom_ok = false;        // false -> 调用方触发 cutback（对应 UEL pnewdt=0.25）
+    bool tangent_valid = false;  // need_tangent 且成功计算时为 true
+    double ke[24 * 24] = {};     // row-major 切线刚度 K_t
+    double f_int[24] = {};       // 内力（正号，对应 UEL rhs 的相反数）
+    Component::C3D8LGState trial;  // 收敛候选状态（NEED_STATE_UPDATE 语义）
+};
+
+/**
+ * @brief 计算 C3D8R 单元的超弹大变形 (NLGEOM) 内力、切线与 trial 状态
+ * @param coords0  初始坐标，node-major（A*3+i），24 个 double
+ * @param u_trial  增量终点试位移（总位移），node-major
+ * @param u_n      增量起点总位移（收敛值），node-major
+ * @param state_n  增量起点的收敛状态（对应 UEL SVARS）
+ * @param mat      减缩多项式超弹参数（对应 UEL props(3:11)）
+ * @param invert_method  EAS K_aa 求逆方式：0=全逆，1=对角逆（props(2)）
+ * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
+ * @return 结果结构体；geom_ok=false 时其余输出无意义
+ */
+C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
+    const double* coords0,
+    const double* u_trial,
+    const double* u_n,
+    const Component::C3D8LGState& state_n,
+    const Hyper53Params& mat,
+    int invert_method,
+    bool need_tangent);
+
+}  // namespace c3d8r_hyper53
