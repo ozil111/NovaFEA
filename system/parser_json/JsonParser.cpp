@@ -334,7 +334,8 @@ void JsonParser::parse_materials(
             // case 102: { /* ReducedPolynomial */ break; }
             // case 103: { /* Ogden */ break; }
             default:
-                spdlog::warn("Unknown material typeid: {}. Skipping parameters.", type_id);
+                spdlog::error("Unknown material typeid: {}. Aborting parse.", type_id);
+                throw std::runtime_error("Unknown material typeid");
                 break;
         }
 
@@ -392,7 +393,8 @@ void JsonParser::parse_properties(
             // 未来可以添加其他属性类型
             // case 2: { /* Shell Property */ break; }
             default:
-                spdlog::warn("Unknown property typeid: {}. Skipping parameters.", type_id);
+                spdlog::error("Unknown property typeid: {}. Aborting parse.", type_id);
+                throw std::runtime_error("Unknown property typeid");
                 break;
         }
 
