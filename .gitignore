@@ -23,3 +23,26 @@ test_case/test_report.txt
 # (曾导致 test_case/implicit_c3d8r/tools/run_abaqus_benchmark.py 未入库, CI 报 exit 2)
 /tools
 *.odb_f
+test_case/junit_report.xml
+
+# Isolated test execution and ephemeral reports
+/test_case/.work/
+/test_case/reports/
+
+# Generated test outputs. Keep model inputs, scripts, configs and baselines tracked.
+/test_case/implicit_c3d8r/*/*.jsonc
+/test_case/implicit_c3d8r/*/*.vtk
+/test_case/implicit_c3d8r/*/*.csv
+/test_case/implicit_c3d8r/*/*.mtx
+/test_case/implicit_c3d8r_lg/*/*.jsonc
+/test_case/implicit_c3d8r_lg/*/*.vtk
+/test_case/implicit_c3d8r_lg/*/*.csv
+/test_case/implicit_c3d8r_lg/*/*.mtx
+/test_case/abaqus_T01_explicit/*_export.inp
+/test_case/core_regressions/duplicate_nodes_roundtrip.json
+/test_case/core_regressions/displacement_control_*.csv
+/test_case/core_regressions/failed_export.json
+/test_case/core_regressions/failed_result*
+/test_case/tet4_mat1_im/tet4_mat1_im.vtk
+/test_case/tet4_mat1_ex/displacement.csv
+/test_case/hex8_mat1_ex/displacement.csv

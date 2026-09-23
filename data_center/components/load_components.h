@@ -10,7 +10,46 @@
 
 #include <string>
 #include <vector>
+#include <cctype>
 #include <entt/entt.hpp>
+
+namespace Component {
+
+    // ===================================================================
+    // DOF mask helpers
+    // ===================================================================
+    // The "dof" string ("x", "yz", "all", ...) is parsed ONCE at parse time
+    // into a 3-bit mask so that the per-timestep solver loops only perform
+    // bitwise tests instead of string comparisons.
+    //   bit 0 = x, bit 1 = y, bit 2 = z
+    constexpr unsigned char DOF_MASK_X = 1u << 0;
+    constexpr unsigned char DOF_MASK_Y = 1u << 1;
+    constexpr unsigned char DOF_MASK_Z = 1u << 2;
+    constexpr unsigned char DOF_MASK_ALL = DOF_MASK_X | DOF_MASK_Y | DOF_MASK_Z;
+
+    /**
+     * @brief Convert a DOF specification string into a 3-bit translational mask
+     * @details Accepts combinations such as "x", "xy", "xyz", "all" (in any
+     *          case, any order). Rotational DOFs ("rx"/"ry"/"rz") and unknown
+     *          characters contribute no translational bits.
+     */
+    inline unsigned char parse_dof_mask(const std::string& dof_str) {
+        unsigned char mask = 0;
+        for (char c : dof_str) {
+            switch (std::tolower(static_cast<unsigned char>(c))) {
+                case 'x': case '1': mask |= DOF_MASK_X; break;
+                case 'y': case '2': mask |= DOF_MASK_Y; break;
+                case 'z': case '3': mask |= DOF_MASK_Z; break;
+                case 'a':           // "all"
+                    mask |= DOF_MASK_ALL; break;
+                default:            // rotational letters ('r'), separators, etc.
+                    break;
+            }
+        }
+        return mask;
+    }
+
+} // namespace Component
 
 /**
  * @namespace Component
@@ -54,6 +93,7 @@ namespace Component {
     struct NodalLoad {
         int type_id;           // Load type ID
         std::string dof;       // Degrees of freedom: "all", "x", "y", "z", "xy", etc.
+        unsigned char dof_mask = 0;  // 3-bit mask parsed from dof (see parse_dof_mask); set by parsers
         double value;          // Load value
         entt::entity curve_entity = entt::null;  // Optional time curve entity, entt::null means no scaling
     };
@@ -76,14 +116,6 @@ namespace Component {
     };
 
     /**
-     * @brief [Deprecated] Please use NodalLoad::curve_entity. Retained only for compatibility with old data.
-     * @details If present, load value will be scaled according to curve and time.
-     */
-    struct CurveRef {
-        entt::entity curve_entity;  // Reference to Curve entity
-    };
-
-    /**
      * @brief [New] Attached to Boundary entity, stores definition of single-point constraint (SPC)
      * @details Corresponds to "boundary" object in JSON
      * A Boundary entity represents an abstract boundary condition definition, can be applied to multiple nodes
@@ -91,6 +123,7 @@ namespace Component {
     struct BoundarySPC {
         int type_id;        // Boundary condition type ID
         std::string dof;    // Constrained degrees of freedom: "all", "x", "y", "z", "xy", etc.
+        unsigned char dof_mask = 0;  // 3-bit mask parsed from dof (see parse_dof_mask); set by parsers
         double value;       // Constraint value (usually 0.0 means fixed)
     };
 

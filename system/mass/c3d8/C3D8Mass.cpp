@@ -9,7 +9,6 @@
 #include "C3D8Mass.h"
 #include "../../../data_center/TopologyData.h"
 #include "../../../data_center/components/mesh_components.h"
-#include "../../../data_center/components/simdroid_components.h"
 #include "../../../data_center/components/material_components.h"
 #include "../gauss/GaussIntegration.h"
 #include <Eigen/Dense>
@@ -132,8 +131,8 @@ bool compute_c3d8_mass(entt::registry& registry, entt::entity element_entity, in
         return false;
     }
 
-    // Get material density via Part (element -> TopologyData -> Part -> material)
-    if (!registry.all_of<Component::ElementID>(element_entity)) {
+    // Get material density (element -> TopologyData -> material)
+    if (!registry.all_of<Component::ElementUid>(element_entity)) {
         spdlog::warn("Element missing ElementID. Skipping mass calculation.");
         return false;
     }
@@ -142,17 +141,16 @@ bool compute_c3d8_mass(entt::registry& registry, entt::entity element_entity, in
         return false;
     }
     auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
-    int eid = registry.get<Component::ElementID>(element_entity).value;
-    if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_part_map.size()) {
+    int eid = registry.get<Component::ElementUid>(element_entity).value;
+    if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size()) {
         spdlog::warn("Element ID out of range. Skipping mass calculation.");
         return false;
     }
-    entt::entity part_entity = topology.element_uid_to_part_map[static_cast<size_t>(eid)];
-    if (part_entity == entt::null || !registry.all_of<Component::SimdroidPart>(part_entity)) {
-        spdlog::warn("No Part for element. Skipping mass calculation.");
+    entt::entity material_entity = topology.element_uid_to_material_map[static_cast<size_t>(eid)];
+    if (material_entity == entt::null) {
+        spdlog::warn("No material bound to element. Skipping mass calculation.");
         return false;
     }
-    entt::entity material_entity = registry.get<Component::SimdroidPart>(part_entity).material;
 
     if (!registry.all_of<Component::LinearElasticParams>(material_entity)) {
         spdlog::warn("Material missing LinearElasticParams. Skipping mass calculation.");

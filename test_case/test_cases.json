@@ -6,10 +6,21 @@
         "tet4",
         "mat1",
         "imlicit",
-        "solver"
+        "solver",
+        "regression"
       ],
       "execution": {
         "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "tet4_mat1_im/tet4_mat1_im.vtk"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
           {
             "command": "{solver}",
             "args": [
@@ -24,19 +35,15 @@
                 "Application finished successfully"
               ]
             }
-          },
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
           {
-            "command": "compare-files",
-            "args": [
-              "tet4_mat1_im/tet4_mat1_im.vtk",
-              "tet4_mat1_im/benchmark/tet4_mat1_im.vtk",
-              "--file-type=text"
-            ],
-            "expected": {
-              "output_contains": [
-                "Files are identical"
-              ]
-            }
+            "actual": "tet4_mat1_im/tet4_mat1_im.vtk",
+            "baseline": "baselines/novafea/tet4_mat1_im/tet4_mat1_im.vtk",
+            "type": "text"
           }
         ]
       }
@@ -46,10 +53,21 @@
       "tags": [
         "inp",
         "preprocess",
-        "explicit"
+        "explicit",
+        "regression"
       ],
       "execution": {
         "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "abaqus_T01_explicit/abaqus_T01_export.inp"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
           {
             "command": "{solver}",
             "args": [
@@ -62,20 +80,15 @@
                 "Application finished successfully"
               ]
             }
-          },
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
           {
-            "command": "python",
-            "args": [
-              "-s",
-              "abaqus_T01_explicit/run_abaqus.py",
-              "abaqus_T01_explicit/abaqus_T01_export.inp"
-            ],
-            "timeout": 120,
-            "expected": {
-              "output_contains": [
-                "运行完成"
-              ]
-            }
+            "actual": "abaqus_T01_explicit/abaqus_T01_export.inp",
+            "baseline": "baselines/novafea/abaqus_parser_t01_explicit/abaqus_T01_export.inp",
+            "type": "text"
           }
         ]
       }
@@ -85,10 +98,21 @@
       "tags": [
         "inp",
         "preprocess",
-        "implicit"
+        "implicit",
+        "regression"
       ],
       "execution": {
         "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "abaqus_T01_explicit/abaqus_T01_implicit_export.inp"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
           {
             "command": "{solver}",
             "args": [
@@ -101,57 +125,14 @@
                 "Application finished successfully"
               ]
             }
-          },
-          {
-            "command": "python",
-            "args": [
-              "-s",
-              "abaqus_T01_explicit/run_abaqus.py",
-              "abaqus_T01_explicit/abaqus_T01_implicit_export.inp"
-            ],
-            "timeout": 120,
-            "expected": {
-              "output_contains": [
-                "运行完成"
-              ]
-            }
-          }
-        ]
-      }
-    },
-    {
-      "name": "simdroid_delete_part",
-      "tags": [
-        "simdroid",
-        "delete_part"
-      ],
-      "execution": {
-        "steps": [
-          {
-            "command": "{solver}",
-            "args": [
-              "-s",
-              "solid_spring/delete_part.nova"
-            ],
-            "timeout": 60,
-            "expected": {
-              "output_contains": [
-                "Application finished successfully"
-              ]
-            }
           }
         ]
       },
       "expected": {
         "compare_files": [
           {
-            "baseline": "solid_spring/benchmark/control.json",
-            "actual": "solid_spring/result/control.json",
-            "type": "json"
-          },
-          {
-            "baseline": "solid_spring/benchmark/mesh.dat",
-            "actual": "solid_spring/result/mesh.dat",
+            "actual": "abaqus_T01_explicit/abaqus_T01_implicit_export.inp",
+            "baseline": "baselines/novafea/abaqus_parser_t01_implicit/abaqus_T01_implicit_export.inp",
             "type": "text"
           }
         ]
@@ -165,9 +146,16 @@
     },
     {
       "tags": [
-        "remesh"
+        "implicit",
+        "nlgeom"
       ],
-      "import": "remesh/test_cases.json"
+      "import": "implicit_c3d8r_lg/test_cases.json"
+    },
+    {
+      "tags": [
+        "core-regression"
+      ],
+      "import": "core_regressions/test_cases.json"
     }
   ]
 }

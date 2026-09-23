@@ -63,7 +63,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 }
 ```
 
-> **注意**：当前解析器只实现 `typeid: 1`。未知 typeid 会告警并跳过参数。
+> **注意**：当前解析器只实现 `typeid: 1`。未知 typeid 会报错并**中止整个解析**；缺少 `mid` / `typeid` / `rho` / `E` / `nu` 任一必填字段同样会导致解析失败。重复 `mid` 会告警并跳过。
 
 #### 未来扩展
 
@@ -82,7 +82,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 
 ### 2. Property（属性 / 截面）
 
-属性定义单元的截面与积分特性，并通过 `mid` 引用材料。材料绑定实际通过 `SimdroidPart` 完成（解析器在 Step 4.5 自动为每个 Property 建立 Part）。
+属性定义单元的截面与积分特性，并通过 `mid` 引用材料。材料绑定实际通过 `MaterialBinding` 完成（解析器在 Step 4.5 自动为每个 Property 建立 Part 与绑定关系）。
 
 #### 2.1 固体单元属性 (typeid: 1)
 
@@ -102,7 +102,9 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 
 **说明**：
 - 一个 Material 可以被多个 Property 引用
-- 每个 Property 自动生成名为 `Part_pid_<pid>` 的 SimdroidPart 和对应单元集
+- `mid` 必须指向已定义的 Material，否则该 Property 被跳过；重复 `pid` 也会被跳过
+- 未知 `typeid` 会报错并**中止整个解析**
+- 每个 Property 自动生成名为 `Part_pid_<pid>` 的 Part（含 `MaterialBinding`）和对应单元集，派生实体带 `Component::JsonDerived` 标记
 - 未来可扩展 Shell Property、Beam Property 等
 
 ### 3. Mesh（网格）
@@ -140,6 +142,10 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 - `310`: Tetra10（10 节点四面体）
 - `320`: Hexa20（20 节点六面体）
 
+**说明**：
+- `pid` 必须指向已定义的 Property，否则该单元被跳过；重复 `eid` 也会被跳过
+- `nids` 中任一节点未定义会报错并**中止整个解析**
+
 > **注意**：当前求解器（线性静力 / 显式）主要实现 `308`（C3D8R）和 `304`（Tet4）的刚度/质量组装，其他类型仅保证解析与导出。
 
 ### 4. NodeSet（节点集）
@@ -154,6 +160,10 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 }
 ```
 
+**说明**：
+- `nids` 中未定义的节点 ID 会告警并跳过（不影响其余节点）
+- 成员按节点实体去重，重复出现的节点只保留一次，顺序保持首次出现顺序
+
 ### 5. EleSet（单元集）
 
 单元集用于定义一组单元，用于分析或后处理。
@@ -165,6 +175,9 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
     "eids": [1]     // 包含的单元 ID 列表
 }
 ```
+
+**说明**：
+- `eids` 中未定义的单元 ID 会告警并跳过（不影响其余单元）
 
 ### 6. Curve（时间曲线）
 
@@ -207,6 +220,8 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 **说明**：
 - 载荷按曲线缩放：实际载荷 = `value × curve(t)`
 - 一个节点可同时被多个载荷引用（1-to-Many）
+- `curve` 引用未定义的 Curve ID 时告警并忽略，回退到默认曲线 0
+- 未知 `typeid` 会告警并跳过该载荷的参数
 
 #### 未来扩展
 
@@ -242,13 +257,20 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 ```jsonc
 "analysis": [
     {
-        "aid": 1,                    // Analysis ID（必填）
+        "aid": 1,                    // Analysis ID（必填，整数）
         "analysis_type": "static",   // "static"（线性静力）或 "explicit"（显式动力学），默认 "static"
         "endtime": 1.0,              // 终止时间（可选）
-        "fixed_time_step": 1.0       // 固定时间步长（可选）
+        "fixed_time_step": 1.0,      // 固定时间步长（可选）
+        "min_increment": 1e-6,       // 最小时间步长（可选）
+        "max_increment": 0.1,        // 最大时间步长（可选）
+        "nlgeom": false              // 是否开启几何非线性（可选，默认 false）
     }
 ]
 ```
+
+**说明**：
+- 重复 `aid` 会告警并跳过
+- `analysis_type` 不是字符串、时间字段不是数字、`nlgeom` 不是布尔值时，对应字段被忽略（按默认值处理）
 
 ### 10. Output（输出请求）
 
@@ -315,7 +337,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 }
 ```
 
-实际测试用例可参考 `test_case/hex8_mat1_im/hex8_mat1_im.jsonc`（最小模型）与 `test_case/implicit_c3d8r/T01/T01_im.jsonc`（完整模型）。
+实际测试用例可参考 `test_case/hex8_mat1_im/hex8_mat1_im.jsonc`（最小模型）。完整模型可运行 `test_case/implicit_c3d8r/T01/import_export.nova`，由原始 INP 生成 `T01_im.jsonc`。
 
 ## 使用方法
 
@@ -329,12 +351,12 @@ NovaFEA_app -i model.jsonc --output result.vtk
 NovaFEA_app -i model.jsonc --output-csv result
 
 # 仅导入并导出预处理网格
-NovaFEA_app -i model.jsonc -e output.xfem
+NovaFEA_app -i model.jsonc -e output.jsonc
 ```
 
 主要选项（`NovaFEA_app --help`）：
-- `--input-file, -i <file>`：输入文件（`.xfem` / `.json` / `.jsonc`，按扩展名自动选择解析器）
-- `--export, -e <file>`：导出预处理网格（`.xfem` / `.jsonc`）
+- `--input-file, -i <file>`：输入文件（`.json` / `.jsonc`，按扩展名自动选择解析器）
+- `--export, -e <file>`：导出预处理网格（`.json` / `.jsonc`）
 - `--output, -o <file>`：输出结果文件（`.vtk`）
 - `--output-csv <prefix>`：输出 CSV 结果前缀
 - `--script, -s <file>`：脚本模式（每行一条命令，`#` 为注释）
@@ -343,11 +365,11 @@ NovaFEA_app -i model.jsonc -e output.xfem
 ### 交互 / 脚本模式
 
 ```text
-> import model.jsonc        # 导入模型（清空后解析，支持 .json/.jsonc/.xfem/.inp）
+> import model.jsonc        # 导入模型（清空后解析，支持 .json/.jsonc/.inp）
 > json_apply patch.jsonc    # 将 JSON 片段合并进当前模型（不清空、可引用已有实体）
 > build_topology            # 构建拓扑
 > list_bodies               # 列出 Part
-> save output.xfem          # 保存
+> save output.jsonc         # 保存
 > quit
 ```
 
@@ -371,60 +393,3 @@ NovaFEA_app -i model.jsonc -e output.xfem
     }
 }
 ```
-
-## ECS 架构说明
-
-### Plan B 引用模式
-
-在 ECS 内部，实体间通过 `entt::entity` 句柄建立引用关系：
-
-```
-Element 实体
-  ├─ Component::ElementID (eid)
-  ├─ Component::ElementType (etype)
-  ├─ Component::Connectivity (nids[])
-  └─ Component::PropertyRef ─────→ Property 实体（截面/积分）
-                                   ├─ Component::PropertyID (pid)
-                                   └─ Component::SolidProperty
-
-SimdroidPart（绑定器）: element_set + section(Property) + material
-TopologyData.element_uid_to_part_map[eid] ───→ Part 实体 ───→ Material 实体
-                                                             ├─ Component::MaterialID (mid)
-                                                             └─ Component::LinearElasticParams
-
-Node 实体
-  ├─ Component::NodeID (nid)
-  ├─ Component::Position (x, y, z)
-  ├─ Component::AppliedLoadRef     ──→ [Load 实体（含 NodalLoad + Curve 引用）]
-  └─ Component::AppliedBoundaryRef ──→ [Boundary 实体（含 BoundarySPC）]
-```
-
-这种设计的优势：
-- **内存效率高**：Material 和 Property 只存储一次
-- **易于修改**：更新 Material 参数会影响所有引用它的 Element
-- **灵活可扩展**：易于添加新的材料类型和属性类型
-- **查询高效**：通过 entity 句柄直接访问，无需 ID 查找
-
-## 最佳实践
-
-1. **使用有意义的 ID**：虽然 ID 可以是任意整数，但使用连续的 ID (1, 2, 3, ...) 更易于调试
-2. **使用描述性的名称**：NodeSet 和 EleSet 的 `name` 字段应该清晰地描述其用途
-3. **合理组织节点集**：为不同的边界条件和载荷创建独立的 NodeSet
-4. **复用材料和属性**：相同材料和属性应该共享同一个 Material/Property 实体
-5. **添加注释**：使用 `.jsonc` 格式，为复杂的模型添加注释
-6. **显式声明分析设置**：通过 `analysis` 指定 `analysis_type`、`endtime`、`fixed_time_step`，避免依赖默认值
-7. **载荷时间历程用 Curve 控制**：静载荷可不指定 `curve`（默认常值），随时间变化的载荷显式定义曲线
-
-## 与 .xfem 格式的对比
-
-| 特性 | .xfem (旧) | .jsonc (新) |
-|------|-----------|-------------|
-| 可读性 | 一般 | 优秀 |
-| 注释支持 | 是 (#) | 是 (//, /* */) |
-| 解析速度 | 快 | 非常快 |
-| 扩展性 | 较难 | 容易 |
-| 类型安全 | 无 | 有 (JSON schema) |
-| 工具支持 | 少 | 丰富 (编辑器高亮、验证) |
-| 层级关系 | 难以表达 | 清晰 |
-
-推荐在新项目中使用 JSON 格式，旧的 `.xfem` 文件仍然受支持以保证向后兼容。

@@ -93,7 +93,7 @@ private:
     );
 
     /**
-     * @brief Step 4.5: Build SimdroidPart and element sets from Property, materials bound through Part
+     * @brief Step 4.5: Build Part and element sets from Property, materials bound through MaterialBinding
      */
     static void build_parts_from_properties(
         entt::registry& registry,

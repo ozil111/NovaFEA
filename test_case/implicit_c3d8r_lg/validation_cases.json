@@ -1,0 +1,446 @@
+{
+  "test_cases": [
+    {
+      "name": "c3d8r_lg_t00",
+      "description": "单单元均匀拉伸 10%（全部自由度指定位移），NLGEOM 基础冒烟：Hughes-Winget 应力更新 + 状态提交。基准提取 S,LE,EVOL 与 CsvExporter LG 分支输出一致。",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "displacement-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T00_LG",
+        "path": "implicit_c3d8r_lg/T00_LG",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_lg/T00_LG/T00_LG.jsonc",
+              "implicit_c3d8r_lg/T00_LG/T00_LG.vtk",
+              "implicit_c3d8r_lg/T00_LG/T00_LG_disp.csv",
+              "implicit_c3d8r_lg/T00_LG/T00_LG_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_lg/T00_LG/T00_LG.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_lg/T00_LG/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_lg/T00_LG/T00_LG.jsonc",
+              "--output",
+              "implicit_c3d8r_lg/T00_LG/T00_LG.vtk",
+              "--output-csv",
+              "implicit_c3d8r_lg/T00_LG/T00_LG"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_lg/T00_LG/T00_LG_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_lg/T00_LG/T00_LG_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_lg/T00_LG/T00_LG_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_lg/T00_LG/T00_LG_elements.csv",
+            "type": "csv",
+            "rtol": 0.02
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_lg_t04a",
+      "description": "单单元刚体转动 + 剪切组合（8 节点指定位移到旋转 45 度构形），大转动下应力旋转正确性",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "large-rotation",
+        "displacement-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T04a_LG",
+        "path": "implicit_c3d8r_lg/T04a_LG",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_lg/T04a_LG/T04a_LG.jsonc",
+              "implicit_c3d8r_lg/T04a_LG/T04a_LG.vtk",
+              "implicit_c3d8r_lg/T04a_LG/T04a_LG_disp.csv",
+              "implicit_c3d8r_lg/T04a_LG/T04a_LG_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_lg/T04a_LG/T04a_LG.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_lg/T04a_LG/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_lg/T04a_LG/T04a_LG.jsonc",
+              "--output",
+              "implicit_c3d8r_lg/T04a_LG/T04a_LG.vtk",
+              "--output-csv",
+              "implicit_c3d8r_lg/T04a_LG/T04a_LG"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_lg/T04a_LG/T04a_LG_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_lg/T04a_LG/T04a_LG_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_lg/T04a_LG/T04a_LG_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_lg/T04a_LG/T04a_LG_elements.csv",
+            "type": "csv",
+            "rtol": 0.02
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_lg_t05",
+      "description": "8 单元悬臂梁端部集中力 15000（载荷控制），Newton 迭代 + 递推沙漏稳定化冒烟",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "cantilever",
+        "load-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T05_LG",
+        "path": "implicit_c3d8r_lg/T05_LG",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_lg/T05_LG/T05_LG.jsonc",
+              "implicit_c3d8r_lg/T05_LG/T05_LG.vtk",
+              "implicit_c3d8r_lg/T05_LG/T05_LG_disp.csv",
+              "implicit_c3d8r_lg/T05_LG/T05_LG_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_lg/T05_LG/T05_LG.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_lg/T05_LG/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_lg/T05_LG/T05_LG.jsonc",
+              "--output",
+              "implicit_c3d8r_lg/T05_LG/T05_LG.vtk",
+              "--output-csv",
+              "implicit_c3d8r_lg/T05_LG/T05_LG"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_lg/T05_LG/T05_LG_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_lg/T05_LG/T05_LG_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "data_filter": "abs>0.0001",
+            "atol": 0.01
+          },
+          {
+            "baseline": "./implicit_c3d8r_lg/T05_LG/T05_LG_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_lg/T05_LG/T05_LG_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 49,
+            "rtol": 0.05,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_lg/T05_LG/T05_LG_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_lg/T05_LG/T05_LG_elements.csv",
+            "type": "csv",
+            "start_line": 50,
+            "end_line": 97,
+            "rtol": 0.05,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_lg/T05_LG/T05_LG_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_lg/T05_LG/T05_LG_elements.csv",
+            "type": "csv",
+            "start_line": 98,
+            "end_line": 105,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_lg_t07",
+      "description": "8 单元畸变网格悬臂梁端部集中力（载荷控制 + 翘曲参考构形），检验 reference-split 均值力与 REFBAR 应力更新修复",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "cantilever",
+        "distorted",
+        "load-controlled",
+        "validation"
+      ],
+      "variables": {
+        "case": "T07_LG",
+        "path": "implicit_c3d8r_lg/T07_LG",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "implicit_c3d8r_lg/T07_LG/T07_LG.jsonc",
+              "implicit_c3d8r_lg/T07_LG/T07_LG.vtk",
+              "implicit_c3d8r_lg/T07_LG/T07_LG_disp.csv",
+              "implicit_c3d8r_lg/T07_LG/T07_LG_elements.csv"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_lg/T07_LG/T07_LG.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_lg/T07_LG/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_lg/T07_LG/T07_LG.jsonc",
+              "--output",
+              "implicit_c3d8r_lg/T07_LG/T07_LG.vtk",
+              "--output-csv",
+              "implicit_c3d8r_lg/T07_LG/T07_LG"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_lg/T07_LG/T07_LG_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_lg/T07_LG/T07_LG_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "data_filter": "abs>0.0001",
+            "atol": 0.01
+          },
+          {
+            "baseline": "./implicit_c3d8r_lg/T07_LG/T07_LG_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_lg/T07_LG/T07_LG_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 49,
+            "rtol": 0.05,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_lg/T07_LG/T07_LG_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_lg/T07_LG/T07_LG_elements.csv",
+            "type": "csv",
+            "start_line": 50,
+            "end_line": 97,
+            "rtol": 0.05,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_lg/T07_LG/T07_LG_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_lg/T07_LG/T07_LG_elements.csv",
+            "type": "csv",
+            "start_line": 98,
+            "end_line": 105,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    }
+  ]
+}

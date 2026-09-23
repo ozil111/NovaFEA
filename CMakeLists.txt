@@ -66,7 +66,9 @@ find_package(eigen3 CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(entt CONFIG REQUIRED)
 find_package(tinyxml2 CONFIG REQUIRED)
-find_package(ftxui CONFIG REQUIRED)
+
+# OpenMP (nonlinearstatic 单元级并行; 可选, 找不到时源码自动退回串行)
+find_package(OpenMP QUIET)
 
 # Header-only spdlog + external fmt (no spdlog/fmt shared library usage)
 add_compile_definitions(FMT_HEADER_ONLY)
@@ -82,30 +84,66 @@ endif()
 # 64-bit entity IDs to support large-scale meshes (default 32-bit caps at ~1M entities)
 add_compile_definitions(ENTT_ID_TYPE=std::uint64_t)
 
-# Collect source files
-file(GLOB_RECURSE NovaFEA_SOURCES
-    system/*.cpp
-    system/*.c
+# ============================================================================
+# Source groups (explicit per-directory grouping; replaces the previous
+# single GLOB_RECURSE over all of system/ so that the solver and the
+# Simdroid tool have separate, auditable dependency closures)
+# ============================================================================
+
+# --- Solver core: kernel + data center + solver-side IO (no TUI, no Simdroid tooling) ---
+set(NOVAFEA_CORE_SUBDIRS
+    element material assemble force mass explicit dof load curve output mesh
+    parser_json parser_abaqus
+    exporter_json exporter_abaqus
 )
 
-# Exclude convenience implementation file, as its content has been separated into individual modules
-list(REMOVE_ITEM NovaFEA_SOURCES "${CMAKE_SOURCE_DIR}/src/NovaFEA_implementations.cpp")
+set(NOVAFEA_CORE_SOURCES)
+foreach(_dir ${NOVAFEA_CORE_SUBDIRS})
+    file(GLOB_RECURSE _dir_sources
+        ${CMAKE_SOURCE_DIR}/system/${_dir}/*.cpp
+        ${CMAKE_SOURCE_DIR}/system/${_dir}/*.c
+    )
+    list(APPEND NOVAFEA_CORE_SOURCES ${_dir_sources})
+endforeach()
+list(APPEND NOVAFEA_CORE_SOURCES
+    ${CMAKE_SOURCE_DIR}/system/linearstatic_runner.cpp
+    ${CMAKE_SOURCE_DIR}/system/nonlinearstatic_runner.cpp
+    ${CMAKE_SOURCE_DIR}/system/explicit_runner.cpp
+)
 
-# Main executable
-add_executable(NovaFEA_app ${NovaFEA_SOURCES})
+# ============================================================================
+# Targets
+# ============================================================================
+
+# --- Solver core static library ---
+add_library(novafea_core STATIC ${NOVAFEA_CORE_SOURCES})
 
 # Link dependencies (spdlog/fmt: header-only targets only — never mix with compiled ::spdlog / ::fmt)
-target_link_libraries(NovaFEA_app PRIVATE
+target_link_libraries(novafea_core PUBLIC
     fmt::fmt-header-only
     spdlog::spdlog_header_only
     Eigen3::Eigen
     nlohmann_json::nlohmann_json
     EnTT::EnTT
     tinyxml2::tinyxml2
-    ftxui::dom
-    ftxui::component
-    ftxui::screen
 )
+
+if(OpenMP_CXX_FOUND)
+    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND WIN32)
+        # Clang (windows-gnu 目标) 不会自动链接 OpenMP 运行库:
+        # 使用 MinGW sysroot 自带的 libgomp (与本项目 libstdc++ ABI 一致)
+        target_compile_options(novafea_core PUBLIC -fopenmp=libgomp)
+        target_link_options(novafea_core PUBLIC -fopenmp=libgomp -lgomp)
+    else()
+        target_link_libraries(novafea_core PUBLIC OpenMP::OpenMP_CXX)
+    endif()
+endif()
+
+# --- Batch solver executable (no ftxui; model-editing tools live in simdroid-tool repo) ---
+add_executable(NovaFEA_app
+    ${CMAKE_SOURCE_DIR}/system/main_novafea.cpp
+)
+target_link_libraries(NovaFEA_app PRIVATE novafea_core)
 
 # Set working directory for main program
 set_target_properties(NovaFEA_app PROPERTIES
@@ -129,7 +167,7 @@ if(WIN32)
         # MinGW ABI: Copy vcpkg DLLs and MinGW runtime DLLs (Clang driver lives in LLVM bin, not MinGW)
         find_program(MINGW_GXX g++ REQUIRED)
         get_filename_component(MINGW_BIN_DIR ${MINGW_GXX} DIRECTORY)
-        
+
         # vcpkg shared libs for this triplet (must match NOVAFEA_VCPKG_TRIPLET / CMAKE_PREFIX_PATH)
         if(CMAKE_BUILD_TYPE STREQUAL "Debug")
             set(VCPKG_BIN_DIR "${CMAKE_SOURCE_DIR}/vcpkg_installed/${NOVAFEA_VCPKG_TRIPLET}/debug/bin")
@@ -137,10 +175,32 @@ if(WIN32)
             set(VCPKG_BIN_DIR "${CMAKE_SOURCE_DIR}/vcpkg_installed/${NOVAFEA_VCPKG_TRIPLET}/bin")
         endif()
         set(TINYXML2_DLL "libtinyxml2.dll")
-        
+
+        # OpenMP 运行库 (clang + MinGW libgomp): 从 libgomp 导入库定位 bin/libgomp-1.dll
+        set(NOVA_GOMP_HINTS)
+        if(OpenMP_libomp_LIBRARY)
+            get_filename_component(NOVA_GOMP_HINTS "${OpenMP_libomp_LIBRARY}" DIRECTORY)
+        endif()
+        find_library(NOVA_LIBGOMP gomp HINTS ${NOVA_GOMP_HINTS})
+        if(NOVA_LIBGOMP)
+            get_filename_component(NOVA_MINGW_LIBDIR "${NOVA_LIBGOMP}" DIRECTORY)
+            get_filename_component(NOVA_MINGW_ROOT "${NOVA_MINGW_LIBDIR}" DIRECTORY)
+            foreach(_omp_dll libgomp-1.dll libgomp.dll)
+                if(EXISTS "${NOVA_MINGW_ROOT}/bin/${_omp_dll}")
+                    add_custom_command(TARGET NovaFEA_app POST_BUILD
+                        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                            "${NOVA_MINGW_ROOT}/bin/${_omp_dll}"
+                            "$<TARGET_FILE_DIR:NovaFEA_app>"
+                        COMMENT "Copying ${_omp_dll} (OpenMP runtime)"
+                    )
+                    break()
+                endif()
+            endforeach()
+        endif()
+
         add_custom_command(TARGET NovaFEA_app POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E echo "Copying MinGW DLLs for ${CMAKE_BUILD_TYPE} build..."
-            
+
             # Copy vcpkg DLLs (spdlog/fmt are header-only; tinyxml2 may still be shared)
             COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 "${MINGW_BIN_DIR}/libgcc_s_seh-1.dll"

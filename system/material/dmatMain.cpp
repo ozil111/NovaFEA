@@ -14,6 +14,12 @@ void dmat_main(entt::registry &registry, entt::entity material_entity) {
 
   switch (typeid_val) {
   case 1:
+    if (!registry.all_of<Component::LinearElasticParams>(material_entity)) {
+      spdlog::warn("dmat_main: material '{}' missing LinearElasticParams, "
+                   "skipping D matrix computation.",
+                   model.value);
+      return;
+    }
     compute_single_linear_elastic_matrix(registry, material_entity);
     break;
   default:

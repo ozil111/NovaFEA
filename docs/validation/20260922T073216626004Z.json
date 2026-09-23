@@ -1,0 +1,237 @@
+{
+  "created_utc": "2026-09-22T07:31:15.610220+00:00",
+  "git_commit": "e64f875679c710e70016084233297b25fa4af55e",
+  "git_status": "M CMakeLists.txt\n M system/exporter_json/JsonExporter.cpp\n M system/main_novafea.cpp\n M system/output/CsvExporter.cpp\n M system/parser_abaqus/AbaqusParser.cpp\n M system/parser_json/JsonParser.cpp\n M test_case/implicit_c3d8r/tools/run_abaqus_benchmark.py\n M test_case/test_cases.json\n M test_case/validation_cases.json\n?? data_center/components/element_state_components.h\n?? system/element/c3d8r/C3D8RLGConstants.h\n?? system/element/c3d8r/C3D8RLargeDeformation.cpp\n?? system/element/c3d8r/C3D8RLargeDeformation.h\n?? system/nonlinearstatic_runner.cpp\n?? system/nonlinearstatic_runner.h\n?? test_case/implicit_c3d8r_lg/",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "python": "3.12.7",
+  "symtest": "1.5.1",
+  "solver": {
+    "name": "NovaFEA_app.exe",
+    "sha256": "3e2b88cc8bb05a6b625a83ecfcfbb97ec295123c46e9fbcce34f870e72cd6628"
+  },
+  "inputs_sha256": {
+    "prepare_case.py": "009e8ee634e21089a520ba1f59dae61930738e1491724e12ad07aa6a18a74895",
+    "test.py": "6fb5c4cdd7436e92445311b1d803ee264edf204511831d0327765bb1c75b23b8",
+    "test_workflow.py": "5067a96c4e1c0c9ae0e7c2ccd9275b7fe426d3850af5ee9bd8fa94d4a43b2450",
+    "workflow_support.py": "95f007b497b92b1a97fd3ea95f48331cddb1f40e96ae5b929165203cd7d28fbe",
+    "abaqus_T01_explicit/abaqus_T01.inp": "df1b9f01ec86398726f78bceacd769b2d04c1a7b5275b651cbaf72fe8b7b2440",
+    "abaqus_T01_explicit/abaqus_T01_implicit.inp": "0434b32eb599d7ae757c30f58f23af1a37454068cfd9d090966ff856d669928e",
+    "abaqus_T01_explicit/import_export.nova": "8ccfb24f0a893a8fb5accfe891fb60bf4a357a55d1f8387decad793c58fdbd6d",
+    "abaqus_T01_explicit/import_export_implicit.nova": "b2a1b408c5e90f46406917f849f8b508c8f30e83013321659051eb0527eb8cd7",
+    "abaqus_T01_explicit/run_abaqus.py": "5f0111af0ad87a9b32c19290d5a1947101daaa0b360f6933a89effa4f6068b68",
+    "hex8_mat1_ex/hex8_mat1_ex.inp": "ef48f543bdfb069cf1e919e8b755033b88a5d4d4cdbbf62275d3e840e6cc8293",
+    "hex8_mat1_ex/hex8_mat1_ex.jsonc": "4e112c878a9f0461d7219118a9c1785645f79f6f2d93e619cdac8b3fbb2327f7",
+    "hex8_mat1_im/hex8_mat1_im.jsonc": "d4f86f4e836f7e3d86d43d0b5df82d4d93dc86aedb4d64f2a4e9068698debaee",
+    "tet4_mat1_ex/tet4_mat1_ex.inp": "48f19bcdef086aa30e5b9a700b50c9ee45a856c67ab5db3d7d3a0e84ac500222",
+    "tet4_mat1_ex/tet4_mat1_ex.jsonc": "4f004a260e244ad1a2c14324229d7a2c8a9187842fbf8d45b22aea4205823c6c",
+    "tet4_mat1_im/tet4_mat1.bdf": "f62ba22936453106671525434dbb224f9fb4f79a0ad27d1ba95c9f04f1576601",
+    "tet4_mat1_im/tet4_mat1.f06": "712ee8528927d33cac578378a579d4a83b019527df0b1ee8eaff42862ff354dd",
+    "tet4_mat1_im/tet4_mat1_im.jsonc": "c7da27445d3227a2fd44c8b762a43c8c932c0cee3e750048d328e6c9c1ffb72c",
+    "implicit_c3d8r/T01/import_export.nova": "06955ca33ef61e973b8ee21c1f24bfcc81fc8ec03be5da90cb9dd6fac54840a3",
+    "implicit_c3d8r/T01/T01_im.inp": "0434b32eb599d7ae757c30f58f23af1a37454068cfd9d090966ff856d669928e",
+    "implicit_c3d8r/T01D_affine_skew/import_export.nova": "b830127e6df2f83cbf3568eb9d71501b1e15763c93b5a1ce5c2fed776a4d8edd",
+    "implicit_c3d8r/T01D_affine_skew/T01D_affine_skew_im.inp": "eaea1052dbe7474eb946c7c60fa84eda0e9c53fd5889d1190d7954d25a6499bd",
+    "implicit_c3d8r/T01D_one_node_warped/import_export.nova": "fc405ee50edb0c20da93666ecd0a7367256dcfd6140f06a14008fc5cb7eef61f",
+    "implicit_c3d8r/T01D_one_node_warped/T01D_one_node_warped_im.inp": "a63caec4f0355ee3c8d505179b50c170b2843666cad4a3c64d87164a9296f0f4",
+    "implicit_c3d8r/T02/import_export.nova": "6963c9c571555faac1862a140e0bd1fdbfa1522486001363773c1c9999ab9897",
+    "implicit_c3d8r/T02/T02_im.inp": "e94dd092aaf60ed5a5590c0db4bbad952c011c95a6bf8aa239385196bc8ba848",
+    "implicit_c3d8r/T05/import_export.nova": "e0f4469dd3693ec379fd9e51bb02573ca1e9ffbd7fff6bc3645e570f7bcdc7a5",
+    "implicit_c3d8r/T05/T05_im.inp": "0452a664d7aed9aebe184a8d25e244d4423191d93f15df14eb6191c775956613",
+    "implicit_c3d8r/T07/import_export.nova": "ca5f6a2e27fe94b06cb6dd845abfefa07672a2d23c457c6fcc5167b68f789354",
+    "implicit_c3d8r/T07/T07_im.inp": "5174d9dd797feb305e4c615f23e78b0a3ddf0e7ce18315d83dde4ba4e05ba274",
+    "implicit_c3d8r/tools/run_abaqus_benchmark.py": "d3bc9bbbc38ad7a472f01a5250feab326b2a3b3fd45b806ed657c59a38b6f685",
+    "implicit_c3d8r_lg/T00_LG/import_export.nova": "e3242bdf80558564f50833d002bf239886f1ee111e9dfd2906c6b055236268c3",
+    "implicit_c3d8r_lg/T00_LG/T00_LG.inp": "992f3ee87f1b901c5792315fca7b6a28e405211a0b88ba211b576495eb6a0350",
+    "implicit_c3d8r_lg/T03_LG/import_export.nova": "277b80280ef8f52b8794103424748984a2a16362db8d8423d7b658bc7d0a726d",
+    "implicit_c3d8r_lg/T03_LG/T03_LG.inp": "1a843fe1c64abe33cf30e025c185393624d6fe6b135779c19521bb03cb723b72",
+    "implicit_c3d8r_lg/T04a_LG/import_export.nova": "69822a6fdac57938c84313510e7e2a12c4bd11d68cf2cab26c7c00ec1100b959",
+    "implicit_c3d8r_lg/T04a_LG/T04a_LG.inp": "e78a02cfe3d32ca4c1340132c5ac4e3f71bf78a83f6553bff2f38d9e4b80833c",
+    "implicit_c3d8r_lg/T04b_LG/import_export.nova": "f41fc7e6fb96281dd3951da023377466acdc734ed7c5a2ee29e5fb6f3780a492",
+    "implicit_c3d8r_lg/T04b_LG/T04b_LG.inp": "287c8887241908fa9b608704292d485f17c550cb39419697a26b76b430bd08f5",
+    "implicit_c3d8r_lg/T05_LG/import_export.nova": "72c5e69406d54f82594b60d36bcc17f757708f67fc447210186642f15ccc9a3b",
+    "implicit_c3d8r_lg/T05_LG/T05_LG.inp": "861152157b8bb7baef89e52f90d0eda2b6e4d8f0f1bc7aabbbc42339baf25426",
+    "implicit_c3d8r_lg/T07_LG/import_export.nova": "3b6fda59aaa45b7433ebb86559043c934dcee103da7b0b7b12ab83f5cc729fe4",
+    "implicit_c3d8r_lg/T07_LG/T07_LG.inp": "8c255cae499bf923d776dfd350de2040b5f035f741537e24424d59aad405b7b9",
+    "tet4_mat1_im/benchmark/tet4_mat1_im.vtk": "edcf5ff5e5d1749f3062ab02b64b2087382e5f97029aacc29848c95838b5d986"
+  },
+  "config_sha256": {
+    "test_cases.json": "800538d2502835d26a20eae68db9a2adcf84db8163db2f804aca68d5056af791",
+    "validation_cases.json": "88e4bd6717545153b9febea270479ab35129c1a2d634fbc4fe6ee52359bb8703",
+    "implicit_c3d8r/test_cases.json": "2e001e7ba3d8c34026b377c460b816188cc498ec81d3da5d1b34f09281c4bc60",
+    "implicit_c3d8r/validation_cases.json": "fa44dd58b0b2129a31b9309e5b7f2191eb8d7a603687d67d8d88ac78c35578b1",
+    "implicit_c3d8r_lg/test_cases.json": "ab7bb5bc4226332844e5624dc3a069978195973079ce0222cd43faa70d83cbfe",
+    "implicit_c3d8r_lg/validation_cases.json": "9aab3ed4d3b5b3c78a74904a4cfbc3c117268225f50f4f423f4260699b328986"
+  },
+  "extractors_sha256": {
+    "binary_convert.py": "0a4c4a8204347b1685a4653c4eef57034c18e44f8aa2f39dbca99ce4cf82cd7b",
+    "element_type_map.py": "85016778fe64549e59978549f982d4ab2d1f02e4cc4a03c9963b0ae7368bac2c",
+    "extract_displacement_csv.py": "b78236d91d824fa0e97f327f1974c986a32eecdb0ed81bb09437bb72a01b1516",
+    "extract_odb.py": "2098c70c5d7b261a082ffe0fb065f1bfa6219692a53d60f727b2fe09fcadeb2f",
+    "extract_validation_csv.py": "f365469697dc4857e7a65462458078608d7ca7e705286cfaffb16823ffecf2a0",
+    "general_path.py": "c948d545aaa480fd21f9dedfaa13472a67d6169b7e28eb5488cab9a23a5434de",
+    "general_result.py": "8bdfb6cd299704c2fb0d33e9a615e7688eb197b3c5d906ebda4703079b6dd5bd",
+    "info.py": "19e776f6e4ecad5a50a1f0f69e9f6af958363de32c4ecab8ccdae1bd55b6fa55",
+    "mesh.py": "43f1ff9cdc4de42eec744a9b1b573dedb279ad57771e08ffe4dc1febddbf7ace",
+    "pre_store.py": "153fc897bc957295790a5cccefac3505b0c9ff044d90b95b8e40886e41b3d72c",
+    "read_ensight.py": "0bb7d0c6fd6a283b793bb3a30793c78ada6f8bf430e420935c3cbcd0ec093a55",
+    "read_ensight_v1.py": "b5eddb1b5e10da8f634a1e2db61ca05fcc4ef4cd461c7e8bedd0f63eea5f2996",
+    "read_nforc.py": "ba0e0718f9c99547958df446ae0824ece02800fcdd1580a478bfc3024925c748",
+    "read_weld_xml.py": "ef9c954424175b8d8ac3e506d3d831d2d2016089c68900d5364696995e6f1dbf",
+    "read_xml.py": "12874689a013a17cd48eeaa7ad03535c8266124173cbc61cadd88a6de7286291",
+    "step.py": "7f18137f168a8264270ad243af6cbf6df86799e04eed7e764462d80eb4fb2b42",
+    "weld_result.py": "d079dc33e29b1c5f7dd05d3a4340cfb5c0ec43e04df9b5280418a7d95ed3ab4f",
+    "write_ensight.py": "b1dd7efb5d17350d1f613c80b9c5b1111ffba7d4ae44866937eddd710ec465be",
+    "write_nforc.py": "7c9e13661ab3ed0881b09217d2c7458c32869ff63c5709a3186fe62815666e0d",
+    "write_set.py": "427420802873b4c3962736707109dc3905f8b4b71b01ebc3a383336009f03a99",
+    "__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "abaqus_release": "Abaqus 2019",
+  "reference_mode": "live-abaqus",
+  "cases": [
+    {
+      "name": "c3d8r_lg_t07",
+      "status": "passed",
+      "reference": "Abaqus",
+      "assertions": [
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 164,
+            "mismatched_cells": 0,
+            "max_abs_error": 4.87228393541983e-06,
+            "max_abs_error_at": "row 37, column 4",
+            "max_rel_error": 4.1417286250682375e-06,
+            "max_rel_error_at": "row 23, column 5",
+            "mean_abs_error": 8.165275835743495e-07,
+            "rms_abs_error": 1.5640359033342315e-06
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        },
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 144,
+            "mismatched_cells": 0,
+            "max_abs_error": 0.2679687499985448,
+            "max_abs_error_at": "row 30, column 8",
+            "max_rel_error": 0.0001813692166158375,
+            "max_rel_error_at": "row 31, column 8",
+            "mean_abs_error": 0.020578538682779406,
+            "rms_abs_error": 0.0562734610037751
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        },
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 144,
+            "mismatched_cells": 0,
+            "max_abs_error": 0.0009345995009106397,
+            "max_abs_error_at": "row 10, column 8",
+            "max_rel_error": 0.8917196026769658,
+            "max_rel_error_at": "row 11, column 8",
+            "mean_abs_error": 4.8414434604274675e-05,
+            "rms_abs_error": 0.00013760891931447554
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        },
+        {
+          "assertion": "compare_files",
+          "passed": true,
+          "error_stats": {
+            "total_numeric_cells": 16,
+            "mismatched_cells": 0,
+            "max_abs_error": 0.00026766742706296753,
+            "max_abs_error_at": "row 1, column 8",
+            "max_rel_error": 0.00024330696608708418,
+            "max_rel_error_at": "row 1, column 8",
+            "mean_abs_error": 4.050547599793175e-05,
+            "rms_abs_error": 8.442886588576699e-05
+          },
+          "channels": [],
+          "compare_failures": [],
+          "baseline_updated": [],
+          "message": ""
+        }
+      ],
+      "comparisons": [
+        {
+          "baseline": "./implicit_c3d8r_lg/T07_LG/T07_LG_abaqus_disp.csv",
+          "actual": "./implicit_c3d8r_lg/T07_LG/T07_LG_disp.csv",
+          "type": "csv",
+          "rtol": 0.02,
+          "data_filter": "abs>0.0001",
+          "atol": 0.01
+        },
+        {
+          "baseline": "./implicit_c3d8r_lg/T07_LG/T07_LG_abaqus_elements.csv",
+          "actual": "./implicit_c3d8r_lg/T07_LG/T07_LG_elements.csv",
+          "type": "csv",
+          "start_line": 2,
+          "end_line": 49,
+          "rtol": 0.05,
+          "atol": 2000.0
+        },
+        {
+          "baseline": "./implicit_c3d8r_lg/T07_LG/T07_LG_abaqus_elements.csv",
+          "actual": "./implicit_c3d8r_lg/T07_LG/T07_LG_elements.csv",
+          "type": "csv",
+          "start_line": 50,
+          "end_line": 97,
+          "rtol": 0.05,
+          "atol": 0.001
+        },
+        {
+          "baseline": "./implicit_c3d8r_lg/T07_LG/T07_LG_abaqus_elements.csv",
+          "actual": "./implicit_c3d8r_lg/T07_LG/T07_LG_elements.csv",
+          "type": "csv",
+          "start_line": 98,
+          "end_line": 105,
+          "rtol": 0.02,
+          "atol": 0.01
+        }
+      ],
+      "artifacts_sha256": {
+        "./implicit_c3d8r_lg/T07_LG/T07_LG_disp.csv": "15f5aea06e9ac5bb00769dad02b7b6b7f764a78afd1d0a638ec21c0bb8628528",
+        "./implicit_c3d8r_lg/T07_LG/T07_LG_abaqus_disp.csv": "2864e4e90b3e51488f8071b412b557df2a1c39f635dae0ea07e0372f92c830ff",
+        "./implicit_c3d8r_lg/T07_LG/T07_LG_elements.csv": "61c8b1e60bd05de157b9bb3be6ab996c9459509371c9d391ee20e5c4550563ef",
+        "./implicit_c3d8r_lg/T07_LG/T07_LG_abaqus_elements.csv": "685a193d08214f358122892962db7e69b2c202160a4d6b5eeee777d08ff26251"
+      },
+      "steps": [
+        {
+          "step": 1,
+          "status": "passed"
+        },
+        {
+          "step": 2,
+          "status": "passed"
+        },
+        {
+          "step": 3,
+          "status": "passed"
+        },
+        {
+          "step": 4,
+          "status": "passed"
+        }
+      ],
+      "failure_kind": null
+    }
+  ],
+  "promoted_baselines_sha256": {
+    "baselines/novafea/c3d8r_lg_t07/T07_LG_disp.csv": "15f5aea06e9ac5bb00769dad02b7b6b7f764a78afd1d0a638ec21c0bb8628528",
+    "baselines/novafea/c3d8r_lg_t07/T07_LG_elements.csv": "61c8b1e60bd05de157b9bb3be6ab996c9459509371c9d391ee20e5c4550563ef"
+  }
+}

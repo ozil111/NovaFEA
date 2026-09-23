@@ -17,7 +17,7 @@
  * @return true if computed successfully, false otherwise
  * @details
  *   - Reads current Position and optional InitialPosition to build element displacement
- *   - Reads material D matrix from LinearElasticMatrix (via Part: element_uid_to_part_map -> SimdroidPart.material)
+ *   - Reads material D matrix from LinearElasticMatrix (via TopologyData: element_uid_to_material_map)
  *   - Computes B-bar at current configuration (reduced integration)
  *   - Computes element internal force vector and accumulates into node InternalForce
  */

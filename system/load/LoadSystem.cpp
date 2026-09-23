@@ -11,8 +11,6 @@
 #include "../../data_center/components/load_components.h"
 #include "../curve/CurveSystem.h"
 #include <spdlog/spdlog.h>
-#include <algorithm>
-#include <cctype>
 
 void LoadSystem::reset_external_forces(entt::registry& registry) {
     auto node_view = registry.view<Component::ExternalForce>();
@@ -35,11 +33,10 @@ void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
     for (auto node_entity : node_view) {
         const auto& load_ref = registry.get<Component::AppliedLoadRef>(node_entity);
 
-        // Ensure ExternalForce component exists
-        if (!registry.all_of<Component::ExternalForce>(node_entity)) {
-            registry.emplace<Component::ExternalForce>(node_entity, 0.0, 0.0, 0.0);
-        }
-        auto& external_force = registry.get<Component::ExternalForce>(node_entity);
+        // Ensure ExternalForce component exists (get_or_emplace: single lookup,
+        // no storage migration once present)
+        auto& external_force = registry.get_or_emplace<Component::ExternalForce>(
+            node_entity, 0.0, 0.0, 0.0);
 
         // Apply all loads attached to this node
         for (const auto load_entity : load_ref.load_entities) {
@@ -53,9 +50,6 @@ void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
             // Calculate scaling factor from curve if available
             double scale_factor = 1.0;
             entt::entity curve_ent = nodal_load.curve_entity;
-            if (curve_ent == entt::null && registry.all_of<Component::CurveRef>(load_entity)) {
-                curve_ent = registry.get<Component::CurveRef>(load_entity).curve_entity;
-            }
             if (registry.valid(curve_ent)) {
                 scale_factor = CurveSystem::evaluate_curve(registry, curve_ent, t);
             }
@@ -63,34 +57,27 @@ void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
             // Calculate scaled load value
             const double scaled_value = nodal_load.value * scale_factor;
 
-            // Convert dof string to lowercase for comparison
-            std::string dof = nodal_load.dof;
-            std::transform(dof.begin(), dof.end(), dof.begin(), ::tolower);
+            // DOF mask is parsed at parse time; fall back to on-the-fly parsing
+            // only for components created without a mask.
+            const unsigned char mask = nodal_load.dof_mask != 0
+                ? nodal_load.dof_mask
+                : Component::parse_dof_mask(nodal_load.dof);
 
-            // Apply load based on DOF specification
-            if (dof == "all" || dof == "xyz") {
-                external_force.fx += scaled_value;
-                external_force.fy += scaled_value;
-                external_force.fz += scaled_value;
-            } else if (dof == "x") {
-                external_force.fx += scaled_value;
-            } else if (dof == "y") {
-                external_force.fy += scaled_value;
-            } else if (dof == "z") {
-                external_force.fz += scaled_value;
-            } else if (dof == "xy" || dof == "yx") {
-                external_force.fx += scaled_value;
-                external_force.fy += scaled_value;
-            } else if (dof == "xz" || dof == "zx") {
-                external_force.fx += scaled_value;
-                external_force.fz += scaled_value;
-            } else if (dof == "yz" || dof == "zy") {
-                external_force.fy += scaled_value;
-                external_force.fz += scaled_value;
-            } else {
+            if (mask == 0) {
                 // Current explicit solver applies translational forces only.
                 // Rotational dofs (rx/ry/rz) are ignored here.
                 continue;
+            }
+
+            // Apply load based on the parsed DOF mask
+            if (mask & Component::DOF_MASK_X) {
+                external_force.fx += scaled_value;
+            }
+            if (mask & Component::DOF_MASK_Y) {
+                external_force.fy += scaled_value;
+            }
+            if (mask & Component::DOF_MASK_Z) {
+                external_force.fz += scaled_value;
             }
 
             load_count++;

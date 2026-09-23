@@ -9,7 +9,6 @@
 #pragma once
 
 #include <entt/entt.hpp>
-#include "nlohmann/json.hpp"
 #include <memory>
 #include <string>
 
@@ -49,14 +48,6 @@ struct DataContext {
     std::string cli_output_csv_prefix;
 
     /**
-     * @brief Simdroid Blueprint (complete copy of original data)
-     * @details Used during Export to preserve data fields that we did not parse or understand.
-     * Implements Round-trip Fidelity.
-     * Save original JSON during Import, and export by writing back ECS modifications to this blueprint.
-     */
-    nlohmann::json simdroid_blueprint;
-
-    /**
      * @brief Clears all entities, components, and context data from the registry
      */
     void clear() {
@@ -64,7 +55,7 @@ struct DataContext {
         analysis_entity = entt::null;
         output_entity = entt::null;
         cli_output_path.clear();
-        simdroid_blueprint.clear();
+        cli_output_csv_prefix.clear();
     }
 };
 

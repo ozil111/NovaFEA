@@ -9,7 +9,6 @@
 #include "../../../data_center/TopologyData.h"
 #include "../../../data_center/components/material_components.h"
 #include "../../../data_center/components/mesh_components.h"
-#include "../../../data_center/components/simdroid_components.h"
 
 #include <array>
 
@@ -27,7 +26,7 @@ bool compute_tet4_internal_forces(entt::registry& registry, entt::entity element
         return false;
     }
 
-    if (!registry.all_of<Component::ElementID>(element_entity)) {
+    if (!registry.all_of<Component::ElementUid>(element_entity)) {
         return false;
     }
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
@@ -35,17 +34,15 @@ bool compute_tet4_internal_forces(entt::registry& registry, entt::entity element
     }
 
     auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
-    int eid = registry.get<Component::ElementID>(element_entity).value;
-    if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_part_map.size()) {
+    int eid = registry.get<Component::ElementUid>(element_entity).value;
+    if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size()) {
         return false;
     }
 
-    entt::entity part_entity = topology.element_uid_to_part_map[static_cast<size_t>(eid)];
-    if (part_entity == entt::null || !registry.all_of<Component::SimdroidPart>(part_entity)) {
+    entt::entity material_entity = topology.element_uid_to_material_map[static_cast<size_t>(eid)];
+    if (material_entity == entt::null) {
         return false;
     }
-
-    entt::entity material_entity = registry.get<Component::SimdroidPart>(part_entity).material;
     if (!registry.all_of<Component::LinearElasticMatrix>(material_entity)) {
         return false;
     }

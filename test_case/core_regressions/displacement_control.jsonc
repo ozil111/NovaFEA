@@ -1,0 +1,43 @@
+{
+  "analysis": [
+    {"aid": 1, "analysis_type": "static", "endtime": 1.0, "fixed_time_step": 0.1, "nlgeom": true}
+  ],
+  "boundary": [
+    {"bid": 1, "typeid": 1, "nsid": 1, "dof": "x", "value": 0.0},
+    {"bid": 2, "typeid": 1, "nsid": 2, "dof": "x", "value": 0.1},
+    {"bid": 3, "typeid": 1, "nsid": 3, "dof": "y", "value": 0.0},
+    {"bid": 4, "typeid": 1, "nsid": 4, "dof": "z", "value": 0.0}
+  ],
+  "curve": [],
+  "eleset": [
+    {"esid": 1, "name": "cube", "eids": [1]}
+  ],
+  "load": [],
+  "material": [
+    {"mid": 1, "typeid": 1, "E": 21000000.0, "nu": 0.3, "rho": 1000.0}
+  ],
+  "mesh": {
+    "elements": [
+      {"eid": 1, "etype": 308, "pid": 1, "nids": [5, 6, 8, 7, 1, 2, 4, 3]}
+    ],
+    "nodes": [
+      {"nid": 1, "x": 1.0, "y": 1.0, "z": 1.0},
+      {"nid": 2, "x": 1.0, "y": 0.0, "z": 1.0},
+      {"nid": 3, "x": 1.0, "y": 1.0, "z": 0.0},
+      {"nid": 4, "x": 1.0, "y": 0.0, "z": 0.0},
+      {"nid": 5, "x": 0.0, "y": 1.0, "z": 1.0},
+      {"nid": 6, "x": 0.0, "y": 0.0, "z": 1.0},
+      {"nid": 7, "x": 0.0, "y": 1.0, "z": 0.0},
+      {"nid": 8, "x": 0.0, "y": 0.0, "z": 0.0}
+    ]
+  },
+  "nodeset": [
+    {"nsid": 1, "name": "x-fixed", "nids": [5, 6, 7, 8]},
+    {"nsid": 2, "name": "x-prescribed", "nids": [1, 2, 3, 4]},
+    {"nsid": 3, "name": "y-symmetry", "nids": [2, 4, 6, 8]},
+    {"nsid": 4, "name": "z-symmetry", "nids": [3, 4, 7, 8]}
+  ],
+  "property": [
+    {"pid": 1, "typeid": 1, "mid": 1, "integration_network": 1, "hourglass_control": "enhanced"}
+  ]
+}

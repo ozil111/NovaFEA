@@ -18,6 +18,7 @@
 #include <sstream>
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <map>
 #include <set>
 #include <unordered_map>
@@ -223,6 +224,53 @@ struct ParseCtx {
     int eleset_id_counter    = 1;
 };
 
+/// Resolve an Abaqus node reference. The first data field of BOUNDARY/CLOAD
+/// style keywords is either a node-set name or a bare node label
+/// (e.g. "1, 1, 1, 0.005"). A bare label additionally materialises an
+/// implicit single-node set (reused across references), so the reference
+/// flows through the nodeset-based export model unchanged. Returns an
+/// empty vector when the reference matches neither; malformed numeric
+/// labels parse to empty instead of throwing.
+inline std::vector<entt::entity> resolve_nodes_by_name_or_label(
+    ParseCtx& ctx, const std::string& name_or_label) {
+    std::vector<entt::entity> nodes;
+    if (name_or_label.empty()) return nodes;
+
+    // Pure digits: bare node label.
+    if (name_or_label.find_first_not_of("0123456789") == std::string::npos) {
+        int label = 0;
+        const char* begin = name_or_label.data();
+        const char* end = begin + name_or_label.size();
+        const auto [ptr, ec] = std::from_chars(begin, end, label);
+        if (ec == std::errc() && ptr == end) {
+            auto it = ctx.node_id_map.find(label);
+            if (it == ctx.node_id_map.end()) return nodes;
+            // Materialise (or reuse) an implicit single-node set named
+            // "_label_<N>"; JsonExporter only emits loads/boundaries that
+            // fully cover some node set.
+            const std::string implicit_name = "_label_" + name_or_label;
+            if (ctx.nodeset_name_map.find(implicit_name) == ctx.nodeset_name_map.end()) {
+                auto set_e = ctx.registry.create();
+                ctx.registry.emplace<Component::SetName>(set_e, implicit_name);
+                ctx.registry.emplace<Component::NodeSetID>(set_e, ctx.nodeset_id_counter++);
+                auto& members = ctx.registry.emplace<Component::NodeSetMembers>(set_e);
+                members.members.push_back(it->second);
+                ctx.nodeset_name_map[implicit_name] = set_e;
+            }
+            nodes.push_back(it->second);
+        }
+        return nodes;
+    }
+
+    // Otherwise: node-set name lookup.
+    auto sit = ctx.nodeset_name_map.find(name_or_label);
+    if (sit != ctx.nodeset_name_map.end()) {
+        const auto& members = ctx.registry.get<Component::NodeSetMembers>(sit->second);
+        nodes.assign(members.members.begin(), members.members.end());
+    }
+    return nodes;
+}
+
 // ---------------------------------------------------------------------------
 // Block processors
 // ---------------------------------------------------------------------------
@@ -237,7 +285,7 @@ void process_nodes(const AbaqusBlock& block, ParseCtx& ctx) {
         double z = std::stod(trim_copy(f[3]));
 
         auto e = ctx.registry.create();
-        ctx.registry.emplace<Component::NodeID>(e, id);
+        ctx.registry.emplace<Component::NodeUid>(e, id);
         ctx.registry.emplace<Component::OriginalID>(e, id);
         ctx.registry.emplace<Component::Position>(e, x, y, z);
         ctx.node_id_map[id] = e;
@@ -277,7 +325,7 @@ void process_elements(const AbaqusBlock& block, ParseCtx& ctx) {
         }
 
         auto e = ctx.registry.create();
-        ctx.registry.emplace<Component::ElementID>(e, eid);
+        ctx.registry.emplace<Component::ElementUid>(e, eid);
         ctx.registry.emplace<Component::OriginalID>(e, eid);
         ctx.registry.emplace<Component::ElementType>(e, type_id);
         ctx.element_abaqus_type[e] = type_str;
@@ -361,6 +409,18 @@ void process_nset(const AbaqusBlock& block, ParseCtx& ctx) {
                 }
             }
         }
+    }
+
+    // Set-reference semantics are a union: deduplicate members (preserving
+    // order) so repeated references do not inflate the member count. The
+    // load/boundary export matches sets against applied-node counts and a
+    // duplicated member list would break that match.
+    {
+        std::set<entt::entity> seen;
+        members.members.erase(
+            std::remove_if(members.members.begin(), members.members.end(),
+                           [&](entt::entity e) { return !seen.insert(e).second; }),
+            members.members.end());
     }
 }
 
@@ -557,8 +617,7 @@ void process_solid_section(const AbaqusBlock& block, ParseCtx& ctx) {
     // Create property entity
     auto prop_e = ctx.registry.create();
     ctx.registry.emplace<Component::PropertyID>(prop_e, ctx.property_id_counter++);
-    int type_id = abaqus_type_to_id(elem_type_str);
-    ctx.registry.emplace<Component::SolidProperty>(prop_e, type_id);
+    ctx.registry.emplace<Component::SolidProperty>(prop_e, 1);  // typeid 1 = 固体单元属性
 
     // Look up default integration points and hourglass control from element type
     auto [npts, hg] = Component::abaqus_solid_element_lookup(elem_type_str);
@@ -609,12 +668,14 @@ void process_solid_section(const AbaqusBlock& block, ParseCtx& ctx) {
 
     // Create Part binding element-set + material + section
     auto part_e = ctx.registry.create();
-    Component::SimdroidPart part;
+    Component::Part part;
     part.name        = elset_name;
     part.element_set = elset_e;
-    part.material    = mat_e;
-    part.section     = prop_e;
-    ctx.registry.emplace<Component::SimdroidPart>(part_e, std::move(part));
+    ctx.registry.emplace<Component::Part>(part_e, std::move(part));
+    Component::MaterialBinding binding;
+    binding.material = mat_e;
+    binding.section  = prop_e;
+    ctx.registry.emplace<Component::MaterialBinding>(part_e, std::move(binding));
 
     // Attach PropertyRef to every element in the elset
     if (ctx.registry.all_of<Component::ElementSetMembers>(elset_e)) {
@@ -710,6 +771,14 @@ void process_step(const AbaqusBlock& block,
                     double end_time = std::stod(trim_copy(f[1]));
                     ctx.registry.emplace_or_replace<Component::EndTime>(analysis_e, end_time);
                 }
+                if (f.size() >= 3 && !trim_copy(f[2]).empty()) {
+                    double dt_min = std::stod(trim_copy(f[2]));
+                    ctx.registry.emplace_or_replace<Component::MinTimeStep>(analysis_e, dt_min);
+                }
+                if (f.size() >= 4 && !trim_copy(f[3]).empty()) {
+                    double dt_max = std::stod(trim_copy(f[3]));
+                    ctx.registry.emplace_or_replace<Component::MaxTimeStep>(analysis_e, dt_max);
+                }
             }
         } else if (sub.keyword == "BOUNDARY") {
             for (const auto& line : sub.data_lines) {
@@ -732,10 +801,11 @@ void process_step(const AbaqusBlock& block,
                     value = std::stod(trim_copy(f[3]));
                 }
 
-                // Look up node set once
-                auto sit = ctx.nodeset_name_map.find(set_name);
-                if (sit == ctx.nodeset_name_map.end()) {
-                    spdlog::warn("BOUNDARY references unknown node set '{}'", set_name);
+                // First field: node-set name or bare node label.
+                const std::vector<entt::entity> target_nodes =
+                    resolve_nodes_by_name_or_label(ctx, set_name);
+                if (target_nodes.empty()) {
+                    spdlog::warn("BOUNDARY references unknown node set or label '{}'", set_name);
                     continue;
                 }
 
@@ -743,11 +813,11 @@ void process_step(const AbaqusBlock& block,
                 for (int dof = dof_start; dof <= dof_end; ++dof) {
                     auto b_e = ctx.registry.create();
                     ctx.registry.emplace<Component::BoundaryID>(b_e, ctx.boundary_id_counter++);
+                    const std::string dof_str = dof_int_to_string(dof);
                     ctx.registry.emplace<Component::BoundarySPC>(b_e, 1,
-                        dof_int_to_string(dof), value);
+                        dof_str, Component::parse_dof_mask(dof_str), value);
 
-                    auto& members = ctx.registry.get<Component::NodeSetMembers>(sit->second);
-                    for (auto node : members.members) {
+                    for (auto node : target_nodes) {
                         auto& ref = ctx.registry.get_or_emplace<Component::AppliedBoundaryRef>(node);
                         ref.boundary_entities.push_back(b_e);
                     }
@@ -772,20 +842,23 @@ void process_step(const AbaqusBlock& block,
                 int dof   = std::stoi(trim_copy(f[1]));
                 double value = std::stod(trim_copy(f[2]));
 
+                // First field: node-set name or bare node label.
+                const std::vector<entt::entity> target_nodes =
+                    resolve_nodes_by_name_or_label(ctx, set_name);
+                if (target_nodes.empty()) {
+                    spdlog::warn("CLOAD references unknown node set or label '{}'", set_name);
+                    continue;
+                }
+
                 auto l_e = ctx.registry.create();
                 ctx.registry.emplace<Component::LoadID>(l_e, ctx.load_id_counter++);
+                const std::string load_dof_str = dof_int_to_string(dof);
                 ctx.registry.emplace<Component::NodalLoad>(l_e, 1,
-                    dof_int_to_string(dof), value, curve_e);
+                    load_dof_str, Component::parse_dof_mask(load_dof_str), value, curve_e);
 
-                auto sit = ctx.nodeset_name_map.find(set_name);
-                if (sit != ctx.nodeset_name_map.end()) {
-                    auto& members = ctx.registry.get<Component::NodeSetMembers>(sit->second);
-                    for (auto node : members.members) {
-                        auto& ref = ctx.registry.get_or_emplace<Component::AppliedLoadRef>(node);
-                        ref.load_entities.push_back(l_e);
-                    }
-                } else {
-                    spdlog::warn("CLOAD references unknown node set '{}'", set_name);
+                for (auto node : target_nodes) {
+                    auto& ref = ctx.registry.get_or_emplace<Component::AppliedLoadRef>(node);
+                    ref.load_entities.push_back(l_e);
                 }
             }
         }

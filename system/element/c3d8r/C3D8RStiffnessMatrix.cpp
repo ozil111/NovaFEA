@@ -9,10 +9,10 @@
 #include "C3D8RStiffnessMatrix.h"
 #include "../../../data_center/TopologyData.h"
 #include "../../../data_center/components/mesh_components.h"
-#include "../../../data_center/components/simdroid_components.h"
 #include "../../../data_center/components/material_components.h"
 #include <spdlog/spdlog.h>
 #include <cmath>
+#include <cstring>
 
 // ===================================================================
 // **第一阶段：常量定义 (Constants Module)**
@@ -699,13 +699,13 @@ static void compute_hourglass_stiffness(
 }
 
 // -------------------------------------------------------------------
-// **主函数：计算 C3D8R 单元刚度矩阵（高性能版本）**
+// **主函数：计算 C3D8R 单元刚度矩阵（raw 缓冲区版本，零堆分配）**
 // -------------------------------------------------------------------
 void compute_c3d8r_stiffness_matrix(
     entt::registry& registry,
     entt::entity element_entity,
     const Eigen::Matrix<double, 6, 6>& D,
-    Eigen::MatrixXd& Ke_output
+    double* Ke_output
 ) {
     // 1. 检查单元实体是否包含必要的组件
     if (!registry.all_of<Component::Connectivity>(element_entity)) {
@@ -771,8 +771,9 @@ void compute_c3d8r_stiffness_matrix(
     // K_vol = B^T * D * B * detJ * WG
     // 优化：先计算 D * B (6x24)，再计算 B^T * (D*B) (24x24)
     // 这样比 B^T * D (24x6) * B (6x24) 要快，因为中间矩阵更小且更利于缓存
+    // 行主序存储，最终可直接 memcpy 到 raw 输出缓冲区
     double scale_vol = DETJ * WG;
-    Eigen::Matrix<double, 24, 24> K_total;
+    Eigen::Matrix<double, 24, 24, Eigen::RowMajor> K_total;
     
     // Step 1: DB = D * B (6x24)
     Eigen::Matrix<double, 6, 24> DB;
@@ -788,9 +789,23 @@ void compute_c3d8r_stiffness_matrix(
     
     // 12. 总刚度矩阵 = 体积刚度 + 沙漏刚度
     K_total += K_hg;
-    
-    // 输出到缓冲区
-    Ke_output = K_total;
+
+    // 输出到缓冲区（row-major，24x24 = 576 个 double）
+    std::memcpy(Ke_output, K_total.data(), 24 * 24 * sizeof(double));
+}
+
+// -------------------------------------------------------------------
+// **Eigen 动态矩阵版本：内部调用 raw 版本**
+// -------------------------------------------------------------------
+void compute_c3d8r_stiffness_matrix(
+    entt::registry& registry,
+    entt::entity element_entity,
+    const Eigen::Matrix<double, 6, 6>& D,
+    Eigen::MatrixXd& Ke_output
+) {
+    Eigen::Matrix<double, 24, 24, Eigen::RowMajor> Ke_fixed;
+    compute_c3d8r_stiffness_matrix(registry, element_entity, D, Ke_fixed.data());
+    Ke_output = Ke_fixed;
 }
 
 // -------------------------------------------------------------------
@@ -865,23 +880,22 @@ Eigen::Matrix<double, 24, 24> compute_c3d8r_stiffness_matrix(
     entt::registry& registry,
     entt::entity element_entity
 ) {
-    // 通过 Part 获取材料 D 矩阵（element -> TopologyData -> Part -> material）
-    if (!registry.all_of<Component::ElementID>(element_entity)) {
+    // 获取材料 D 矩阵（element -> TopologyData -> material）
+    if (!registry.all_of<Component::ElementUid>(element_entity)) {
         throw std::runtime_error("Element entity missing ElementID component");
     }
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
-        throw std::runtime_error("TopologyData not found. Run topology extraction and ensure SimdroidPart are built.");
+        throw std::runtime_error("TopologyData not found. Run topology extraction to build element-material bindings.");
     }
     auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
-    int eid = registry.get<Component::ElementID>(element_entity).value;
-    if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_part_map.size()) {
-        throw std::runtime_error("Element ID out of range for element_uid_to_part_map");
+    int eid = registry.get<Component::ElementUid>(element_entity).value;
+    if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size()) {
+        throw std::runtime_error("Element ID out of range for element_uid_to_material_map");
     }
-    entt::entity part_entity = topology.element_uid_to_part_map[static_cast<size_t>(eid)];
-    if (part_entity == entt::null || !registry.all_of<Component::SimdroidPart>(part_entity)) {
-        throw std::runtime_error("No Part found for element");
+    entt::entity material_entity = topology.element_uid_to_material_map[static_cast<size_t>(eid)];
+    if (material_entity == entt::null) {
+        throw std::runtime_error("No material bound to element");
     }
-    entt::entity material_entity = registry.get<Component::SimdroidPart>(part_entity).material;
 
     if (!registry.all_of<Component::LinearElasticMatrix>(material_entity)) {
         throw std::runtime_error("Material entity missing LinearElasticMatrix component. "

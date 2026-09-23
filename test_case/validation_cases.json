@@ -1,0 +1,119 @@
+{
+  "test_cases": [
+    {
+      "name": "abaqus_parser_t01_explicit",
+      "description": "导出 INP 后用 Abaqus 求解。Python -s 禁用用户 site-packages，避免用户安装包影响仅使用标准库的包装脚本。",
+      "tags": [
+        "inp",
+        "preprocess",
+        "explicit",
+        "validation"
+      ],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "abaqus_T01_explicit/abaqus_T01_export.inp"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "abaqus_T01_explicit/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "-s",
+              "abaqus_T01_explicit/run_abaqus.py",
+              "abaqus_T01_explicit/abaqus_T01_export.inp"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "abaqus_parser_t01_implicit",
+      "description": "导出 INP 后用 Abaqus 求解。Python -s 禁用用户 site-packages，避免用户安装包影响仅使用标准库的包装脚本。",
+      "tags": [
+        "inp",
+        "preprocess",
+        "implicit",
+        "validation"
+      ],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "prepare_case.py",
+              "abaqus_T01_explicit/abaqus_T01_implicit_export.inp"
+            ],
+            "expected": {
+              "return_code": 0
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "abaqus_T01_explicit/import_export_implicit.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "-s",
+              "abaqus_T01_explicit/run_abaqus.py",
+              "abaqus_T01_explicit/abaqus_T01_implicit_export.inp"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "tags": [
+        "implicit"
+      ],
+      "import": "implicit_c3d8r/validation_cases.json"
+    },
+    {
+      "tags": [
+        "nlgeom",
+        "implicit"
+      ],
+      "import": "implicit_c3d8r_lg/validation_cases.json"
+    }
+  ]
+}

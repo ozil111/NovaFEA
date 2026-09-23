@@ -1,0 +1,2 @@
+# Preserve the exact promoted bytes identified by manifest.json on every platform.
+test_case/baselines/novafea/** -text

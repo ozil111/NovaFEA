@@ -12,9 +12,6 @@
 #include <string>
 #include <entt/entt.hpp>
 
-// Type aliases for clarity and consistency
-using AnalysisID = int;
-
 /**
  * @namespace Component
  * @brief Contains all ECS components for analysis representation
@@ -55,6 +52,22 @@ namespace Component {
      * @details Attached to entities representing fixed time step
      */
     struct FixedTimeStep {
+        double value;
+    };
+
+    /**
+     * @brief Minimum increment size component (*STATIC data line, 3rd item)
+     * @details Attached to analysis entities, lower bound for automatic cutback
+     */
+    struct MinTimeStep {
+        double value;
+    };
+
+    /**
+     * @brief Maximum increment size component (*STATIC data line, 4th item)
+     * @details Attached to analysis entities, upper bound for the increment size
+     */
+    struct MaxTimeStep {
         double value;
     };
 

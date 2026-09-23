@@ -123,7 +123,7 @@ def get_project_venv_python(project_root: str) -> str:
     return sys.executable
 
 
-def run_integration_tests(project_root: str, mode: str, show_time: bool = False):
+def run_integration_tests(project_root: str, mode: str, show_time: bool = False, suite: str = "regression"):
     """Run integration tests by delegating to test_case/test.py as a thin wrapper.
 
     The solver path (bin/Debug vs bin/Release) is resolved inside test.py based
@@ -156,8 +156,11 @@ def run_integration_tests(project_root: str, mode: str, show_time: bool = False)
     else:
         solver_mode = 'debug'
 
-    command = [python_exe, str(test_script), '--mode', solver_mode,
+    command = [python_exe, str(test_script), '--mode', solver_mode, '--suite', suite,
                '--history-dir', os.path.join('.symtest', solver_mode)]
+    if mode.startswith('msvc'):
+        solver = project_root_path / 'bin' / 'msvc' / ('Release' if solver_mode == 'release' else 'Debug') / 'NovaFEA_app.exe'
+        command += ['--var', f'solver={solver}']
     print(f"Executing integration tests: {' '.join(command)}")
 
     # Ensure the child Python process uses UTF-8 for stdio to avoid UnicodeEncodeError with '✓'
@@ -217,6 +220,10 @@ def run_integration_tests(project_root: str, mode: str, show_time: bool = False)
         print(f"Integration tests completed successfully in {int(minutes)}m {int(seconds)}s")
 
 def main():
+    # The child emits UTF-8 symtest reports; redirected Windows stdout may use GBK.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     parser = argparse.ArgumentParser(description="Build and Test Script Runner")
     parser.add_argument('--build', action='store_true', help="Run the build script")
     parser.add_argument('--itest', action='store_true', help="Run integration tests in test_case using .venv if available")
@@ -226,6 +233,7 @@ def main():
         default='debug',
         help="Build mode: debug/release = Clang (default toolchain); gcc/gcc-release = MinGW GCC",
     )
+    parser.add_argument('--suite', choices=['regression', 'validation'], default='regression', help='Test suite for --itest (default: regression, no Abaqus)')
     parser.add_argument('--rebuild', action='store_true', help="Clean build directories before building")
     
     args = parser.parse_args()
@@ -290,10 +298,10 @@ def main():
 
     if args.itest:
         # Use project root for resolving .venv and test_case
-        project_root = os.path.abspath('.')
+        project_root = str(Path(__file__).resolve().parent)
         print("Running integration tests (test_case)...")
 
-        run_integration_tests(project_root, mode=args.mode, show_time=True)
+        run_integration_tests(project_root, mode=args.mode, show_time=True, suite=args.suite)
 
 if __name__ == "__main__":
     main()

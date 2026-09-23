@@ -15,8 +15,10 @@
 #include "components/analysis_component.h"
 #include "nlohmann/json.hpp"
 #include <spdlog/spdlog.h>
+#include <algorithm>
 #include <fstream>
 #include <stdexcept>
+#include <unordered_set>
 #include <vector>
 #include "JsonParser.h"
 
@@ -44,21 +46,25 @@ void fill_id_maps_from_registry(
     for (auto e : registry.view<Component::PropertyID>()) {
         property_id_map[registry.get<Component::PropertyID>(e).value] = e;
     }
-    for (auto e : registry.view<Component::SimdroidPart>()) {
-        const auto& part = registry.get<Component::SimdroidPart>(e);
-        if (!registry.valid(part.section) || !registry.all_of<Component::PropertyID>(part.section)) {
+    for (auto e : registry.view<Component::Part>()) {
+        if (!registry.all_of<Component::MaterialBinding>(e)) {
             continue;
         }
-        int pid = registry.get<Component::PropertyID>(part.section).value;
-        if (registry.valid(part.material)) {
-            property_id_to_material[pid] = part.material;
+        const auto& part = registry.get<Component::Part>(e);
+        const auto& binding = registry.get<Component::MaterialBinding>(e);
+        if (!registry.valid(binding.section) || !registry.all_of<Component::PropertyID>(binding.section)) {
+            continue;
+        }
+        int pid = registry.get<Component::PropertyID>(binding.section).value;
+        if (registry.valid(binding.material)) {
+            property_id_to_material[pid] = binding.material;
         }
     }
-    for (auto e : registry.view<Component::NodeID>()) {
-        node_id_map[registry.get<Component::NodeID>(e).value] = e;
+    for (auto e : registry.view<Component::NodeUid>()) {
+        node_id_map[registry.get<Component::NodeUid>(e).value] = e;
     }
-    for (auto e : registry.view<Component::ElementID>()) {
-        element_id_map[registry.get<Component::ElementID>(e).value] = e;
+    for (auto e : registry.view<Component::ElementUid>()) {
+        element_id_map[registry.get<Component::ElementUid>(e).value] = e;
     }
     for (auto e : registry.view<Component::NodeSetID>()) {
         nodeset_id_map[registry.get<Component::NodeSetID>(e).value] = e;
@@ -81,24 +87,25 @@ void fill_id_maps_from_registry(
 }
 
 void destroy_json_derived_simdroid_parts(entt::registry& registry) {
-    std::vector<std::pair<entt::entity, entt::entity>> part_and_sets;
-    for (auto e : registry.view<Component::SimdroidPart>()) {
-        const auto& part = registry.get<Component::SimdroidPart>(e);
-        if (part.name.size() >= 9 && part.name.compare(0, 9, "Part_pid_") == 0) {
-            part_and_sets.emplace_back(e, part.element_set);
+    // Ownership of JsonParser-derived entities is tracked by the JsonDerived
+    // tag component (not by the "Part_pid_" name prefix). Both the derived
+    // Part entities and their auto-created element sets carry the tag.
+    // Entities created by other parsers (e.g. AbaqusParser) never carry the
+    // tag and are therefore never destroyed here.
+    std::vector<entt::entity> set_entities;
+    std::vector<entt::entity> part_entities;
+    for (auto e : registry.view<Component::JsonDerived>()) {
+        if (registry.all_of<Component::Part>(e)) {
+            part_entities.push_back(e);
+        } else {
+            set_entities.push_back(e);
         }
     }
-    for (const auto& [part_e, set_e] : part_and_sets) {
-        (void)part_e;
-        if (registry.valid(set_e)) {
-            registry.destroy(set_e);
-        }
+    for (auto set_e : set_entities) {
+        registry.destroy(set_e);
     }
-    for (const auto& [part_e, set_e] : part_and_sets) {
-        (void)set_e;
-        if (registry.valid(part_e)) {
-            registry.destroy(part_e);
-        }
+    for (auto part_e : part_entities) {
+        registry.destroy(part_e);
     }
 }
 
@@ -177,7 +184,7 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
             parse_elements(j, registry, node_id_map, property_id_map, element_id_map);
         }
 
-        // Step 4.5: Build SimdroidPart and element sets from Property (materials bound through Part)
+        // Step 4.5: Build Part and element sets from Property (materials bound through MaterialBinding)
         if (j.contains("property") && j.contains("mesh") && j["mesh"].contains("elements")) {
             if (!replace_context) {
                 destroy_json_derived_simdroid_parts(registry);
@@ -252,7 +259,7 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
         return false;
     }
 
-    // 5. 统计并报�?
+    // 5. 统计并报告
     auto node_count = registry.view<Component::Position>().size();
     auto element_count = registry.view<Component::Connectivity>().size();
     spdlog::info("JsonParser {}. Materials: {}, Properties: {}, Nodes: {}, Elements: {}",
@@ -301,7 +308,7 @@ void JsonParser::parse_materials(
         int mid = mat["mid"];
         int type_id = mat["typeid"];
 
-        // 检查重�?ID
+        // 检查重重复ID
         if (material_id_map.count(mid)) {
             spdlog::warn("Duplicate material ID {}. Skipping.", mid);
             continue;
@@ -327,7 +334,8 @@ void JsonParser::parse_materials(
             // case 102: { /* ReducedPolynomial */ break; }
             // case 103: { /* Ogden */ break; }
             default:
-                spdlog::warn("Unknown material typeid: {}. Skipping parameters.", type_id);
+                spdlog::error("Unknown material typeid: {}. Aborting parse.", type_id);
+                throw std::runtime_error("Unknown material typeid");
                 break;
         }
 
@@ -354,7 +362,7 @@ void JsonParser::parse_properties(
         int mid = prop["mid"];
         int type_id = prop["typeid"];
 
-        // 检查重�?ID
+        // 检查重重复ID
         if (property_id_map.count(pid)) {
             spdlog::warn("Duplicate property ID {}. Skipping.", pid);
             continue;
@@ -370,9 +378,9 @@ void JsonParser::parse_properties(
         entt::entity e = registry.create();
         registry.emplace<Component::PropertyID>(e, pid);
 
-        // 根据 type_id 附加不同的属性组�?
+        // 根据 type_id 附加不同的属性组件
         switch (type_id) {
-            case 1: { // 固体单元属�?
+            case 1: { // 固体单元属性
                 registry.emplace<Component::SolidProperty>(e, type_id);
                 int npts = prop.value("integration_network", 1);
                 registry.emplace<Component::IntegrationPoints>(e, npts);
@@ -382,14 +390,15 @@ void JsonParser::parse_properties(
                               pid, npts, hg);
                 break;
             }
-            // 未来可以添加其他属性类�?
+            // 未来可以添加其他属性类型
             // case 2: { /* Shell Property */ break; }
             default:
-                spdlog::warn("Unknown property typeid: {}. Skipping parameters.", type_id);
+                spdlog::error("Unknown property typeid: {}. Aborting parse.", type_id);
+                throw std::runtime_error("Unknown property typeid");
                 break;
         }
 
-        // 材料通过 SimdroidPart 绑定，此处仅记录 pid -> material 供后续创�?Part 使用
+        // 材料通过 MaterialBinding 绑定，此处仅记录 pid -> material 供后续创建 Part 使用
         property_id_to_material[pid] = mat_it->second;
 
         property_id_map[pid] = e;
@@ -418,7 +427,7 @@ void JsonParser::parse_nodes(
         }
 
         entt::entity e = registry.create();
-        registry.emplace<Component::NodeID>(e, nid);
+        registry.emplace<Component::NodeUid>(e, nid);
         
         Component::Position pos;
         pos.x = node["x"];
@@ -449,7 +458,7 @@ void JsonParser::parse_elements(
         int etype = elem["etype"];
         int pid = elem["pid"];
 
-        // 检查重�?ID
+        // 检查重复?ID
         if (element_id_map.count(eid)) {
             spdlog::warn("Duplicate element ID {}. Skipping.", eid);
             continue;
@@ -463,10 +472,10 @@ void JsonParser::parse_elements(
         }
 
         entt::entity e = registry.create();
-        registry.emplace<Component::ElementID>(e, eid);
+        registry.emplace<Component::ElementUid>(e, eid);
         registry.emplace<Component::ElementType>(e, etype);
 
-        // 建立连接�?
+        // 建立连接
         auto& conn = registry.emplace<Component::Connectivity>(e);
         for (int nid : elem["nids"]) {
             auto node_it = node_id_map.find(nid);
@@ -477,7 +486,7 @@ void JsonParser::parse_elements(
             conn.nodes.push_back(node_it->second);
         }
 
-        // 建立�?Property 的引用（核心！）
+        // 建立Property 的引用（核心！）
         registry.emplace<Component::PropertyRef>(e, prop_it->second);
 
         element_id_map[eid] = e;
@@ -487,7 +496,7 @@ void JsonParser::parse_elements(
 }
 
 // ============================================================================
-// Step 4.5: Build SimdroidPart and element sets from Property
+// Step 4.5: Build Part and element sets from Property
 // ============================================================================
 void JsonParser::build_parts_from_properties(
     entt::registry& registry,
@@ -495,7 +504,7 @@ void JsonParser::build_parts_from_properties(
     const std::unordered_map<int, entt::entity>& property_id_to_material,
     const std::unordered_map<int, entt::entity>& element_id_map
 ) {
-    spdlog::debug("--> Building SimdroidPart from properties...");
+    spdlog::debug("--> Building Part from properties...");
 
     for (const auto& [pid, section_entity] : property_id_map) {
         auto mat_it = property_id_to_material.find(pid);
@@ -504,7 +513,7 @@ void JsonParser::build_parts_from_properties(
         }
         entt::entity material_entity = mat_it->second;
 
-        // 收集使用�?pid 的所有单�?
+        // 收集使用pid 的所有单元
         std::vector<entt::entity> members;
         for (const auto& [eid, element_entity] : element_id_map) {
             if (!registry.all_of<Component::PropertyRef>(element_entity)) {
@@ -523,23 +532,27 @@ void JsonParser::build_parts_from_properties(
             continue;
         }
 
-        // 创建单元�?
+        // 创建单元
         entt::entity ele_set_entity = registry.create();
         registry.emplace<Component::SetName>(ele_set_entity, "Part_pid_" + std::to_string(pid));
+        registry.emplace<Component::JsonDerived>(ele_set_entity);
         auto& set_members = registry.emplace<Component::ElementSetMembers>(ele_set_entity);
         set_members.members = std::move(members);
 
-        // 创建 Part（绑�?几何/截面/材料�?
-        Component::SimdroidPart part;
+        // 创建 Part（绑定几何/截面/材料）
+        entt::entity part_entity = registry.create();
+        Component::Part part;
         part.name = "Part_pid_" + std::to_string(pid);
         part.element_set = ele_set_entity;
-        part.material = material_entity;
-        part.section = section_entity;
-        entt::entity part_entity = registry.create();
-        registry.emplace<Component::SimdroidPart>(part_entity, std::move(part));
+        registry.emplace<Component::Part>(part_entity, std::move(part));
+        Component::MaterialBinding binding;
+        binding.material = material_entity;
+        binding.section = section_entity;
+        registry.emplace<Component::MaterialBinding>(part_entity, std::move(binding));
+        registry.emplace<Component::JsonDerived>(part_entity);
     }
 
-    spdlog::debug("<-- SimdroidPart build done.");
+    spdlog::debug("<-- Part build done.");
 }
 
 // ============================================================================
@@ -567,15 +580,18 @@ void JsonParser::parse_nodesets(
         registry.emplace<Component::NodeSetID>(e, nsid);
         registry.emplace<Component::SetName>(e, name);
 
-        // 建立 NodeSetMembers
+        // 建立 NodeSetMembers，按节点实体去重，保持首次出现的顺序。
         auto& members = registry.emplace<Component::NodeSetMembers>(e);
+        std::unordered_set<entt::entity> unique_members;
         for (int nid : nset["nids"]) {
             auto node_it = node_id_map.find(nid);
             if (node_it == node_id_map.end()) {
                 spdlog::warn("NodeSet '{}' references undefined Node ID {}.", name, nid);
                 continue;
             }
-            members.members.push_back(node_it->second);
+            if (unique_members.insert(node_it->second).second) {
+                members.members.push_back(node_it->second);
+            }
         }
 
         nodeset_id_map[nsid] = e;
@@ -719,6 +735,7 @@ void JsonParser::parse_loads(
                 nodal_load.type_id = type_id;
                 nodal_load.dof = load["dof"];
                 nodal_load.value = load["value"];
+                nodal_load.dof_mask = Component::parse_dof_mask(nodal_load.dof);
                 // curve_entity 在下方解�?curve �?patch 写入
                 registry.emplace<Component::NodalLoad>(e, nodal_load);
                 spdlog::debug("  Created NodalLoad {}: dof={}, value={}",
@@ -811,6 +828,7 @@ void JsonParser::parse_boundaries(
                 Component::BoundarySPC spc;
                 spc.type_id = type_id;
                 spc.dof = bnd["dof"];
+                spc.dof_mask = Component::parse_dof_mask(spc.dof);
                 spc.value = bnd["value"];
                 registry.emplace<Component::BoundarySPC>(e, spc);
                 spdlog::debug("  Created BoundarySPC {}: dof={}, value={}", 
@@ -865,7 +883,10 @@ void JsonParser::apply_loads(
         for (entt::entity node_e : members.members) {
             // 允许一个节点应用多个载荷（1-to-Many�?
             auto& applied = registry.get_or_emplace<Component::AppliedLoadRef>(node_e);
-            applied.load_entities.push_back(load_it->second);
+            if (std::find(applied.load_entities.begin(), applied.load_entities.end(), load_it->second)
+                == applied.load_entities.end()) {
+                applied.load_entities.push_back(load_it->second);
+            }
         }
 
         spdlog::debug("  Applied Load {} to {} nodes.", lid, members.members.size());
@@ -909,7 +930,10 @@ void JsonParser::apply_boundaries(
         // 4. �?Boundary 引用附加到每�?Node 实体上（核心！）
         for (entt::entity node_e : members.members) {
             auto& applied = registry.get_or_emplace<Component::AppliedBoundaryRef>(node_e);
-            applied.boundary_entities.push_back(bnd_it->second);
+            if (std::find(applied.boundary_entities.begin(), applied.boundary_entities.end(), bnd_it->second)
+                == applied.boundary_entities.end()) {
+                applied.boundary_entities.push_back(bnd_it->second);
+            }
         }
 
         spdlog::debug("  Applied Boundary {} to {} nodes.", bid, members.members.size());
@@ -944,6 +968,15 @@ void JsonParser::parse_analysis(const nlohmann::json& j, entt::registry& registr
         }
         if (a.contains("fixed_time_step") && a["fixed_time_step"].is_number()) {
             registry.emplace<Component::FixedTimeStep>(e, a["fixed_time_step"].get<double>());
+        }
+        if (a.contains("min_increment") && a["min_increment"].is_number()) {
+            registry.emplace<Component::MinTimeStep>(e, a["min_increment"].get<double>());
+        }
+        if (a.contains("max_increment") && a["max_increment"].is_number()) {
+            registry.emplace<Component::MaxTimeStep>(e, a["max_increment"].get<double>());
+        }
+        if (a.contains("nlgeom") && a["nlgeom"].is_boolean()) {
+            registry.emplace_or_replace<Component::Nlgeom>(e, a["nlgeom"].get<bool>());
         }
 
         analysis_id_map[aid] = e;

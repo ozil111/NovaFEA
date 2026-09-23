@@ -9,8 +9,6 @@
 #pragma once
 
 #include <vector>
-#include <string>
-#include <unordered_map>
 #include <entt/entt.hpp>
 
 /**
@@ -46,12 +44,6 @@ struct DofMap {
      * @details Can be extended in the future to support different node types (e.g., beam nodes have 6 DOFs)
      */
     int dofs_per_node = 3;
-
-    // ------------------------------------------------------------------
-    // Curve mapping: unified storage for time curves / material test curves
-    // ------------------------------------------------------------------
-    std::unordered_map<std::string, entt::entity> curve_name_to_entity;
-    std::unordered_map<entt::entity, std::string> curve_entity_to_name;
 
     /**
      * @brief Check if entity is in the mapping

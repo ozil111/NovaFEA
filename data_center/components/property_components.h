@@ -20,7 +20,7 @@
  * @namespace Component
  * @brief ECS components - Property (section properties) section
  * @details Property is decoupled from Material, storing only section and integration related parameters (integration scheme, hourglass control, etc.).
- * Material is bound through SimdroidPart, see simdroid_components.h.
+ * Material is bound through MaterialBinding (attached to Part entities), see simdroid_components.h.
  */
 namespace Component {
 
@@ -47,10 +47,12 @@ namespace Component {
     //  Common small components (reusable by multiple Property types)
     // ------------------------------------------------------------------
 
-    // Element formulation/recipe (e.g. "Shell4", "Hex8R", etc.)
-    struct Type{
+    // Property category marker (e.g. "Truss", "Shell", "SolidShell", ...).
+    // Named PropertyType (not Type) to stay unambiguous alongside Formulation.
+    struct PropertyType {
         std::string value;
     };
+    // Element formulation within a category (e.g. "TShell" / "TShellRPH")
     struct Formulation {
         std::string value;
     };
@@ -243,7 +245,7 @@ namespace Component {
         bool nonlinear_damper = false;   // NonlinearDamper
         std::string hardening_flag;      // HardeningFlag
 
-        // Curve references (resolved via DofMap's curve_name_to_entity)
+        // Curve references (resolved via CurveNameMap::name_to_entity, tool-side)
         entt::entity stiffness_curve = entt::null; // Load_DeflectionCurve
         entt::entity damping_curve   = entt::null; // DampingCurve
     };

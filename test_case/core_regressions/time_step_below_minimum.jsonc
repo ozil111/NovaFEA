@@ -1,0 +1,18 @@
+{
+  "analysis": [
+    {"aid": 1, "analysis_type": "static", "endtime": 1.0, "fixed_time_step": 0.000001, "nlgeom": true}
+  ],
+  "boundary": [],
+  "curve": [],
+  "eleset": [],
+  "load": [],
+  "material": [],
+  "mesh": {
+    "elements": [],
+    "nodes": [
+      {"nid": 1, "x": 0.0, "y": 0.0, "z": 0.0}
+    ]
+  },
+  "nodeset": [],
+  "property": []
+}

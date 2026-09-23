@@ -8,8 +8,8 @@
 #include "output/CsvExporter.h"
 #include "DataContext.h"
 #include "components/mesh_components.h"
-#include "components/simdroid_components.h"
 #include "components/material_components.h"
+#include "components/element_state_components.h"
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
 #include "TopologyData.h"
 #include <spdlog/spdlog.h>
@@ -45,11 +45,11 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         out << "instance,node_label,u1,u2,u3,mag\n";
 
         // Collect nodes with NodeID, sorted by NodeID
-        auto node_view = registry.view<Component::NodeID>();
+        auto node_view = registry.view<Component::NodeUid>();
         std::vector<std::pair<int, entt::entity>> sorted_nodes;
         sorted_nodes.reserve(node_view.size());
         for (auto e : node_view) {
-            sorted_nodes.emplace_back(registry.get<Component::NodeID>(e).value, e);
+            sorted_nodes.emplace_back(registry.get<Component::NodeUid>(e).value, e);
         }
         std::sort(sorted_nodes.begin(), sorted_nodes.end(),
                   [](const auto& a, const auto& b) { return a.first < b.first; });
@@ -88,10 +88,10 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
 
         // Collect elements with ElementID, sorted
-        auto elem_view = registry.view<Component::ElementID, Component::ElementType>();
+        auto elem_view = registry.view<Component::ElementUid, Component::ElementType>();
         std::vector<std::tuple<int, entt::entity, int>> sorted_elems;
         for (auto e : elem_view) {
-            int eid = registry.get<Component::ElementID>(e).value;
+            int eid = registry.get<Component::ElementUid>(e).value;
             int type_id = registry.get<Component::ElementType>(e).type_id;
             sorted_elems.emplace_back(eid, e, type_id);
         }
@@ -101,7 +101,13 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         // First pass: compute stress/strain for all C3D8R elements
         // Output matches Abaqus ODB extraction order:
         //   All S components (element-major), then all E components (element-major)
-        struct ElemData { int eid; Eigen::Vector<double, 6> stress; Eigen::Vector<double, 6> strain; bool valid; };
+        // LG (NLGEOM) elements carry a C3D8LGState history component: output
+        //   S (Cauchy), LE (log strain) and EVOL from the committed state
+        //   instead of the small-strain recomputation.
+        struct ElemData {
+            int eid = 0; Eigen::Vector<double, 6> stress; Eigen::Vector<double, 6> strain;
+            double evol = 0.0; bool valid = false; bool is_lg = false;
+        };
         std::vector<ElemData> elem_data;
 
         for (const auto& [eid, entity, type_id] : sorted_elems) {
@@ -109,14 +115,26 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
 
             ElemData ed;
             ed.eid = eid;
-            ed.valid = false;
 
-            if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_part_map.size())
+            // LG 分支: 从单元历史状态输出 (对应 UEL SVARS 提交值)
+            if (registry.all_of<Component::C3D8LGState>(entity)) {
+                const auto& st = registry.get<Component::C3D8LGState>(entity);
+                ed.is_lg = true;
+                ed.valid = true;
+                for (int c = 0; c < 6; ++c) {
+                    ed.stress[c] = st.stress[c];
+                    ed.strain[c] = st.le_strain[c];
+                }
+                ed.evol = st.evol;
+                elem_data.push_back(ed);
+                continue;
+            }
+
+            if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size())
                 { elem_data.push_back(ed); continue; }
-            entt::entity part_entity = topology.element_uid_to_part_map[static_cast<size_t>(eid)];
-            if (part_entity == entt::null || !registry.all_of<Component::SimdroidPart>(part_entity))
+            entt::entity mat_entity = topology.element_uid_to_material_map[static_cast<size_t>(eid)];
+            if (mat_entity == entt::null)
                 { elem_data.push_back(ed); continue; }
-            entt::entity mat_entity = registry.get<Component::SimdroidPart>(part_entity).material;
             if (!registry.all_of<Component::LinearElasticMatrix>(mat_entity))
                 { elem_data.push_back(ed); continue; }
             const auto& mat = registry.get<Component::LinearElasticMatrix>(mat_entity);
@@ -138,14 +156,33 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
                     << ',' << ed.eid << ",,1," << ed.stress[idx] << '\n';
             }
         }
-        // Strain: all 6 components for elem1, then elem2, ...
+        // Strain output is per-element: LG (NLGEOM) elements carry LE (log
+        // strain) + EVOL from their committed history state, small-strain
+        // elements carry E. A mixed model emits each element's own fields,
+        // mirroring Abaqus ODB element output; pure models degenerate to the
+        // historical single-group layout unchanged.
+        static const char* g_le_comps[6] = {"LE11","LE22","LE33","LE12","LE13","LE23"};
         for (const auto& ed : elem_data) {
-            if (!ed.valid) continue;
+            if (!ed.valid || ed.is_lg) continue;
             for (int c = 0; c < 6; ++c) {
                 int idx = g_abaqus_order[c];
                 out << "E," << g_strain_comps[c] << ",element," << INSTANCE_NAME
                     << ',' << ed.eid << ",,1," << ed.strain[idx] << '\n';
             }
+        }
+        for (const auto& ed : elem_data) {
+            if (!ed.valid || !ed.is_lg) continue;
+            for (int c = 0; c < 6; ++c) {
+                int idx = g_abaqus_order[c];
+                out << "LE," << g_le_comps[c] << ",element," << INSTANCE_NAME
+                    << ',' << ed.eid << ",,1," << ed.strain[idx] << '\n';
+            }
+        }
+        for (const auto& ed : elem_data) {
+            if (!ed.valid || !ed.is_lg) continue;
+            // EVOL 行无 integration_point (Abaqus 提取格式: 空列)
+            out << "EVOL,value,element," << INSTANCE_NAME
+                << ',' << ed.eid << ",,," << ed.evol << '\n';
         }
         spdlog::info("CsvExporter: wrote {}", path);
     }
