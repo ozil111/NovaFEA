@@ -57,7 +57,7 @@ constexpr int kMaxNewtonIterations = 30;
 constexpr double kForceTolerance = 1.0e-6;    // 残差力相对容差 (远严于 Abaqus 默认, 保证精度)
 constexpr double kAbsoluteForceTolerance = 1.0e-8; // 近零载荷下的残差力绝对容差
 constexpr double kDispTolerance = 1.0e-5;     // 位移增量相对容差
-constexpr double kMinTimeStep = 1.0e-5;       // 最小增量步长 (*STATIC 数据行第 3 项)
+constexpr double kMinTimeStep = 1.0e-5;       // 最小增量步长默认值 (未提供 *STATIC 数据行第 3 项时)
 constexpr double kCutbackFactor = 0.25;       // 对应 UEL pnewdt = 0.25
 
 struct ConstraintInfo {
@@ -394,18 +394,30 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     // 3) 分析时间参数
     double endtime = 1.0;
     double dt_fixed = 0.1;
+    double dt_min = kMinTimeStep;   // *STATIC 数据行第 3 项, 默认 1e-5
+    double dt_max = endtime;        // *STATIC 数据行第 4 项, 默认为总时长
     {
         auto analysis_view = registry.view<Component::AnalysisType, Component::EndTime>();
         for (auto e : analysis_view) {
             endtime = registry.get<Component::EndTime>(e).value;
+            dt_max = endtime;
             if (registry.all_of<Component::FixedTimeStep>(e)) {
                 dt_fixed = registry.get<Component::FixedTimeStep>(e).value;
+            }
+            if (registry.all_of<Component::MinTimeStep>(e)) {
+                dt_min = registry.get<Component::MinTimeStep>(e).value;
+            }
+            if (registry.all_of<Component::MaxTimeStep>(e)) {
+                dt_max = registry.get<Component::MaxTimeStep>(e).value;
             }
             break;
         }
     }
     if (dt_fixed <= 0.0 || dt_fixed > endtime) {
         dt_fixed = endtime;
+    }
+    if (dt_max > 0.0) {
+        dt_fixed = std::min(dt_fixed, dt_max);
     }
 
     // 4) 约束
@@ -433,9 +445,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         bool increment_done = false;
 
         while (!increment_done) {
-            if (dt_try < kMinTimeStep) {
+            if (dt_try < dt_min) {
                 spdlog::error("NonlinearStatic: time step {} below minimum {} in increment {}. Aborting.",
-                              dt_try, kMinTimeStep, increment);
+                              dt_try, dt_min, increment);
                 return false;
             }
             const double t_new = std::min(t + dt_try, endtime);

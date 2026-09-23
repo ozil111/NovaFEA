@@ -56,6 +56,22 @@ namespace Component {
     };
 
     /**
+     * @brief Minimum increment size component (*STATIC data line, 3rd item)
+     * @details Attached to analysis entities, lower bound for automatic cutback
+     */
+    struct MinTimeStep {
+        double value;
+    };
+
+    /**
+     * @brief Maximum increment size component (*STATIC data line, 4th item)
+     * @details Attached to analysis entities, upper bound for the increment size
+     */
+    struct MaxTimeStep {
+        double value;
+    };
+
+    /**
      * @brief NLGEOM flag component
      * @details Attached to analysis entities, indicates whether geometric nonlinearity is enabled
      */

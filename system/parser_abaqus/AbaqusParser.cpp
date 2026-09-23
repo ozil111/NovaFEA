@@ -771,6 +771,14 @@ void process_step(const AbaqusBlock& block,
                     double end_time = std::stod(trim_copy(f[1]));
                     ctx.registry.emplace_or_replace<Component::EndTime>(analysis_e, end_time);
                 }
+                if (f.size() >= 3 && !trim_copy(f[2]).empty()) {
+                    double dt_min = std::stod(trim_copy(f[2]));
+                    ctx.registry.emplace_or_replace<Component::MinTimeStep>(analysis_e, dt_min);
+                }
+                if (f.size() >= 4 && !trim_copy(f[3]).empty()) {
+                    double dt_max = std::stod(trim_copy(f[3]));
+                    ctx.registry.emplace_or_replace<Component::MaxTimeStep>(analysis_e, dt_max);
+                }
             }
         } else if (sub.keyword == "BOUNDARY") {
             for (const auto& line : sub.data_lines) {

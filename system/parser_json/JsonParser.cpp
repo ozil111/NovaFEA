@@ -969,6 +969,12 @@ void JsonParser::parse_analysis(const nlohmann::json& j, entt::registry& registr
         if (a.contains("fixed_time_step") && a["fixed_time_step"].is_number()) {
             registry.emplace<Component::FixedTimeStep>(e, a["fixed_time_step"].get<double>());
         }
+        if (a.contains("min_increment") && a["min_increment"].is_number()) {
+            registry.emplace<Component::MinTimeStep>(e, a["min_increment"].get<double>());
+        }
+        if (a.contains("max_increment") && a["max_increment"].is_number()) {
+            registry.emplace<Component::MaxTimeStep>(e, a["max_increment"].get<double>());
+        }
         if (a.contains("nlgeom") && a["nlgeom"].is_boolean()) {
             registry.emplace_or_replace<Component::Nlgeom>(e, a["nlgeom"].get<bool>());
         }

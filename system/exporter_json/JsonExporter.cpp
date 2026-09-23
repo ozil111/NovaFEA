@@ -347,6 +347,12 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
         if (registry.all_of<Component::FixedTimeStep>(e)) {
             a_j["fixed_time_step"] = registry.get<Component::FixedTimeStep>(e).value;
         }
+        if (registry.all_of<Component::MinTimeStep>(e)) {
+            a_j["min_increment"] = registry.get<Component::MinTimeStep>(e).value;
+        }
+        if (registry.all_of<Component::MaxTimeStep>(e)) {
+            a_j["max_increment"] = registry.get<Component::MaxTimeStep>(e).value;
+        }
         // Only write nlgeom when enabled, so existing small-strain jsonc output is unchanged
         if (registry.all_of<Component::Nlgeom>(e) && registry.get<Component::Nlgeom>(e).value) {
             a_j["nlgeom"] = true;
