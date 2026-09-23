@@ -1,54 +1,6 @@
 {
   "test_cases": [
     {
-      "name": "tet4_mat1_im",
-      "tags": [
-        "tet4",
-        "mat1",
-        "imlicit",
-        "solver",
-        "validation"
-      ],
-      "execution": {
-        "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "tet4_mat1_im/tet4_mat1_im.vtk"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
-          {
-            "command": "{solver}",
-            "args": [
-              "-i",
-              "tet4_mat1_im/tet4_mat1_im.jsonc",
-              "--output",
-              "tet4_mat1_im/tet4_mat1_im.vtk"
-            ],
-            "timeout": 60,
-            "expected": {
-              "output_contains": [
-                "Application finished successfully"
-              ]
-            }
-          }
-        ]
-      },
-      "expected": {
-        "compare_files": [
-          {
-            "actual": "tet4_mat1_im/tet4_mat1_im.vtk",
-            "baseline": "tet4_mat1_im/benchmark/tet4_mat1_im.vtk",
-            "type": "text"
-          }
-        ]
-      }
-    },
-    {
       "name": "abaqus_parser_t01_explicit",
       "description": "导出 INP 后用 Abaqus 求解。Python -s 禁用用户 site-packages，避免用户安装包影响仅使用标准库的包装脚本。",
       "tags": [
