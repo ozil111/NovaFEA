@@ -155,11 +155,17 @@ def validation_evidence(metadata, results, workspace, cases):
                 path = workspace / spec[key]
                 if path.is_file():
                     hashes[spec[key]] = sha256(path)
+        generated_hashes = {}
+        for rel in declared_outputs(case, workspace):
+            path = workspace / rel
+            if path.is_file():
+                generated_hashes[rel] = sha256(path)
         metadata["cases"].append({
             "name": detail["name"], "status": detail["status"],
             "reference": "legacy NovaFEA VTK" if detail["name"] == "tet4_mat1_im" else "Abaqus",
             "assertions": detail.get("assertion_results", []),
             "comparisons": comparisons, "artifacts_sha256": hashes,
+            "generated_artifacts_sha256": generated_hashes,
             "steps": [{k: s.get(k) for k in ("step", "status")} for s in detail.get("step_results", [])],
             "failure_kind": detail.get("failure_kind"),
         })
@@ -199,11 +205,25 @@ def promote(source, workspace, evidence):
         raise ValueError("Baseline promotion requires every selected live validation case to pass")
     source, workspace = Path(source).resolve(), Path(workspace).resolve()
     regression = {c["name"]: c for c in load_cases(source / "test_cases.json")}
+    validation = {c["name"]: c for c in load_cases(source / "validation_cases.json")}
     pending = []
+    generated = {}
     for case in evidence["cases"]:
         for rel, expected_hash in case.get("artifacts_sha256", {}).items():
             if sha256(workspace / rel) != expected_hash:
                 raise ValueError(f"Validation artifact changed before promotion: {rel}")
+        for rel in declared_outputs(validation[case["name"]], source):
+            actual = (workspace / rel).resolve()
+            target = (source / rel).resolve()
+            if not actual.is_relative_to(workspace) or not target.is_relative_to(source):
+                raise ValueError(f"Promotion path escapes workspace or source: {rel}")
+            data = actual.read_bytes()
+            if not data:
+                raise ValueError(f"Empty output: {actual}")
+            expected_hash = case.get("generated_artifacts_sha256", {}).get(rel)
+            if expected_hash is not None and hashlib.sha256(data).hexdigest() != expected_hash:
+                raise ValueError(f"Validation artifact changed before promotion: {rel}")
+            generated[rel] = (target, data)
         for spec in regression[case["name"]]["expected"]["compare_files"]:
             actual = (workspace / spec["actual"]).resolve()
             baseline = (source / spec["baseline"]).resolve()
@@ -216,7 +236,9 @@ def promote(source, workspace, evidence):
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     record = source.parent / "docs" / "validation" / stamp
     baseline_hashes = {rel: hashlib.sha256(data).hexdigest() for _, data, rel in pending}
-    evidence = {**evidence, "promoted_baselines_sha256": baseline_hashes}
+    generated_hashes = {rel: hashlib.sha256(data).hexdigest() for rel, (_, data) in generated.items()}
+    evidence = {**evidence, "promoted_baselines_sha256": baseline_hashes,
+                "promoted_generated_sha256": generated_hashes}
     write_json(record.with_suffix(".json"), evidence)
     record.with_suffix(".md").write_text(render_markdown(evidence), encoding="utf-8")
     manifest_path = source / "baselines" / "novafea" / "manifest.json"
@@ -225,5 +247,8 @@ def promote(source, workspace, evidence):
         baseline.parent.mkdir(parents=True, exist_ok=True)
         baseline.write_bytes(data)
         manifest["files"][rel] = {"sha256": baseline_hashes[rel], "validation_record": record.with_suffix(".json").relative_to(source.parent).as_posix()}
+    for target, data in generated.values():
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
     write_json(manifest_path, manifest)
     return record.with_suffix(".md")

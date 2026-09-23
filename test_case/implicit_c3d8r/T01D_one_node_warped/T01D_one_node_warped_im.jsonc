@@ -14,21 +14,21 @@
         {
             "bid": 1,
             "dof": "y",
-            "nsid": 6,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 2,
-            "dof": "y",
             "nsid": 5,
             "typeid": 1,
             "value": 0.0
         },
         {
+            "bid": 2,
+            "dof": "x",
+            "nsid": 2,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
             "bid": 3,
-            "dof": "y",
-            "nsid": 4,
+            "dof": "z",
+            "nsid": 3,
             "typeid": 1,
             "value": 0.0
         },
@@ -36,34 +36,6 @@
             "bid": 4,
             "dof": "x",
             "nsid": 4,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 5,
-            "dof": "y",
-            "nsid": 3,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 6,
-            "dof": "z",
-            "nsid": 3,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 7,
-            "dof": "y",
-            "nsid": 2,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 8,
-            "dof": "x",
-            "nsid": 2,
             "typeid": 1,
             "value": 0.0
         }
@@ -110,7 +82,7 @@
             "curve": 1,
             "dof": "y",
             "lid": 1,
-            "nsid": 8,
+            "nsid": 7,
             "typeid": 1,
             "value": 100.0
         }
@@ -276,7 +248,7 @@
             "integration_network": 1,
             "mid": 1,
             "pid": 1,
-            "typeid": 308
+            "typeid": 1
         }
     ]
 }

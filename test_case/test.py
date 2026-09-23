@@ -219,7 +219,7 @@ def main():
     parser.add_argument("--suite", choices=["regression", "validation"], default="regression",
                         help="regression 使用 NovaFEA 冻结基准；validation 实际运行 Abaqus")
     parser.add_argument("--promote-baseline", action="store_true",
-                        help="本次选中的 validation 用例全部通过后，晋升这些用例的 NovaFEA 基准并保存验证文档")
+                        help="本次选中的 validation 用例全部通过后，晋升声明的输出、NovaFEA 基准并保存验证文档")
     args = parser.parse_args()
     source = Path(__file__).resolve().parent
     if args.update_baseline:
@@ -326,7 +326,7 @@ def main():
         if args.promote_baseline and success:
             try:
                 record = promote(source, workspace, evidence)
-                print(f"NovaFEA baselines promoted. Validation record: {record}")
+                print(f"NovaFEA outputs and baselines promoted. Validation record: {record}")
             except (ValueError, OSError, KeyError) as exc:
                 print(f"Baseline promotion failed: {exc}", file=sys.stderr)
                 return 1

@@ -59,7 +59,7 @@ python test_case/test.py --suite validation --mode release --promote-baseline --
 python test_case/test.py --suite validation --mode release -t c3d8r_im_t01 --promote-baseline
 ```
 
-`--promote-baseline` 会完整重新运行选中用例；全部通过后才复制 **NovaFEA 产物** 到 `test_case/baselines/novafea/<case>/`，写入 `manifest.json` 和 `docs/validation/<UTC时间>.{md,json}`。选中用例失败、跳过或缺少输出时不会晋升。未选中的基准保留各自原有来源记录。这是不变式的作用范围：本次选中的用例必须全部通过，基准按用例追溯。局部晋升不代表当前版本的整套验证已通过；发布验证应不带 `-t`、`--tag` 等筛选运行完整套件。
+`--promote-baseline` 会完整重新运行选中用例；全部通过后，把用例在 `prepare_case.py` 中声明的输出（如 JSONC、VTK、CSV、导出 INP）从 `.work` 复制回 `test_case/` 对应路径，并将回归比较所需的 NovaFEA 产物复制到 `test_case/baselines/novafea/<case>/`。它还会写入 `manifest.json` 和 `docs/validation/<UTC时间>.{md,json}`，记录晋升文件的哈希。选中用例失败、跳过或缺少输出时不会晋升。未选中的基准和源目录结果保留各自原有内容。局部晋升不代表当前版本的整套验证已通过；发布验证应不带 `-t`、`--tag` 等筛选运行完整套件。
 
 验证禁用 `--resume`，晋升不与 `--last-failed` 混用，防止把历史成功步骤误记为本次完整验证。`--update-baseline` 在项目入口中明确拒绝，避免错误地把 NovaFEA 结果写进 Abaqus 参考文件；不应绕过入口直接执行 symtest 的基准覆盖功能。
 

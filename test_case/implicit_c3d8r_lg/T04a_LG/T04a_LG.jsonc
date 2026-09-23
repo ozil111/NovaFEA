@@ -12,233 +12,72 @@
         {
             "bid": 1,
             "dof": "z",
-            "nsid": 28,
+            "nsid": 21,
             "typeid": 1,
             "value": 0.0
         },
         {
             "bid": 2,
             "dof": "y",
-            "nsid": 28,
+            "nsid": 22,
+            "typeid": 1,
+            "value": 0.5
+        },
+        {
+            "bid": 3,
+            "dof": "y",
+            "nsid": 23,
             "typeid": 1,
             "value": 0.3660254038
         },
         {
-            "bid": 3,
-            "dof": "x",
-            "nsid": 28,
-            "typeid": 1,
-            "value": -0.6339745962
-        },
-        {
             "bid": 4,
-            "dof": "z",
-            "nsid": 27,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 5,
             "dof": "y",
-            "nsid": 27,
+            "nsid": 24,
             "typeid": 1,
             "value": -0.1339745962
         },
         {
-            "bid": 6,
+            "bid": 5,
             "dof": "x",
-            "nsid": 27,
+            "nsid": 25,
             "typeid": 1,
-            "value": -0.5
+            "value": 0.0
+        },
+        {
+            "bid": 6,
+            "dof": "y",
+            "nsid": 25,
+            "typeid": 1,
+            "value": 0.0
         },
         {
             "bid": 7,
             "dof": "z",
-            "nsid": 26,
+            "nsid": 25,
             "typeid": 1,
             "value": 0.0
         },
         {
             "bid": 8,
-            "dof": "y",
-            "nsid": 26,
+            "dof": "x",
+            "nsid": 22,
             "typeid": 1,
-            "value": 0.5
+            "value": -0.1339745962
         },
         {
             "bid": 9,
-            "dof": "x",
-            "nsid": 26,
-            "typeid": 1,
-            "value": -0.1339745962
-        },
-        {
-            "bid": 10,
-            "dof": "x",
-            "nsid": 25,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 11,
-            "dof": "y",
-            "nsid": 25,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 12,
-            "dof": "z",
-            "nsid": 25,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 13,
-            "dof": "z",
-            "nsid": 24,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 14,
-            "dof": "y",
-            "nsid": 24,
-            "typeid": 1,
-            "value": -0.1339745962
-        },
-        {
-            "bid": 15,
             "dof": "x",
             "nsid": 24,
             "typeid": 1,
             "value": -0.5
         },
         {
-            "bid": 16,
-            "dof": "z",
-            "nsid": 23,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 17,
-            "dof": "y",
-            "nsid": 23,
-            "typeid": 1,
-            "value": 0.3660254038
-        },
-        {
-            "bid": 18,
+            "bid": 10,
             "dof": "x",
             "nsid": 23,
             "typeid": 1,
             "value": -0.6339745962
-        },
-        {
-            "bid": 19,
-            "dof": "z",
-            "nsid": 22,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 20,
-            "dof": "y",
-            "nsid": 22,
-            "typeid": 1,
-            "value": 0.5
-        },
-        {
-            "bid": 21,
-            "dof": "x",
-            "nsid": 22,
-            "typeid": 1,
-            "value": -0.1339745962
-        },
-        {
-            "bid": 22,
-            "dof": "z",
-            "nsid": 21,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 23,
-            "dof": "z",
-            "nsid": 20,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 24,
-            "dof": "y",
-            "nsid": 20,
-            "typeid": 1,
-            "value": 0.5
-        },
-        {
-            "bid": 25,
-            "dof": "x",
-            "nsid": 20,
-            "typeid": 1,
-            "value": -0.1339745962
-        },
-        {
-            "bid": 26,
-            "dof": "x",
-            "nsid": 19,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 27,
-            "dof": "y",
-            "nsid": 19,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 28,
-            "dof": "z",
-            "nsid": 19,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 29,
-            "dof": "z",
-            "nsid": 17,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 30,
-            "dof": "z",
-            "nsid": 7,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 31,
-            "dof": "x",
-            "nsid": 5,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 32,
-            "dof": "y",
-            "nsid": 5,
-            "typeid": 1,
-            "value": 0.0
-        },
-        {
-            "bid": 33,
-            "dof": "z",
-            "nsid": 5,
-            "typeid": 1,
-            "value": 0.0
         }
     ],
     "curve": [
@@ -509,13 +348,9 @@
                 3,
                 5,
                 7,
-                1,
                 2,
-                3,
                 4,
-                5,
                 6,
-                7,
                 8
             ],
             "nsid": 14
@@ -544,10 +379,6 @@
                 5,
                 6,
                 7,
-                8,
-                2,
-                4,
-                6,
                 8
             ],
             "nsid": 12
@@ -559,13 +390,9 @@
                 3,
                 5,
                 7,
-                1,
                 2,
-                3,
                 4,
-                5,
                 6,
-                7,
                 8
             ],
             "nsid": 11
@@ -608,10 +435,6 @@
                 5,
                 6,
                 7,
-                8,
-                2,
-                4,
-                6,
                 8
             ],
             "nsid": 8
@@ -633,13 +456,9 @@
                 3,
                 5,
                 7,
-                1,
                 2,
-                3,
                 4,
-                5,
                 6,
-                7,
                 8
             ],
             "nsid": 6
@@ -699,10 +518,6 @@
                 5,
                 6,
                 7,
-                8,
-                2,
-                4,
-                6,
                 8
             ],
             "nsid": 1
@@ -714,7 +529,7 @@
             "integration_network": 1,
             "mid": 1,
             "pid": 1,
-            "typeid": 308
+            "typeid": 1
         }
     ]
 }

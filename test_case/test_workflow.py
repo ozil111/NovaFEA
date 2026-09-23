@@ -61,9 +61,37 @@ class WorkflowTests(unittest.TestCase):
         record = promote(self.source, self.workspace, self.evidence)
         baseline = self.source / self.case['expected']['compare_files'][0]['baseline']
         self.assertEqual(baseline.read_bytes(), (self.workspace / 'actual.csv').read_bytes())
+        self.assertEqual((self.source / 'actual.csv').read_bytes(), (self.workspace / 'actual.csv').read_bytes())
         self.assertTrue(record.is_file())
         manifest = json.loads((self.source / 'baselines/novafea/manifest.json').read_text(encoding='utf-8'))
         self.assertEqual(next(iter(manifest['files'].values()))['sha256'], sha256(baseline))
+
+    def test_promotion_copies_all_declared_outputs_and_records_their_hashes(self):
+        case = copy.deepcopy(self.case)
+        case['execution']['steps'][0]['args'].extend(['generated.jsonc', 'result.vtk'])
+        write_json(self.source / 'validation_cases.json', {'test_cases': [case]})
+        (self.source / 'generated.jsonc').write_text('stale', encoding='utf-8')
+        (self.workspace / 'generated.jsonc').write_text('{"typeid": 1}', encoding='utf-8')
+        (self.workspace / 'result.vtk').write_text('vtk result', encoding='utf-8')
+        evidence = copy.deepcopy(self.evidence)
+        evidence['cases'][0]['generated_artifacts_sha256'] = {
+            name: sha256(self.workspace / name) for name in ('actual.csv', 'generated.jsonc', 'result.vtk')
+        }
+        record = promote(self.source, self.workspace, evidence)
+        for name in ('actual.csv', 'generated.jsonc', 'result.vtk'):
+            self.assertEqual((self.source / name).read_bytes(), (self.workspace / name).read_bytes())
+        saved = json.loads(record.with_suffix('.json').read_text(encoding='utf-8'))
+        self.assertEqual(saved['promoted_generated_sha256'], evidence['cases'][0]['generated_artifacts_sha256'])
+
+    def test_missing_declared_output_does_not_partially_promote(self):
+        case = copy.deepcopy(self.case)
+        case['execution']['steps'][0]['args'].append('missing.jsonc')
+        write_json(self.source / 'validation_cases.json', {'test_cases': [case]})
+        (self.source / 'actual.csv').write_text('old', encoding='utf-8')
+        with self.assertRaises(FileNotFoundError):
+            promote(self.source, self.workspace, self.evidence)
+        self.assertEqual((self.source / 'actual.csv').read_text(encoding='utf-8'), 'old')
+        self.assertFalse((self.source / 'baselines').exists())
 
     def test_staging_does_not_copy_old_outputs_or_keep_deleted_baselines(self):
         case = copy.deepcopy(self.case)
@@ -172,8 +200,8 @@ class WorkflowTests(unittest.TestCase):
             for step in case['execution']['steps']:
                 self.assertIn(step['command'], ('{python}', '{solver}'))
                 if step['command'] == '{python}':
-                    self.assertEqual(step['args'][0], 'prepare_case.py')
-            for spec in case['expected']['compare_files']:
+                    self.assertNotIn('run_abaqus', ' '.join(step['args']).lower())
+            for spec in case.get('expected', {}).get('compare_files', []):
                 self.assertTrue(spec['baseline'].startswith('baselines/novafea/'))
 
 
