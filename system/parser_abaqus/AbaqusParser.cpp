@@ -617,8 +617,7 @@ void process_solid_section(const AbaqusBlock& block, ParseCtx& ctx) {
     // Create property entity
     auto prop_e = ctx.registry.create();
     ctx.registry.emplace<Component::PropertyID>(prop_e, ctx.property_id_counter++);
-    int type_id = abaqus_type_to_id(elem_type_str);
-    ctx.registry.emplace<Component::SolidProperty>(prop_e, type_id);
+    ctx.registry.emplace<Component::SolidProperty>(prop_e, 1);  // typeid 1 = 固体单元属性
 
     // Look up default integration points and hourglass control from element type
     auto [npts, hg] = Component::abaqus_solid_element_lookup(elem_type_str);

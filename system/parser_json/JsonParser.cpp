@@ -308,7 +308,7 @@ void JsonParser::parse_materials(
         int mid = mat["mid"];
         int type_id = mat["typeid"];
 
-        // 检查重�?ID
+        // 检查重重复ID
         if (material_id_map.count(mid)) {
             spdlog::warn("Duplicate material ID {}. Skipping.", mid);
             continue;
@@ -361,7 +361,7 @@ void JsonParser::parse_properties(
         int mid = prop["mid"];
         int type_id = prop["typeid"];
 
-        // 检查重�?ID
+        // 检查重重复ID
         if (property_id_map.count(pid)) {
             spdlog::warn("Duplicate property ID {}. Skipping.", pid);
             continue;
@@ -377,9 +377,9 @@ void JsonParser::parse_properties(
         entt::entity e = registry.create();
         registry.emplace<Component::PropertyID>(e, pid);
 
-        // 根据 type_id 附加不同的属性组�?
+        // 根据 type_id 附加不同的属性组件
         switch (type_id) {
-            case 1: { // 固体单元属�?
+            case 1: { // 固体单元属性
                 registry.emplace<Component::SolidProperty>(e, type_id);
                 int npts = prop.value("integration_network", 1);
                 registry.emplace<Component::IntegrationPoints>(e, npts);
@@ -389,7 +389,7 @@ void JsonParser::parse_properties(
                               pid, npts, hg);
                 break;
             }
-            // 未来可以添加其他属性类�?
+            // 未来可以添加其他属性类型
             // case 2: { /* Shell Property */ break; }
             default:
                 spdlog::warn("Unknown property typeid: {}. Skipping parameters.", type_id);
