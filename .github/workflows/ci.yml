@@ -78,6 +78,72 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports
+          # 多 job 上传不同名: 同名 artifact 在一次 run 内只能上传一次
+          name: test-reports-windows
+          path: |
+            test_case/reports/regression/
+
+  build-and-test-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: "Checkout (不拉子模块: fea_codegen 是 SSH URL, 构建不需要 extern/)"
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install test framework (symtest-cli)
+        # 同 Windows: 固定 numpy<2.5 避免与 h5py 3.16 的二进制 ABI 不兼容
+        run: |
+          pip install "symtest-cli==1.4.0" "numpy<2.5"
+
+      - name: Test regression and validation workflow contracts
+        run: python -m unittest discover -s test_case -p test_workflow.py
+
+      - name: Restore vcpkg binary cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/vcpkg-binary-cache
+          key: vcpkg-bin-x64-linux-${{ env.VCPKG_REF }}-${{ hashFiles('vcpkg.json') }}
+
+      - name: Clone vcpkg (pinned to manifest baseline)
+        run: |
+          git clone https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
+          git -C "$RUNNER_TEMP/vcpkg" checkout "$VCPKG_REF"
+          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+
+      - name: Install C++ dependencies (产物落 vcpkg_installed/x64-linux)
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          "$RUNNER_TEMP/vcpkg/vcpkg" install --triplet x64-linux
+        env:
+          # runner 上下文仅在 step 级 env/with 中可用 (job 级 env 不允许)
+          VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}/vcpkg-binary-cache
+
+      - name: Configure (GCC Release, 使用 linux-release 预设)
+        run: cmake --preset linux-release
+        env:
+          VCPKG_ROOT: ${{ runner.temp }}/vcpkg
+
+      - name: Build
+        run: cmake --build build/linux-release --parallel
+
+      - name: NovaFEA regression tests (no Abaqus)
+        run: |
+          # 单配置生成器直接输出 bin/Release (无 .exe 后缀)
+          python test_case/test.py --suite regression --mode release \
+            --var solver="$PWD/bin/Release/NovaFEA_app" \
+            --junit-xml junit_report.xml \
+            --workers 4
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-linux
           path: |
             test_case/reports/regression/
