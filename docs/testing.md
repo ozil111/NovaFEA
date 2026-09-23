@@ -38,7 +38,9 @@ python test_case/test.py --suite regression --last-failed
 python test_case/test.py --suite regression --resume
 ```
 
-默认 `--suite regression`。CI 的 push/PR 工作流明确选择它；既不调用 Abaqus，也不依赖 `extern/vuel` 或 `NOVAFEA_SKIP_ABAQUS`。它检查 9 个用例：1 个 tet4 VTK、2 个解析器导出的 INP、6 个 C3D8R 的位移和完整单元场 CSV。
+默认 `--suite regression`。CI 的 push/PR 工作流明确选择它；既不调用 Abaqus，也不依赖 `extern/vuel` 或 `NOVAFEA_SKIP_ABAQUS`。当前回归套件包含 16 个用例，覆盖 tet4、解析器、C3D8R 和核心行为检查。
+
+日常回归默认直接在 `test_case/` 运行。每个用例先清理自己声明的旧输出，再在源目录生成 JSONC、VTK、CSV 或导出 INP；冻结基准仍从 `test_case/baselines/novafea/` 读取，日常运行不会更新基准。需要隔离运行时，可显式传入 `--workspace <目录>`。
 
 CSV 回归使用 `rtol=1e-5, atol=1e-8`，避免把跨编译器浮点舍入当成回归；当前 CSV 输出精度约 6 位有效数字，不宜要求字节相同。VTK 和 INP 使用文本比较。容差改变需要说明理由，不能为了消除失败照搬 Abaqus 的 2% 容差。
 
@@ -69,12 +71,14 @@ python test_case/test.py --suite validation --mode release -t c3d8r_im_t01 --pro
 
 ## 产物与可追溯性
 
-- `.work/<suite>/<mode>/`：相对于 `test_case/` 的隔离执行目录，复制输入和冻结基准，保存 ODB、CSV、VTK、导出 INP 及 symtest 状态；Git 忽略。用例开始时清理它声明的输出，避免旧文件造成假通过。两套内置配置的第一步都必须是 `{python} prepare_case.py <输出路径...>`，比较的 actual 文件也必须在清理列表中；复制输入前会检查这个契约，违反时直接报错。
+- `test_case/`：日常 regression 的默认执行目录。用例开始时清理它声明的输出，避免旧文件造成假通过；运行会更新该目录中的生成结果。
+- Git 只跟踪模型输入、脚本与测试配置、独立参考文件以及 `baselines/novafea/` 中的冻结结果；源目录下生成的 JSONC、CSV、VTK、MTX 和导出 INP 留在本地，由 `.gitignore` 排除。作为测试输入的 JSONC 仍跟踪。
+- `.work/validation/<mode>/`：validation 的默认隔离执行目录，复制输入和冻结基准，保存 ODB、CSV、VTK、导出 INP 及 symtest 状态；Git 忽略。显式指定 `--workspace` 时，regression 也可隔离运行。两套内置配置的第一步都必须是 `{python} prepare_case.py <输出路径...>`，比较的 actual 文件也必须在清理列表中；运行前会检查这个契约，违反时直接报错。
 - `reports/<suite>/<mode>/`：文本报告、`results.json`、可选 JUnit；验证另含 `validation.md/json`。这些是本地报告，Git 忽略。
 - `baselines/novafea/`：纳入版本控制的 NovaFEA 冻结输出及 manifest。
 - `docs/validation/`：显式晋升时保存的验证证据，纳入版本控制，README 链接该目录。
 
-两套测试的失败重跑/断点状态不会混用。同一套件和 mode 的并发命令需各自指定不同 `--workspace`；自定义配置文件使用调用者提供的 workspace，不自动复制输入，不能用于基准晋升。
+两套测试的失败重跑/断点状态不会混用。同一套件和 mode 的并发命令需各自指定不同 `--workspace`；自定义配置文件不自动复制输入，不能用于基准晋升。
 
 验证 JSON 保存运行时间、源代码 HEAD、工作树状态、求解器 SHA-256、输入/配置/提取器 SHA-256、Abaqus 版本、逐项断言统计及基准来源。SHA-256 标识本次实际二进制；源代码 HEAD 本身不能证明二进制来自该提交。正式发布前应从审查后的代码重建求解器，再生成验证记录。
 

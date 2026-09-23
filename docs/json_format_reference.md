@@ -315,7 +315,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 }
 ```
 
-实际测试用例可参考 `test_case/hex8_mat1_im/hex8_mat1_im.jsonc`（最小模型）与 `test_case/implicit_c3d8r/T01/T01_im.jsonc`（完整模型）。
+实际测试用例可参考 `test_case/hex8_mat1_im/hex8_mat1_im.jsonc`（最小模型）。完整模型可运行 `test_case/implicit_c3d8r/T01/import_export.nova`，由原始 INP 生成 `T01_im.jsonc`。
 
 ## 使用方法
 

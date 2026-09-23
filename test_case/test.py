@@ -5,7 +5,7 @@ python test_case/test.py --suite regression
 python test_case/test.py --suite validation --workers 1
 python test_case/test.py --suite validation --promote-baseline
 
-Built-in suites run in separate .work/<suite>/<mode> workspaces.
+Regression runs in test_case/ by default; validation runs in .work/validation/<mode>.
 Reports are written to reports/<suite>/<mode>.
 """
 
@@ -14,7 +14,8 @@ import logging
 import os
 import sys
 
-from workflow_support import (stage_workspace, provenance, validation_evidence,
+from workflow_support import (declared_outputs, default_workspace, stage_workspace,
+                              provenance, validation_evidence,
                               render_markdown, write_json, load_cases, promote,
                               add_python_scripts_to_path)
 from pathlib import Path
@@ -175,7 +176,7 @@ def main():
     parser.add_argument(
         "--workspace",
         default=None,
-        help="测试工作目录，内置套件默认 .work/<suite>/<mode>，与输入目录隔离",
+        help="测试工作目录；regression 默认 test_case/，validation 默认 .work/validation/<mode>",
     )
     parser.add_argument(
         "--history-dir",
@@ -267,10 +268,22 @@ def main():
     variables.setdefault("extractor_dir", str(source.parent / "extern" / "vuel" / "extractODB"))
 
     mode_name = args.mode or "debug"
-    workspace = Path(args.workspace).resolve() if args.workspace else source / ".work" / args.suite / mode_name
+    if args.workspace:
+        workspace = Path(args.workspace).resolve()
+    elif args.config:
+        workspace = source / ".work" / args.suite / mode_name
+    else:
+        workspace = default_workspace(source, args.suite, mode_name)
     config_file = str(Path(args.config).resolve()) if args.config else str(source / ("test_cases.json" if args.suite == "regression" else "validation_cases.json"))
     try:
-        inputs = stage_workspace(source, workspace) if not args.config else {}
+        if args.config:
+            inputs = {}
+        elif workspace == source and args.suite == "regression":
+            for case in load_cases(config_file):
+                declared_outputs(case, source)
+            inputs = {}
+        else:
+            inputs = stage_workspace(source, workspace)
     except ValueError as exc:
         parser.error(str(exc))
     report_dir = source / "reports" / args.suite / mode_name

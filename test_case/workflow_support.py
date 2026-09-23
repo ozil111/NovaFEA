@@ -77,6 +77,11 @@ def declared_outputs(case, source):
     return outputs
 
 
+def default_workspace(source, suite, mode):
+    source = Path(source).resolve()
+    return source if suite == "regression" else source / ".work" / suite / mode
+
+
 def stage_workspace(source, workspace):
     """Copy inputs and frozen baselines, never checked-in generated outputs/ODBs."""
     source, workspace = Path(source).resolve(), Path(workspace).resolve()

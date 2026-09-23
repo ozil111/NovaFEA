@@ -8,7 +8,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from workflow_support import (add_python_scripts_to_path, load_cases, promote,
+from workflow_support import (add_python_scripts_to_path, default_workspace, load_cases, promote,
                               render_markdown, sha256, stage_workspace, write_json)
 
 
@@ -106,6 +106,11 @@ class WorkflowTests(unittest.TestCase):
         stage_workspace(self.source, self.workspace)
         self.assertFalse((self.workspace / 'generated.jsonc').exists())
         self.assertFalse(stale.exists())
+
+    def test_default_workspaces_keep_regression_in_source(self):
+        self.assertEqual(default_workspace(self.source, 'regression', 'release'), self.source.resolve())
+        self.assertEqual(default_workspace(self.source, 'validation', 'release'),
+                         self.source.resolve() / '.work' / 'validation' / 'release')
 
     def test_console_scripts_are_found_for_system_python_and_venv_layouts(self):
         for layout in ('system', 'venv'):
