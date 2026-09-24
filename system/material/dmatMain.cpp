@@ -22,6 +22,8 @@ void dmat_main(entt::registry &registry, entt::entity material_entity) {
     }
     compute_single_linear_elastic_matrix(registry, material_entity);
     break;
+  case 102:
+    break;
   default:
     spdlog::warn("dmat_main: unknown material type '{}' (typeid={}), skipping.",
                  model.value, typeid_val);

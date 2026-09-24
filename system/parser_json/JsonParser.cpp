@@ -691,7 +691,7 @@ void JsonParser::parse_curves(
         int cid = curve["cid"];
         std::string type = curve["type"];
 
-        // 检查重�?ID
+        // 检查重复ID
         if (curve_id_map.count(cid)) {
             spdlog::warn("Duplicate curve ID {}. Skipping.", cid);
             continue;
