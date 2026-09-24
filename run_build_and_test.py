@@ -238,8 +238,11 @@ def main():
     
     args = parser.parse_args()
 
-    # Determine preset name based on mode
-    if args.mode == 'msvc':
+    # Determine preset name based on mode (Linux/macOS use the linux-* presets;
+    # the Windows-only presets are filtered out by their hostSystemName condition)
+    if platform.system() != 'Windows':
+        preset_name = 'linux-release' if args.mode in ('release', 'gcc-release', 'msvc-release') else 'linux'
+    elif args.mode == 'msvc':
         preset_name = 'msvc'
     elif args.mode == 'msvc-release':
         preset_name = 'msvc_release'

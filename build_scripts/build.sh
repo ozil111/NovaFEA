@@ -13,6 +13,13 @@ if [ -n "$VCPKG_ROOT" ] && [ ! -f "$VCPKG_ROOT/vcpkg" ]; then
     echo "Warning: vcpkg not found at \$VCPKG_ROOT=$VCPKG_ROOT. You may need to install dependencies manually."
 fi
 
+# Detect host platform (MSYS2/MinGW report MINGW*/MSYS*, i.e. still Windows)
+UNAME_S="$(uname -s)"
+case "$UNAME_S" in
+    MINGW*|MSYS*|CYGWIN*) PLATFORM="Windows" ;;
+    *) PLATFORM="$UNAME_S" ;;
+esac
+
 # Parse command line arguments
 BUILD_TYPE="Debug"
 BUILD_MODE="default"
@@ -73,6 +80,16 @@ if [ "$BUILD_MODE" = "gcc" ]; then
     fi
 fi
 
+# The default/gcc presets are Windows-only; on other hosts redirect them to the
+# equivalent linux/ linux-release presets (Ninja + system GCC, x64-linux).
+if [ "$PLATFORM" != "Windows" ]; then
+    case "$PRESET_NAME" in
+        default|gcc)     PRESET_NAME="linux" ;;
+        release|gcc-release) PRESET_NAME="linux-release" ;;
+    esac
+fi
+
+echo "Platform: $PLATFORM"
 echo "Build type: $BUILD_TYPE"
 echo "Build mode: $BUILD_MODE"
 echo "Preset: $PRESET_NAME"

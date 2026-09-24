@@ -6,6 +6,26 @@ WORKSPACE="$( cd "$SCRIPT_DIR/.." && pwd )"
 
 echo "WORKSPACE directory: $WORKSPACE"
 
+# Detect host platform (MSYS2/MinGW report MINGW*/MSYS*, i.e. still Windows)
+UNAME_S="$(uname -s)"
+case "$UNAME_S" in
+    MINGW*|MSYS*|CYGWIN*) PLATFORM="Windows" ;;
+    *) PLATFORM="$UNAME_S" ;;
+esac
+
+if [ "$PLATFORM" != "Windows" ]; then
+    # Linux/macOS: install for the host triplet (x64-linux, arm64-osx, ...)
+    # resolved by vcpkg itself; the Windows triplets below are not buildable here.
+    echo "Installing dependencies for host platform ($PLATFORM)..."
+    vcpkg install
+    if [ $? -ne 0 ]; then
+        echo "[ERROR] installation failed"
+        exit 1
+    fi
+    echo "All operations completed successfully!"
+    exit 0
+fi
+
 # Install x64-windows version
 echo "Installing x64-windows version..."
 vcpkg install --triplet=x64-windows
