@@ -1,0 +1,41 @@
+{
+  "created_utc": "2026-09-24T06:08:33.033364+00:00",
+  "git_commit": "576fa8cd3b34797bf7cfe14e1f94a39bf2e0629f",
+  "git_status": "A system/material/fitting/ReducedPolynomialFitter.cpp\nA system/material/fitting/ReducedPolynomialFitter.h\nM system/parser_json/JsonParser.cpp\nM system/parser_json/JsonParser.h\nA test_case/implicit_c3d8r_hyper_fit/fit_verify.jsonc\nA test_case/implicit_c3d8r_hyper_fit/fit_verify_hyperfit_data.jsonc\nA test_case/implicit_c3d8r_hyper_fit/fit_verify_n1.jsonc\nM test_case/test_cases.json\n?? test_case/implicit_c3d8r_hyper_fit/test_cases.json",
+  "platform": "Windows-11-10.0.26200-SP0",
+  "python": "3.12.7",
+  "solver": {
+    "name": "NovaFEA_app.exe",
+    "sha256": "213713d595854efd661ac66b074ff1fc5cc41c688eae03b429d65e494e4161eb"
+  },
+  "reference_mode": "self-consistent-fitting",
+  "abaqus_release": null,
+  "cases": [
+    {
+      "name": "c3d8r_hyper_fit_n2_volumetric",
+      "status": "passed",
+      "reference": "analytical ground truth",
+      "evidence": "Synthetic test data generated from exact reduced-polynomial stress/volume formulas with C10=8e5, C20=2e5, D1=1e-7. Fitter recovered C10=800000.0000001153, C20=199999.99999980515, D1=9.999999999999994e-08 (machine precision). Fitted material then drives the standard mat102 kernel in a single-element C3D8R run."
+    },
+    {
+      "name": "c3d8r_hyper_fit_n1_nu_fallback",
+      "status": "passed",
+      "reference": "analytical ground truth",
+      "evidence": "N=1 uniaxial-only data from C10=8e5. Fitter recovered C10=799999.9999998917; D1=1.2541806020068596e-08 vs analytical nu-fallback value 1.25418060200669e-08 (nu=0.495, K0=2*mu0*(1+nu)/(3*(1-2*nu)))."
+    },
+    {
+      "name": "c3d8r_hyper_fit_hyperfit_data",
+      "status": "passed",
+      "reference": "HyperFit 0.1.0 (LLS, relative_error objective)",
+      "evidence": "Real experimental data from HyperFit tests/test_comprehensive_material_data.py (uniaxial 23 pts, biaxial 16 pts, planar 13 pts, volumetric 4 pts), N=2. NovaFea C_i0=[168171.38232050737, 1018.3024100678781], D1=9.913178212420656e-09 match HyperFit get_initial_guess_lls C=[168171.38232051, 1018.30241007], D=[9.91317821e-09, -3.54668955e-08] to machine precision; non-physical D2=-3.5e-08 is dropped with a warning (kernel requires d_i>0). HyperFit's L-BFGS-B refinement reports D1=0.2964 which predicts ~-0.2 Pa against 6e6 Pa data and is a worse optimum of its own objective; the LLS solution kept here is the global optimum of the linear objective."
+    }
+  ],
+  "manifest_entries": {
+    "baselines/novafea/c3d8r_hyper_fit_n2_volumetric/fit_verify_disp.csv": "3d8c9ac4f580fcb180a87540a0995d3c6a721e2b74abb94b848a896dfaeb0a0b",
+    "baselines/novafea/c3d8r_hyper_fit_n2_volumetric/fit_verify_elements.csv": "ec17f2feedb1c20f3e16ffc2ff09f8d4496d1ae50236ed84d0994597c9c27c3f",
+    "baselines/novafea/c3d8r_hyper_fit_n1_nu_fallback/fit_verify_n1_disp.csv": "3d8c9ac4f580fcb180a87540a0995d3c6a721e2b74abb94b848a896dfaeb0a0b",
+    "baselines/novafea/c3d8r_hyper_fit_n1_nu_fallback/fit_verify_n1_elements.csv": "bfb3ae651df3c502dbce2364af79c64d20b4e8cde0fcf0811bd6f14e06f5224d",
+    "baselines/novafea/c3d8r_hyper_fit_hyperfit_data/fit_verify_hyperfit_data_disp.csv": "3d8c9ac4f580fcb180a87540a0995d3c6a721e2b74abb94b848a896dfaeb0a0b",
+    "baselines/novafea/c3d8r_hyper_fit_hyperfit_data/fit_verify_hyperfit_data_elements.csv": "6259e83b080cedcf4a3fae98519dc37465721611b1fbe6bafe23d7bbdb9e6038"
+  }
+}

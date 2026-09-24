@@ -156,6 +156,30 @@
     "baselines/novafea/c3d8r_hyper_t05c_warp_t50/T05c_warp_t50_elements.csv": {
       "sha256": "de23533cd570f62114c7e0f603f93d67f328c2ef83adb945fb20ff005bd146fc",
       "validation_record": "docs/validation/20260923T084218302661Z.json"
+    },
+    "baselines/novafea/c3d8r_hyper_fit_n2_volumetric/fit_verify_disp.csv": {
+      "sha256": "3d8c9ac4f580fcb180a87540a0995d3c6a721e2b74abb94b848a896dfaeb0a0b",
+      "validation_record": "docs/validation/20260924T060833033364Z.json"
+    },
+    "baselines/novafea/c3d8r_hyper_fit_n2_volumetric/fit_verify_elements.csv": {
+      "sha256": "ec17f2feedb1c20f3e16ffc2ff09f8d4496d1ae50236ed84d0994597c9c27c3f",
+      "validation_record": "docs/validation/20260924T060833033364Z.json"
+    },
+    "baselines/novafea/c3d8r_hyper_fit_n1_nu_fallback/fit_verify_n1_disp.csv": {
+      "sha256": "3d8c9ac4f580fcb180a87540a0995d3c6a721e2b74abb94b848a896dfaeb0a0b",
+      "validation_record": "docs/validation/20260924T060833033364Z.json"
+    },
+    "baselines/novafea/c3d8r_hyper_fit_n1_nu_fallback/fit_verify_n1_elements.csv": {
+      "sha256": "bfb3ae651df3c502dbce2364af79c64d20b4e8cde0fcf0811bd6f14e06f5224d",
+      "validation_record": "docs/validation/20260924T060833033364Z.json"
+    },
+    "baselines/novafea/c3d8r_hyper_fit_hyperfit_data/fit_verify_hyperfit_data_disp.csv": {
+      "sha256": "3d8c9ac4f580fcb180a87540a0995d3c6a721e2b74abb94b848a896dfaeb0a0b",
+      "validation_record": "docs/validation/20260924T060833033364Z.json"
+    },
+    "baselines/novafea/c3d8r_hyper_fit_hyperfit_data/fit_verify_hyperfit_data_elements.csv": {
+      "sha256": "6259e83b080cedcf4a3fae98519dc37465721611b1fbe6bafe23d7bbdb9e6038",
+      "validation_record": "docs/validation/20260924T060833033364Z.json"
     }
   }
 }

@@ -15,7 +15,10 @@
 #include "components/analysis_component.h"
 #include "nlohmann/json.hpp"
 #include <spdlog/spdlog.h>
+#include <fmt/ranges.h>
+#include <material/fitting/ReducedPolynomialFitter.h>
 #include <algorithm>
+#include <cstring>
 #include <fstream>
 #include <stdexcept>
 #include <unordered_set>
@@ -164,8 +167,15 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
     }
 
     try {
+        // Step 0: Curve (no dependencies; parsed first because material typeid 102
+        // "fit" mode references test-data curves by cid)
+        if (j.contains("curve")) {
+            parse_curves(j, registry, curve_id_map);
+        }
+
+        // Step 1: Material (typeid 102 fit mode depends on Curve)
         if (j.contains("material")) {
-            parse_materials(j, registry, material_id_map);
+            parse_materials(j, registry, material_id_map, curve_id_map);
         }
 
         // Step 2: Property (depends on Material)
@@ -200,11 +210,6 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
         // Step 6: EleSet (depends on Element)
         if (j.contains("eleset")) {
             parse_elesets(j, registry, element_id_map, eleset_id_map);
-        }
-
-        // Step 6.5: Curve (no dependencies, needs to be parsed before Load)
-        if (j.contains("curve")) {
-            parse_curves(j, registry, curve_id_map);
         }
 
         // Step 7: Load (depends on Curve)
@@ -300,7 +305,8 @@ bool JsonParser::apply_fragment(const std::string& filepath, DataContext& data_c
 void JsonParser::parse_materials(
     const json& j,
     entt::registry& registry,
-    std::unordered_map<int, entt::entity>& material_id_map
+    std::unordered_map<int, entt::entity>& material_id_map,
+    const std::unordered_map<int, entt::entity>& curve_id_map
 ) {
     spdlog::debug("--> Parsing Materials...");
     
@@ -330,6 +336,11 @@ void JsonParser::parse_materials(
                 break;
             }
             case 102: { // 减缩多项式超弹材料 (Reduced Polynomial N=1..3)
+                // 拟合模式: 提供 "fit" 段时, 通过 curve cid 引用试验数据并自动拟合 C_i0/D_i
+                if (mat.contains("fit") && !mat["fit"].is_null()) {
+                    parse_reduced_polynomial_fit(mat, mid, registry, e, curve_id_map);
+                    break;
+                }
                 Component::ReducedPolynomialParams params;
                 if (mat.contains("rho") && !mat["rho"].is_null()) {
                     params.rho = mat["rho"].get<double>();
@@ -376,6 +387,114 @@ void JsonParser::parse_materials(
     }
 
     spdlog::debug("<-- Materials parsed: {} entities created.", material_id_map.size());
+}
+
+// ============================================================================
+// Step 1.5: Reduced Polynomial "fit" mode (typeid 102 + "fit" block)
+// ============================================================================
+void JsonParser::parse_reduced_polynomial_fit(
+    const json& mat,
+    int mid,
+    entt::registry& registry,
+    entt::entity material_entity,
+    const std::unordered_map<int, entt::entity>& curve_id_map
+) {
+    spdlog::debug("--> Parsing ReducedPolynomial fit (material {})...", mid);
+
+    const json& fit_cfg = mat.at("fit");
+    const int order = fit_cfg.at("order").get<int>();
+    if (order < 1 || order > 3) {
+        spdlog::error("Material {}: fit order must be 1..3, got {}.", mid, order);
+        throw std::runtime_error("Invalid reduced polynomial fit order");
+    }
+
+    Component::HyperelasticMode mode;
+    mode.order = order;
+    mode.fit_from_data = true;
+    mode.nu = fit_cfg.value("nu", 0.495);
+
+    // 解析各试验类型引用的 curve cid (接受单个整数或整数数组)
+    mat102_fit::TestData data;
+    struct Spec { const char* key; std::vector<entt::entity>* funcs; };
+    const Spec specs[] = {
+        {"uniaxial",   &mode.uniaxial_funcs},
+        {"biaxial",    &mode.biaxial_funcs},
+        {"planar",     &mode.planar_funcs},
+        {"volumetric", &mode.volumetric_funcs},
+    };
+
+    for (const auto& spec : specs) {
+        if (!fit_cfg.contains(spec.key) || fit_cfg[spec.key].is_null()) {
+            continue;
+        }
+        std::vector<int> cids;
+        if (fit_cfg[spec.key].is_number_integer()) {
+            cids.push_back(fit_cfg[spec.key].get<int>());
+        } else if (fit_cfg[spec.key].is_array()) {
+            for (const auto& v : fit_cfg[spec.key]) {
+                if (!v.is_number_integer()) {
+                    spdlog::error("Material {}: fit.{} entries must be curve cids.", mid, spec.key);
+                    throw std::runtime_error("Invalid reduced polynomial fit curve reference");
+                }
+                cids.push_back(v.get<int>());
+            }
+        } else {
+            spdlog::error("Material {}: fit.{} must be a curve cid or cid array.", mid, spec.key);
+            throw std::runtime_error("Invalid reduced polynomial fit curve reference");
+        }
+
+        for (int cid : cids) {
+            auto it = curve_id_map.find(cid);
+            if (it == curve_id_map.end()) {
+                spdlog::error("Material {} fit.{} references undefined Curve ID {}.", mid, spec.key, cid);
+                throw std::runtime_error("Reduced polynomial fit references undefined curve");
+            }
+            const auto& curve = registry.get<Component::Curve>(it->second);
+            spec.funcs->push_back(it->second);
+            if (std::strcmp(spec.key, "volumetric") == 0) {
+                data.volumetric_j.insert(data.volumetric_j.end(), curve.x.begin(), curve.x.end());
+                data.volumetric_pressure.insert(data.volumetric_pressure.end(),
+                                                curve.y.begin(), curve.y.end());
+            } else {
+                auto& xs = std::strcmp(spec.key, "uniaxial") == 0 ? data.uniaxial_strain
+                         : std::strcmp(spec.key, "biaxial") == 0  ? data.biaxial_strain
+                                                                  : data.planar_strain;
+                auto& ys = std::strcmp(spec.key, "uniaxial") == 0 ? data.uniaxial_stress
+                         : std::strcmp(spec.key, "biaxial") == 0  ? data.biaxial_stress
+                                                                  : data.planar_stress;
+                xs.insert(xs.end(), curve.x.begin(), curve.x.end());
+                ys.insert(ys.end(), curve.y.begin(), curve.y.end());
+            }
+        }
+    }
+
+    data.nu = mode.nu;
+
+    mat102_fit::FitResult fit = mat102_fit::fit_reduced_polynomial(order, data);
+    if (!fit.success) {
+        spdlog::error("Material {}: reduced polynomial fit failed: {}", mid, fit.error);
+        throw std::runtime_error("Reduced polynomial fit failed: " + fit.error);
+    }
+    if (!fit.warning.empty()) {
+        spdlog::warn("Material {}: {}", mid, fit.warning);
+    }
+
+    Component::ReducedPolynomialParams params;
+    params.c_i0 = fit.c_i0;
+    params.d_i = fit.d_i;
+    if (mat.contains("rho") && !mat["rho"].is_null()) {
+        params.rho = mat["rho"].get<double>();
+    }
+
+    registry.emplace<Component::ReducedPolynomialParams>(material_entity, params);
+    registry.emplace<Component::MaterialModel>(
+        material_entity, Component::MaterialModel{Component::material_model_from_typeid(102)});
+    registry.emplace<Component::HyperelasticMode>(material_entity, std::move(mode));
+
+    spdlog::info("Material {}: fitted Reduced Polynomial N={}, C_i0=[{}], D_i=[{}], RMS rel. error={:.3e}",
+                 mid, order,
+                 fmt::join(params.c_i0, ", "), fmt::join(params.d_i, ", "),
+                 fit.rms_relative_error);
 }
 
 // ============================================================================
