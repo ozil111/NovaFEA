@@ -212,9 +212,9 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
             parse_loads(j, registry, load_id_map, curve_id_map);
         }
 
-        // Step 8: Boundary (no dependencies)
+        // Step 8: Boundary (depends on Curve for optional amplitude reference)
         if (j.contains("boundary")) {
-            parse_boundaries(j, registry, boundary_id_map);
+            parse_boundaries(j, registry, boundary_id_map, curve_id_map);
         }
 
         // Step 9: Apply Load (depends on Load, NodeSet)
@@ -329,9 +329,42 @@ void JsonParser::parse_materials(
                 spdlog::debug("  Created LinearElastic Material {}: E={}, nu={}", mid, params.E, params.nu);
                 break;
             }
+            case 102: { // 减缩多项式超弹材料 (Reduced Polynomial N=1..3)
+                Component::ReducedPolynomialParams params;
+                if (mat.contains("rho") && !mat["rho"].is_null()) {
+                    params.rho = mat["rho"].get<double>();
+                }
+                if (mat.contains("c_i0") && mat["c_i0"].is_array()) {
+                    for (const auto& v : mat["c_i0"]) {
+                        params.c_i0.push_back(v.get<double>());
+                    }
+                }
+                if (mat.contains("d_i") && mat["d_i"].is_array()) {
+                    for (const auto& v : mat["d_i"]) {
+                        params.d_i.push_back(v.get<double>());
+                    }
+                }
+                // 可选的沙漏尺度回退模量（UEL props(10:11)）
+                if (mat.contains("E") && !mat["E"].is_null()) {
+                    params.e_hg = mat["E"].get<double>();
+                }
+                if (mat.contains("nu") && !mat["nu"].is_null()) {
+                    params.nu_hg = mat["nu"].get<double>();
+                }
+                if (params.c_i0.empty() || params.d_i.empty()
+                    || params.c_i0.size() != params.d_i.size()
+                    || params.c_i0.size() > 3) {
+                    spdlog::error("Material {}: reduced polynomial requires matching non-empty c_i0/d_i arrays with N <= 3.", mid);
+                    throw std::runtime_error("Invalid reduced polynomial material parameters");
+                }
+                registry.emplace<Component::ReducedPolynomialParams>(e, params);
+                registry.emplace<Component::MaterialModel>(e, Component::MaterialModel{Component::material_model_from_typeid(type_id)});
+                spdlog::debug("  Created ReducedPolynomial Material {}: N={}, C10={}, D1={}",
+                              mid, params.c_i0.size(), params.c_i0.front(), params.d_i.front());
+                break;
+            }
             // 未来可以添加其他材料类型
             // case 101: { /* Polynomial */ break; }
-            // case 102: { /* ReducedPolynomial */ break; }
             // case 103: { /* Ogden */ break; }
             default:
                 spdlog::error("Unknown material typeid: {}. Aborting parse.", type_id);
@@ -658,7 +691,7 @@ void JsonParser::parse_curves(
         int cid = curve["cid"];
         std::string type = curve["type"];
 
-        // 检查重�?ID
+        // 检查重复ID
         if (curve_id_map.count(cid)) {
             spdlog::warn("Duplicate curve ID {}. Skipping.", cid);
             continue;
@@ -682,14 +715,18 @@ void JsonParser::parse_curves(
             }
         }
 
-        // 验证数组长度
-        if (curve_data.x.size() != curve_data.y.size()) {
+        // 验证数组长度 (periodic 曲线把参数打包在 x 中, y 为空)
+        if (type == "periodic") {
+            if (curve_data.x.size() < 4 || (curve_data.x.size() - 4) % 2 != 0) {
+                spdlog::warn("Periodic curve {} has malformed parameters. Skipping.", cid);
+                registry.destroy(e);
+                continue;
+            }
+        } else if (curve_data.x.size() != curve_data.y.size()) {
             spdlog::warn("Curve {} has mismatched x/y array sizes. Skipping.", cid);
             registry.destroy(e);
             continue;
-        }
-
-        if (curve_data.x.empty()) {
+        } else if (curve_data.x.empty()) {
             spdlog::warn("Curve {} has empty data. Skipping.", cid);
             registry.destroy(e);
             continue;
@@ -805,7 +842,8 @@ void JsonParser::parse_loads(
 void JsonParser::parse_boundaries(
     const json& j,
     entt::registry& registry,
-    std::unordered_map<int, entt::entity>& boundary_id_map
+    std::unordered_map<int, entt::entity>& boundary_id_map,
+    const std::unordered_map<int, entt::entity>& curve_id_map
 ) {
     spdlog::debug("--> Parsing Boundaries...");
 
@@ -830,8 +868,18 @@ void JsonParser::parse_boundaries(
                 spc.dof = bnd["dof"];
                 spc.dof_mask = Component::parse_dof_mask(spc.dof);
                 spc.value = bnd["value"];
+                // 可选幅值曲线 (缺省 = 按分析时间比例线性 ramp)
+                if (bnd.contains("curve") && bnd["curve"].is_number_integer()) {
+                    int cid = bnd["curve"].get<int>();
+                    auto cit = curve_id_map.find(cid);
+                    if (cit != curve_id_map.end()) {
+                        spc.curve_entity = cit->second;
+                    } else {
+                        spdlog::warn("Boundary {} references undefined Curve {}. Ignoring curve.", bid, cid);
+                    }
+                }
                 registry.emplace<Component::BoundarySPC>(e, spc);
-                spdlog::debug("  Created BoundarySPC {}: dof={}, value={}", 
+                spdlog::debug("  Created BoundarySPC {}: dof={}, value={}",
                               bid, spc.dof, spc.value);
                 break;
             }

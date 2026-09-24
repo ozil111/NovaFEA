@@ -1,0 +1,69 @@
+**
+** T02c: hyperelastic simple shear, gamma=0.5 (single C3D8R via UEL)
+** Geometry & material from T01a; loading case from T02_LG_10 (gamma=0.5)
+**
+*HEADING
+T02c - hyperelastic 50% simple shear
+*PREPRINT,CONTACT=NO,ECHO=NO,HISTORY=NO,MODEL=NO
+*NODE
+         1,  1.0            ,  1.0            ,  1.0
+         2,  1.0            ,  0.0            ,  1.0
+         3,  1.0            ,  1.0            ,  0.0
+         4,  1.0            ,  0.0            ,  0.0
+         5,  0.0            ,  1.0            ,  1.0
+         6,  0.0            ,  0.0            ,  1.0
+         7,  0.0            ,  1.0            ,  0.0
+         8,  0.0            ,  0.0            ,  0.0
+*ELEMENT,TYPE=C3D8R,ELSET=PART-1-1_SET-1
+         1,         5,         6,         8,         7,         1,         2,         4,         3
+*ELSET, ELSET=PART-1-1_SET-1
+         1,
+*SOLID SECTION, ELSET=PART-1-1_SET-1, CONTROLS=EC-1, MATERIAL=MATERIAL-1
+,
+**
+** Sets
+**
+*NSET, NSET=FIX
+         2,         4,         6,         8
+*NSET, NSET=LOAD
+         1,         3,         5,         7
+*NSET, NSET=SET-4
+         4,
+**
+** Materials
+**
+*MATERIAL, NAME=MATERIAL-1
+*DENSITY
+1000.0    ,0.0
+*HYPERELASTIC, REDUCED POLYNOMIAL
+4038461.5384615385,1.1428571428571431e-07,
+**
+** Element controls
+**
+*SECTION CONTROLS, NAME = EC-1, HOURGLASS = ENHANCED, ELEMENT DELETION = NO
+1.0       ,1.0
+*AMPLITUDE, NAME = AMP-1
+0.0       ,0.0       ,1.0       ,1.0
+**
+** Step
+**
+*STEP, NAME = Step-1, NLGEOM = YES
+*STATIC
+0.1       ,1.0       ,1.0000E-05,1.0
+** Simple shear: top face U1=gamma (shear), U2=0 (enforce simple shear)
+*BOUNDARY, AMPLITUDE=AMP-1
+LOAD,1,1,0.5
+*BOUNDARY
+LOAD,2,2,0.0
+** Bottom face: U1=0 (shear base), U2=0 (vertical fixed)
+*BOUNDARY
+FIX,1,1,0.0
+*BOUNDARY
+FIX,2,2,0.0
+** Z anti-rigid-body: node 4 at (1,0,0)
+*BOUNDARY
+SET-4,3,3,0.0
+*OUTPUT, FIELD, VARIABLE = ALL
+*OUTPUT, HISTORY, VARIABLE = ALL
+*RESTART, WRITE, FREQUENCY =     0
+*END STEP

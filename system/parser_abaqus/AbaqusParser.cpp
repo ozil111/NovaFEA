@@ -534,6 +534,61 @@ void process_material(const AbaqusBlock& block,
                     p.nu = nu;
                 }
             }
+        } else if (sub.keyword == "HYPERELASTIC") {
+            // Only REDUCED POLYNOMIAL N=1..3 maps to NovaFEA typeid 102.
+            // Keyword line forms: *HYPERELASTIC, REDUCED POLYNOMIAL[, N=<order>]
+            //                 or  *HYPERELASTIC, TYPE=REDUCED POLYNOMIAL[, N=<order>]
+            // Data line (single): C10[, C20[, C30]][, D1[, D2[, D3]]]
+            // (all C_i0 first, then all D_i — 2*N values, trailing commas ignored)
+            bool reduced = sub.params.count("REDUCED POLYNOMIAL") > 0
+                || (sub.params.count("TYPE")
+                    && to_upper(trim_copy(sub.params.at("TYPE"))) == "REDUCED POLYNOMIAL");
+            if (!reduced) {
+                spdlog::warn("MATERIAL '{}': unsupported *HYPERELASTIC law "
+                             "(only REDUCED POLYNOMIAL is supported), skipping", name);
+                continue;
+            }
+            int order = 1;
+            auto oit = sub.params.find("N");
+            if (oit != sub.params.end()) {
+                try { order = std::stoi(trim_copy(oit->second)); }
+                catch (const std::exception&) { order = 1; }
+            }
+            if (order < 1 || order > 3) {
+                spdlog::warn("MATERIAL '{}': reduced polynomial order N={} out of range [1,3], skipping", name, order);
+                continue;
+            }
+            if (sub.data_lines.empty()) {
+                spdlog::warn("MATERIAL '{}': *HYPERELASTIC without data line, skipping", name);
+                continue;
+            }
+            std::vector<double> vals;
+            try {
+                for (const auto& s : split_csv(sub.data_lines[0])) {
+                    std::string t = trim_copy(s);
+                    if (!t.empty()) vals.push_back(std::stod(t));
+                }
+            } catch (const std::exception&) {
+                spdlog::warn("MATERIAL '{}': *HYPERELASTIC data line parse failure, skipping", name);
+                continue;
+            }
+            if (vals.size() != static_cast<size_t>(2 * order)) {
+                spdlog::warn("MATERIAL '{}': expected {} reduced-polynomial coefficients, got {}, skipping",
+                             name, 2 * order, vals.size());
+                continue;
+            }
+            auto& p = ctx.registry.get_or_emplace<Component::ReducedPolynomialParams>(e);
+            p.c_i0.assign(vals.begin(), vals.begin() + order);
+            p.d_i.assign(vals.begin() + order, vals.end());
+            // *DENSITY precedes *HYPERELASTIC and writes into LinearElasticParams;
+            // mirror rho onto the hyperelastic params so the implicit runner can
+            // use the hyperelastic kernel without a linear-elastic card.
+            if (auto* le = ctx.registry.try_get<Component::LinearElasticParams>(e)) {
+                p.rho = le->rho;
+            }
+            ctx.registry.get<Component::MaterialModel>(e).value = "ReducedPolynomial";
+            spdlog::debug("  MATERIAL '{}': ReducedPolynomial N={}, C10={}, D1={}",
+                          name, order, p.c_i0.front(), p.d_i.front());
         }
     }
 }
@@ -699,6 +754,37 @@ void process_amplitude(const AbaqusBlock& block, ParseCtx& ctx) {
     auto& curve = ctx.registry.emplace<Component::Curve>(e);
     curve.type = "linear";
 
+    // DEFINITION=PERIODIC ("PERIODIC" also appears as a flag-style param):
+    //   data line 1: N, omega, t0, A0
+    //   line 2..:    A1, B1, A2, B2, ...
+    // amp(t) = A0 + sum_n [ An*cos(n*w*(t-t0)) + Bn*sin(n*w*(t-t0)) ]
+    const bool periodic = block.params.count("PERIODIC") > 0
+        || (block.params.count("DEFINITION")
+            && to_upper(trim_copy(block.params.at("DEFINITION"))) == "PERIODIC");
+    if (periodic) {
+        curve.type = "periodic";
+        for (const auto& line : block.data_lines) {
+            for (const auto& field : split_csv(line)) {
+                std::string s = trim_copy(field);
+                if (s.empty()) continue;
+                try { curve.x.push_back(std::stod(s)); }
+                catch (const std::exception&) {
+                    spdlog::warn("AMPLITUDE '{}': non-numeric periodic parameter '{}', skipping",
+                                 name, s);
+                    ctx.registry.destroy(e);
+                    return;
+                }
+            }
+        }
+        if (curve.x.size() < 4 || (curve.x.size() - 4) % 2 != 0) {
+            spdlog::warn("AMPLITUDE '{}': malformed periodic parameters, skipping", name);
+            ctx.registry.destroy(e);
+            return;
+        }
+        ctx.curve_name_map[name] = e;
+        return;
+    }
+
     for (const auto& line : block.data_lines) {
         auto f = split_csv(line);
         for (size_t i = 0; i + 1 < f.size(); i += 2) {
@@ -809,13 +895,26 @@ void process_step(const AbaqusBlock& block,
                     continue;
                 }
 
+                // Optional amplitude (*BOUNDARY, AMPLITUDE=...)
+                entt::entity bnd_curve_e = entt::null;
+                auto bit = sub.params.find("AMPLITUDE");
+                if (bit != sub.params.end()) {
+                    auto cit = ctx.curve_name_map.find(bit->second);
+                    if (cit != ctx.curve_name_map.end()) {
+                        bnd_curve_e = cit->second;
+                    } else {
+                        spdlog::warn("BOUNDARY references unknown amplitude '{}'", bit->second);
+                    }
+                }
+
                 // Create a constraint for each DOF in the range
                 for (int dof = dof_start; dof <= dof_end; ++dof) {
                     auto b_e = ctx.registry.create();
                     ctx.registry.emplace<Component::BoundaryID>(b_e, ctx.boundary_id_counter++);
                     const std::string dof_str = dof_int_to_string(dof);
-                    ctx.registry.emplace<Component::BoundarySPC>(b_e, 1,
+                    auto& spc = ctx.registry.emplace<Component::BoundarySPC>(b_e, 1,
                         dof_str, Component::parse_dof_mask(dof_str), value);
+                    spc.curve_entity = bnd_curve_e;
 
                     for (auto node : target_nodes) {
                         auto& ref = ctx.registry.get_or_emplace<Component::AppliedBoundaryRef>(node);

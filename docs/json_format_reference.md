@@ -63,16 +63,43 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 }
 ```
 
-> **注意**：当前解析器只实现 `typeid: 1`。未知 typeid 会报错并**中止整个解析**；缺少 `mid` / `typeid` / `rho` / `E` / `nu` 任一必填字段同样会导致解析失败。重复 `mid` 会告警并跳过。
+> **注意**：缺少 `mid` / `typeid` / `rho` / `E` / `nu` 任一必填字段会导致解析失败。重复 `mid` 会告警并跳过。
+
+#### 1.2 减缩多项式超弹材料 (typeid: 102)
+
+减缩多项式（Reduced Polynomial / Yeoh 形式）超弹材料，仅支持隐式 NLGEOM（大变形）求解路径
+（对应 Abaqus `*HYPERELASTIC, REDUCED POLYNOMIAL, N=1..3`）：
+
+```jsonc
+{
+    "mid": 1,                  // Material ID（必填）
+    "typeid": 102,             // 类型：102 = Reduced Polynomial N=1..3
+    "rho": 1000.0,             // 密度（必填）
+    "c_i0": [4038461.54],      // 偏量系数 [C10, C20, C30]（必填，长度 N ∈ [1,3]）
+    "d_i": [1.142857e-07],     // 体积系数 [D1, D2, D3]（必填，与 c_i0 等长）
+    "E": 2.1e7,                // 沙漏尺度回退杨氏模量（可选，缺省按 mu0=2*C10、K0=2/D1 推导）
+    "nu": 0.3                  // 沙漏尺度回退泊松比（可选，默认 0.3）
+}
+```
+
+应变能势：
+
+\[ W = \sum_{i=1}^{N} C_{i0}\,(\bar I_1-3)^i + \sum_{i=1}^{N} \frac{1}{D_i}(J-1)^{2i} \]
+
+**说明**：
+- `c_i0` / `d_i` 长度必须一致且 ≤ 3，否则解析报错中止
+- `E` / `nu` 仅作为沙漏模量的回退值（UEL props(10:11) 语义）；生产路径的沙漏模量由
+  T036/T041 状态公式从上一收敛增量状态推导，一般无需提供
+- 单元内核为 Puso (2000) §5.3 总位移超弹格式（真体积均值场 + 状态公式沙漏模量 +
+  §5.1 稳定化总位移回放），移植自 `extern/vuel/src/uel_implicit_puso53*.for`
+- Ogden (103) / Polynomial (101) 等其他超弹形式尚未接入 JSON 解析
 
 #### 未来扩展
 
 组件层（`material_components.h`）已预留以下类型定义，但 JSON 解析尚未接入：
 
 ```jsonc
-// 超弹性材料
 {"mid": 2, "typeid": 101, "order": 2, "c_ij": [...], "d_i": [...]}   // Polynomial
-{"mid": 3, "typeid": 102, "order": 1, "c_i0": [...], "d_i": [...]}   // ReducedPolynomial
 {"mid": 4, "typeid": 103, "order": 2, "mu_i": [...], "alpha_i": [...], "d_i": [...]}  // Ogden
 
 // 塑性材料（预留）
@@ -186,14 +213,21 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 ```jsonc
 {
     "cid": 1,               // Curve ID（必填）
-    "type": "linear",       // 曲线类型（必填），如 "linear"
+    "type": "linear",       // 曲线类型（必填）："linear" 或 "periodic"
     "x": [0.0, 1.0],        // 自变量数组（通常是时间）
     "y": [0.0, 1.0]         // 因变量数组（缩放因子）
 }
 ```
 
+**类型说明**：
+- `linear`：分段线性插值，`x`/`y` 等长（Abaqus 表格幅值）
+- `periodic`：Abaqus `*AMPLITUDE, DEFINITION=PERIODIC` 周期幅值，参数打包在 `x` 中、
+  `y` 为空数组：`x = [N, ω, t0, A0, A1, B1, ...]`，求值
+  `amp(t) = A0 + Σₙ [Aₙ·cos(nω(t−t0)) + Bₙ·sin(nω(t−t0))]`，要求 `x` 长度 ≥ 4 且
+  `(长度−4)` 为偶数
+
 **校验规则**：
-- `x` 与 `y` 数组长度必须一致，且不能为空，否则该曲线被跳过
+- `linear` 曲线 `x` 与 `y` 数组长度必须一致，且不能为空，否则该曲线被跳过
 - Load 未指定 `curve` 时，自动使用默认曲线 `cid: 0`（`type: "linear"`，`x: [0,1]`、`y: [1,1]`，即常值 1.0 不缩放）
 
 ### 7. Load（载荷）
@@ -241,7 +275,8 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
     "typeid": 1,    // 类型：1 = SPC (Single Point Constraint)
     "nsid": 1,      // 应用到的 NodeSet ID（必填）
     "dof": "all",   // 约束自由度（必填），取值同 Load 的 dof
-    "value": 0.0    // 指定位移（必填）
+    "value": 0.0,   // 指定位移（必填）
+    "curve": 1      // 幅值曲线 ID（可选；对应 *BOUNDARY, AMPLITUDE=...）
 }
 ```
 
@@ -249,6 +284,8 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 - `value` 是该自由度上的**指定位移**：`0.0` 表示固定，非零值即位移载荷（线性静力分析支持位移控制加载）
 - `dof` 取值同第 7 节（`"all"` / `"xyz"` / `"x"` / `"y"` / `"z"` / `"xy"` / `"xz"` / `"yz"`）
 - Boundary 通过 `nsid` 引用 NodeSet，应用到该集合中的所有节点
+- 隐式非线性静力求解器中，指定了 `curve` 的边界按 `value × curve(t)` 逐增量求值；
+  未指定 `curve` 时按 `value × (t / endtime)` 线性 RAMP（历史行为，保持不变）
 
 ### 9. Analysis（分析设置）
 

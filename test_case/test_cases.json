@@ -153,6 +153,14 @@
     },
     {
       "tags": [
+        "implicit",
+        "nlgeom",
+        "hyperelastic"
+      ],
+      "import": "implicit_c3d8r_hyper/test_cases.json"
+    },
+    {
+      "tags": [
         "core-regression"
       ],
       "import": "core_regressions/test_cases.json"

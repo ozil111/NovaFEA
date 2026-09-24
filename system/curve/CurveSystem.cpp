@@ -21,8 +21,10 @@ double CurveSystem::evaluate_curve(entt::registry& registry, entt::entity curve_
 
     const auto& curve = registry.get<Component::Curve>(curve_entity);
 
-    // Check if curve data is valid
-    if (curve.x.empty() || curve.y.empty() || curve.x.size() != curve.y.size()) {
+    // Check if curve data is valid (periodic curves pack parameters in x, y is empty)
+    const bool is_periodic = (curve.type == "periodic");
+    if (!is_periodic &&
+        (curve.x.empty() || curve.y.empty() || curve.x.size() != curve.y.size())) {
         spdlog::warn("Invalid curve data. Returning 1.0.");
         return 1.0;
     }
@@ -62,6 +64,29 @@ double CurveSystem::evaluate_curve(entt::registry& registry, entt::entity curve_
 
         // Should not reach here, but return last value as fallback
         return y.back();
+    } else if (curve.type == "periodic") {
+        // Abaqus *AMPLITUDE, DEFINITION=PERIODIC:
+        //   amp(t) = A0 + sum_{n=1..N} [ An*cos(n*w*(t-t0)) + Bn*sin(n*w*(t-t0)) ]
+        // Parameter packing (Abaqus data-line order): x = [N, w, t0, A0, A1, B1, A2, B2, ...]
+        const auto& p = curve.x;
+        if (p.size() < 4 || (p.size() - 4) % 2 != 0) {
+            spdlog::warn("Invalid periodic curve data. Returning 1.0.");
+            return 1.0;
+        }
+        const int n_terms = static_cast<int>(p[0]);
+        const double w = p[1];
+        const double t0 = p[2];
+        const double a0 = p[3];
+        const size_t available = (p.size() - 4) / 2;
+        double amp = a0;
+        for (int n = 1; n <= n_terms; ++n) {
+            if (static_cast<size_t>(n) > available) break;
+            const double an = p[4 + 2 * (n - 1)];
+            const double bn = p[4 + 2 * (n - 1) + 1];
+            const double phase = n * w * (t - t0);
+            amp += an * std::cos(phase) + bn * std::sin(phase);
+        }
+        return amp;
     } else {
         spdlog::warn("Unknown curve type: '{}'. Returning 1.0.", curve.type);
         return 1.0;

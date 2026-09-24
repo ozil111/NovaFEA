@@ -97,6 +97,14 @@ namespace Component {
         std::vector<double> c_i0; 
         // Di, storage order [D1, D2, ..., DN]
         std::vector<double> d_i;  
+        // Density
+        double rho = 0.0;
+        // Hourglass-scale moduli fallback (UEL props(10:11)).
+        // Only used when the T036/T041 state formula cannot produce
+        // valid moduli from the previous converged state; e_hg <= 0
+        // means "derive from mu0 = 2*C10, K0 = 2/D1".
+        double e_hg = 0.0;
+        double nu_hg = 0.3;
     };
 
     /**
