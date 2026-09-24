@@ -253,7 +253,9 @@ def main():
         solver_dir = "Release" if args.mode == "release" else "Debug"
         # 基于脚本自身位置推导 solver 路径，避免依赖调用方的 cwd
         script_dir = os.path.dirname(os.path.abspath(__file__))
-        solver_path = os.path.join(script_dir, "..", "bin", solver_dir, "NovaFEA_app.exe")
+        # Executable suffix is platform dependent (.exe only on Windows)
+        solver_exe = "NovaFEA_app.exe" if os.name == "nt" else "NovaFEA_app"
+        solver_path = os.path.join(script_dir, "..", "bin", solver_dir, solver_exe)
         if not os.path.isfile(solver_path):
             print(
                 f"Error: Solver not found at {solver_path}. "
