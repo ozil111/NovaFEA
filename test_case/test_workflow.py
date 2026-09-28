@@ -207,7 +207,11 @@ class WorkflowTests(unittest.TestCase):
                 if step['command'] == '{python}':
                     self.assertNotIn('run_abaqus', ' '.join(step['args']).lower())
             for spec in case.get('expected', {}).get('compare_files', []):
-                self.assertTrue(spec['baseline'].startswith('baselines/novafea/'))
+                # Baseline-less autonomous comparators (e.g. contact_physics)
+                # carry no frozen reference; the prefix guard only applies
+                # when a baseline is declared.
+                if 'baseline' in spec:
+                    self.assertTrue(spec['baseline'].startswith('baselines/novafea/'))
 
 
 if __name__ == '__main__':
