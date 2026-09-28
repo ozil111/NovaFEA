@@ -9,6 +9,10 @@
 #include "DataContext.h"
 #include "components/mesh_components.h"
 #include "components/analysis_component.h"
+#include "components/material_components.h"
+#include "TopologyData.h"
+#include "element/tet4/Tet4StiffnessMatrix.h"
+#include "element/stress_utils.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <sstream>
@@ -16,6 +20,7 @@
 #include <vector>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 
 namespace {
 
@@ -41,9 +46,192 @@ int nodesPerCell(int type_id) {
     }
 }
 
+// --- Output request resolution ---------------------------------------------
+// Tokens are matched case-insensitively, no aliases. When no output
+// configuration exists the historical behaviour (displacement only) applies.
+
+bool list_contains_token(const std::vector<std::string>& list, const char* token) {
+    const size_t len = std::strlen(token);
+    for (const auto& s : list) {
+        if (s.size() != len) continue;
+        bool equal = true;
+        for (size_t i = 0; i < len; ++i) {
+            if (std::tolower(static_cast<unsigned char>(s[i])) != token[i]) {
+                equal = false;
+                break;
+            }
+        }
+        if (equal) return true;
+    }
+    return false;
+}
+
+struct ElementFieldRequest {
+    bool stress = false;
+    bool strain = false;
+    bool vonmises = false;
+    bool any() const { return stress || strain || vonmises; }
+};
+
+ElementFieldRequest resolve_element_request(const entt::registry& registry, entt::entity output_entity) {
+    ElementFieldRequest req;
+    if (output_entity == entt::null || !registry.valid(output_entity))
+        return req;
+    if (registry.all_of<Component::ElementOutput>(output_entity)) {
+        const auto& list = registry.get<Component::ElementOutput>(output_entity).element_output;
+        req.stress   = list_contains_token(list, "stress");
+        req.strain   = list_contains_token(list, "strain");
+        req.vonmises = list_contains_token(list, "vonmises");
+    }
+    return req;
+}
+
+bool wants_displacement(const entt::registry& registry, entt::entity output_entity) {
+    if (output_entity == entt::null || !registry.valid(output_entity))
+        return true;
+    if (registry.all_of<Component::NodeOutput>(output_entity)) {
+        const auto& list = registry.get<Component::NodeOutput>(output_entity).node_output;
+        return list_contains_token(list, "displacement");
+    }
+    return true;
+}
+
+// --- Per-cell element field computation -------------------------------------
+
+struct ElementCellData {
+    bool valid = false;
+    Eigen::Vector<double, 6> stress; // Voigt: xx, yy, zz, xy, yz, xz
+    Eigen::Vector<double, 6> strain;
+};
+
+// Internal Voigt index -> Abaqus component name (S13 = xz, S23 = yz)
+const char* stress_comp_name(int c) {
+    static const char* names[6] = {"S11", "S22", "S33", "S12", "S23", "S13"};
+    return names[c];
+}
+const char* strain_comp_name(int c) {
+    static const char* names[6] = {"E11", "E22", "E33", "E12", "E23", "E13"};
+    return names[c];
+}
+
+// Compute stress/strain for all cells in the same iteration order the cells
+// are written. Currently supported: Tet4 (304). Unsupported types / lookup
+// failures yield invalid entries (written as zeros).
+std::vector<ElementCellData> compute_element_cell_data(
+    const entt::registry& registry,
+    const ElementFieldRequest& req)
+{
+    std::vector<ElementCellData> cells;
+    if (!req.any())
+        return cells;
+
+    auto cell_view = registry.view<Component::Connectivity, Component::ElementType>();
+    cells.reserve(cell_view.size_hint());
+
+    const bool has_topology = registry.ctx().contains<std::unique_ptr<TopologyData>>();
+    const auto* topology = has_topology
+        ? registry.ctx().get<std::unique_ptr<TopologyData>>().get()
+        : nullptr;
+
+    for (auto cell_entity : cell_view) {
+        ElementCellData cd;
+        const auto& etype = cell_view.get<Component::ElementType>(cell_entity);
+        if (etype.type_id == 304 && topology != nullptr) {
+            const bool has_uid = registry.all_of<Component::ElementUid>(cell_entity);
+            const int eid = has_uid ? registry.get<Component::ElementUid>(cell_entity).value : -1;
+            if (eid >= 0 && static_cast<size_t>(eid) < topology->element_uid_to_material_map.size()) {
+                entt::entity mat_entity = topology->element_uid_to_material_map[static_cast<size_t>(eid)];
+                if (mat_entity != entt::null && registry.all_of<Component::LinearElasticMatrix>(mat_entity)) {
+                    const auto& mat = registry.get<Component::LinearElasticMatrix>(mat_entity);
+                    if (mat.is_initialized) {
+                        Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(mat.D);
+                        cd.valid = compute_tet4_stress_strain(registry, cell_entity, D, cd.stress, cd.strain);
+                    }
+                }
+            }
+        }
+        cells.push_back(cd);
+    }
+    return cells;
+}
+
+// --- CellData writers (shared by legacy and XML exporters) -------------------
+
+// Legacy: one SCALARS block per component. count must equal the CELLS count
+// already written; cell_data is padded with zeros if shorter.
+void write_legacy_cell_data(std::ostream& out, size_t count,
+                            std::vector<ElementCellData> cell_data,
+                            const ElementFieldRequest& req) {
+    if (cell_data.size() < count)
+        cell_data.resize(count);
+    out << "\nCELL_DATA " << count << '\n';
+    if (req.stress) {
+        for (int c = 0; c < 6; ++c) {
+            out << "SCALARS " << stress_comp_name(c) << " float 1\n";
+            out << "LOOKUP_TABLE default\n";
+            for (const auto& cd : cell_data)
+                out << (cd.valid ? cd.stress[c] : 0.0) << '\n';
+        }
+    }
+    if (req.vonmises) {
+        out << "SCALARS VonMises float 1\n";
+        out << "LOOKUP_TABLE default\n";
+        for (const auto& cd : cell_data)
+            out << (cd.valid ? compute_von_mises(cd.stress) : 0.0) << '\n';
+    }
+    if (req.strain) {
+        for (int c = 0; c < 6; ++c) {
+            out << "SCALARS " << strain_comp_name(c) << " float 1\n";
+            out << "LOOKUP_TABLE default\n";
+            for (const auto& cd : cell_data)
+                out << (cd.valid ? cd.strain[c] : 0.0) << '\n';
+        }
+    }
+}
+
+void write_xml_cell_data(std::ostream& out, std::vector<ElementCellData> cell_data,
+                         const ElementFieldRequest& req) {
+    if (cell_data.empty())
+        return;
+    out << "      <CellData>\n";
+    auto write_array = [&out](const char* name, const std::vector<double>& values) {
+        out << "        <DataArray type=\"Float64\" Name=\"" << name
+            << "\" NumberOfComponents=\"1\" format=\"ascii\">\n";
+        for (double v : values)
+            out << "          " << v << '\n';
+        out << "        </DataArray>\n";
+    };
+    if (req.stress) {
+        for (int c = 0; c < 6; ++c) {
+            std::vector<double> vals;
+            vals.reserve(cell_data.size());
+            for (const auto& cd : cell_data)
+                vals.push_back(cd.valid ? cd.stress[c] : 0.0);
+            write_array(stress_comp_name(c), vals);
+        }
+    }
+    if (req.vonmises) {
+        std::vector<double> vals;
+        vals.reserve(cell_data.size());
+        for (const auto& cd : cell_data)
+            vals.push_back(cd.valid ? compute_von_mises(cd.stress) : 0.0);
+        write_array("VonMises", vals);
+    }
+    if (req.strain) {
+        for (int c = 0; c < 6; ++c) {
+            std::vector<double> vals;
+            vals.reserve(cell_data.size());
+            for (const auto& cd : cell_data)
+                vals.push_back(cd.valid ? cd.strain[c] : 0.0);
+            write_array(strain_comp_name(c), vals);
+        }
+    }
+    out << "      </CellData>\n";
+}
+
 } // namespace
 
-bool VtkExporter::save(const std::string& filepath, const DataContext& data_context, entt::entity /*output_entity*/) {
+bool VtkExporter::save(const std::string& filepath, const DataContext& data_context, entt::entity output_entity) {
     const auto& registry = data_context.registry;
     auto pos_view = registry.view<Component::Position>();
     auto cell_view = registry.view<Component::Connectivity, Component::ElementType>();
@@ -114,16 +302,19 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
         out << types[i] << '\n';
     }
 
-    // PointData: Displacement vector
-    out << "\nPOINT_DATA " << num_points << '\n';
+    // PointData: Displacement vector (honours node_output configuration)
+    const bool want_disp = wants_displacement(registry, output_entity);
     bool has_disp = false;
-    for (entt::entity e : node_entities) {
-        if (registry.all_of<Component::Displacement>(e)) {
-            has_disp = true;
-            break;
+    if (want_disp) {
+        for (entt::entity e : node_entities) {
+            if (registry.all_of<Component::Displacement>(e)) {
+                has_disp = true;
+                break;
+            }
         }
     }
     if (has_disp) {
+        out << "\nPOINT_DATA " << num_points << '\n';
         out << "VECTORS Displacement float\n";
         for (entt::entity e : node_entities) {
             if (registry.all_of<Component::Displacement>(e)) {
@@ -135,11 +326,18 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
         }
     }
 
+    // CellData: element stress / strain / von Mises (honours element_output)
+    const ElementFieldRequest elem_req = resolve_element_request(registry, output_entity);
+    if (elem_req.any()) {
+        std::vector<ElementCellData> cell_data = compute_element_cell_data(registry, elem_req);
+        write_legacy_cell_data(out, num_cells, std::move(cell_data), elem_req);
+    }
+
     spdlog::info("VtkExporter wrote: {}", filepath);
     return true;
 }
 
-bool VtkExporter::save_xml(const std::string& filepath, const DataContext& data_context, entt::entity /*output_entity*/) {
+bool VtkExporter::save_xml(const std::string& filepath, const DataContext& data_context, entt::entity output_entity) {
     const auto& registry = data_context.registry;
     auto pos_view = registry.view<Component::Position>();
     auto cell_view = registry.view<Component::Connectivity, Component::ElementType>();
@@ -215,12 +413,21 @@ bool VtkExporter::save_xml(const std::string& filepath, const DataContext& data_
     out << "        </DataArray>\n";
     out << "      </Cells>\n";
 
-    // PointData: Displacement vector
+    // CellData: element stress / strain / von Mises (honours element_output)
+    const ElementFieldRequest elem_req = resolve_element_request(registry, output_entity);
+    if (elem_req.any()) {
+        std::vector<ElementCellData> cell_data = compute_element_cell_data(registry, elem_req);
+        write_xml_cell_data(out, std::move(cell_data), elem_req);
+    }
+
+    // PointData: Displacement vector (honours node_output configuration)
     bool has_disp = false;
-    for (entt::entity e : node_entities) {
-        if (registry.all_of<Component::Displacement>(e)) {
-            has_disp = true;
-            break;
+    if (wants_displacement(registry, output_entity)) {
+        for (entt::entity e : node_entities) {
+            if (registry.all_of<Component::Displacement>(e)) {
+                has_disp = true;
+                break;
+            }
         }
     }
     if (has_disp) {

@@ -38,3 +38,24 @@ double compute_tet4_stiffness(
     double* Ke
 );
 
+/**
+ * @brief Post-process: compute Tet4 element stress and strain from nodal displacement.
+ * @details Linear (constant-strain) tetrahedron: analytic shape function gradients
+ *          from the current configuration, single evaluation point. Voigt order
+ *          matches the internal convention: xx, yy, zz, xy, yz, xz (engineering shear).
+ * @param registry EnTT registry (expects Position + Connectivity on element,
+ *                 Displacement on nodes)
+ * @param element_entity element handle
+ * @param D material matrix (6x6, Voigt order: xx,yy,zz,xy,yz,xz)
+ * @param stress_out output stress vector (6)
+ * @param strain_out output strain vector (6)
+ * @return true on success, false on missing components / degenerate volume
+ */
+bool compute_tet4_stress_strain(
+    const entt::registry& registry,
+    entt::entity element_entity,
+    const Eigen::Matrix<double, 6, 6>& D,
+    Eigen::Vector<double, 6>& stress_out,
+    Eigen::Vector<double, 6>& strain_out
+);
+

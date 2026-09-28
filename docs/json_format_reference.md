@@ -361,10 +361,24 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 ```jsonc
 "output": {
     "node_output":    ["displacement"],   // 节点输出变量列表（可选）
-    "element_output": ["stress"],         // 单元输出变量列表（可选）
+    "element_output": ["stress", "strain", "vonmises"], // 单元输出变量列表（可选）
     "interval_time": 0.01                 // 输出时间间隔（可选）
 }
 ```
+
+**支持的输出变量**（大小写不敏感，无别名）：
+
+| 位置 | 变量 | 含义 | 支持单元 |
+|---|---|---|---|
+| node | `displacement` | 节点位移矢量 | 全部 |
+| element | `stress` | 积分点应力分量 S11,S22,S33,S12,S23,S13 | Tet4(304), C3D8R(308) |
+| element | `strain` | 积分点应变分量 E11,E22,E33,E12,E23,E13 | Tet4(304), C3D8R(308) |
+| element | `vonmises` | von Mises 等效应力（标量） | Tet4(304) |
+
+**说明**：
+- `node_output` / `element_output` 未提供时保持默认行为（输出位移，不输出单元场）
+- 列表存在时按列表精确控制：例如 `node_output` 中不含 `displacement` 则不输出位移
+- 不支持的单元类型输出 0 占位，保证数据数组长度一致
 
 ## 完整示例
 
