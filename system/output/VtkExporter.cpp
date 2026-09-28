@@ -138,3 +138,110 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
     spdlog::info("VtkExporter wrote: {}", filepath);
     return true;
 }
+
+bool VtkExporter::save_xml(const std::string& filepath, const DataContext& data_context, entt::entity /*output_entity*/) {
+    const auto& registry = data_context.registry;
+    auto pos_view = registry.view<Component::Position>();
+    auto cell_view = registry.view<Component::Connectivity, Component::ElementType>();
+
+    const size_t num_points = pos_view.size();
+    const size_t num_cells  = cell_view.size_hint();
+    if (num_points == 0 || num_cells == 0) {
+        spdlog::warn("VtkExporter: no points or no cells, skip.");
+        return false;
+    }
+
+    // Build stable node ordering (same as legacy writer)
+    std::vector<entt::entity> node_entities;
+    node_entities.reserve(num_points);
+    for (auto e : pos_view)
+        node_entities.push_back(e);
+
+    std::unordered_map<entt::entity, size_t> entity_to_index;
+    entity_to_index.reserve(node_entities.size());
+    for (size_t i = 0; i < node_entities.size(); ++i)
+        entity_to_index[node_entities[i]] = i;
+
+    std::ofstream out(filepath);
+    if (!out.is_open()) {
+        spdlog::error("VtkExporter could not open file: {}", filepath);
+        return false;
+    }
+
+    out << "<?xml version=\"1.0\"?>\n";
+    out << "<VTKFile type=\"UnstructuredGrid\" version=\"0.1\" byte_order=\"LittleEndian\">\n";
+    out << "  <UnstructuredGrid>\n";
+    out << "    <Piece NumberOfPoints=\"" << num_points
+        << "\" NumberOfCells=\"" << num_cells << "\">\n";
+
+    // Points
+    out << "      <Points>\n";
+    out << "        <DataArray type=\"Float64\" NumberOfComponents=\"3\" format=\"ascii\">\n";
+    for (entt::entity e : node_entities) {
+        const auto& p = registry.get<Component::Position>(e);
+        out << "          " << p.x << ' ' << p.y << ' ' << p.z << '\n';
+    }
+    out << "        </DataArray>\n";
+    out << "      </Points>\n";
+
+    // Cells: connectivity + offsets + types
+    out << "      <Cells>\n";
+    out << "        <DataArray type=\"Int64\" Name=\"connectivity\" format=\"ascii\">\n";
+    std::vector<long long> offsets;
+    std::vector<int> types;
+    long long acc = 0;
+    for (auto cell_entity : cell_view) {
+        const auto& conn = cell_view.get<Component::Connectivity>(cell_entity);
+        const auto& etype = cell_view.get<Component::ElementType>(cell_entity);
+        out << "         ";
+        for (entt::entity node_entity : conn.nodes) {
+            auto it = entity_to_index.find(node_entity);
+            if (it != entity_to_index.end())
+                out << ' ' << it->second;
+        }
+        out << '\n';
+        acc += nodesPerCell(etype.type_id);
+        offsets.push_back(acc);
+        types.push_back(toVtkCellType(etype.type_id));
+    }
+    out << "        </DataArray>\n";
+    out << "        <DataArray type=\"Int64\" Name=\"offsets\" format=\"ascii\">\n";
+    for (long long off : offsets)
+        out << "          " << off << '\n';
+    out << "        </DataArray>\n";
+    out << "        <DataArray type=\"UInt8\" Name=\"types\" format=\"ascii\">\n";
+    for (int t : types)
+        out << "          " << t << '\n';
+    out << "        </DataArray>\n";
+    out << "      </Cells>\n";
+
+    // PointData: Displacement vector
+    bool has_disp = false;
+    for (entt::entity e : node_entities) {
+        if (registry.all_of<Component::Displacement>(e)) {
+            has_disp = true;
+            break;
+        }
+    }
+    if (has_disp) {
+        out << "      <PointData>\n";
+        out << "        <DataArray type=\"Float64\" Name=\"Displacement\" NumberOfComponents=\"3\" format=\"ascii\">\n";
+        for (entt::entity e : node_entities) {
+            if (registry.all_of<Component::Displacement>(e)) {
+                const auto& d = registry.get<Component::Displacement>(e);
+                out << "          " << d.dx << ' ' << d.dy << ' ' << d.dz << '\n';
+            } else {
+                out << "          0 0 0\n";
+            }
+        }
+        out << "        </DataArray>\n";
+        out << "      </PointData>\n";
+    }
+
+    out << "    </Piece>\n";
+    out << "  </UnstructuredGrid>\n";
+    out << "</VTKFile>\n";
+
+    spdlog::info("VtkExporter wrote: {}", filepath);
+    return true;
+}

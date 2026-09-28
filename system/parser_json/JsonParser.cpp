@@ -12,6 +12,7 @@
 #include "components/property_components.h"
 #include "components/simdroid_components.h"
 #include "components/load_components.h"
+#include "components/contact_components.h"
 #include "components/analysis_component.h"
 #include "nlohmann/json.hpp"
 #include <spdlog/spdlog.h>
@@ -210,6 +211,11 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
         // Step 6: EleSet (depends on Element)
         if (j.contains("eleset")) {
             parse_elesets(j, registry, element_id_map, eleset_id_map);
+        }
+
+        // Step 6.7: Contact (depends on EleSet)
+        if (j.contains("contact")) {
+            parse_contacts(j, registry, eleset_id_map);
         }
 
         // Step 7: Load (depends on Curve)
@@ -858,6 +864,144 @@ void JsonParser::parse_curves(
     }
 
     spdlog::debug("<-- Curves parsed: {} entities created.", curve_id_map.size());
+}
+
+// ============================================================================
+// Step 6.7: Parse Contact (general contact definitions)
+// ============================================================================
+void JsonParser::parse_contacts(
+    const json& j,
+    entt::registry& registry,
+    const std::unordered_map<int, entt::entity>& eleset_id_map
+) {
+    spdlog::debug("--> Parsing Contacts...");
+
+    const json& contact_array = j["contact"];
+    if (!contact_array.is_array()) {
+        throw std::runtime_error("'contact' must be an array of contact definitions");
+    }
+
+    for (const auto& contact : contact_array) {
+        // ctid: required integer ID
+        if (!contact.contains("ctid") || !contact["ctid"].is_number_integer()) {
+            throw std::runtime_error("Contact definition missing required integer field 'ctid'");
+        }
+        const int ctid = contact["ctid"].get<int>();
+
+        // Duplicate ID: warn and skip (consistent with other entity types)
+        if (std::any_of(registry.view<Component::ContactID>().begin(),
+                        registry.view<Component::ContactID>().end(),
+                        [&](entt::entity e) {
+                            return registry.get<Component::ContactID>(e).value == ctid;
+                        })) {
+            spdlog::warn("Duplicate contact ID {}. Skipping.", ctid);
+            continue;
+        }
+
+        // type: only "general" in phase 1 ("tie" reserved for later)
+        const std::string type = contact.value("type", "general");
+        if (type != "general") {
+            spdlog::warn("Contact {} has type '{}', which is not supported yet "
+                         "(only 'general'). Skipping.", ctid, type);
+            continue;
+        }
+
+        // self_contact: parsed but not supported in phase 1
+        if (contact.value("self_contact", false)) {
+            spdlog::warn("Contact {} requests self_contact, which is not supported "
+                         "yet. Skipping.", ctid);
+            continue;
+        }
+
+        // surfaces: required, non-empty list of esid
+        if (!contact.contains("surfaces") || !contact["surfaces"].is_array() ||
+            contact["surfaces"].empty()) {
+            throw std::runtime_error(
+                "Contact " + std::to_string(ctid) +
+                " requires a non-empty 'surfaces' array of EleSet IDs (esid)");
+        }
+
+        Component::ContactGeneral general;
+        general.stiffness_scale = 1.0;
+        if (contact.contains("stiffness_scale")) {
+            if (contact["stiffness_scale"].is_number() &&
+                contact["stiffness_scale"].get<double>() > 0.0) {
+                general.stiffness_scale = contact["stiffness_scale"].get<double>();
+            } else {
+                spdlog::warn("Contact {} has invalid stiffness_scale; using default 1.0.",
+                             ctid);
+            }
+        }
+
+        // Resolve surface esids to EleSet entities (dedup, keep first occurrence)
+        for (const auto& esid_val : contact["surfaces"]) {
+            if (!esid_val.is_number_integer()) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " has a non-integer entry in 'surfaces'");
+            }
+            const int esid = esid_val.get<int>();
+            auto it = eleset_id_map.find(esid);
+            if (it == eleset_id_map.end()) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " references undefined EleSet ID " + std::to_string(esid));
+            }
+            if (std::find(general.surface_elesets.begin(),
+                          general.surface_elesets.end(),
+                          it->second) == general.surface_elesets.end()) {
+                general.surface_elesets.push_back(it->second);
+            }
+        }
+
+        // exclude: optional list of [esid_a, esid_b] pairs
+        if (contact.contains("exclude")) {
+            const json& exclude = contact["exclude"];
+            if (!exclude.is_array()) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " field 'exclude' must be an array of [esid, esid] pairs");
+            }
+            for (const auto& pair : exclude) {
+                if (!pair.is_array() || pair.size() != 2 ||
+                    !pair[0].is_number_integer() || !pair[1].is_number_integer()) {
+                    throw std::runtime_error(
+                        "Contact " + std::to_string(ctid) +
+                        " has a malformed 'exclude' entry (expected [esid, esid])");
+                }
+                const int esid_a = pair[0].get<int>();
+                const int esid_b = pair[1].get<int>();
+                auto it_a = eleset_id_map.find(esid_a);
+                auto it_b = eleset_id_map.find(esid_b);
+                if (it_a == eleset_id_map.end() || it_b == eleset_id_map.end()) {
+                    throw std::runtime_error(
+                        "Contact " + std::to_string(ctid) +
+                        " 'exclude' references undefined EleSet ID ([" +
+                        std::to_string(esid_a) + ", " + std::to_string(esid_b) + "])");
+                }
+                // Normalize pair order and dedup
+                auto lo = std::min(it_a->second, it_b->second);
+                auto hi = std::max(it_a->second, it_b->second);
+                std::pair<entt::entity, entt::entity> key{lo, hi};
+                if (std::find(general.exclusions.begin(),
+                              general.exclusions.end(), key) == general.exclusions.end()) {
+                    general.exclusions.push_back(key);
+                }
+            }
+        }
+
+        entt::entity e = registry.create();
+        registry.emplace<Component::ContactID>(e, ctid);
+        registry.emplace<Component::ContactGeneral>(e, std::move(general));
+        spdlog::debug("  Created Contact {}: {} surface(s), {} exclusion(s), stiffness_scale={}",
+                      ctid, registry.get<Component::ContactGeneral>(e).surface_elesets.size(),
+                      registry.get<Component::ContactGeneral>(e).exclusions.size(),
+                      registry.get<Component::ContactGeneral>(e).stiffness_scale);
+    }
+
+    spdlog::info("Contacts parsed: {} entit{} created.",
+                 registry.view<Component::ContactID>().size(),
+                 registry.view<Component::ContactID>().size() == 1 ? "y" : "ies");
 }
 
 // ============================================================================

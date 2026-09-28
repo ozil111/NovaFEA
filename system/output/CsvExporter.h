@@ -8,9 +8,11 @@
 #pragma once
 
 #include <string>
+#include <vector>
 #include <entt/entt.hpp>
 
 struct DataContext;
+struct ContactHistoryRow;
 
 /**
  * @brief Abaqus-compatible CSV exporter
@@ -21,6 +23,8 @@ struct DataContext;
  *   <prefix>_disp.csv   - instance,node_label,u1,u2,u3,mag
  *   <prefix>_elements.csv - variable,component,location,instance,
  *                           element_label,node_label,integration_point,value
+ *   <prefix>_contact.csv  - contact diagnostics history (explicit + contact only),
+ *                           written via write_contact_csv
  */
 class CsvExporter {
 public:
@@ -31,4 +35,13 @@ public:
      * @return true on success, false on failure
      */
     static bool save(const std::string& prefix, const DataContext& data_context);
+
+    /**
+     * @brief Write the contact diagnostics history to <path> (one row per step)
+     * @param path   Output file path (usually <prefix>_contact.csv)
+     * @param rows   Contact history collected by the explicit runner
+     * @return true on success, false when the file cannot be opened
+     */
+    static bool write_contact_csv(const std::string& path,
+                                  const std::vector<ContactHistoryRow>& rows);
 };

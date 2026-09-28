@@ -172,6 +172,13 @@
         "core-regression"
       ],
       "import": "core_regressions/test_cases.json"
+    },
+    {
+      "tags": [
+        "contact",
+        "explicit"
+      ],
+      "import": "contact/test_cases.json"
     }
   ]
 }

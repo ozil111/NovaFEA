@@ -20,6 +20,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
     },
     "nodeset":  [ /* 节点集定义 */ ],
     "eleset":   [ /* 单元集定义 */ ],
+    "contact":  [ /* 接触定义 */ ],
     "curve":    [ /* 时间曲线定义 */ ],
     "load":     [ /* 载荷定义 */ ],
     "boundary": [ /* 边界条件定义 */ ],
@@ -39,11 +40,12 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 5. **NodeSet**（依赖 Node）
 6. **EleSet**（依赖 Element）
 7. **Curve**（无依赖，须先于 Load）
-8. **Load**（依赖 Curve）
-9. **Boundary**（无依赖）
-10. **Apply Load**（依赖 Load、NodeSet）
-11. **Apply Boundary**（依赖 Boundary、NodeSet）
-12. **Analysis / Output**（最后解析）
+8. **Contact**（依赖 EleSet）
+9. **Load**（依赖 Curve）
+10. **Boundary**（无依赖）
+11. **Apply Load**（依赖 Load、NodeSet）
+12. **Apply Boundary**（依赖 Boundary、NodeSet）
+13. **Analysis / Output**（最后解析）
 
 ## 详细说明
 
@@ -205,6 +207,49 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 
 **说明**：
 - `eids` 中未定义的单元 ID 会告警并跳过（不影响其余单元）
+
+### 5.5 Contact（接触）
+
+接触是抽象的定义实体，通过引用 EleSet（`esid`）声明接触面。目前仅支持显式动力学求解路径下的无摩擦通用接触（罚函数节点-面法向接触）。
+
+```jsonc
+{
+    "ctid": 1,               // Contact ID（必填，整数；命名为 ctid 以避开 Curve 的 cid）
+    "name": "gc",            // 名称（可选，默认无）
+    "type": "general",       // 类型（可选，默认 "general"；第一期仅支持 "general"）
+    "surfaces": [1, 2],      // 接触面引用的 EleSet ID 列表（必填，≥1 项）
+    "self_contact": false,   // 自接触开关（可选，默认 false；第一期解析但不支持）
+    "exclude": [[1, 2]],     // 排除的表面对（可选；元素为 [esid_a, esid_b]）
+    "stiffness_scale": 1.0   // 罚刚度缩放因子（可选，默认 1.0，必须为正数）
+}
+```
+
+**接触面的确定**：每个 `surfaces` 条目引用一个 EleSet；预处理阶段经 `TopologyData` 提取该 EleSet 内实体单元的**外表面**（仅被一个单元共享的面）作为接触面。面节点序保持单元局部面定义，法向在求解时按父单元质心几何定向。
+
+**接触检测与力计算**（显式每步执行）：
+
+- 桶排序（均匀网格）全局搜索候选配对；排除同体（`self_contact=false` 时）、`exclude` 命中的表面对、以及节点自身所属面
+- 单侧配对：面 `i` 的节点作为从节点仅对面 `j > i` 的主面检测（经典主从语义，每个几何干涉只建模一次）
+- 节点到面做平面投影，投影需落在面多边形内（含边界）；带限过滤剔除几何上的非局部假贯入
+- 罚刚度为质量基 `k = 0.05 × stiffness_scale × m_slave / dt²`，并施加法向粘性阻尼（0.1 临界阻尼比）抑制接触振铃；主面反力按形函数权分配
+- 接触力作为独立的节点力贡献（`ContactForce`）参与显式积分净力合成，动量严格成对守恒
+
+**校验规则**：
+
+- 缺少 `ctid` 或 `surfaces`（或 `surfaces` 为空/非数组）会报错并**中止整个解析**
+- `surfaces` 中引用未定义的 `esid` 会报错并**中止整个解析**
+- `exclude` 引用未定义的 `esid` 或格式不是二元数组会报错并**中止整个解析**
+- 重复 `ctid` 会告警并跳过
+- `type` 不是 `"general"`（如预留的 `"tie"`）会告警"暂不支持"并跳过该接触定义
+- `self_contact: true` 会告警"暂不支持"并跳过该接触定义
+- `stiffness_scale` 非正或非数字时告警并使用默认值 1.0
+- 预处理阶段若某接触面提取不到任何外表面（eleset 为空、无实体单元或无边界面），求解中止并报错
+
+**求解器支持**：仅 `analysis_type: "explicit"`。线性静力与非线性静力路径当前忽略接触定义。
+
+**诊断输出**：显式求解存在接触定义且命令行指定 `--output-csv` 时，额外写出 `<prefix>_contact.csv`（每行一个时间步）：`time, active_pairs, max_penetration, px, py, pz, ke` 及每个接触面的合力 `s{i}_fx, s{i}_fy, s{i}_fz`（面序号按 `surfaces` 声明顺序）。
+
+**预留扩展**：`"type": "tie"`（绑定）、`self_contact`（自接触）、摩擦等字段已在格式与数据模型中预留，将在后续版本接入。
 
 ### 6. Curve（时间曲线）
 

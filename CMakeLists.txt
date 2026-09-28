@@ -112,7 +112,7 @@ add_compile_definitions(ENTT_ID_TYPE=std::uint64_t)
 
 # --- Solver core: kernel + data center + solver-side IO (no TUI, no Simdroid tooling) ---
 set(NOVAFEA_CORE_SUBDIRS
-    element material assemble force mass explicit dof load curve output mesh
+    element material assemble force mass explicit dof load curve output mesh contact
     parser_json parser_abaqus
     exporter_json exporter_abaqus
 )

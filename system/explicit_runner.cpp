@@ -20,10 +20,17 @@
 #include "explicit/ExplicitSolver.h"
 #include "material/dmatMain.h"
 #include "mesh/TopologySystems.h"
+#include "contact/ContactPreprocessor.h"
+#include "contact/ContactSystem.h"
+#include "components/contact_components.h"
 #include "output/VtkExporter.h"
+#include "output/CsvExporter.h"
 #include <filesystem>
+#include <fstream>
 #include <iomanip>
 #include <sstream>
+#include <utility>
+#include <vector>
 
 /**
  * @brief Run explicit dynamics solver
@@ -59,7 +66,19 @@ void run_explicit_solver(DataContext& data_context) {
     // 3. Compute lumped mass matrix
     spdlog::info("Computing lumped mass matrix...");
     MassSystem::compute_lumped_mass(data_context.registry);
-    
+
+    // 3.5 Contact preprocessing: materialize contact surfaces when the model
+    //     defines "contact" entities. Failure aborts the solve (empty surfaces,
+    //     unknown elesets etc. are reported by the preprocessor).
+    bool has_contact = data_context.registry.view<Component::ContactID>().size() > 0;
+    if (has_contact) {
+        spdlog::info("Preprocessing contact definitions...");
+        if (!ContactPreprocessor::build_contact_surfaces(data_context.registry)) {
+            spdlog::error("Explicit solver aborted: contact preprocessing failed.");
+            return;
+        }
+    }
+
     // 4. Initialize initial positions (for displacement calculation)
     spdlog::info("Initializing initial positions...");
     auto node_view = data_context.registry.view<Component::Position>();
@@ -90,6 +109,9 @@ void run_explicit_solver(DataContext& data_context) {
         if (!data_context.registry.all_of<Component::ExternalForce>(node_entity)) {
             data_context.registry.emplace<Component::ExternalForce>(node_entity, 0.0, 0.0, 0.0);
         }
+        if (has_contact && !data_context.registry.all_of<Component::ContactForce>(node_entity)) {
+            data_context.registry.emplace<Component::ContactForce>(node_entity, 0.0, 0.0, 0.0);
+        }
     }
     
     // 6. Time step loop (dt, total_time from analysis entity when present)
@@ -107,47 +129,101 @@ void run_explicit_solver(DataContext& data_context) {
     spdlog::info("Starting time integration. dt = {:.2e}, total_time = {:.2e}", dt, total_time);
 
     const bool has_cli_output = !data_context.cli_output_path.empty();
-    const bool do_output = (!has_cli_output &&
-                            data_context.output_entity != entt::null &&
+    const bool do_output = (data_context.output_entity != entt::null &&
                             data_context.registry.valid(data_context.output_entity));
     double output_interval = (total_time > 0.0 ? total_time / 10.0 : 1.0);
     if (do_output && data_context.registry.all_of<Component::OutputIntervalTime>(data_context.output_entity)) {
         output_interval = data_context.registry.get<Component::OutputIntervalTime>(data_context.output_entity).interval_time;
     }
+
+    // Frame output locations. With a CLI output path (--output xxx.vtk), the
+    // series is written next to it as XML .vtu frames (required by .pvd
+    // collections) using the file stem as prefix, plus a .pvd collection so
+    // ParaView can play the time series; without one, legacy .vtk frames go
+    // to the result/ directory as before.
+    std::filesystem::path frame_dir = "result";
+    std::string frame_stem = "res";
+    const char* frame_ext = has_cli_output ? ".vtu" : ".vtk";
+    std::filesystem::path cli_output_path;
+    if (has_cli_output) {
+        cli_output_path = data_context.cli_output_path;
+        frame_dir = cli_output_path.parent_path().empty()
+                        ? std::filesystem::path(".")
+                        : cli_output_path.parent_path();
+        frame_stem = cli_output_path.stem().string();
+    }
+    auto frame_path = [&frame_dir, &frame_stem, &frame_ext](int index) -> std::filesystem::path {
+        std::ostringstream oss;
+        oss << frame_stem << '_' << std::setfill('0') << std::setw(4) << index << frame_ext;
+        return frame_dir / oss.str();
+    };
+    auto save_frame = [has_cli_output, &data_context](const std::filesystem::path& path, entt::entity output_entity) {
+        if (has_cli_output)
+            VtkExporter::save_xml(path.string(), data_context, output_entity);
+        else
+            VtkExporter::save(path.string(), data_context, output_entity);
+    };
+
     int output_index = 0;
     double next_output_time = 0.0;
+    std::vector<std::pair<double, std::string>> frame_records;
     if (do_output) {
-        std::filesystem::create_directories("result");
-        std::ostringstream oss;
-        oss << "result/res_" << std::setfill('0') << std::setw(4) << 0 << ".vtk";
-        VtkExporter::save(oss.str(), data_context, data_context.output_entity);
+        std::filesystem::create_directories(frame_dir);
+        save_frame(frame_path(0), data_context.output_entity);
         output_index = 0;
         next_output_time = output_interval;
+        frame_records.emplace_back(0.0, frame_path(0).filename().string());
     }
     
     int step_count = 0;
+    ContactHistory contact_history;
     while (t < total_time) {
         // Reset and compute internal forces (based on current coordinates)
         InternalForceSystem::reset_internal_forces(data_context.registry);
         InternalForceSystem::compute_internal_forces(data_context.registry);
-        
+
         // Reset and apply external loads
         LoadSystem::reset_external_forces(data_context.registry);
         LoadSystem::apply_nodal_loads(data_context.registry, t);
-        
+
+        // Contact forces (based on the current configuration)
+        if (has_contact) {
+            ContactSystem::reset_contact_forces(data_context.registry);
+            ContactSystem::compute_contact_forces(data_context.registry, dt);
+        }
+
         // Time integration
         ExplicitSolver::integrate(data_context.registry, dt);
-        
+
         t += dt;
         step_count++;
+
+        // Sample contact/system diagnostics once per step
+        if (has_contact) {
+            ContactHistoryRow row;
+            row.time = t;
+            if (auto* diag = data_context.registry.ctx().find<ContactDiagnostics>()) {
+                row.active_pairs = diag->active_pairs;
+                row.max_penetration = diag->max_penetration;
+                row.surface_force = diag->surface_force;
+            }
+            auto momentum_view = data_context.registry.view<Component::Mass, Component::Velocity>();
+            for (auto node_entity : momentum_view) {
+                const double m = momentum_view.get<Component::Mass>(node_entity).value;
+                const auto& v = momentum_view.get<Component::Velocity>(node_entity);
+                row.px += m * v.vx;
+                row.py += m * v.vy;
+                row.pz += m * v.vz;
+                row.ke += 0.5 * m * (v.vx * v.vx + v.vy * v.vy + v.vz * v.vz);
+            }
+            contact_history.rows.push_back(std::move(row));
+        }
         
         if (do_output && t >= next_output_time) {
             output_index++;
-            std::filesystem::create_directories("result");
-            std::ostringstream oss;
-            oss << "result/res_" << std::setfill('0') << std::setw(4) << output_index << ".vtk";
-            VtkExporter::save(oss.str(), data_context, data_context.output_entity);
+            save_frame(frame_path(output_index), data_context.output_entity);
             next_output_time += output_interval;
+            frame_records.emplace_back(t, frame_path(output_index).filename().string());
         }
         
         // Output progress every 100 steps
@@ -157,4 +233,33 @@ void run_explicit_solver(DataContext& data_context) {
     }
     
     spdlog::info("Explicit solver completed. Final time: {:.6e} s, Total steps: {}", t, step_count);
+
+    // PVD collection (with --output): lists the XML .vtu series frames. The
+    // legacy .vtk final frame exported by the CLI layer is not part of the
+    // collection (PVD only supports XML VTK datasets).
+    if (has_cli_output && !frame_records.empty()) {
+        std::filesystem::path pvd_path = cli_output_path;
+        pvd_path.replace_extension(".pvd");
+        std::ofstream pvd(pvd_path);
+        if (pvd.is_open()) {
+            pvd << "<?xml version=\"1.0\"?>\n";
+            pvd << "<VTKFile type=\"Collection\" version=\"0.1\">\n";
+            pvd << "  <Collection>\n";
+            for (const auto& [frame_time, frame_name] : frame_records) {
+                pvd << "    <DataSet timestep=\"" << frame_time
+                    << "\" part=\"0\" file=\"" << frame_name << "\"/>\n";
+            }
+            pvd << "  </Collection>\n";
+            pvd << "</VTKFile>\n";
+            spdlog::info("Wrote VTK time series collection: {}", pvd_path.string());
+        } else {
+            spdlog::warn("Failed to write PVD collection: {}", pvd_path.string());
+        }
+    }
+
+    // Contact diagnostics CSV (when requested via --output-csv)
+    if (has_contact && !data_context.cli_output_csv_prefix.empty()) {
+        CsvExporter::write_contact_csv(data_context.cli_output_csv_prefix + "_contact.csv",
+                                       contact_history.rows);
+    }
 }

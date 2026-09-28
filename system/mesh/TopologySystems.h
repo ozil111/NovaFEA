@@ -36,12 +36,13 @@ public:
      */
     static void find_continuous_bodies(entt::registry& registry);
 
-private:
+public:
     /**
-     * @brief 辅助函数：根据单元的节点和类型，提取其所有的面（或边）�?
-     * @param element_nodes 组成单元的节点列�?(使用外部ID)�?
-     * @param element_type 单元的类型ID，用于决定如何提取面�?
-     * @return 一个包含多个面的列表，每个面由其节点ID列表定义�?
+     * @brief 辅助函数：根据单元的节点和类型，提取其所有的面（或边）
+     * @param element_nodes 组成单元的节点列表（使用外部ID，顺序为单元连接顺序）
+     * @param element_type 单元的类型ID，用于决定如何提取面
+     * @return 一个包含多个面的列表，每个面由其节点ID列表定义（保持单元局部面节点序，
+     *         未排序；供接触预处理等需要有序面节点的系统使用）
      */
     static std::vector<FaceKey> get_faces_from_element(
         const std::vector<NodeID>& element_nodes,

@@ -1,0 +1,66 @@
+{
+  "test_cases": [
+    {
+      "name": "contact_block_press_wall",
+      "description": "弹性块低速压向固定刚墙：接触反力与外载平衡、无摩擦、贯入量有界。",
+      "tags": ["contact", "explicit", "general-contact", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py", "contact/block_press_wall_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact/block_press_wall.jsonc",
+              "--output-csv", "contact/block_press_wall"
+            ],
+            "timeout": 600,
+            "expected": {
+              "return_code": 0,
+              "output_contains": ["Application finished successfully"]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": ["contact/check_contact.py", "wall", "contact/block_press_wall_contact.csv"],
+            "expected": {"return_code": 0}
+          }
+        ]
+      }
+    },
+    {
+      "name": "contact_two_block_impact",
+      "description": "两自由弹性块对心碰撞：冲量后总动量守恒、无横向动量、贯入量有界。",
+      "tags": ["contact", "explicit", "general-contact", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py", "contact/two_block_impact_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact/two_block_impact.jsonc",
+              "--output-csv", "contact/two_block_impact"
+            ],
+            "timeout": 600,
+            "expected": {
+              "return_code": 0,
+              "output_contains": ["Application finished successfully"]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": ["contact/check_contact.py", "impact", "contact/two_block_impact_contact.csv"],
+            "expected": {"return_code": 0}
+          }
+        ]
+      }
+    }
+  ]
+}

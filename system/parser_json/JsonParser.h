@@ -27,6 +27,8 @@
  *   4. Element   (depends on Node, Property)
  *   5. NodeSet   (depends on Node)
  *   6. EleSet    (depends on Element)
+ *   6.5 Curve    (no dependencies)
+ *   6.7 Contact  (depends on EleSet)
  *   7. Load      (no dependencies, but needs to be after NodeSet)
  *   8. Boundary  (no dependencies, but needs to be after NodeSet)
  *   9. Apply Load/Boundary (depends on Load, Boundary, NodeSet)
@@ -185,6 +187,18 @@ private:
         const nlohmann::json& j,
         entt::registry& registry,
         std::unordered_map<int, entt::entity>& curve_id_map
+    );
+
+    /**
+     * @brief Step 6.7: Parse Contact entities (general contact definitions)
+     * @param j JSON root object
+     * @param registry EnTT registry
+     * @param eleset_id_map [in] esid -> entity mapping (contact surfaces reference elesets)
+     */
+    static void parse_contacts(
+        const nlohmann::json& j,
+        entt::registry& registry,
+        const std::unordered_map<int, entt::entity>& eleset_id_map
     );
 
     /**
