@@ -1,0 +1,276 @@
+{
+  "test_cases": [
+    {
+      "name": "tie_tension_two_block_linear",
+      "description": "罚绑定双块拉伸（线性静力）：sigma=F/A 平衡精确，界面跳量=F/(4k) 罚公式解析值。",
+      "tags": ["contact", "tie", "implicit", "linear-static", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/tie_tension_two_block_linear_disp.csv",
+                     "contact_implicit/tie_tension_two_block_linear_elements.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/tie_tension_two_block_linear.jsonc",
+              "--output-csv", "contact_implicit/tie_tension_two_block_linear"
+            ],
+            "timeout": 120,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "analytic_disp",
+            "actual": "contact_implicit/tie_tension_two_block_linear_disp.csv",
+            "options": {
+              "targets": [
+                {"name": "u_master_interface", "node": 5,  "component": "u3", "target": 0.009,   "rtol": 0.02},
+                {"name": "u_slave_interface",  "node": 11, "component": "u3", "target": 0.01125, "rtol": 0.02},
+                {"name": "u_top",              "node": 15, "component": "u3", "target": 0.01575, "rtol": 0.02},
+                {"name": "lateral_x",          "node": 5,  "component": "u1", "target": 0.0, "atol": 1e-8},
+                {"name": "lateral_y",          "node": 5,  "component": "u2", "target": 0.0, "atol": 1e-8}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "tie_tension_two_block_nlgeom",
+      "description": "罚绑定双块拉伸（NLGEOM）：ln(lambda)=F/(AE) 大变形目标 + 罚界面跳量。",
+      "tags": ["contact", "tie", "implicit", "nlgeom", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/tie_tension_two_block_nlgeom_disp.csv",
+                     "contact_implicit/tie_tension_two_block_nlgeom_elements.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/tie_tension_two_block_nlgeom.jsonc",
+              "--output-csv", "contact_implicit/tie_tension_two_block_nlgeom"
+            ],
+            "timeout": 300,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "analytic_disp",
+            "actual": "contact_implicit/tie_tension_two_block_nlgeom_disp.csv",
+            "options": {
+              "targets": [
+                {"name": "u_master_interface", "node": 5,  "component": "u3", "target": 0.0090406, "rtol": 0.05},
+                {"name": "u_slave_interface",  "node": 11, "component": "u3", "target": 0.0112906, "rtol": 0.05},
+                {"name": "u_top",              "node": 15, "component": "u3", "target": 0.0158109, "rtol": 0.05}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "tie_position_offset",
+      "description": "罚绑定 position-adjusted 语义：初始偏距 0.05 < position_tolerance 全绑定，位移目标与贴合模型一致。",
+      "tags": ["contact", "tie", "implicit", "linear-static", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/tie_position_offset_disp.csv",
+                     "contact_implicit/tie_position_offset_elements.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/tie_position_offset.jsonc",
+              "--output-csv", "contact_implicit/tie_position_offset"
+            ],
+            "timeout": 120,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "analytic_disp",
+            "actual": "contact_implicit/tie_position_offset_disp.csv",
+            "options": {
+              "targets": [
+                {"name": "u_master_interface", "node": 5,  "component": "u3", "target": 0.009,   "rtol": 0.02},
+                {"name": "u_slave_interface",  "node": 11, "component": "u3", "target": 0.01125, "rtol": 0.02},
+                {"name": "u_top",              "node": 15, "component": "u3", "target": 0.01575, "rtol": 0.02}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "tie_untied_warning",
+      "description": "tie 位置容差外从节点告警：5 个容差外从节点不绑定并输出 untied 告警，求解仍完成。",
+      "tags": ["contact", "tie", "implicit", "linear-static", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/tie_untied_warning_disp.csv",
+                     "contact_implicit/tie_untied_warning_elements.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/tie_untied_warning.jsonc",
+              "--output-csv", "contact_implicit/tie_untied_warning"
+            ],
+            "timeout": 120,
+            "expected": {
+              "return_code": 0,
+              "output_contains": ["Application finished successfully", "untied slave node"]
+            }
+          }
+        ]
+      },
+      "expected": {}
+    },
+    {
+      "name": "tie_overlap_reject",
+      "description": "tie 与 general contact 引用重叠 EleSet 面 → 解析报错中止（错误信息含 overlap）。",
+      "tags": ["contact", "tie", "implicit", "regression", "negative"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py", "contact_implicit/tie_overlap_reject_disp.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": ["-i", "contact_implicit/tie_overlap_reject.jsonc"],
+            "timeout": 120,
+            "expected": {"return_code": 1, "output_contains": ["overlap"]}
+          }
+        ]
+      },
+      "expected": {}
+    },
+    {
+      "name": "contact_press_wall_im",
+      "description": "隐式一般接触块压刚墙（NLGEOM）：反力合力=F、贯入量=F/Σk 手算值、位移解析目标。",
+      "tags": ["contact", "general-contact", "implicit", "nlgeom", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/contact_press_wall_im_disp.csv",
+                     "contact_implicit/contact_press_wall_im_elements.csv",
+                     "contact_implicit/contact_press_wall_im_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/contact_press_wall_im.jsonc",
+              "--output-csv", "contact_implicit/contact_press_wall_im"
+            ],
+            "timeout": 300,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "contact_physics",
+            "actual": "contact_implicit/contact_press_wall_im_contact.csv",
+            "options": {
+              "checks": [
+                {"type": "engaged", "min_pairs": 1},
+                {"type": "steady_mean", "column": "s0_fz", "target": 100.0, "rel_tol": 0.001, "min_rows": 3},
+                {"type": "steady_mean", "name": "active_pairs_eq4", "column": "active_pairs", "target": 4.0, "rel_tol": 0.01, "min_rows": 3},
+                {"type": "steady_mean", "name": "penetration_analytic", "column": "max_penetration", "target": 1.25e-6, "rel_tol": 0.05, "min_rows": 3},
+                {"type": "self_balance", "col_a": "s0_fz", "col_b": "s1_fz", "ref_column": "s0_fz", "rel_tol": 1e-6, "min_rows": 3},
+                {"type": "negligible", "columns": ["s0_fx", "s0_fy"], "ref_column": "s0_fz", "rel_tol": 0.01, "min_rows": 3}
+              ]
+            }
+          },
+          {
+            "type": "analytic_disp",
+            "actual": "contact_implicit/contact_press_wall_im_disp.csv",
+            "options": {
+              "targets": [
+                {"name": "u_slave_interface", "node": 11, "component": "u3", "target": -1.25e-6,  "rtol": 0.05},
+                {"name": "u_top",             "node": 15, "component": "u3", "target": -1.125e-5, "rtol": 0.05},
+                {"name": "u_wall_zero",       "node": 5,  "component": "u3", "target": 0.0, "atol": 1e-10}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "contact_two_block_press_im",
+      "description": "隐式一般接触双块静压传力（NLGEOM）：界面压力=F/A、贯入量=F/Σk、与显式路径同一平衡目标交叉对照。",
+      "tags": ["contact", "general-contact", "implicit", "nlgeom", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/contact_two_block_press_im_disp.csv",
+                     "contact_implicit/contact_two_block_press_im_elements.csv",
+                     "contact_implicit/contact_two_block_press_im_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/contact_two_block_press_im.jsonc",
+              "--output-csv", "contact_implicit/contact_two_block_press_im"
+            ],
+            "timeout": 300,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "contact_physics",
+            "actual": "contact_implicit/contact_two_block_press_im_contact.csv",
+            "options": {
+              "checks": [
+                {"type": "engaged", "min_pairs": 1},
+                {"type": "steady_mean", "column": "s0_fz", "target": 100.0, "rel_tol": 0.001, "min_rows": 3},
+                {"type": "steady_mean", "name": "active_pairs_eq4", "column": "active_pairs", "target": 4.0, "rel_tol": 0.01, "min_rows": 3},
+                {"type": "threshold", "name": "penetration_upper", "column": "max_penetration", "window": [0.0, 1.0], "bound": 1.875e-06, "sense": "lt"},
+                {"type": "threshold", "name": "penetration_lower", "column": "max_penetration", "window": [0.0, 1.0], "bound": 1.0e-06, "sense": "gt"},
+                {"type": "self_balance", "col_a": "s0_fz", "col_b": "s1_fz", "ref_column": "s0_fz", "rel_tol": 1e-6, "min_rows": 3},
+                {"type": "negligible", "columns": ["s0_fx", "s0_fy"], "ref_column": "s0_fz", "rel_tol": 0.01, "min_rows": 3}
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

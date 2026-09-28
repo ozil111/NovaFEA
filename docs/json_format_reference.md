@@ -208,17 +208,23 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 **说明**：
 - `eids` 中未定义的单元 ID 会告警并跳过（不影响其余单元）
 
-### 5.5 Contact（接触）
+### 5.5 Contact（接触与绑定）
 
-接触是抽象的定义实体，通过引用 EleSet（`esid`）声明接触面。目前仅支持显式动力学求解路径下的无摩擦通用接触（罚函数节点-面法向接触）。
+接触是抽象的定义实体，通过引用 EleSet（`esid`）声明接触面。支持两类定义：
+`type: "general"`（无摩擦罚函数通用接触）与 `type: "tie"`（罚函数绑定）。
+`general` 在显式动力学与隐式非线性静力（NLGEOM）路径均可用；`tie` 在线性静力
+与隐式非线性静力路径可用。**同一 EleSet 不得同时被 tie 与 general contact 引用**
+（解析报错中止）。
+
+#### 5.5.1 general（通用接触）
 
 ```jsonc
 {
     "ctid": 1,               // Contact ID（必填，整数；命名为 ctid 以避开 Curve 的 cid）
     "name": "gc",            // 名称（可选，默认无）
-    "type": "general",       // 类型（可选，默认 "general"；第一期仅支持 "general"）
+    "type": "general",       // 类型（可选，默认 "general"）
     "surfaces": [1, 2],      // 接触面引用的 EleSet ID 列表（必填，≥1 项）
-    "self_contact": false,   // 自接触开关（可选，默认 false；第一期解析但不支持）
+    "self_contact": false,   // 自接触开关（可选，默认 false；解析但不支持）
     "exclude": [[1, 2]],     // 排除的表面对（可选；元素为 [esid_a, esid_b]）
     "stiffness_scale": 1.0   // 罚刚度缩放因子（可选，默认 1.0，必须为正数）
 }
@@ -234,22 +240,63 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 - 罚刚度为质量基 `k = 0.05 × stiffness_scale × m_slave / dt²`，并施加法向粘性阻尼（0.1 临界阻尼比）抑制接触振铃；主面反力按形函数权分配
 - 接触力作为独立的节点力贡献（`ContactForce`）参与显式积分净力合成，动量严格成对守恒
 
+**接触检测与力计算**（隐式 NLGEOM，每 Newton 迭代以 `x0 + u_trial` 重估，状态自由、不污染 `Position`）：
+
+- 与显式共享同一套桶搜索 + 投影几何（`ContactGeometry`），同样排除同体/排除对/自身面
+- 激活带宽：`gap ≤ 0.05 × 搜索网格尺寸` 的对进入活跃集（提供切线刚度；`gap=0` 的对有力为零的切线，保证增量起步时切线非奇异）；仅 `gap < 0` 的对贡献罚力
+- **罚刚度为刚度基**：`k = stiffness_scale × E_ref × h_char`，其中 `E_ref` 取从面侧材料弹性模量，`h_char` 取主面父单元特征长度（平行六面体体积^(1/3)；矩形 Hex8 为 `|det(x2−x1, x4−x1, x5−x1)|^(1/3)`，Tet4 为 `(|det(x2−x1, x3−x1, x4−x1)|/6)^(1/3)`）。注意与显式路径的质量基公式不同源，`stiffness_scale` 的参考量随求解器而异
+- 切线取冻法向对称形式 `k·n·nᵀ`（一期不含几何刚度项）；接触残差计入内力（约束反力）
+- 隐式接触收敛判据相对无接触路径放宽（力 1e-4 相对 + 1e-6 绝对，位移 1e-6 相对；残差滞留时接受当前状态），与接触类问题的工程惯例一致
+- 保留"最深贯入只取一个主面"规则（一期简化假设）
+
 **校验规则**：
 
 - 缺少 `ctid` 或 `surfaces`（或 `surfaces` 为空/非数组）会报错并**中止整个解析**
 - `surfaces` 中引用未定义的 `esid` 会报错并**中止整个解析**
 - `exclude` 引用未定义的 `esid` 或格式不是二元数组会报错并**中止整个解析**
 - 重复 `ctid` 会告警并跳过
-- `type` 不是 `"general"`（如预留的 `"tie"`）会告警"暂不支持"并跳过该接触定义
+- `type` 不是 `"general"` 或 `"tie"` 会告警"暂不支持"并跳过该接触定义
 - `self_contact: true` 会告警"暂不支持"并跳过该接触定义
 - `stiffness_scale` 非正或非数字时告警并使用默认值 1.0
+- **tie 与 general contact 引用重叠的 EleSet 会报错并中止整个解析**（错误信息含 "overlap"）
 - 预处理阶段若某接触面提取不到任何外表面（eleset 为空、无实体单元或无边界面），求解中止并报错
 
-**求解器支持**：仅 `analysis_type: "explicit"`。线性静力与非线性静力路径当前忽略接触定义。
+**求解器支持**：`general` 支持 `explicit` 与 `static`+`nlgeom`（隐式非线性静力）。线性静力路径忽略 `general` 定义。
 
-**诊断输出**：显式求解存在接触定义且命令行指定 `--output-csv` 时，额外写出 `<prefix>_contact.csv`（每行一个时间步）：`time, active_pairs, max_penetration, px, py, pz, ke` 及每个接触面的合力 `s{i}_fx, s{i}_fy, s{i}_fz`（面序号按 `surfaces` 声明顺序）。
+#### 5.5.2 tie（绑定）
 
-**预留扩展**：`"type": "tie"`（绑定）、`self_contact`（自接触）、摩擦等字段已在格式与数据模型中预留，将在后续版本接入。
+```jsonc
+{
+    "ctid": 1,                 // Contact ID（必填，整数）
+    "name": "bond",            // 名称（可选，默认无）
+    "type": "tie",             // 类型：绑定
+    "slave": 1,                // 从面 EleSet ID（必填；建议取网格较密一侧）
+    "master": 2,               // 主面 EleSet ID（必填，须不同于 slave）
+    "position_tolerance": 0.15,// 绑定容差（可选；默认 0.25 × 主面最大面尺寸）
+    "stiffness_scale": 1.0     // 罚刚度缩放因子（可选，默认 1.0，必须为正数）
+}
+```
+
+**语义**（position-adjusted 罚绑定，对应 Abaqus `*TIE`）：
+
+- 从面候选节点取从面 EleSet 外表面中**外法向指向主面一侧**的面的节点
+- 预处理在参考构形一次性计算投影、形函数权重与初始偏距并冻结（几何冻结，Newton 看到光滑约束）；从节点到主面的最近可投影面距离 ≤ `position_tolerance` 时绑定，容差外的从节点**逐节点告警**（`untied slave node`，含节点号与距离）并保持自由
+- 约束只作用于相对运动：`g(u) = u_s − Σ wᵢ·u_m,i = 0`，初始几何偏距被保留
+- 罚刚度同 5.5.1 隐式公式（`k = stiffness_scale × E_ref × h_char`，`E_ref` 取从面侧材料，`h_char` 取主面父单元特征长度）
+- SPC 优先于 tie：被绑定的从节点若同时被 SPC 约束，SPC 消去占优，tie 罚项的贡献进入反力
+
+**求解器支持**：`tie` 支持 `static`（线性静力）与 `static`+`nlgeom`（隐式非线性静力）。显式路径忽略 `tie` 定义。
+
+#### 5.5.3 诊断输出
+
+存在接触定义且命令行指定 `--output-csv` 时：
+
+- 显式：写出 `<prefix>_contact.csv`（每行一个时间步）
+- 隐式 NLGEOM：写出 `<prefix>_contact.csv`（每行一个收敛增量）
+
+列格式相同：`time, active_pairs, max_penetration, px, py, pz, ke` 及每个接触面的合力 `s{i}_fx, s{i}_fy, s{i}_fz`（面序号按 `surfaces` 声明顺序；隐式路径 `px/py/pz/ke` 恒为 0）。
+
+**预留扩展**：`self_contact`（自接触）、摩擦（切向 stick/slip 需要按对历史状态）、拉格朗日乘子精确约束、几何刚度项等将在后续版本接入。
 
 ### 6. Curve（时间曲线）
 

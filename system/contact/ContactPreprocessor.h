@@ -70,6 +70,44 @@ struct ContactSurfaceCollection {
     std::vector<ContactSurfaceData> contacts;
 };
 
+/**
+ * @brief Materialized runtime tie data (derived data, stored in registry.ctx())
+ * @details Built once by ContactPreprocessor from the ContactTie definition
+ *          entities. All geometry is frozen in the reference configuration:
+ *          projection, face-node weights and the initial slave/master offset
+ *          never change during the solve, so the tie constraint is smooth
+ *          for Newton's method. No solver state is stored here.
+ */
+struct TiePairData {
+    /**
+     * @brief One tied slave node on its frozen master face
+     * @details position-adjusted penalty constraint (Abaqus *TIE semantics):
+     *   g(u) = (x_s + u_s) - sum_i w_i (x_m,i + u_m,i) - initial_offset = 0.
+     *   penalty = stiffness_scale * E_ref * h_char with E_ref the slave-side
+     *   material Young's modulus and h_char the master parent element
+     *   characteristic length (parallelepiped volume^(1/3); exact for
+     *   rectangular hex8: |det(x2-x1, x4-x1, x5-x1)|^(1/3), tet4:
+     *   (|det(x2-x1, x3-x1, x4-x1)|/6)^(1/3)).
+     */
+    struct Pair {
+        entt::entity slave_node = entt::null;
+        std::array<entt::entity, 4> master_nodes{};
+        std::array<double, 4> weights{};
+        std::array<double, 3> initial_offset{};
+        double penalty = 0.0;
+    };
+
+    int ctid = 0;                     ///< source ContactID (diagnostics)
+    double position_tolerance = 0.0;  ///< resolved (effective) tolerance
+    std::vector<Pair> pairs;
+    std::vector<entt::entity> untied_nodes;  ///< candidates beyond tolerance
+};
+
+/** Collection of all materialized tie definitions (registry.ctx() storage). */
+struct TiePairCollection {
+    std::vector<TiePairData> ties;
+};
+
 class ContactPreprocessor {
 public:
     /**
@@ -87,4 +125,22 @@ public:
      *         caller can abort the solve with a clear diagnostic.
      */
     static bool build_contact_surfaces(entt::registry& registry);
+
+    /**
+     * @brief Materialize all ContactTie definition entities into TiePairData
+     * @details Slave candidates are the nodes of slave-eleset exterior faces
+     *          whose outward normal points toward the master surface (faces on
+     *          the far side are not interface candidates). Each candidate is
+     *          projected onto the master surface in the reference
+     *          configuration; it is tied when the closest master face with an
+     *          in-polygon plane projection lies within position_tolerance
+     *          (0 = solver default: 0.25 x max master face extent). Candidates
+     *          beyond tolerance are reported via one warning per node
+     *          ("untied slave node") and collected in TiePairData::untied_nodes.
+     * @param registry EnTT registry with the parsed model
+     * @return true on success; false when a tie definition yields no usable
+     *         master faces or no slave-side material, so the caller can abort
+     *         the solve with a clear diagnostic.
+     */
+    static bool build_tie_pairs(entt::registry& registry);
 };

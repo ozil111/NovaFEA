@@ -179,6 +179,13 @@
         "explicit"
       ],
       "import": "contact/test_cases.json"
+    },
+    {
+      "tags": [
+        "contact",
+        "implicit"
+      ],
+      "import": "contact_implicit/test_cases.json"
     }
   ]
 }

@@ -1,0 +1,79 @@
+{
+    // 一期验收用例：隐式一般接触 —— 双弹性块静压传力（NLGEOM 路径）
+    //
+    // 几何：下块 B [0,1]²×[0,1] 单个 Hex8，底面固定（弹性基础）；
+    //       上块 A 足印内缩 [0.25,0.75]²×[1,2] 单个 Hex8（h=1）
+    //       （从节点投影严格落在主面内部，数值稳健；侧面不共面）。
+    // 材料：E=2e7, nu=0。
+    // 载荷：A 顶面 4 节点各 -z 方向 25 N（合计 F=100）。
+    // 接触：general，surfaces=[esid1(A), esid2(B)]，无摩擦。
+    // 分析：static + nlgeom，endtime=1.0，fixed_time_step=0.1。
+    //
+    // 解析目标（4 重对称保证 4 对接触力均分，接触量全部精确）：
+    //   罚刚度 k_i = E × h_char(B 父单元体积^⅓=1) = 2e7
+    //   贯入量 |g| = (F/4)/k_i = 1.25e-6
+    //   界面合力 s0_fz = +100（A 面，与外载平衡），自平衡 |s0_fz+s1_fz|≈0
+    // 位移不做逐点解析判据：内缩足印下双线性权重把载荷非均匀分配到
+    // 弹性主面节点，主面位移场无简单解析值（力平衡量仍精确）。
+    // 与显式路径交叉对照：与 contact/block_press_wall（显式稳态合力=外载）
+    // 为同一平衡目标的两条独立实现。
+    "material": [
+        {"mid":1, "typeid":1, "rho":1000.0, "E":2.0e7, "nu":0.0}
+    ],
+    "property": [
+        {"pid":1, "typeid":1, "mid":1}
+    ],
+    "mesh": {
+        "nodes": [
+            // ---- 下块 B：[0,1]²×[0,1]，底面固定 ----
+            {"nid":1, "x":0.0,  "y":0.0,  "z":0.0},
+            {"nid":2, "x":1.0,  "y":0.0,  "z":0.0},
+            {"nid":3, "x":1.0,  "y":1.0,  "z":0.0},
+            {"nid":4, "x":0.0,  "y":1.0,  "z":0.0},
+            {"nid":5, "x":0.0,  "y":0.0,  "z":1.0},
+            {"nid":6, "x":1.0,  "y":0.0,  "z":1.0},
+            {"nid":7, "x":1.0,  "y":1.0,  "z":1.0},
+            {"nid":8, "x":0.0,  "y":1.0,  "z":1.0},
+            // ---- 上块 A：[0.25,0.75]²×[1,2] ----
+            {"nid":11, "x":0.25, "y":0.25, "z":1.0},
+            {"nid":12, "x":0.75, "y":0.25, "z":1.0},
+            {"nid":13, "x":0.75, "y":0.75, "z":1.0},
+            {"nid":14, "x":0.25, "y":0.75, "z":1.0},
+            {"nid":15, "x":0.25, "y":0.25, "z":2.0},
+            {"nid":16, "x":0.75, "y":0.25, "z":2.0},
+            {"nid":17, "x":0.75, "y":0.75, "z":2.0},
+            {"nid":18, "x":0.25, "y":0.75, "z":2.0}
+        ],
+        "elements": [
+            {"eid":1, "etype":308, "pid":1, "nids":[1, 2, 3, 4, 5, 6, 7, 8]},
+            {"eid":2, "etype":308, "pid":1, "nids":[11, 12, 13, 14, 15, 16, 17, 18]}
+        ]
+    },
+    "nodeset": [
+        {"nsid":1, "name":"base_fix", "nids":[1, 2, 3, 4]},
+        {"nsid":2, "name":"load",     "nids":[15, 16, 17, 18]},
+        {"nsid":3, "name":"lateral_x","nids":[11, 12, 13, 14]},
+        {"nsid":4, "name":"lateral_y","nids":[11, 12, 13, 14]}
+    ],
+    "eleset": [
+        {"esid":1, "name":"block_a",   "eids":[2]},
+        {"esid":2, "name":"block_b",   "eids":[1]}
+    ],
+    "boundary": [
+        {"bid":1, "typeid":1, "nsid":1, "dof":"all", "value":0.0},
+        {"bid":2, "typeid":1, "nsid":3, "dof":"x",   "value":0.0},
+        {"bid":3, "typeid":1, "nsid":4, "dof":"y",   "value":0.0}
+    ],
+    "load": [
+        {"lid":1, "typeid":1, "nsid":2, "dof":"z", "value":-25.0}
+    ],
+    "contact": [
+        {"ctid":1, "name":"interface", "type":"general",
+         "surfaces":[1, 2], "stiffness_scale":1.0}
+    ],
+    "analysis": [
+        {"aid":1, "analysis_type":"static", "nlgeom":true,
+         "endtime":1.0, "fixed_time_step":0.1}
+    ],
+    "output": {"node_output":["displacement"],"element_output":["vonmises"]}
+}

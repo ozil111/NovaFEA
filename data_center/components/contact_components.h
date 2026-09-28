@@ -50,6 +50,25 @@ namespace Component {
     };
 
     /**
+     * @brief Attached to Contact entity, stores the tie (bonded) definition
+     * @details Corresponds to the "contact" object in JSON (type "tie").
+     *  - slave_eleset / master_eleset: explicitly named slave and master
+     *    surfaces (JSON "slave" / "master", referencing EleSet entities).
+     *  - position_tolerance: max distance from a slave node to the master
+     *    surface for the node to be tied; 0 means the solver default
+     *    (a fraction of the master element characteristic length).
+     *  - stiffness_scale: user scale factor on the implicit penalty
+     *    stiffness k = stiffness_scale * E_ref * h_char (stiffness-based;
+     *    the explicit path keeps its mass-based definition).
+     */
+    struct ContactTie {
+        entt::entity slave_eleset = entt::null;
+        entt::entity master_eleset = entt::null;
+        double position_tolerance = 0.0;
+        double stiffness_scale = 1.0;
+    };
+
+    /**
      * @brief Node contact force contribution (explicit dynamics)
      * @details Attached to node entities alongside ExternalForce/InternalForce.
      * Computed by ContactSystem each step from the current configuration and

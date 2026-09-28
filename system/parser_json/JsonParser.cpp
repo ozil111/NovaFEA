@@ -881,6 +881,44 @@ void JsonParser::parse_contacts(
         throw std::runtime_error("'contact' must be an array of contact definitions");
     }
 
+    // Bookkeeping for the tie x general overlap check (after all contacts parsed)
+    struct TieRecord { int ctid; entt::entity slave; entt::entity master; };
+    struct GeneralRecord { int ctid; std::vector<entt::entity> surfaces; };
+    std::vector<TieRecord> tie_records;
+    std::vector<GeneralRecord> general_records;
+
+    // Resolve one integer esid field to an EleSet entity (throws on error)
+    auto resolve_eleset = [&](const json& contact, int ctid,
+                              const char* field) -> entt::entity {
+        if (!contact.contains(field) || !contact[field].is_number_integer()) {
+            throw std::runtime_error(
+                "Contact " + std::to_string(ctid) +
+                " requires an integer '" + field + "' EleSet ID");
+        }
+        const int esid = contact[field].get<int>();
+        auto it = eleset_id_map.find(esid);
+        if (it == eleset_id_map.end()) {
+            throw std::runtime_error(
+                "Contact " + std::to_string(ctid) + " field '" + field +
+                "' references undefined EleSet ID " + std::to_string(esid));
+        }
+        return it->second;
+    };
+
+    // Shared stiffness_scale parsing (both types; positive, default 1.0)
+    auto parse_stiffness_scale = [&](const json& contact, int ctid) -> double {
+        if (!contact.contains("stiffness_scale")) {
+            return 1.0;
+        }
+        if (contact["stiffness_scale"].is_number() &&
+            contact["stiffness_scale"].get<double>() > 0.0) {
+            return contact["stiffness_scale"].get<double>();
+        }
+        spdlog::warn("Contact {} has invalid stiffness_scale; using default 1.0.",
+                     ctid);
+        return 1.0;
+    };
+
     for (const auto& contact : contact_array) {
         // ctid: required integer ID
         if (!contact.contains("ctid") || !contact["ctid"].is_number_integer()) {
@@ -898,18 +936,51 @@ void JsonParser::parse_contacts(
             continue;
         }
 
-        // type: only "general" in phase 1 ("tie" reserved for later)
+        // type: "general" (penalty general contact) or "tie" (bonded contact)
         const std::string type = contact.value("type", "general");
-        if (type != "general") {
-            spdlog::warn("Contact {} has type '{}', which is not supported yet "
-                         "(only 'general'). Skipping.", ctid, type);
-            continue;
-        }
 
         // self_contact: parsed but not supported in phase 1
         if (contact.value("self_contact", false)) {
             spdlog::warn("Contact {} requests self_contact, which is not supported "
                          "yet. Skipping.", ctid);
+            continue;
+        }
+
+        // ---- type "tie": bonded contact with explicitly named slave/master ----
+        if (type == "tie") {
+            Component::ContactTie tie;
+            tie.slave_eleset = resolve_eleset(contact, ctid, "slave");
+            tie.master_eleset = resolve_eleset(contact, ctid, "master");
+            if (tie.slave_eleset == tie.master_eleset) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " (tie): 'slave' and 'master' must reference different EleSets");
+            }
+            tie.stiffness_scale = parse_stiffness_scale(contact, ctid);
+            if (contact.contains("position_tolerance")) {
+                if (contact["position_tolerance"].is_number() &&
+                    contact["position_tolerance"].get<double>() >= 0.0) {
+                    tie.position_tolerance = contact["position_tolerance"].get<double>();
+                } else {
+                    spdlog::warn("Contact {} has invalid position_tolerance; "
+                                 "using solver default.", ctid);
+                }
+            }
+
+            entt::entity e = registry.create();
+            registry.emplace<Component::ContactID>(e, ctid);
+            registry.emplace<Component::ContactTie>(e, tie);
+            tie_records.push_back({ctid, tie.slave_eleset, tie.master_eleset});
+            spdlog::debug("  Created Contact {} (tie): slave/master elesets, "
+                          "position_tolerance={}, stiffness_scale={}",
+                          ctid, tie.position_tolerance, tie.stiffness_scale);
+            continue;
+        }
+
+        // ---- type "general": frictionless penalty general contact ----
+        if (type != "general") {
+            spdlog::warn("Contact {} has type '{}', which is not supported yet "
+                         "(only 'general' and 'tie'). Skipping.", ctid, type);
             continue;
         }
 
@@ -922,16 +993,7 @@ void JsonParser::parse_contacts(
         }
 
         Component::ContactGeneral general;
-        general.stiffness_scale = 1.0;
-        if (contact.contains("stiffness_scale")) {
-            if (contact["stiffness_scale"].is_number() &&
-                contact["stiffness_scale"].get<double>() > 0.0) {
-                general.stiffness_scale = contact["stiffness_scale"].get<double>();
-            } else {
-                spdlog::warn("Contact {} has invalid stiffness_scale; using default 1.0.",
-                             ctid);
-            }
-        }
+        general.stiffness_scale = parse_stiffness_scale(contact, ctid);
 
         // Resolve surface esids to EleSet entities (dedup, keep first occurrence)
         for (const auto& esid_val : contact["surfaces"]) {
@@ -993,10 +1055,31 @@ void JsonParser::parse_contacts(
         entt::entity e = registry.create();
         registry.emplace<Component::ContactID>(e, ctid);
         registry.emplace<Component::ContactGeneral>(e, std::move(general));
+        general_records.push_back(
+            {ctid, registry.get<Component::ContactGeneral>(e).surface_elesets});
         spdlog::debug("  Created Contact {}: {} surface(s), {} exclusion(s), stiffness_scale={}",
                       ctid, registry.get<Component::ContactGeneral>(e).surface_elesets.size(),
                       registry.get<Component::ContactGeneral>(e).exclusions.size(),
                       registry.get<Component::ContactGeneral>(e).stiffness_scale);
+    }
+
+    // ---- tie x general overlap check: a surface EleSet cannot serve both ----
+    for (const auto& tie : tie_records) {
+        for (const auto& general : general_records) {
+            const bool overlaps =
+                std::find(general.surfaces.begin(), general.surfaces.end(),
+                          tie.slave) != general.surfaces.end() ||
+                std::find(general.surfaces.begin(), general.surfaces.end(),
+                          tie.master) != general.surfaces.end();
+            if (overlaps) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(tie.ctid) +
+                    " (tie) surfaces overlap contact " +
+                    std::to_string(general.ctid) +
+                    " (general) surfaces; an EleSet cannot be used by both a "
+                    "tie and a general contact");
+            }
+        }
     }
 
     spdlog::info("Contacts parsed: {} entit{} created.",

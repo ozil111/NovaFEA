@@ -7,6 +7,7 @@
  */
 #include "contact/ContactSystem.h"
 
+#include "contact/ContactGeometry.h"
 #include "contact/ContactPreprocessor.h"
 #include "components/contact_components.h"
 #include "components/mesh_components.h"
@@ -20,131 +21,6 @@
 namespace {
 
 using Eigen::Vector3d;
-
-// --- Spatial hash for the uniform-grid bucket search -------------------------
-inline std::size_t cell_hash(int ix, int iy, int iz) {
-    // Spatial hashing; collisions only add candidate checks, never wrong results.
-    const std::size_t hx = static_cast<std::size_t>(ix) * 73856093u;
-    const std::size_t hy = static_cast<std::size_t>(iy) * 19349663u;
-    const std::size_t hz = static_cast<std::size_t>(iz) * 83492791u;
-    return hx ^ (hy << 1) ^ (hz << 2);
-}
-
-// --- Plane-projection contact test -------------------------------------------
-// A node-to-face pair is valid when the node's ORTHOGONAL projection onto the
-// face plane lands inside (or on) the face polygon. This is the standard
-// node-to-segment interior test: clamped closest-point projections on slanted
-// faces would otherwise produce spurious negative gaps for nodes hovering
-// beyond a face edge, with forces proportional to pen/dt^2 (explosive).
-struct ProjectionResult {
-    bool valid = false;
-    double gap = 0.0;          // signed distance along the outward face normal
-    Vector3d normal = Vector3d::Zero();  // unit outward normal at the projection
-    std::array<double, 4> weights{};  // face-node weights of the projection
-    double min_weight = 1.0;   // smallest barycentric weight (0 = on boundary)
-};
-
-/**
- * @brief Test a node against a (tri or quad) master face
- * @details Quads are split into two triangles; the more penetrating one wins.
- *          The face normal is oriented outward using the parent element
- *          centroid, so the signed gap is negative iff the node lies behind
- *          the face with its plane projection inside the polygon.
- */
-ProjectionResult project_node_to_face(entt::registry& registry,
-                                      const ContactSurfaceData::Face& face,
-                                      const Vector3d& p) {
-    ProjectionResult result;
-
-    const auto& p0 = registry.get<Component::Position>(face.nodes[0]);
-    const Vector3d a(p0.x, p0.y, p0.z);
-    const auto& p1 = registry.get<Component::Position>(face.nodes[1]);
-    const Vector3d b(p1.x, p1.y, p1.z);
-    const auto& p2 = registry.get<Component::Position>(face.nodes[2]);
-    const Vector3d c(p2.x, p2.y, p2.z);
-    Vector3d d = Vector3d::Zero();
-    if (face.nnodes == 4) {
-        const auto& p3 = registry.get<Component::Position>(face.nodes[3]);
-        d = Vector3d(p3.x, p3.y, p3.z);
-    }
-
-    // Outward orientation: face centroid must lie on the outer side of the element
-    Vector3d elem_centroid = Vector3d::Zero();
-    {
-        const auto& conn = registry.get<Component::Connectivity>(face.parent_element).nodes;
-        for (entt::entity node : conn) {
-            const auto& pos = registry.get<Component::Position>(node);
-            elem_centroid += Vector3d(pos.x, pos.y, pos.z);
-        }
-        elem_centroid /= static_cast<double>(conn.size());
-    }
-
-    // Boundary tolerance for the "inside polygon" test
-    const double eps = -1.0e-9;
-
-    // Test one triangle; barycentric weights go to the face-node slots given
-    // by 'slot' (face node indices of the triangle corners).
-    auto project_tri = [&](const Vector3d& ta, const Vector3d& tb, const Vector3d& tc,
-                           const int slot[3]) -> bool {
-        const Vector3d n_raw = (tb - ta).cross(tc - ta);
-        const double area2 = n_raw.norm();
-        if (area2 < 1.0e-300) {
-            return false;  // degenerate triangle
-        }
-        const Vector3d n_unit = n_raw / area2;
-        const Vector3d face_centroid = (ta + tb + tc) / 3.0;
-        const Vector3d n_out =
-            (n_unit.dot(face_centroid - elem_centroid) >= 0.0) ? n_unit : -n_unit;
-
-        // Signed height above the face plane and in-plane projection
-        const double gap = (p - ta).dot(n_out);
-        const Vector3d q = p - gap * n_out;
-
-        // Barycentric coordinates of q within the triangle
-        const Vector3d v0 = tb - ta;
-        const Vector3d v1 = tc - ta;
-        const Vector3d v2 = q - ta;
-        const double d00 = v0.dot(v0);
-        const double d01 = v0.dot(v1);
-        const double d11 = v1.dot(v1);
-        const double d20 = v2.dot(v0);
-        const double d21 = v2.dot(v1);
-        const double denom = d00 * d11 - d01 * d01;
-        if (std::abs(denom) < 1.0e-300) {
-            return false;
-        }
-        const double w_b = (d11 * d20 - d01 * d21) / denom;
-        const double w_c = (d00 * d21 - d01 * d20) / denom;
-        const double w_a = 1.0 - w_b - w_c;
-        if (w_a < eps || w_b < eps || w_c < eps) {
-            return false;  // plane projection falls outside the face polygon
-        }
-
-        if (!result.valid || gap < result.gap) {
-            result.valid = true;
-            result.gap = gap;
-            result.normal = n_out;
-            result.weights = {0.0, 0.0, 0.0, 0.0};
-            result.weights[slot[0]] = w_a;
-            result.weights[slot[1]] = w_b;
-            result.weights[slot[2]] = w_c;
-            result.min_weight = std::min(w_a, std::min(w_b, w_c));
-        }
-        return true;
-    };
-
-    if (face.nnodes == 3) {
-        const int slot[3] = {0, 1, 2};
-        project_tri(a, b, c, slot);
-    } else {
-        // Quad split into triangles (0,1,2) and (0,2,3) sharing the 0-2 diagonal.
-        const int slot1[3] = {0, 1, 2};
-        const int slot2[3] = {0, 2, 3};
-        project_tri(a, b, c, slot1);
-        project_tri(a, c, d, slot2);
-    }
-    return result;
-}
 
 } // namespace
 
@@ -166,57 +42,19 @@ void ContactSystem::compute_contact_forces(entt::registry& registry, double dt) 
         return;
     }
 
+    // Explicit solver works on the current configuration (Component::Position).
+    const ContactCoordFn coord = position_coord_fn(registry);
+
     for (const ContactSurfaceData& csd : collection->contacts) {
         if (csd.faces.empty() || csd.nodes.empty()) {
             continue;
         }
 
         const double cell = csd.search_cell_size;
-        const double margin = cell;  // AABB expansion: covers gaps up to one cell
 
         // --- Global search: bucket faces by the cells their AABB overlaps ---
-        std::unordered_map<std::size_t, std::vector<int>> buckets;
-        buckets.reserve(csd.faces.size() * 2);
-        for (size_t fi = 0; fi < csd.faces.size(); ++fi) {
-            const ContactSurfaceData::Face& face = csd.faces[fi];
-            double minx = 1.0e300, miny = 1.0e300, minz = 1.0e300;
-            double maxx = -1.0e300, maxy = -1.0e300, maxz = -1.0e300;
-            for (int i = 0; i < face.nnodes; ++i) {
-                const auto& pos = registry.get<Component::Position>(face.nodes[static_cast<size_t>(i)]);
-                minx = std::min(minx, pos.x); maxx = std::max(maxx, pos.x);
-                miny = std::min(miny, pos.y); maxy = std::max(maxy, pos.y);
-                minz = std::min(minz, pos.z); maxz = std::max(maxz, pos.z);
-            }
-            const int ix0 = static_cast<int>(std::floor((minx - margin) / cell));
-            const int ix1 = static_cast<int>(std::floor((maxx + margin) / cell));
-            const int iy0 = static_cast<int>(std::floor((miny - margin) / cell));
-            const int iy1 = static_cast<int>(std::floor((maxy + margin) / cell));
-            const int iz0 = static_cast<int>(std::floor((minz - margin) / cell));
-            const int iz1 = static_cast<int>(std::floor((maxz + margin) / cell));
-
-            // Defensive guard: a pathological configuration (e.g. diverged
-            // coordinates) would make the cell range explode. Skip the face
-            // with a one-shot warning instead of looping effectively forever.
-            constexpr int kMaxCellsPerAxis = 64;
-            if (ix1 - ix0 > kMaxCellsPerAxis || iy1 - iy0 > kMaxCellsPerAxis ||
-                iz1 - iz0 > kMaxCellsPerAxis) {
-                static bool warned = false;
-                if (!warned) {
-                    spdlog::warn("ContactSystem: face AABB spans more than {} cells "
-                                 "per axis; contact detection is unreliable (diverging "
-                                 "solution?).", kMaxCellsPerAxis);
-                    warned = true;
-                }
-                continue;
-            }
-            for (int ix = ix0; ix <= ix1; ++ix) {
-                for (int iy = iy0; iy <= iy1; ++iy) {
-                    for (int iz = iz0; iz <= iz1; ++iz) {
-                        buckets[cell_hash(ix, iy, iz)].push_back(static_cast<int>(fi));
-                    }
-                }
-            }
-        }
+        const FaceBucketGrid grid =
+            ContactGeometry::build_face_buckets(registry, csd.faces, cell, coord);
 
         auto pair_excluded = [&](int surf_a, int surf_b) {
             if (surf_a == surf_b) {
@@ -230,15 +68,12 @@ void ContactSystem::compute_contact_forces(entt::registry& registry, double dt) 
 
         // --- Narrow phase: project every slave node onto nearby faces ---
         for (entt::entity slave : csd.nodes) {
-            const auto& spos = registry.get<Component::Position>(slave);
-            const Vector3d p(spos.x, spos.y, spos.z);
+            double sx = 0.0, sy = 0.0, sz = 0.0;
+            coord(slave, sx, sy, sz);
 
-            const int node_cell_x = static_cast<int>(std::floor(spos.x / cell));
-            const int node_cell_y = static_cast<int>(std::floor(spos.y / cell));
-            const int node_cell_z = static_cast<int>(std::floor(spos.z / cell));
-            const std::size_t key = cell_hash(node_cell_x, node_cell_y, node_cell_z);
-            auto bucket_it = buckets.find(key);
-            if (bucket_it == buckets.end()) {
+            const std::vector<int>* bucket =
+                ContactGeometry::query_cell(grid, sx, sy, sz);
+            if (bucket == nullptr) {
                 continue;
             }
 
@@ -267,7 +102,7 @@ void ContactSystem::compute_contact_forces(entt::registry& registry, double dt) 
             ProjectionResult best_proj;
             double best_penetration = 0.0;
 
-            for (int fi : bucket_it->second) {
+            for (int fi : *bucket) {
                 const ContactSurfaceData::Face& face = csd.faces[static_cast<size_t>(fi)];
 
                 // A node never contacts a face it belongs to
@@ -304,7 +139,8 @@ void ContactSystem::compute_contact_forces(entt::registry& registry, double dt) 
                     continue;
                 }
 
-                const ProjectionResult proj = project_node_to_face(registry, face, p);
+                const ProjectionResult proj = ContactGeometry::project_node_to_face(
+                    registry, face, sx, sy, sz, coord);
                 if (!proj.valid || proj.gap >= 0.0) {
                     continue;  // no penetration
                 }

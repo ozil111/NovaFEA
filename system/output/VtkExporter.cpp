@@ -12,6 +12,8 @@
 #include "components/material_components.h"
 #include "TopologyData.h"
 #include "element/tet4/Tet4StiffnessMatrix.h"
+#include "element/c3d8r/C3D8RStiffnessMatrix.h"
+#include "components/element_state_components.h"
 #include "element/stress_utils.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
@@ -115,8 +117,13 @@ const char* strain_comp_name(int c) {
 }
 
 // Compute stress/strain for all cells in the same iteration order the cells
-// are written. Currently supported: Tet4 (304). Unsupported types / lookup
-// failures yield invalid entries (written as zeros).
+// are written. Supported: Tet4 (304) and Hex8R (308).
+//   - Hex8R (308) with a committed C3D8LGState (NLGEOM path): output the
+//     committed Cauchy stress / log strain (UEL svars 7:12 / 1:6 semantics).
+//   - Hex8R (308) small-strain fallback: B-bar uniform-strain recovery
+//     (volume-averaged gradients, uel_implicit.for stress recovery).
+//   - Tet4 (304): constant-strain recovery from current-configuration B.
+// Unsupported types / lookup failures yield invalid entries (written as zeros).
 std::vector<ElementCellData> compute_element_cell_data(
     const entt::registry& registry,
     const ElementFieldRequest& req)
@@ -136,7 +143,19 @@ std::vector<ElementCellData> compute_element_cell_data(
     for (auto cell_entity : cell_view) {
         ElementCellData cd;
         const auto& etype = cell_view.get<Component::ElementType>(cell_entity);
-        if (etype.type_id == 304 && topology != nullptr) {
+        const bool is_tet4  = etype.type_id == 304;
+        const bool is_hex8r = etype.type_id == 308;
+        if (is_hex8r && registry.all_of<Component::C3D8LGState>(cell_entity)) {
+            // NLGEOM: stress is a history quantity (Hughes-Winget rotated
+            // Cauchy stress); it cannot be recomputed from B*u, so read the
+            // committed element state directly (same as CsvExporter).
+            const auto& st = registry.get<Component::C3D8LGState>(cell_entity);
+            for (int c = 0; c < 6; ++c) {
+                cd.stress[c] = st.stress[c];
+                cd.strain[c] = st.le_strain[c];
+            }
+            cd.valid = true;
+        } else if ((is_tet4 || is_hex8r) && topology != nullptr) {
             const bool has_uid = registry.all_of<Component::ElementUid>(cell_entity);
             const int eid = has_uid ? registry.get<Component::ElementUid>(cell_entity).value : -1;
             if (eid >= 0 && static_cast<size_t>(eid) < topology->element_uid_to_material_map.size()) {
@@ -145,7 +164,9 @@ std::vector<ElementCellData> compute_element_cell_data(
                     const auto& mat = registry.get<Component::LinearElasticMatrix>(mat_entity);
                     if (mat.is_initialized) {
                         Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(mat.D);
-                        cd.valid = compute_tet4_stress_strain(registry, cell_entity, D, cd.stress, cd.strain);
+                        cd.valid = is_tet4
+                            ? compute_tet4_stress_strain(registry, cell_entity, D, cd.stress, cd.strain)
+                            : compute_c3d8r_stress_strain(registry, cell_entity, D, cd.stress, cd.strain);
                     }
                 }
             }

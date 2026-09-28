@@ -1,0 +1,63 @@
+{
+    // 一期验收用例：tie 与 general contact 引用重叠面 → 解析报错中止
+    //
+    // 模型几何同 tie_tension_two_block_linear，但同时定义：
+    //   - tie（slave=esid1, master=esid2）
+    //   - general contact（surfaces=[1,2]）
+    // 两者引用了相同的 EleSet 面 → 语义冲突，解析阶段必须报错中止，
+    // 错误信息包含 "overlap"。
+    "material": [
+        {"mid":1, "typeid":1, "rho":1000.0, "E":1000.0, "nu":0.0}
+    ],
+    "property": [
+        {"pid":1, "typeid":1, "mid":1}
+    ],
+    "mesh": {
+        "nodes": [
+            {"nid":1, "x":0.0,  "y":0.0,  "z":0.0},
+            {"nid":2, "x":1.0,  "y":0.0,  "z":0.0},
+            {"nid":3, "x":1.0,  "y":1.0,  "z":0.0},
+            {"nid":4, "x":0.0,  "y":1.0,  "z":0.0},
+            {"nid":5, "x":0.0,  "y":0.0,  "z":1.0},
+            {"nid":6, "x":1.0,  "y":0.0,  "z":1.0},
+            {"nid":7, "x":1.0,  "y":1.0,  "z":1.0},
+            {"nid":8, "x":0.0,  "y":1.0,  "z":1.0},
+            {"nid":11, "x":0.25, "y":0.25, "z":1.0},
+            {"nid":12, "x":0.75, "y":0.25, "z":1.0},
+            {"nid":13, "x":0.75, "y":0.75, "z":1.0},
+            {"nid":14, "x":0.25, "y":0.75, "z":1.0},
+            {"nid":15, "x":0.25, "y":0.25, "z":1.5},
+            {"nid":16, "x":0.75, "y":0.25, "z":1.5},
+            {"nid":17, "x":0.75, "y":0.75, "z":1.5},
+            {"nid":18, "x":0.25, "y":0.75, "z":1.5}
+        ],
+        "elements": [
+            {"eid":1, "etype":308, "pid":1, "nids":[1, 2, 3, 4, 5, 6, 7, 8]},
+            {"eid":2, "etype":308, "pid":1, "nids":[11, 12, 13, 14, 15, 16, 17, 18]}
+        ]
+    },
+    "nodeset": [
+        {"nsid":1, "name":"fix",  "nids":[1, 2, 3, 4]},
+        {"nsid":2, "name":"load", "nids":[15, 16, 17, 18]}
+    ],
+    "eleset": [
+        {"esid":1, "name":"top_block",    "eids":[2]},
+        {"esid":2, "name":"bottom_block", "eids":[1]}
+    ],
+    "boundary": [
+        {"bid":1, "typeid":1, "nsid":1, "dof":"all", "value":0.0}
+    ],
+    "load": [
+        {"lid":1, "typeid":1, "nsid":2, "dof":"z", "value":2.25}
+    ],
+    "contact": [
+        {"ctid":1, "name":"bond", "type":"tie",
+         "slave":1, "master":2, "stiffness_scale":1.0},
+        {"ctid":2, "name":"gc", "type":"general", "surfaces":[1, 2],
+         "stiffness_scale":1.0}
+    ],
+    "analysis": [
+        {"aid":1, "analysis_type":"static", "endtime":1.0, "fixed_time_step":1.0}
+    ],
+    "output": {"node_output":["displacement"]}
+}

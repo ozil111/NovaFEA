@@ -38,7 +38,7 @@ python test_case/test.py --suite regression --last-failed
 python test_case/test.py --suite regression --resume
 ```
 
-默认 `--suite regression`。CI 的 push/PR 工作流明确选择它；既不调用 Abaqus，也不依赖 `extern/vuel` 或 `NOVAFEA_SKIP_ABAQUS`。当前回归套件包含 16 个用例，覆盖 tet4、解析器、C3D8R 和核心行为检查。
+默认 `--suite regression`。CI 的 push/PR 工作流明确选择它；既不调用 Abaqus，也不依赖 `extern/vuel` 或 `NOVAFEA_SKIP_ABAQUS`。当前回归套件包含 43 个用例，覆盖 tet4、解析器、C3D8R、核心行为检查，以及隐式绑定（tie）与隐式一般接触的解析解验收用例（`contact_implicit/`，判据为平衡量精确 + 罚公式预测的界面运动量）。
 
 日常回归默认直接在 `test_case/` 运行。每个用例先清理自己声明的旧输出，再在源目录生成 JSONC、VTK、CSV 或导出 INP；冻结基准仍从 `test_case/baselines/novafea/` 读取，日常运行不会更新基准。需要隔离运行时，可显式传入 `--workspace <目录>`。
 
