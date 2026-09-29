@@ -268,8 +268,10 @@ bool evaluate_contact_pairs(entt::registry& registry,
             face_k[fi] = csd.stiffness_scale * e_ref * h;
         }
 
-        // Activation band: pairs within the band carry tangent (no force at
-        // g >= 0), keeping the first Newton tangent non-singular.
+        // Activation band: pairs within the band are accepted as pair
+        // candidates (and ALM-multiplier carriers) but emit a tangent only
+        // when they carry normal force (p_n > 0) — see the tangent
+        // consistency note at pair.tangent_on below.
         const double activation_band = 0.05 * csd.search_cell_size;
 
         const FaceBucketGrid grid =
@@ -307,8 +309,32 @@ bool evaluate_contact_pairs(entt::registry& registry,
                 continue;
             }
 
-            int best_fi = -1;
-            ProjectionResult best_proj;
+            // Per-body candidate scan with multi-face penetration
+            // discrimination. 当从节点同时贯入同一主块体的多个面（对闭合
+            // 块体即从节点位于块体内部）时，deepest-penetration 规则会
+            // 选中 bogus 候选（如侧面投影：法向水平、对竖向压穿零阻力）
+            // 劫持真接触面。此时该块体改选贯入最浅的面（从节点最早穿过
+            // 的面）；仅单个贯入面时保持原有的最深贯入规则。
+            struct BodyCands {
+                int body = -1;
+                int deepest_fi = -1;   // deepest-penetration candidate
+                ProjectionResult deepest_proj;
+                int pen_count = 0;     // penetrating candidates (gap < 0)
+                int shallow_fi = -1;   // shallowest penetrating candidate
+                ProjectionResult shallow_proj;
+            };
+            std::vector<BodyCands> body_cands;
+            auto body_cands_for = [&](int body) -> BodyCands& {
+                for (BodyCands& bc : body_cands) {
+                    if (bc.body == body) {
+                        return bc;
+                    }
+                }
+                body_cands.push_back(BodyCands{});
+                body_cands.back().body = body;
+                return body_cands.back();
+            };
+
             for (int fi : *bucket) {
                 const ContactSurfaceData::Face& face = csd.faces[static_cast<size_t>(fi)];
                 bool own_face = false;
@@ -355,9 +381,33 @@ bool evaluate_contact_pairs(entt::registry& registry,
                 if (penetration > search_band) {
                     continue;
                 }
-                if (best_fi < 0 || proj.gap < best_proj.gap) {
+                BodyCands& bc = body_cands_for(face.body);
+                if (bc.deepest_fi < 0 || proj.gap < bc.deepest_proj.gap) {
+                    bc.deepest_fi = fi;
+                    bc.deepest_proj = proj;
+                }
+                if (proj.gap < 0.0) {
+                    ++bc.pen_count;
+                    if (bc.shallow_fi < 0 || proj.gap > bc.shallow_proj.gap) {
+                        bc.shallow_fi = fi;
+                        bc.shallow_proj = proj;
+                    }
+                }
+            }
+
+            int best_fi = -1;
+            ProjectionResult best_proj;
+            for (const BodyCands& bc : body_cands) {
+                const bool inside = bc.pen_count >= 2;
+                const int fi = inside ? bc.shallow_fi : bc.deepest_fi;
+                if (fi < 0) {
+                    continue;
+                }
+                const ProjectionResult& cand_proj =
+                    inside ? bc.shallow_proj : bc.deepest_proj;
+                if (best_fi < 0 || cand_proj.gap < best_proj.gap) {
                     best_fi = fi;
-                    best_proj = proj;
+                    best_proj = cand_proj;
                 }
             }
 
@@ -383,7 +433,6 @@ bool evaluate_contact_pairs(entt::registry& registry,
             pair.proj = best_proj;
             pair.penetration = std::max(0.0, -best_proj.gap);
             pair.k = face_k[static_cast<size_t>(best_fi)];
-            pair.tangent_on = true;
 
             // Normal force context (ALM multiplier estimate).
             pair.alm = csd.augmented_lagrange;
@@ -395,6 +444,19 @@ bool evaluate_contact_pairs(entt::registry& registry,
             pair.p_n = pair.alm
                 ? std::max(0.0, pair.lambda + pair.k * pair.penetration)
                 : pair.k * pair.penetration;
+            // Tangent consistency: emit the contact tangent only where the
+            // one-sided penalty law actually has that slope — pairs carrying
+            // normal force (df/dg_n = k: penetration > 0, or ALM pairs with
+            // lambda > 0 whose force varies linearly with g_n until the
+            // clamp) — or exactly at the g_n = 0 kink, where k is a valid
+            // subgradient and also keeps the first Newton tangent of a body
+            // pressed against a rigid support non-singular. In-band pairs at
+            // g_n > 0 have zero residual force with zero derivative; emitting
+            // k*nn^T there adds a spurious stiffness ~8x the elastic
+            // coupling and reduces Newton to a constant-ratio fixed-point
+            // iteration (measured contraction k_c/(k_c+K_e) = 0.889) that
+            // never converges, regardless of step size (separation failure).
+            pair.tangent_on = pair.p_n > 0.0 || best_proj.gap == 0.0;
 
             // Friction context: relative position w.r.t. the current master
             // face (re-anchor offset at commit) and the frozen-anchor

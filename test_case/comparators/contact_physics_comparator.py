@@ -26,15 +26,20 @@ Check primitives (parameters are strict; unknown/misspelled keys fail loudly;
                 contact engaged at least once: max(active_pairs) >= min_pairs
   penetration   {limit}
                 max(max_penetration) < limit
-  steady_mean   {column, target, rel_tol, window?, window_frac?, min_rows?}
-                |mean(column) - target| <= rel_tol * |target| within window
+  steady_mean   {column, target, rel_tol, window?, window_frac?, min_rows?,
+                 per_row?}
+                |mean(column) - target| <= rel_tol * |target| within window;
+                per_row=true: every row in the window must individually
+                satisfy |v - target| <= rel_tol * |target| (no averaging
+                out of excursions)
   self_balance  {col_a, col_b, ref_column, rel_tol, window?, window_frac?, min_rows?}
-                |mean(col_a + col_b)| <= rel_tol * |mean(ref_column)|
+                max|col_a + col_b| <= rel_tol * |mean(ref_column)| (per-row
+                residual; residuals at different times must NOT cancel)
   negligible    {columns, ref_column, rel_tol, window?, window_frac?,
                  ref_window?, min_rows?}
                 max|columns| <= rel_tol * |mean(ref_column)| (ref_window
                 defaults to the value window; both default to all rows)
-  threshold     {column, window, bound, sense=lt|gt, agg=mean|max|abs_max}
+  threshold     {column, window, bound, sense=lt|gt, agg=mean|max|min|abs_max}
                 aggregated column value strictly lt/gt bound within window
   conserved     {column, ref_window, check_window, rel_tol, min_rows?}
                 max|column - ref_mean| <= rel_tol * |ref_mean| within
@@ -184,11 +189,22 @@ def _check_penetration(rows, spec):
 
 def _check_steady_mean(rows, spec):
     spec = _params(spec, required=("column", "target", "rel_tol"),
-                   optional=("window", "window_frac", "min_rows"))
+                   optional=("window", "window_frac", "min_rows", "per_row"))
     picked = _select(rows, spec)
-    value = _mean(_column(picked, spec["column"]))
     target = float(spec["target"])
     rel_tol = float(spec["rel_tol"])
+    values = _column(picked, spec["column"])
+    if spec.get("per_row"):
+        # Every row must individually hit the target: excursions at
+        # individual samples cannot be averaged away.
+        worst = max(abs(v - target) for v in values)
+        observed = {"max_abs_err": worst, "rows": len(picked)}
+        if worst > rel_tol * abs(target):
+            raise _CheckFailure(
+                f"|v - {_fmt(target)}| <= {_fmt(rel_tol)} * |target| per row",
+                _fmt(worst), observed)
+        return observed, None
+    value = _mean(values)
     observed = {f"mean({spec['column']})": value, "rows": len(picked)}
     if abs(value - target) > rel_tol * abs(target):
         raise _CheckFailure(
@@ -201,15 +217,18 @@ def _check_self_balance(rows, spec):
     spec = _params(spec, required=("col_a", "col_b", "ref_column", "rel_tol"),
                    optional=("window", "window_frac", "min_rows"))
     picked = _select(rows, spec)
-    residual = _mean([a + b for a, b in zip(_column(picked, spec["col_a"]),
-                                            _column(picked, spec["col_b"]))])
+    # Per-row residual (max over rows): residual at one time must not be
+    # cancelled by the residual at another time.
+    residual = max(abs(a + b) for a, b in zip(_column(picked, spec["col_a"]),
+                                              _column(picked, spec["col_b"])))
     ref = _mean(_column(picked, spec["ref_column"]))
     rel_tol = float(spec["rel_tol"])
-    observed = {"residual": residual, f"mean({spec['ref_column']})": ref,
+    observed = {"max_residual": residual, f"mean({spec['ref_column']})": ref,
                 "rows": len(picked)}
-    if abs(residual) > rel_tol * abs(ref):
+    if residual > rel_tol * abs(ref):
         raise _CheckFailure(
-            f"|residual| <= {_fmt(rel_tol)} * |{ref:.6g}|",
+            f"max|{spec['col_a']} + {spec['col_b']}| <= "
+            f"{_fmt(rel_tol)} * |{ref:.6g}| (per row)",
             _fmt(residual), observed)
     return observed, None
 
@@ -248,10 +267,12 @@ def _check_threshold(rows, spec):
         value = _mean(values)
     elif agg == "max":
         value = max(values)
+    elif agg == "min":
+        value = min(values)
     elif agg == "abs_max":
         value = max(abs(v) for v in values)
     else:
-        raise ValueError(f"unsupported agg '{agg}' (mean|max|abs_max)")
+        raise ValueError(f"unsupported agg '{agg}' (mean|max|min|abs_max)")
     bound = float(spec["bound"])
     sense = spec.get("sense", "lt")
     observed = {f"{agg}({column})": value, "rows": len(picked)}

@@ -1,17 +1,20 @@
 {
-    // 一期验收用例：罚绑定（tie）双块拉伸 —— NLGEOM（几何非线性）路径
+    // 验收用例：罚绑定（tie）双块拉伸 —— NLGEOM（几何非线性）路径
     //
-    // 模型与 tie_tension_two_block_linear.jsonc 完全相同，仅分析设置开启 nlgeom。
+    // 模型与 tie_tension_two_block_linear.jsonc 同构，分析开启 nlgeom，
+    // 载荷提高到 20% 工程应变（lambda=1.2），使线性解与 NLGEOM 解的偏差
+    // (~8.8%) 远超判据容差 (1%)，可有效区分两种应变度量。
     //
-    // 解析目标（NLGEOM，nu=0 单轴，Cauchy 应力 = E·ln(lambda) 假设）：
-    //   ln(lambda) = F/(A·E) = 9/1000 = 0.009
-    //   lambda     = e^0.009 = 1.0090406
-    //   工程应变   = lambda - 1 = 0.0090406（与线性目标 0.009 差 ~0.45%，
-    //               在 5% 容差内对两种应变度量假设均成立）
-    //   罚刚度 k_i = 1×1000×1 = 1000（h_char=1），跳量 g = (F/4)/k = 0.00225
-    //   u3(B 顶面节点 5-8)     = 0.0090406
-    //   u3(A 底面从节点 11-14) = 0.0090406 + 0.00225 = 0.0112906
-    //   u3(A 顶面节点 15-18)   = 0.0112906 + 0.0090406×0.5 = 0.0158109
+    // 解析目标（NLGEOM，nu=0 单轴；Hughes-Winget 客观 Cauchy 更新累积
+    // sigma = E·ln(lambda)，nu=0 面积不变故平衡方程 ln(lambda)=F/(A·E)）：
+    //   ln(lambda) = F/(A·E) = 182.3215568/1000 = ln(1.2)
+    //   lambda     = 1.2 → 工程应变 0.2（线性解给 0.18232，偏差 ~8.8%）
+    //   罚刚度 k_i = 1×1000×1 = 1000（初始 h_char=1，NLGEOM 下不更新），
+    //   跳量 g     = (F/4)/k = 45.5803892/1000 = 0.0455803892
+    //   u3(B 顶面节点 5-8)     = (lambda-1)·1 = 0.2
+    //   u3(A 底面从节点 11-14) = 0.2 + 0.0455803892 = 0.2455803892
+    //   u3(A 顶面节点 15-18)   = 0.2455803892 + 0.2×0.5 = 0.3455803892
+    // 注：单步 20% 应变不收敛，拆 10 个增量 (fixed_time_step=0.1)。
     "material": [
         {"mid":1, "typeid":1, "rho":1000.0, "E":1000.0, "nu":0.0}
     ],
@@ -54,7 +57,7 @@
         {"bid":1, "typeid":1, "nsid":1, "dof":"all", "value":0.0}
     ],
     "load": [
-        {"lid":1, "typeid":1, "nsid":2, "dof":"z", "value":2.25}
+        {"lid":1, "typeid":1, "nsid":2, "dof":"z", "value":45.5803892}
     ],
     "contact": [
         {"ctid":1, "name":"bond", "type":"tie",
@@ -62,7 +65,7 @@
     ],
     "analysis": [
         {"aid":1, "analysis_type":"static", "nlgeom":true,
-         "endtime":1.0, "fixed_time_step":1.0}
+         "endtime":1.0, "fixed_time_step":0.1}
     ],
     "output": {"node_output":["displacement"]}
 }

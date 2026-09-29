@@ -195,6 +195,60 @@ ProjectionResult ContactGeometry::project_node_to_face(
         const int slot2[3] = {0, 2, 3};
         project_tri(a, b, c, slot1);
         project_tri(a, c, d, slot2);
+        if (result.valid) {
+            // min_weight must reflect the quad polygon, not the split
+            // triangles: a projection onto the shared internal diagonal
+            // (e.g. point (x,x) on a unit square) gets a zero triangle
+            // weight although it lies inside the face, which downstream
+            // misclassifies as a boundary candidate and applies the much
+            // smaller boundary search band. Recompute min_weight from the
+            // quad's bilinear corner weights, which stay positive on the
+            // diagonal and vanish only on the true polygon boundary.
+            const Vector3d q = p - result.gap * result.normal;
+            Vector3d e1 = b - a;
+            const double e1_len = e1.norm();
+            if (e1_len > 1.0e-300) {
+                e1 /= e1_len;
+                const Vector3d e2 = result.normal.cross(e1);
+                const auto to2d = [&a, &e1, &e2](const Vector3d& v) {
+                    return Eigen::Vector2d((v - a).dot(e1), (v - a).dot(e2));
+                };
+                const Eigen::Vector2d q2 = to2d(q);
+                const Eigen::Vector2d corner[4] = {
+                    to2d(a), to2d(b), to2d(c), to2d(d)};
+                const double scale = (corner[2] - corner[0]).norm();
+                Eigen::Vector2d rs(0.5, 0.5);
+                bool bilinear_ok = false;
+                for (int it = 0; it < 16; ++it) {
+                    const double r = rs(0);
+                    const double s = rs(1);
+                    const Eigen::Vector2d f =
+                        (1.0 - r) * (1.0 - s) * corner[0] +
+                        r * (1.0 - s) * corner[1] +
+                        r * s * corner[2] +
+                        (1.0 - r) * s * corner[3] - q2;
+                    if (f.norm() <= 1.0e-12 * scale) {
+                        bilinear_ok = true;
+                        break;
+                    }
+                    Eigen::Matrix2d J;
+                    J.col(0) = -(1.0 - s) * corner[0] + (1.0 - s) * corner[1]
+                               + s * corner[2] - s * corner[3];
+                    J.col(1) = -(1.0 - r) * corner[0] - r * corner[1]
+                               + r * corner[2] + (1.0 - r) * corner[3];
+                    rs -= J.inverse() * f;
+                }
+                if (bilinear_ok) {
+                    const double r = std::min(1.0, std::max(0.0, rs(0)));
+                    const double s = std::min(1.0, std::max(0.0, rs(1)));
+                    const double w[4] = {
+                        (1.0 - r) * (1.0 - s), r * (1.0 - s),
+                        r * s, (1.0 - r) * s};
+                    result.min_weight = std::min(
+                        std::min(w[0], w[1]), std::min(w[2], w[3]));
+                }
+            }
+        }
     }
     return result;
 }
