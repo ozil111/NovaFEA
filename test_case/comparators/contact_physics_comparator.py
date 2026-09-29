@@ -65,6 +65,7 @@ Registration: type = "contact_physics" (declared via the explicit
 """
 
 import csv
+import math
 from pathlib import Path
 
 from symtest.file_comparator.base_comparator import BaseComparator, CompareContext
@@ -97,11 +98,22 @@ def _params(spec, required, optional):
 
 
 def _column(rows, name):
-    """Parse a CSV column to floats; missing columns are configuration errors."""
+    """Parse a CSV column to floats; missing columns are configuration errors.
+
+    Non-finite values (NaN/inf) are rejected: they would silently pass
+    tolerance comparisons (``abs(nan - x) > tol`` is False).
+    """
     if name not in rows[0]:
         raise ValueError(
             f"column '{name}' not found in CSV; available: {sorted(rows[0])}")
-    return [float(row[name]) for row in rows]
+    values = [float(row[name]) for row in rows]
+    bad = sorted({row_index for row_index, value in enumerate(values)
+                  if not math.isfinite(value)})
+    if bad:
+        raise ValueError(
+            f"column '{name}' has non-finite value(s) (NaN/inf) at "
+            f"CSV row(s) {[i + 2 for i in bad]}")
+    return values
 
 
 def _times(rows):

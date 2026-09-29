@@ -33,6 +33,7 @@ Config example::
 """
 
 import csv
+import math
 from pathlib import Path
 
 from symtest.file_comparator.base_comparator import BaseComparator, CompareContext
@@ -75,6 +76,9 @@ class AnalyticDispComparator(BaseComparator):
                 "name": str(spec.get("name") or
                             f"node{spec['node']}_{component}"),
             })
+            if not math.isfinite(parsed[-1]["target"]):
+                raise ValueError(
+                    f"target #{i} must be finite, got: {spec['target']!r}")
         names = [t["name"] for t in parsed]
         if len(names) != len(set(names)):
             raise ValueError("duplicate target names; use 'name' to disambiguate")
@@ -122,7 +126,15 @@ class AnalyticDispComparator(BaseComparator):
                 stats[f"{name}.value"] = value
                 stats[f"{name}.target"] = target["target"]
                 stats[f"{name}.tolerance"] = tol
-                if abs(value - target["target"]) > tol:
+                # NaN/inf would silently pass the tolerance comparison below
+                if not math.isfinite(value):
+                    differences.append(Difference(
+                        position=name,
+                        expected=f"finite value, "
+                                 f"{target['target']:.6g} +/- {tol:.3g}",
+                        actual=f"{value!r}",
+                        diff_type="analytic_disp_failed"))
+                elif abs(value - target["target"]) > tol:
                     differences.append(Difference(
                         position=name,
                         expected=f"{target['target']:.6g} +/- {tol:.3g}",
