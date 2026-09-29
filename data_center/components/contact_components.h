@@ -41,12 +41,23 @@ namespace Component {
      *  - exclusions: EleSet entity pairs whose mutual contacts are skipped.
      *  - stiffness_scale: user scale factor on the mass-based penalty
      *    stiffness k = stiffness_scale * m_slave / dt^2.
+     *  - friction_coefficient: Coulomb friction coefficient mu (implicit
+     *    path only; 0 = frictionless, the default).
+     *  - shear_stiffness_scale: tangential penalty stiffness factor, applied
+     *    on the same stiffness-based definition as the normal penalty
+     *    (implicit path: k_t = shear_stiffness_scale * k_n).
+     *  - augmented_lagrange: implicit normal behavior "augmented_lagrange"
+     *    (multiplier estimate per pair, outer augmentation loop) instead of
+     *    the plain penalty default.
      */
     struct ContactGeneral {
         std::vector<entt::entity> surface_elesets;
         bool self_contact = false;
         std::vector<std::pair<entt::entity, entt::entity>> exclusions;
         double stiffness_scale = 1.0;
+        double friction_coefficient = 0.0;
+        double shear_stiffness_scale = 1.0;
+        bool augmented_lagrange = false;
     };
 
     /**

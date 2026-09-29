@@ -61,6 +61,18 @@ struct ContactSurfaceData {
     double stiffness_scale = 1.0;
     bool self_contact = false;
 
+    /**
+     * Friction parameters (implicit NLGEOM path; explicit path ignores them).
+     * Coulomb penalty friction: tangential stiffness k_t = shear_stiffness_scale
+     * times the normal pair penalty k; coefficient 0 = frictionless (default).
+     */
+    double friction_coefficient = 0.0;
+    double shear_stiffness_scale = 1.0;
+
+    /** Normal behavior: ALM (multiplier estimate + outer augmentation loop)
+     *  instead of the plain penalty default (implicit path only). */
+    bool augmented_lagrange = false;
+
     /** Bucket (uniform grid) cell edge length: max face extent over all faces. */
     double search_cell_size = 0.0;
 };

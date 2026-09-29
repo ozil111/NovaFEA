@@ -9,6 +9,7 @@
 
 #include "contact/ContactGeometry.h"
 #include "contact/ContactPreprocessor.h"
+#include "contact/ContactState.h"
 #include "components/contact_components.h"
 #include "components/material_components.h"
 #include "components/mesh_components.h"
@@ -137,8 +138,26 @@ struct ContactPairState {
     const ContactSurfaceData::Face* face = nullptr;
     ProjectionResult proj;
     double penetration = 0.0;  // max(0, -g_n)
-    double k = 0.0;            // penalty stiffness
+    double k = 0.0;            // normal penalty stiffness
     bool tangent_on = false;   // within activation band (stiffness even at g>=0)
+
+    // ---- identity / owner (state lookup and commit) ----
+    int csd_index = -1;        // index into ContactSurfaceCollection::contacts
+    int face_index = -1;       // index into ContactSurfaceData::faces
+
+    // ---- normal force context (ALM) ----
+    bool alm = false;          // contact uses augmented_lagrange normal behavior
+    double lambda = 0.0;       // effective multiplier (trial if valid, else accepted)
+    double p_n = 0.0;          // carrying normal force max(0, lambda + k*pen)
+
+    // ---- friction context (Coulomb penalty, frozen anchor) ----
+    double mu = 0.0;           // friction coefficient of the owning contact
+    double kt = 0.0;           // tangential penalty stiffness (shear scale * k)
+    bool anchored = false;     // valid anchor from the last commit
+    Eigen::Vector3d traction_n = Eigen::Vector3d::Zero();  // accepted traction
+    Eigen::Vector3d slip_t = Eigen::Vector3d::Zero();      // tangential slip from anchor
+    Eigen::Vector3d rel_pos = Eigen::Vector3d::Zero();     // r(u) with CURRENT weights
+                                                           // (re-anchor offset at commit)
 };
 
 // Characteristic length of an element (parallelepiped volume^(1/3); exact for
@@ -180,7 +199,11 @@ bool evaluate_contact_pairs(entt::registry& registry,
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
 
-    for (const ContactSurfaceData& csd : collection->contacts) {
+    // Per-pair history states (may be absent: pure penalty frictionless path)
+    const ContactStateCollection* states = registry.ctx().find<ContactStateCollection>();
+
+    for (size_t ci = 0; ci < collection->contacts.size(); ++ci) {
+        const ContactSurfaceData& csd = collection->contacts[ci];
         if (csd.faces.empty() || csd.nodes.empty()) {
             continue;
         }
@@ -341,39 +364,111 @@ bool evaluate_contact_pairs(entt::registry& registry,
             if (best_fi < 0 || best_proj.gap > activation_band) {
                 continue;  // not engaged
             }
+
+            // Accepted history of this slave node's pair (may be absent).
+            const ContactNodeState* st = nullptr;
+            if (states && ci < states->per_contact.size()) {
+                const auto& smap = states->per_contact[ci];
+                auto it = smap.find(slave);
+                if (it != smap.end()) {
+                    st = &it->second;
+                }
+            }
+
             ContactPairState pair;
             pair.slave = slave;
+            pair.csd_index = static_cast<int>(ci);
+            pair.face_index = best_fi;
             pair.face = &csd.faces[static_cast<size_t>(best_fi)];
             pair.proj = best_proj;
             pair.penetration = std::max(0.0, -best_proj.gap);
             pair.k = face_k[static_cast<size_t>(best_fi)];
             pair.tangent_on = true;
+
+            // Normal force context (ALM multiplier estimate).
+            pair.alm = csd.augmented_lagrange;
+            if (pair.alm) {
+                pair.lambda = st ? (st->lambda_trial_valid ? st->lambda_trial
+                                                           : st->normal_lambda)
+                                 : 0.0;
+            }
+            pair.p_n = pair.alm
+                ? std::max(0.0, pair.lambda + pair.k * pair.penetration)
+                : pair.k * pair.penetration;
+
+            // Friction context: relative position w.r.t. the current master
+            // face (re-anchor offset at commit) and the frozen-anchor
+            // tangential slip (return-mapping drive during Newton).
+            pair.mu = csd.friction_coefficient;
+            pair.kt = csd.shear_stiffness_scale * pair.k;
+            if (pair.mu > 0.0) {
+                auto node_coord = [&coords](entt::entity n) -> Eigen::Vector3d {
+                    auto it = coords.find(n);
+                    return it != coords.end() ? it->second : Eigen::Vector3d::Zero();
+                };
+                Eigen::Vector3d r_cur = slave_it->second;
+                for (int i = 0; i < pair.face->nnodes; ++i) {
+                    const double w = pair.proj.weights[static_cast<size_t>(i)];
+                    if (w == 0.0) continue;
+                    r_cur -= w * node_coord(pair.face->nodes[static_cast<size_t>(i)]);
+                }
+                pair.rel_pos = r_cur;
+
+                if (st != nullptr && st->anchored &&
+                    st->anchor_face >= 0 &&
+                    st->anchor_face < static_cast<int>(csd.faces.size())) {
+                    pair.anchored = true;
+                    pair.traction_n = st->traction;
+                    const ContactSurfaceData::Face& af =
+                        csd.faces[static_cast<size_t>(st->anchor_face)];
+                    Eigen::Vector3d r_anchor = slave_it->second;
+                    for (int i = 0; i < af.nnodes; ++i) {
+                        const double w = st->anchor_weights[static_cast<size_t>(i)];
+                        if (w == 0.0) continue;
+                        r_anchor -= w * node_coord(af.nodes[static_cast<size_t>(i)]);
+                    }
+                    const Eigen::Vector3d slip = r_anchor - st->anchor_offset;
+                    pair.slip_t = slip - slip.dot(pair.proj.normal) * pair.proj.normal;
+                }
+            }
             out.push_back(pair);
         }
     }
     return true;
 }
 
-// Emit the frozen-normal tangent blocks of one pair: k * n n^T * c_a c_b with
-// c_s = +1, c_m,i = -w_i (residual f_slave = f*n, f_master,i = -w_i*f*n).
+// Emit the frozen-normal tangent blocks of one pair with
+// c_s = +1, c_m,i = -w_i (residual f_slave = f*n + t, f_master,i = -w_i*f):
+//   block = c_a c_b ( k * n n^T + kt * (I - n n^T) )
+// kt = 0 recovers the frictionless/penalty form; kt > 0 adds the tangential
+// elastic-slip stiffness of stick (or not-yet-anchored) pairs. Slip pairs
+// pass kt = 0: the non-symmetric mu-coupling d t / d g_n is dropped (the
+// documented symmetric approximation) and the tangential force is treated
+// as constant w.r.t. u at fixed slip direction.
 void emit_contact_tangent(std::vector<AssemblySystem::Triplet>& triplets,
                           const DofMap& dof_map, int ndof,
-                          const ContactPairState& pair) {
+                          const ContactPairState& pair, double kt) {
     const int s_base = dof_map.get_dof_index(pair.slave, 0);
     if (s_base < 0 || s_base + 2 >= ndof) {
         return;
     }
+    const Eigen::Vector3d& n = pair.proj.normal;
     auto emit = [&](entt::entity a, double ca, entt::entity b, double cb) {
         const int a_base = dof_map.get_dof_index(a, 0);
         const int b_base = dof_map.get_dof_index(b, 0);
         if (a_base < 0 || b_base < 0 || a_base + 2 >= ndof || b_base + 2 >= ndof) {
             return;
         }
-        const double v = pair.k * ca * cb;
+        const double v = ca * cb;
         for (int d = 0; d < 3; ++d) {
             for (int e = 0; e < 3; ++e) {
-                triplets.emplace_back(a_base + d, b_base + e, v * pair.proj.normal[d] *
-                                                                   pair.proj.normal[e]);
+                const double kn = pair.k * n[d] * n[e];
+                const double ktp = (d == e) ? kt * (1.0 - n[d] * n[e])
+                                            : -kt * n[d] * n[e];
+                const double value = v * (kn + ktp);
+                if (value != 0.0) {
+                    triplets.emplace_back(a_base + d, b_base + e, value);
+                }
             }
         }
     };
@@ -433,8 +528,27 @@ bool ImplicitContact::assemble_contact(entt::registry& registry,
                       pair.proj.normal.x(), pair.proj.normal.y(), pair.proj.normal.z());
     }
     for (const ContactPairState& pair : pairs) {
-        if (pair.penetration > 0.0 && F_int != nullptr) {
-            const Eigen::Vector3d f = pair.k * pair.penetration * pair.proj.normal;
+        // Physical contact force on the slave: normal p_n * n plus the
+        // Coulomb tangential traction (incremental return mapping against
+        // the frozen anchor; pure function of u and the accepted state).
+        Eigen::Vector3d t = Eigen::Vector3d::Zero();
+        bool slipping = false;
+        if (pair.mu > 0.0) {
+            const Eigen::Vector3d t_trial = pair.traction_n - pair.kt * pair.slip_t;
+            const double t_mag = t_trial.norm();
+            const double t_max = pair.mu * pair.p_n;
+            if (t_mag > t_max) {
+                slipping = true;
+                if (t_mag > 0.0) {
+                    t = (t_max / t_mag) * t_trial;
+                }
+            } else {
+                t = t_trial;
+            }
+        }
+        const Eigen::Vector3d f = pair.p_n * pair.proj.normal + t;
+
+        if (pair.p_n > 0.0 && F_int != nullptr) {
             const int s_base = dof_map.get_dof_index(pair.slave, 0);
             if (s_base >= 0 && s_base + 2 < ndof) {
                 for (int d = 0; d < 3; ++d) {
@@ -456,10 +570,153 @@ bool ImplicitContact::assemble_contact(entt::registry& registry,
             }
         }
         if (pair.tangent_on && triplets != nullptr) {
-            emit_contact_tangent(*triplets, dof_map, ndof, pair);
+            // Stick (and not-yet-anchored) pairs carry the tangential
+            // elastic-slip stiffness; slip pairs keep the normal part only
+            // (symmetric approximation, see emit_contact_tangent docs).
+            const double kt_tan = (pair.mu > 0.0 && !slipping) ? pair.kt : 0.0;
+            emit_contact_tangent(*triplets, dof_map, ndof, pair, kt_tan);
         }
     }
     return true;
+}
+
+// ============================================================================
+// State commit / ALM augmentation (P5: accepted-state writes only here)
+// ============================================================================
+
+namespace {
+
+// Coulomb return mapping shared by assembly and commit: returns the physical
+// tangential force on the slave and reports slip status.
+Eigen::Vector3d friction_return_mapping(const ContactPairState& pair,
+                                        bool& slipping) {
+    slipping = false;
+    if (pair.mu <= 0.0) {
+        return Eigen::Vector3d::Zero();
+    }
+    const Eigen::Vector3d t_trial = pair.traction_n - pair.kt * pair.slip_t;
+    const double t_mag = t_trial.norm();
+    const double t_max = pair.mu * pair.p_n;
+    if (t_mag > t_max) {
+        slipping = true;
+        if (t_mag > 0.0) {
+            return (t_max / t_mag) * t_trial;
+        }
+        return Eigen::Vector3d::Zero();
+    }
+    return t_trial;
+}
+
+} // namespace
+
+void ImplicitContact::commit_contact_state(entt::registry& registry,
+                                           const Eigen::VectorXd& u) {
+    const auto* collection = registry.ctx().find<ContactSurfaceCollection>();
+    if (collection == nullptr || collection->contacts.empty()) {
+        return;
+    }
+    auto* states = registry.ctx().find<ContactStateCollection>();
+    if (states == nullptr) {
+        return;  // no history in use (frictionless penalty path)
+    }
+    if (states->per_contact.size() < collection->contacts.size()) {
+        states->resize_for(collection->contacts.size());
+    }
+
+    std::vector<ContactPairState> pairs;
+    if (!evaluate_contact_pairs(registry, u, pairs)) {
+        spdlog::error("ImplicitContact::commit_contact_state: pair evaluation "
+                      "failed at the accepted state.");
+        return;
+    }
+
+    std::vector<bool> engaged(collection->contacts.size(), false);
+    std::vector<std::unordered_map<entt::entity, bool>> touched(
+        collection->contacts.size());
+    for (const ContactPairState& pair : pairs) {
+        if (pair.csd_index < 0 ||
+            pair.csd_index >= static_cast<int>(collection->contacts.size())) {
+            continue;
+        }
+        const size_t ci = static_cast<size_t>(pair.csd_index);
+        engaged[ci] = true;
+        ContactNodeState& s = states->per_contact[ci][pair.slave];
+        touched[ci][pair.slave] = true;
+
+        bool slipping = false;
+        const Eigen::Vector3d t = friction_return_mapping(pair, slipping);
+        s.anchored = true;
+        s.anchor_face = pair.face_index;
+        s.anchor_weights = pair.proj.weights;
+        s.anchor_offset = pair.rel_pos;
+        s.traction = t;
+        s.slipping = slipping;
+        // ALM: promote the outer-loop trial multiplier, if one was staged.
+        if (s.lambda_trial_valid) {
+            s.normal_lambda = s.lambda_trial;
+            s.lambda_trial_valid = false;
+        }
+    }
+
+    // Pairs no longer engaged: separation forgets the friction/ALM history.
+    for (size_t ci = 0; ci < collection->contacts.size(); ++ci) {
+        for (auto& [slave, s] : states->per_contact[ci]) {
+            if (touched[ci].count(slave) == 0) {
+                s.anchored = false;
+                s.traction = Eigen::Vector3d::Zero();
+                s.slipping = false;
+                s.normal_lambda = 0.0;
+                s.lambda_trial = 0.0;
+                s.lambda_trial_valid = false;
+            }
+        }
+    }
+}
+
+double ImplicitContact::alm_augment_if_needed(entt::registry& registry,
+                                              const Eigen::VectorXd& u) {
+    const auto* collection = registry.ctx().find<ContactSurfaceCollection>();
+    if (collection == nullptr || collection->contacts.empty()) {
+        return 0.0;
+    }
+    auto* states = registry.ctx().find<ContactStateCollection>();
+    if (states == nullptr) {
+        return 0.0;
+    }
+    if (states->per_contact.size() < collection->contacts.size()) {
+        states->resize_for(collection->contacts.size());
+    }
+
+    std::vector<ContactPairState> pairs;
+    if (!evaluate_contact_pairs(registry, u, pairs)) {
+        spdlog::error("ImplicitContact::alm_augment_if_needed: pair evaluation "
+                      "failed at the converged trial state.");
+        return 0.0;
+    }
+
+    double corr_max = 0.0;
+    for (const ContactPairState& pair : pairs) {
+        if (!pair.alm || pair.csd_index < 0 ||
+            pair.csd_index >= static_cast<int>(collection->contacts.size())) {
+            continue;
+        }
+        // Only pairs carrying (or having carried) normal force participate;
+        // untouched band pairs (lambda = 0, g_n > 0) must not drive the
+        // outer loop.
+        if (pair.penetration <= 0.0 && pair.lambda <= 0.0) {
+            continue;
+        }
+        ContactNodeState& s = states->per_contact[static_cast<size_t>(pair.csd_index)][pair.slave];
+        const double lambda_eff = s.lambda_trial_valid ? s.lambda_trial
+                                                       : s.normal_lambda;
+        // Signed-gap update: penetrating pairs (g_n < 0) raise lambda,
+        // opening pairs (g_n > 0) reduce it toward zero (never tensile).
+        const double lambda_new = std::max(0.0, lambda_eff - pair.k * pair.proj.gap);
+        s.lambda_trial = lambda_new;
+        s.lambda_trial_valid = true;
+        corr_max = std::max(corr_max, std::abs(lambda_new - lambda_eff));
+    }
+    return corr_max;
 }
 
 bool ImplicitContact::evaluate_contact_diagnostics(entt::registry& registry,
@@ -481,13 +738,21 @@ bool ImplicitContact::evaluate_contact_diagnostics(entt::registry& registry,
         return false;
     }
 
-    // Accumulate pair forces into the ContactForce scratch components
+    // Accumulate pair forces into the ContactForce scratch components.
+    // Statistics are force-based: a pair counts as active when it carries a
+    // normal force p_n > 0. For the penalty path this is identical to
+    // penetration > 0; under ALM, converged pairs sit at g_n ~ 0 while
+    // carrying the multiplier force, and must still be reported.
     ContactSystem::reset_contact_forces(registry);
     for (const ContactPairState& pair : pairs) {
-        const Eigen::Vector3d f = pair.k * pair.penetration * pair.proj.normal;
-        if (pair.penetration <= 0.0) {
+        if (pair.p_n <= 0.0) {
             continue;
         }
+        // Physical force on the slave: normal + Coulomb tangential traction
+        // (same return mapping as the residual assembly).
+        bool slipping = false;
+        const Eigen::Vector3d t = friction_return_mapping(pair, slipping);
+        const Eigen::Vector3d f = pair.p_n * pair.proj.normal + t;
         ++out.active_pairs;
         out.max_penetration = std::max(out.max_penetration, pair.penetration);
         const int s_base = dof_map.get_dof_index(pair.slave, 0);

@@ -261,7 +261,13 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
     "surfaces": [1, 2],      // 接触面引用的 EleSet ID 列表（必填，≥1 项）
     "self_contact": false,   // 自接触开关（可选，默认 false；解析但不支持）
     "exclude": [[1, 2]],     // 排除的表面对（可选；元素为 [esid_a, esid_b]）
-    "stiffness_scale": 1.0   // 罚刚度缩放因子（可选，默认 1.0，必须为正数）
+    "stiffness_scale": 1.0,  // 罚刚度缩放因子（可选，默认 1.0，必须为正数）
+    "friction": {            // 库仑摩擦（可选，缺省无摩擦；仅隐式 NLGEOM 路径）
+        "coefficient": 0.3,          // 摩擦系数 mu（可选，默认 0 = 无摩擦，须 ≥ 0）
+        "shear_stiffness_scale": 1.0 // 切向罚刚度缩放 k_t = scale × k_n（可选，默认 1.0，须为正数）
+    },
+    "normal_behavior": "penalty"  // 法向行为（可选，默认 "penalty"；仅隐式 NLGEOM 路径）
+                                  // "penalty" = 罚函数；"augmented_lagrange" = 增广拉格朗日
 }
 ```
 
@@ -284,6 +290,31 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 - 隐式接触收敛判据相对无接触路径放宽（力 1e-4 相对 + 1e-6 绝对，位移 1e-6 相对；残差滞留时接受当前状态），与接触类问题的工程惯例一致
 - 保留"最深贯入只取一个主面"规则（一期简化假设）
 
+**库仑罚摩擦**（隐式 NLGEOM，`friction` 提供且 `coefficient > 0` 时启用）：
+
+- 增量式 return mapping：每个从节点对维护冻结锚点（增量提交时冻结的主面 +
+  随动形函数权重 + 相对位置偏移），切向滑移相对锚点度量
+- 试切向牵引 `t_trial = t_n − k_t·Δg_t`；`|t_trial| ≤ mu·p_n` 为 stick
+  （粘着，切向力连续），否则 slip（滑移，切向力饱和于 `mu·p_n`，方向取
+  `t_trial` 方向），`p_n` 为该对法向力，`k_t = shear_stiffness_scale × k_n`
+- 状态接受语义（P5）：Newton 试算是接受状态的纯函数，不写历史；仅增量
+  收敛提交时更新锚点/牵引/slip 标记；cutback 无需恢复；接触分离时历史清零
+- 切线：stick 对携带完整对称块 `k_n·n·nᵀ + k_t·(I − n·nᵀ)`；slip 对仅保留
+  法向块（文档化对称近似：省略非对称的 mu 法向-切向耦合项 `∂t/∂g_n`，
+  保持 LDLT 适用）
+- 摩擦只接隐式 general contact；tie（已约束全部方向）与显式路径不支持
+
+**增广拉格朗日法向行为**（隐式 NLGEOM，`normal_behavior: "augmented_lagrange"`）：
+
+- 每个接触对维护乘子估计 `lambda`（不增加自由度，复用罚切线与 LDLT）；
+  Newton 内层法向力为 `p_n = max(0, lambda + k·max(0, −g_n))`
+- 增量收敛后在试算状态上做乘子更新 `lambda ← max(0, lambda − k·g_n)`
+  （带符号间隙：贯入对增大 lambda，张开对减小到 0），并以更新后的乘子
+  重跑同一增量，直到修正量 `k·|g_n|` 低于 `1e-6 × 增量外力尺度`（外层上限
+  30 次）；增量提交时试算乘子晋升为接受状态
+- 收敛后贯入量远小于纯罚路径（乘子精确平衡外力），反力仍精确；
+  与摩擦组合时库仑饱和值 `mu·p_n` 不再受罚贯入误差影响
+
 **校验规则**：
 
 - 缺少 `ctid` 或 `surfaces`（或 `surfaces` 为空/非数组）会报错并**中止整个解析**
@@ -293,6 +324,11 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 - `type` 不是 `"general"` 或 `"tie"` 会告警"暂不支持"并跳过该接触定义
 - `self_contact: true` 会告警"暂不支持"并跳过该接触定义
 - `stiffness_scale` 非正或非数字时告警并使用默认值 1.0
+- `friction` 不是对象会报错并**中止整个解析**；`coefficient` 为负或非数字时
+  告警并使用 0（无摩擦）；`shear_stiffness_scale` 非正或非数字时告警并使用
+  默认值 1.0
+- `normal_behavior` 不是 `"penalty"` / `"augmented_lagrange"`（或非字符串）时
+  告警并使用默认 `"penalty"`
 - **tie 与 general contact 引用重叠的 EleSet 会报错并中止整个解析**（错误信息含 "overlap"）
 - 预处理阶段若某接触面提取不到任何外表面（eleset 为空、无实体单元或无边界面），求解中止并报错
 
@@ -331,7 +367,8 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 
 列格式相同：`time, active_pairs, max_penetration, px, py, pz, ke` 及每个接触面的合力 `s{i}_fx, s{i}_fy, s{i}_fz`（面序号按 `surfaces` 声明顺序；隐式路径 `px/py/pz/ke` 恒为 0）。
 
-**预留扩展**：`self_contact`（自接触）、摩擦（切向 stick/slip 需要按对历史状态）、拉格朗日乘子精确约束、几何刚度项等将在后续版本接入。
+**预留扩展**：`self_contact`（自接触）、单体拉格朗日乘子（鞍点系统，需扩展
+DofMap）、几何刚度项等将在后续版本接入（摩擦与增广拉格朗日已实现，见上）。
 
 ### 6. Curve（时间曲线）
 

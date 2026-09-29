@@ -1052,15 +1052,75 @@ void JsonParser::parse_contacts(
             }
         }
 
+        // friction: optional Coulomb friction parameter block (implicit path)
+        if (contact.contains("friction")) {
+            const json& friction = contact["friction"];
+            if (!friction.is_object()) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " field 'friction' must be an object "
+                    "{coefficient, shear_stiffness_scale}");
+            }
+            if (friction.contains("coefficient")) {
+                if (friction["coefficient"].is_number()) {
+                    const double mu = friction["coefficient"].get<double>();
+                    if (mu >= 0.0) {
+                        general.friction_coefficient = mu;
+                    } else {
+                        spdlog::warn("Contact {} has negative friction "
+                                     "coefficient {}; using 0 (frictionless).",
+                                     ctid, mu);
+                    }
+                } else {
+                    spdlog::warn("Contact {} has non-numeric friction "
+                                 "coefficient; using 0 (frictionless).", ctid);
+                }
+            }
+            if (friction.contains("shear_stiffness_scale")) {
+                if (friction["shear_stiffness_scale"].is_number() &&
+                    friction["shear_stiffness_scale"].get<double>() > 0.0) {
+                    general.shear_stiffness_scale =
+                        friction["shear_stiffness_scale"].get<double>();
+                } else {
+                    spdlog::warn("Contact {} has invalid friction "
+                                 "shear_stiffness_scale; using default 1.0.",
+                                 ctid);
+                }
+            }
+        }
+
+        // normal_behavior: optional normal constraint method
+        // ("penalty", default, or "augmented_lagrange")
+        if (contact.contains("normal_behavior")) {
+            if (contact["normal_behavior"].is_string()) {
+                const std::string behavior = contact["normal_behavior"].get<std::string>();
+                if (behavior == "penalty") {
+                    general.augmented_lagrange = false;
+                } else if (behavior == "augmented_lagrange") {
+                    general.augmented_lagrange = true;
+                } else {
+                    spdlog::warn("Contact {} has unknown normal_behavior '{}'; "
+                                 "using 'penalty'.", ctid, behavior);
+                }
+            } else {
+                spdlog::warn("Contact {} has non-string normal_behavior; "
+                             "using 'penalty'.", ctid);
+            }
+        }
+
         entt::entity e = registry.create();
         registry.emplace<Component::ContactID>(e, ctid);
         registry.emplace<Component::ContactGeneral>(e, std::move(general));
         general_records.push_back(
             {ctid, registry.get<Component::ContactGeneral>(e).surface_elesets});
-        spdlog::debug("  Created Contact {}: {} surface(s), {} exclusion(s), stiffness_scale={}",
+        spdlog::debug("  Created Contact {}: {} surface(s), {} exclusion(s), stiffness_scale={}, "
+                      "mu={}, normal_behavior={}",
                       ctid, registry.get<Component::ContactGeneral>(e).surface_elesets.size(),
                       registry.get<Component::ContactGeneral>(e).exclusions.size(),
-                      registry.get<Component::ContactGeneral>(e).stiffness_scale);
+                      registry.get<Component::ContactGeneral>(e).stiffness_scale,
+                      registry.get<Component::ContactGeneral>(e).friction_coefficient,
+                      registry.get<Component::ContactGeneral>(e).augmented_lagrange
+                          ? "augmented_lagrange" : "penalty");
     }
 
     // ---- tie x general overlap check: a surface EleSet cannot serve both ----

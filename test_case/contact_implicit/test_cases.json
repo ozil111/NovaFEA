@@ -271,6 +271,337 @@
           }
         ]
       }
+    },
+    {
+      "name": "friction_stick",
+      "description": "隐式 Coulomb 罚摩擦 stick（NLGEOM）：u_x=2e-7 < mu*N/K_t=3.75e-7，切向合力=-K_t*u_x=-16 罚公式解析值，法向响应不受摩擦影响。",
+      "tags": ["contact", "general-contact", "friction", "implicit", "nlgeom", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/friction_stick_disp.csv",
+                     "contact_implicit/friction_stick_elements.csv",
+                     "contact_implicit/friction_stick_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/friction_stick.jsonc",
+              "--output-csv", "contact_implicit/friction_stick"
+            ],
+            "timeout": 300,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "contact_physics",
+            "actual": "contact_implicit/friction_stick_contact.csv",
+            "options": {
+              "checks": [
+                {"type": "engaged", "min_pairs": 1},
+                {"type": "steady_mean", "column": "s0_fz", "target": 100.0, "rel_tol": 0.001, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "steady_mean", "name": "stick_tangential", "column": "s0_fx", "target": -16.0, "rel_tol": 0.01, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "steady_mean", "name": "penetration_analytic", "column": "max_penetration", "target": 1.25e-6, "rel_tol": 0.05, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "self_balance", "name": "tangential_balance", "col_a": "s0_fx", "col_b": "s1_fx", "ref_column": "s0_fx", "rel_tol": 1e-6, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "self_balance", "name": "normal_balance", "col_a": "s0_fz", "col_b": "s1_fz", "ref_column": "s0_fz", "rel_tol": 1e-6, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "negligible", "columns": ["s0_fy"], "ref_column": "s0_fz", "rel_tol": 0.01, "window": [0.7, 1.0], "min_rows": 3}
+              ]
+            }
+          },
+          {
+            "type": "analytic_disp",
+            "actual": "contact_implicit/friction_stick_disp.csv",
+            "options": {
+              "targets": [
+                {"name": "u_top_z",        "node": 15, "component": "u3", "target": -1.125e-5, "rtol": 0.05},
+                {"name": "u_slider_x",     "node": 15, "component": "u1", "target": 2.0e-7,    "rtol": 0.01},
+                {"name": "u_base_x_fixed", "node": 5,  "component": "u1", "target": 0.0,       "atol": 1e-10},
+                {"name": "u_base_z_fixed", "node": 5,  "component": "u3", "target": 0.0,       "atol": 1e-10}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "friction_slip",
+      "description": "隐式 Coulomb 罚摩擦 slip（NLGEOM）：u_x=2e-6 >> 转换位移 3.75e-7，切向合力库仑饱和 s0_fx=-mu*N=-30，法向响应与切向滑移解耦。",
+      "tags": ["contact", "general-contact", "friction", "implicit", "nlgeom", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/friction_slip_disp.csv",
+                     "contact_implicit/friction_slip_elements.csv",
+                     "contact_implicit/friction_slip_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/friction_slip.jsonc",
+              "--output-csv", "contact_implicit/friction_slip"
+            ],
+            "timeout": 300,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "contact_physics",
+            "actual": "contact_implicit/friction_slip_contact.csv",
+            "options": {
+              "checks": [
+                {"type": "engaged", "min_pairs": 1},
+                {"type": "steady_mean", "column": "s0_fz", "target": 100.0, "rel_tol": 0.005, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "steady_mean", "name": "coulomb_saturation", "column": "s0_fx", "target": -30.0, "rel_tol": 0.005, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "steady_mean", "name": "penetration_analytic", "column": "max_penetration", "target": 1.25e-6, "rel_tol": 0.05, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "self_balance", "name": "tangential_balance", "col_a": "s0_fx", "col_b": "s1_fx", "ref_column": "s0_fx", "rel_tol": 1e-6, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "self_balance", "name": "normal_balance", "col_a": "s0_fz", "col_b": "s1_fz", "ref_column": "s0_fz", "rel_tol": 1e-6, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "negligible", "columns": ["s0_fy"], "ref_column": "s0_fz", "rel_tol": 0.01, "window": [0.7, 1.0], "min_rows": 3}
+              ]
+            }
+          },
+          {
+            "type": "analytic_disp",
+            "actual": "contact_implicit/friction_slip_disp.csv",
+            "options": {
+              "targets": [
+                {"name": "u_top_z",        "node": 15, "component": "u3", "target": -1.125e-5, "rtol": 0.05},
+                {"name": "u_slider_x",     "node": 15, "component": "u1", "target": 2.0e-6,    "rtol": 0.01},
+                {"name": "u_base_x_fixed", "node": 5,  "component": "u1", "target": 0.0,       "atol": 1e-10}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "friction_press_then_slide",
+      "description": "隐式 Coulomb 罚摩擦压紧后滑动（NLGEOM）：法向 N(t)=200t 与切向 u_x 同时 ramp，t*=0.2255 进入 slip；滑移段切向合力追踪增长包络 s0_fx=-mu*N(t)（窗口 [0.4,0.5] 均值 -27）；u_x 于 t=0.5 到达 2e-6 后滑动停止，摩擦力冻结在 μN(0.5)=-30（低于后续增长包络），验证历史状态路径依赖。",
+      "tags": ["contact", "general-contact", "friction", "implicit", "nlgeom", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/friction_press_then_slide_disp.csv",
+                     "contact_implicit/friction_press_then_slide_elements.csv",
+                     "contact_implicit/friction_press_then_slide_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/friction_press_then_slide.jsonc",
+              "--output-csv", "contact_implicit/friction_press_then_slide"
+            ],
+            "timeout": 300,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "contact_physics",
+            "actual": "contact_implicit/friction_press_then_slide_contact.csv",
+            "options": {
+              "checks": [
+                {"type": "engaged", "min_pairs": 1},
+                {"type": "steady_mean", "name": "normal_ramp_tail", "column": "s0_fz", "target": 190.0, "rel_tol": 0.01, "window": [0.9, 1.0], "min_rows": 3},
+                {"type": "steady_mean", "name": "slip_envelope_tracking", "column": "s0_fx", "target": -27.0, "rel_tol": 0.05, "window": [0.4, 0.5], "min_rows": 3},
+                {"type": "steady_mean", "name": "frozen_after_stop", "column": "s0_fx", "target": -30.0, "rel_tol": 0.01, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "threshold", "name": "penetration_upper", "column": "max_penetration", "window": [0.0, 1.0], "bound": 3.0e-06, "sense": "lt"},
+                {"type": "self_balance", "name": "tangential_balance", "col_a": "s0_fx", "col_b": "s1_fx", "ref_column": "s0_fx", "rel_tol": 1e-6, "window": [0.9, 1.0], "min_rows": 3},
+                {"type": "negligible", "columns": ["s0_fy"], "ref_column": "s0_fz", "rel_tol": 0.01, "window": [0.9, 1.0], "min_rows": 3}
+              ]
+            }
+          },
+          {
+            "type": "analytic_disp",
+            "actual": "contact_implicit/friction_press_then_slide_disp.csv",
+            "options": {
+              "targets": [
+                {"name": "u_top_z",    "node": 15, "component": "u3", "target": -2.25e-5, "rtol": 0.05},
+                {"name": "u_slider_x", "node": 15, "component": "u1", "target": 2.0e-6,   "rtol": 0.01}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "friction_zero_compat",
+      "description": "向后兼容守卫：friction 字段存在但 mu=0，与 contact_press_wall_im 同模型同解析目标（贯入量 1.25e-6、s0_fz=100、位移目标），mu=0 不得改变无摩擦罚接触行为。",
+      "tags": ["contact", "general-contact", "friction", "implicit", "nlgeom", "regression", "compat"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/friction_zero_compat_disp.csv",
+                     "contact_implicit/friction_zero_compat_elements.csv",
+                     "contact_implicit/friction_zero_compat_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/friction_zero_compat.jsonc",
+              "--output-csv", "contact_implicit/friction_zero_compat"
+            ],
+            "timeout": 300,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "contact_physics",
+            "actual": "contact_implicit/friction_zero_compat_contact.csv",
+            "options": {
+              "checks": [
+                {"type": "engaged", "min_pairs": 1},
+                {"type": "steady_mean", "column": "s0_fz", "target": 100.0, "rel_tol": 0.001, "min_rows": 3},
+                {"type": "steady_mean", "name": "penetration_analytic", "column": "max_penetration", "target": 1.25e-6, "rel_tol": 0.05, "min_rows": 3},
+                {"type": "self_balance", "col_a": "s0_fz", "col_b": "s1_fz", "ref_column": "s0_fz", "rel_tol": 1e-6, "min_rows": 3},
+                {"type": "negligible", "columns": ["s0_fx", "s0_fy"], "ref_column": "s0_fz", "rel_tol": 0.01, "min_rows": 3}
+              ]
+            }
+          },
+          {
+            "type": "analytic_disp",
+            "actual": "contact_implicit/friction_zero_compat_disp.csv",
+            "options": {
+              "targets": [
+                {"name": "u_slave_interface", "node": 11, "component": "u3", "target": -1.25e-6,  "rtol": 0.05},
+                {"name": "u_top",             "node": 15, "component": "u3", "target": -1.125e-5, "rtol": 0.05},
+                {"name": "u_wall_zero",       "node": 5,  "component": "u3", "target": 0.0, "atol": 1e-10}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "alm_press_wall",
+      "description": "隐式一般接触增广拉格朗日法向行为（NLGEOM）：乘子外层更新后贯入量较罚路径 (1.25e-6) 降一个数量级以上，反力仍精确 s0_fz=100，位移目标扣除罚贯入部分。",
+      "tags": ["contact", "general-contact", "alm", "implicit", "nlgeom", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/alm_press_wall_disp.csv",
+                     "contact_implicit/alm_press_wall_elements.csv",
+                     "contact_implicit/alm_press_wall_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/alm_press_wall.jsonc",
+              "--output-csv", "contact_implicit/alm_press_wall"
+            ],
+            "timeout": 300,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "contact_physics",
+            "actual": "contact_implicit/alm_press_wall_contact.csv",
+            "options": {
+              "checks": [
+                {"type": "engaged", "min_pairs": 1},
+                {"type": "steady_mean", "column": "s0_fz", "target": 100.0, "rel_tol": 0.001, "min_rows": 3},
+                {"type": "threshold", "name": "penetration_one_order_below_penalty", "column": "max_penetration", "window": [0.5, 1.0], "bound": 1.25e-07, "sense": "lt"},
+                {"type": "self_balance", "col_a": "s0_fz", "col_b": "s1_fz", "ref_column": "s0_fz", "rel_tol": 1e-6, "min_rows": 3},
+                {"type": "negligible", "columns": ["s0_fx", "s0_fy"], "ref_column": "s0_fz", "rel_tol": 0.01, "min_rows": 3}
+              ]
+            }
+          },
+          {
+            "type": "analytic_disp",
+            "actual": "contact_implicit/alm_press_wall_disp.csv",
+            "options": {
+              "targets": [
+                {"name": "u_slave_interface", "node": 11, "component": "u3", "target": 0.0,        "atol": 1.25e-7},
+                {"name": "u_top",             "node": 15, "component": "u3", "target": -1.0e-5,    "rtol": 0.02},
+                {"name": "u_wall_zero",       "node": 5,  "component": "u3", "target": 0.0, "atol": 1e-10}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "alm_friction_slide",
+      "description": "隐式一般接触 ALM 法向 + 罚摩擦组合（NLGEOM）：法向由乘子精确满足后库仑饱和 s0_fx=-mu*N=-30（rel_tol 收紧到 0.001），贯入量较罚路径降一个数量级，u3 顶=-1e-5。",
+      "tags": ["contact", "general-contact", "alm", "friction", "implicit", "nlgeom", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py",
+                     "contact_implicit/alm_friction_slide_disp.csv",
+                     "contact_implicit/alm_friction_slide_elements.csv",
+                     "contact_implicit/alm_friction_slide_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact_implicit/alm_friction_slide.jsonc",
+              "--output-csv", "contact_implicit/alm_friction_slide"
+            ],
+            "timeout": 300,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "contact_physics",
+            "actual": "contact_implicit/alm_friction_slide_contact.csv",
+            "options": {
+              "checks": [
+                {"type": "engaged", "min_pairs": 1},
+                {"type": "steady_mean", "column": "s0_fz", "target": 100.0, "rel_tol": 0.001, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "steady_mean", "name": "coulomb_saturation", "column": "s0_fx", "target": -30.0, "rel_tol": 0.001, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "threshold", "name": "penetration_one_order_below_penalty", "column": "max_penetration", "window": [0.5, 1.0], "bound": 1.25e-07, "sense": "lt"},
+                {"type": "self_balance", "name": "tangential_balance", "col_a": "s0_fx", "col_b": "s1_fx", "ref_column": "s0_fx", "rel_tol": 1e-6, "window": [0.7, 1.0], "min_rows": 3},
+                {"type": "negligible", "columns": ["s0_fy"], "ref_column": "s0_fz", "rel_tol": 0.01, "window": [0.7, 1.0], "min_rows": 3}
+              ]
+            }
+          },
+          {
+            "type": "analytic_disp",
+            "actual": "contact_implicit/alm_friction_slide_disp.csv",
+            "options": {
+              "targets": [
+                {"name": "u_top_z",    "node": 15, "component": "u3", "target": -1.0e-5, "rtol": 0.01},
+                {"name": "u_slider_x", "node": 15, "component": "u1", "target": 2.0e-6,  "rtol": 0.01},
+                {"name": "u_base_x_fixed", "node": 5, "component": "u1", "target": 0.0, "atol": 1e-10}
+              ]
+            }
+          }
+        ]
+      }
     }
   ]
 }

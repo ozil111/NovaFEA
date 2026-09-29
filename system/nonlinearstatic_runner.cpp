@@ -36,6 +36,7 @@
 #include "load/LoadSystem.h"
 #include "material/dmatMain.h"
 #include "contact/ContactPreprocessor.h"
+#include "contact/ContactState.h"
 #include "contact/ContactSystem.h"
 #include "contact/ImplicitContact.h"
 #include "mesh/TopologySystems.h"
@@ -66,6 +67,8 @@ namespace {
 
 // ---- 求解控制参数 ----
 constexpr int kMaxNewtonIterations = 30;
+// ALM 外层增广循环上限 (augmented_lagrange 接触; 线性问题通常 1-2 次收敛)
+constexpr int kMaxAlmOuter = 30;
 constexpr double kForceTolerance = 1.0e-10;   // 残差力相对容差
 // 超弹 (HYPER53) 校核要求: 单元应力是均值场应力与沙漏稳定化对消后的
 // 微小平衡量 (T01c 横向应力 sigma11 ~ 41.9 出自 p 与 s_dev 各 ~3e6 的
@@ -571,9 +574,28 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     const bool has_general_contact =
         registry.ctx().contains<ContactSurfaceCollection>() &&
         !registry.ctx().get<ContactSurfaceCollection>().contacts.empty();
+    // ALM 法向行为: 任一接触定义启用 augmented_lagrange 时, 收敛的 Newton
+    // 解上做乘子更新并重解 (外层增广循环), 直到约束修正量低于容差。
+    const bool has_alm_contact = [ &registry ]() {
+        if (!registry.ctx().contains<ContactSurfaceCollection>()) return false;
+        const auto& contacts = registry.ctx().get<ContactSurfaceCollection>().contacts;
+        for (const auto& csd : contacts) {
+            if (csd.augmented_lagrange) return true;
+        }
+        return false;
+    }();
     if (has_general_contact) {
         if (!registry.ctx().contains<ContactHistory>()) {
             registry.ctx().emplace<ContactHistory>();
+        }
+        // Per-pair contact history (friction anchor/traction, ALM lambda).
+        // Trial evaluations are pure functions of the accepted state; the
+        // accepted state is only mutated by commit_contact_state at an
+        // accepted increment (P5), so cutbacks need no restore hook.
+        if (!registry.ctx().contains<ContactStateCollection>()) {
+            auto& states = registry.ctx().emplace<ContactStateCollection>();
+            states.resize_for(
+                registry.ctx().get<ContactSurfaceCollection>().contacts.size());
         }
         // 接触力诊断需要节点上的 ContactForce 分量作为暂存, 预分配
         auto node_view = registry.view<Component::Position>();
@@ -732,6 +754,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     double t = 0.0;
     double dt = dt_fixed;
     int increment = 0;
+    int alm_outer = 0;  // 当前增量尝试内的 ALM 外层增广次数
 
     while (t < endtime - 1.0e-14) {
         ++increment;
@@ -876,16 +899,39 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
 
             if (need_cutback) {
                 dt_try *= kCutbackFactor;
+                alm_outer = 0;  // 新的步长尝试重新计外层
                 continue;
             }
             if (!converged) {
                 spdlog::warn("NonlinearStatic: increment {} did not converge in {} iterations, cutting back.",
                              increment, kMaxNewtonIterations);
                 dt_try *= kCutbackFactor;
+                alm_outer = 0;
                 continue;
             }
 
-            // ---- 提交: 状态提交 + 时间推进 ----
+            // ---- ALM 外层增广检查 (augmented_lagrange 法向行为) ----
+            // 在收敛的试算状态上评估乘子修正量 k*|g_n|: 超过容差时乘子已在
+            // 试算状态中更新 (alm_augment_if_needed), 不提交本增量, 以更新后
+            // 的乘子重跑同一增量的 Newton (u_trial 从 u_n 重新出发)。
+            if (has_alm_contact) {
+                const double corr =
+                    ImplicitContact::alm_augment_if_needed(registry, u_trial);
+                const double alm_force_scale = F_ext.cwiseAbs().maxCoeff();
+                const double alm_tol = 1.0e-6 * alm_force_scale + 1.0e-9;
+                if (corr > alm_tol) {
+                    if (alm_outer + 1 < kMaxAlmOuter) {
+                        ++alm_outer;
+                        spdlog::info("  ALM outer {}: multiplier correction {:.3e} > tol {:.3e}; re-solving.",
+                                     alm_outer, corr, alm_tol);
+                        continue;  // 不提交: 同一增量以更新后的乘子重解
+                    }
+                    spdlog::warn("  ALM did not converge within {} outer iterations "
+                                 "(correction {:.3e} > tol {:.3e}); accepting state.",
+                                 kMaxAlmOuter, corr, alm_tol);
+                }
+            }
+            alm_outer = 0;
             auto trial_view = registry.view<Component::C3D8LGTrialState>();
             for (auto entity : trial_view) {
                 const auto& ts = trial_view.get<Component::C3D8LGTrialState>(entity);
@@ -901,6 +947,10 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             t = t_new;
             increment_done = true;
             spdlog::info("Increment {} converged in {} iteration(s).", increment, iter);
+
+            // 接触历史提交 (摩擦锚点/牵引、ALM 乘子): 仅在接受的增量边界
+            // 写入接受状态; Newton 试算不写状态, cutback 无需恢复钩子 (P5)。
+            ImplicitContact::commit_contact_state(registry, u_n);
 
             // 收敛增量的接触诊断 (供 <prefix>_contact.csv / contact_physics 检查)
             if (has_general_contact) {

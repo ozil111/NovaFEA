@@ -78,6 +78,9 @@ bool ContactPreprocessor::build_contact_surfaces(entt::registry& registry) {
         ContactSurfaceData csd;
         csd.stiffness_scale = general.stiffness_scale;
         csd.self_contact = general.self_contact;
+        csd.friction_coefficient = general.friction_coefficient;
+        csd.shear_stiffness_scale = general.shear_stiffness_scale;
+        csd.augmented_lagrange = general.augmented_lagrange;
 
         // Surface index lookup for exclusion translation
         std::unordered_map<entt::entity, int> surface_index;
