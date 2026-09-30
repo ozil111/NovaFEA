@@ -19,12 +19,16 @@
  * @details Uses N-Step parsing strategy, strictly parsing according to entity dependency order:
  * 
  * Parsing order (critical!):
- *   1. Material  (no dependencies)
+ *   0. Curve    (no dependencies; parsed first because material typeid 102
+ *                "fit" mode references test-data curves by cid)
+ *   1. Material  (fit mode depends on Curve)
  *   2. Property  (depends on Material)
  *   3. Node      (no dependencies)
  *   4. Element   (depends on Node, Property)
  *   5. NodeSet   (depends on Node)
  *   6. EleSet    (depends on Element)
+ *   6.5 Curve    (no dependencies)
+ *   6.7 Contact  (depends on EleSet)
  *   7. Load      (no dependencies, but needs to be after NodeSet)
  *   8. Boundary  (no dependencies, but needs to be after NodeSet)
  *   9. Apply Load/Boundary (depends on Load, Boundary, NodeSet)
@@ -69,11 +73,26 @@ private:
      * @param j JSON root object
      * @param registry EnTT registry
      * @param material_id_map [out] mid -> entity mapping
+     * @param curve_id_map [in] cid -> entity mapping (typeid 102 "fit" mode references test-data curves)
      */
     static void parse_materials(
         const nlohmann::json& j,
         entt::registry& registry,
-        std::unordered_map<int, entt::entity>& material_id_map
+        std::unordered_map<int, entt::entity>& material_id_map,
+        const std::unordered_map<int, entt::entity>& curve_id_map
+    );
+
+    /**
+     * @brief Parse a typeid 102 material in "fit" mode (mat["fit"] block): resolve
+     *        test-data curves by cid, fit C_i0/D_i and attach the components.
+     * @throws std::runtime_error on invalid fit specification or failed fit
+     */
+    static void parse_reduced_polynomial_fit(
+        const nlohmann::json& mat,
+        int mid,
+        entt::registry& registry,
+        entt::entity material_entity,
+        const std::unordered_map<int, entt::entity>& curve_id_map
     );
 
     /**
@@ -168,6 +187,18 @@ private:
         const nlohmann::json& j,
         entt::registry& registry,
         std::unordered_map<int, entt::entity>& curve_id_map
+    );
+
+    /**
+     * @brief Step 6.7: Parse Contact entities (general contact definitions)
+     * @param j JSON root object
+     * @param registry EnTT registry
+     * @param eleset_id_map [in] esid -> entity mapping (contact surfaces reference elesets)
+     */
+    static void parse_contacts(
+        const nlohmann::json& j,
+        entt::registry& registry,
+        const std::unordered_map<int, entt::entity>& eleset_id_map
     );
 
     /**

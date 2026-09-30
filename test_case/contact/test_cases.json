@@ -1,0 +1,90 @@
+{
+  "test_cases": [
+    {
+      "name": "contact_block_press_wall",
+      "description": "弹性块低速压向固定刚墙：接触反力与外载平衡、无摩擦、贯入量有界。",
+      "tags": ["contact", "explicit", "general-contact", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py", "contact/block_press_wall_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact/block_press_wall.jsonc",
+              "--output-csv", "contact/block_press_wall"
+            ],
+            "timeout": 600,
+            "expected": {
+              "return_code": 0,
+              "output_contains": ["Application finished successfully"]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "contact_physics",
+            "actual": "contact/block_press_wall_contact.csv",
+            "options": {
+              "checks": [
+                {"type": "engaged", "min_pairs": 1},
+                {"type": "penetration", "limit": 0.05},
+                {"type": "steady_mean", "column": "s0_fz", "target": 4000.0, "rel_tol": 0.2, "window_frac": 0.5, "min_rows": 50},
+                {"type": "self_balance", "col_a": "s0_fz", "col_b": "s1_fz", "ref_column": "s0_fz", "rel_tol": 1e-06, "window_frac": 0.5, "min_rows": 50},
+                {"type": "negligible", "columns": ["s0_fx", "s0_fy"], "ref_column": "s0_fz", "rel_tol": 0.01, "window_frac": 0.5, "min_rows": 50}
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "contact_two_block_impact",
+      "description": "两自由弹性块对心碰撞：冲量后总动量守恒、无横向动量、贯入量有界。",
+      "tags": ["contact", "explicit", "general-contact", "regression"],
+      "execution": {
+        "steps": [
+          {
+            "command": "{python}",
+            "args": ["prepare_case.py", "contact/two_block_impact_contact.csv"],
+            "expected": {"return_code": 0}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "contact/two_block_impact.jsonc",
+              "--output-csv", "contact/two_block_impact"
+            ],
+            "timeout": 600,
+            "expected": {
+              "return_code": 0,
+              "output_contains": ["Application finished successfully"]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "type": "contact_physics",
+            "actual": "contact/two_block_impact_contact.csv",
+            "options": {
+              "checks": [
+                {"type": "engaged", "min_pairs": 1},
+                {"type": "penetration", "limit": 0.05},
+                {"type": "threshold", "column": "pz", "window": [0.05, 0.2], "bound": -100.0, "sense": "lt"},
+                {"type": "conserved", "column": "pz", "ref_window": [0.05, 0.2], "check_window": [0.05, null], "rel_tol": 1e-06, "min_rows": 100},
+                {"type": "negligible", "columns": ["px", "py"], "ref_column": "pz", "ref_window": [0.05, 0.2], "rel_tol": 1e-06}
+              ]
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

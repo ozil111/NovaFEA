@@ -10,10 +10,13 @@
 #include "components/mesh_components.h"
 #include "components/material_components.h"
 #include "components/element_state_components.h"
+#include "contact/ContactSystem.h"
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
+#include "element/tet4/Tet4StiffnessMatrix.h"
 #include "TopologyData.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
+#include <iomanip>
 #include <cmath>
 #include <vector>
 #include <algorithm>
@@ -111,13 +114,13 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         std::vector<ElemData> elem_data;
 
         for (const auto& [eid, entity, type_id] : sorted_elems) {
-            if (type_id != 308) continue;
+            if (type_id != 308 && type_id != 304) continue;
 
             ElemData ed;
             ed.eid = eid;
 
             // LG 分支: 从单元历史状态输出 (对应 UEL SVARS 提交值)
-            if (registry.all_of<Component::C3D8LGState>(entity)) {
+            if (type_id == 308 && registry.all_of<Component::C3D8LGState>(entity)) {
                 const auto& st = registry.get<Component::C3D8LGState>(entity);
                 ed.is_lg = true;
                 ed.valid = true;
@@ -142,7 +145,10 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
 
             Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(mat.D);
 
-            ed.valid = compute_c3d8r_stress_strain(registry, entity, D, ed.stress, ed.strain);
+            if (type_id == 308)
+                ed.valid = compute_c3d8r_stress_strain(registry, entity, D, ed.stress, ed.strain);
+            else // 304 Tet4 (constant strain, single integration point at centroid)
+                ed.valid = compute_tet4_stress_strain(registry, entity, D, ed.stress, ed.strain);
             elem_data.push_back(ed);
         }
 
@@ -187,5 +193,40 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         spdlog::info("CsvExporter: wrote {}", path);
     }
 
+    return true;
+}
+
+bool CsvExporter::write_contact_csv(const std::string& path,
+                                    const std::vector<ContactHistoryRow>& rows) {
+    std::ofstream out(path);
+    if (!out.is_open()) {
+        spdlog::error("CsvExporter: cannot open {}", path);
+        return false;
+    }
+
+    out << std::scientific << std::setprecision(17);
+
+    // Header: fixed columns + per-surface force triples
+    size_t surface_count = 0;
+    if (!rows.empty()) {
+        surface_count = rows.front().surface_force.size() / 3;
+    }
+    out << "time,active_pairs,max_penetration,px,py,pz,ke";
+    for (size_t s = 0; s < surface_count; ++s) {
+        out << ",s" << s << "_fx,s" << s << "_fy,s" << s << "_fz";
+    }
+    out << '\n';
+
+    for (const ContactHistoryRow& row : rows) {
+        out << row.time << ',' << row.active_pairs << ',' << row.max_penetration
+            << ',' << row.px << ',' << row.py << ',' << row.pz << ',' << row.ke;
+        for (double value : row.surface_force) {
+            out << ',' << value;
+        }
+        out << '\n';
+    }
+
+    spdlog::info("CsvExporter: wrote {} ({} rows, {} surface(s))",
+                 path, rows.size(), surface_count);
     return true;
 }

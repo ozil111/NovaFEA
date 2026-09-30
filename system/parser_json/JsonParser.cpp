@@ -12,10 +12,14 @@
 #include "components/property_components.h"
 #include "components/simdroid_components.h"
 #include "components/load_components.h"
+#include "components/contact_components.h"
 #include "components/analysis_component.h"
 #include "nlohmann/json.hpp"
 #include <spdlog/spdlog.h>
+#include <fmt/ranges.h>
+#include <material/fitting/ReducedPolynomialFitter.h>
 #include <algorithm>
+#include <cstring>
 #include <fstream>
 #include <stdexcept>
 #include <unordered_set>
@@ -164,8 +168,15 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
     }
 
     try {
+        // Step 0: Curve (no dependencies; parsed first because material typeid 102
+        // "fit" mode references test-data curves by cid)
+        if (j.contains("curve")) {
+            parse_curves(j, registry, curve_id_map);
+        }
+
+        // Step 1: Material (typeid 102 fit mode depends on Curve)
         if (j.contains("material")) {
-            parse_materials(j, registry, material_id_map);
+            parse_materials(j, registry, material_id_map, curve_id_map);
         }
 
         // Step 2: Property (depends on Material)
@@ -202,9 +213,9 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
             parse_elesets(j, registry, element_id_map, eleset_id_map);
         }
 
-        // Step 6.5: Curve (no dependencies, needs to be parsed before Load)
-        if (j.contains("curve")) {
-            parse_curves(j, registry, curve_id_map);
+        // Step 6.7: Contact (depends on EleSet)
+        if (j.contains("contact")) {
+            parse_contacts(j, registry, eleset_id_map);
         }
 
         // Step 7: Load (depends on Curve)
@@ -300,7 +311,8 @@ bool JsonParser::apply_fragment(const std::string& filepath, DataContext& data_c
 void JsonParser::parse_materials(
     const json& j,
     entt::registry& registry,
-    std::unordered_map<int, entt::entity>& material_id_map
+    std::unordered_map<int, entt::entity>& material_id_map,
+    const std::unordered_map<int, entt::entity>& curve_id_map
 ) {
     spdlog::debug("--> Parsing Materials...");
     
@@ -330,6 +342,11 @@ void JsonParser::parse_materials(
                 break;
             }
             case 102: { // 减缩多项式超弹材料 (Reduced Polynomial N=1..3)
+                // 拟合模式: 提供 "fit" 段时, 通过 curve cid 引用试验数据并自动拟合 C_i0/D_i
+                if (mat.contains("fit") && !mat["fit"].is_null()) {
+                    parse_reduced_polynomial_fit(mat, mid, registry, e, curve_id_map);
+                    break;
+                }
                 Component::ReducedPolynomialParams params;
                 if (mat.contains("rho") && !mat["rho"].is_null()) {
                     params.rho = mat["rho"].get<double>();
@@ -376,6 +393,114 @@ void JsonParser::parse_materials(
     }
 
     spdlog::debug("<-- Materials parsed: {} entities created.", material_id_map.size());
+}
+
+// ============================================================================
+// Step 1.5: Reduced Polynomial "fit" mode (typeid 102 + "fit" block)
+// ============================================================================
+void JsonParser::parse_reduced_polynomial_fit(
+    const json& mat,
+    int mid,
+    entt::registry& registry,
+    entt::entity material_entity,
+    const std::unordered_map<int, entt::entity>& curve_id_map
+) {
+    spdlog::debug("--> Parsing ReducedPolynomial fit (material {})...", mid);
+
+    const json& fit_cfg = mat.at("fit");
+    const int order = fit_cfg.at("order").get<int>();
+    if (order < 1 || order > 3) {
+        spdlog::error("Material {}: fit order must be 1..3, got {}.", mid, order);
+        throw std::runtime_error("Invalid reduced polynomial fit order");
+    }
+
+    Component::HyperelasticMode mode;
+    mode.order = order;
+    mode.fit_from_data = true;
+    mode.nu = fit_cfg.value("nu", 0.495);
+
+    // 解析各试验类型引用的 curve cid (接受单个整数或整数数组)
+    mat102_fit::TestData data;
+    struct Spec { const char* key; std::vector<entt::entity>* funcs; };
+    const Spec specs[] = {
+        {"uniaxial",   &mode.uniaxial_funcs},
+        {"biaxial",    &mode.biaxial_funcs},
+        {"planar",     &mode.planar_funcs},
+        {"volumetric", &mode.volumetric_funcs},
+    };
+
+    for (const auto& spec : specs) {
+        if (!fit_cfg.contains(spec.key) || fit_cfg[spec.key].is_null()) {
+            continue;
+        }
+        std::vector<int> cids;
+        if (fit_cfg[spec.key].is_number_integer()) {
+            cids.push_back(fit_cfg[spec.key].get<int>());
+        } else if (fit_cfg[spec.key].is_array()) {
+            for (const auto& v : fit_cfg[spec.key]) {
+                if (!v.is_number_integer()) {
+                    spdlog::error("Material {}: fit.{} entries must be curve cids.", mid, spec.key);
+                    throw std::runtime_error("Invalid reduced polynomial fit curve reference");
+                }
+                cids.push_back(v.get<int>());
+            }
+        } else {
+            spdlog::error("Material {}: fit.{} must be a curve cid or cid array.", mid, spec.key);
+            throw std::runtime_error("Invalid reduced polynomial fit curve reference");
+        }
+
+        for (int cid : cids) {
+            auto it = curve_id_map.find(cid);
+            if (it == curve_id_map.end()) {
+                spdlog::error("Material {} fit.{} references undefined Curve ID {}.", mid, spec.key, cid);
+                throw std::runtime_error("Reduced polynomial fit references undefined curve");
+            }
+            const auto& curve = registry.get<Component::Curve>(it->second);
+            spec.funcs->push_back(it->second);
+            if (std::strcmp(spec.key, "volumetric") == 0) {
+                data.volumetric_j.insert(data.volumetric_j.end(), curve.x.begin(), curve.x.end());
+                data.volumetric_pressure.insert(data.volumetric_pressure.end(),
+                                                curve.y.begin(), curve.y.end());
+            } else {
+                auto& xs = std::strcmp(spec.key, "uniaxial") == 0 ? data.uniaxial_strain
+                         : std::strcmp(spec.key, "biaxial") == 0  ? data.biaxial_strain
+                                                                  : data.planar_strain;
+                auto& ys = std::strcmp(spec.key, "uniaxial") == 0 ? data.uniaxial_stress
+                         : std::strcmp(spec.key, "biaxial") == 0  ? data.biaxial_stress
+                                                                  : data.planar_stress;
+                xs.insert(xs.end(), curve.x.begin(), curve.x.end());
+                ys.insert(ys.end(), curve.y.begin(), curve.y.end());
+            }
+        }
+    }
+
+    data.nu = mode.nu;
+
+    mat102_fit::FitResult fit = mat102_fit::fit_reduced_polynomial(order, data);
+    if (!fit.success) {
+        spdlog::error("Material {}: reduced polynomial fit failed: {}", mid, fit.error);
+        throw std::runtime_error("Reduced polynomial fit failed: " + fit.error);
+    }
+    if (!fit.warning.empty()) {
+        spdlog::warn("Material {}: {}", mid, fit.warning);
+    }
+
+    Component::ReducedPolynomialParams params;
+    params.c_i0 = fit.c_i0;
+    params.d_i = fit.d_i;
+    if (mat.contains("rho") && !mat["rho"].is_null()) {
+        params.rho = mat["rho"].get<double>();
+    }
+
+    registry.emplace<Component::ReducedPolynomialParams>(material_entity, params);
+    registry.emplace<Component::MaterialModel>(
+        material_entity, Component::MaterialModel{Component::material_model_from_typeid(102)});
+    registry.emplace<Component::HyperelasticMode>(material_entity, std::move(mode));
+
+    spdlog::info("Material {}: fitted Reduced Polynomial N={}, C_i0=[{}], D_i=[{}], RMS rel. error={:.3e}",
+                 mid, order,
+                 fmt::join(params.c_i0, ", "), fmt::join(params.d_i, ", "),
+                 fit.rms_relative_error);
 }
 
 // ============================================================================
@@ -739,6 +864,386 @@ void JsonParser::parse_curves(
     }
 
     spdlog::debug("<-- Curves parsed: {} entities created.", curve_id_map.size());
+}
+
+// ============================================================================
+// Step 6.7: Parse Contact (general contact definitions)
+// ============================================================================
+void JsonParser::parse_contacts(
+    const json& j,
+    entt::registry& registry,
+    const std::unordered_map<int, entt::entity>& eleset_id_map
+) {
+    spdlog::debug("--> Parsing Contacts...");
+
+    const json& contact_array = j["contact"];
+    if (!contact_array.is_array()) {
+        throw std::runtime_error("'contact' must be an array of contact definitions");
+    }
+
+    // Bookkeeping for the tie x general x mortar overlap check (after all contacts parsed)
+    struct TieRecord { int ctid; entt::entity slave; entt::entity master; };
+    struct GeneralRecord { int ctid; std::vector<entt::entity> surfaces; };
+    struct MortarRecord { int ctid; entt::entity slave; entt::entity master; };
+    std::vector<TieRecord> tie_records;
+    std::vector<GeneralRecord> general_records;
+    std::vector<MortarRecord> mortar_records;
+
+    // Resolve one integer esid field to an EleSet entity (throws on error)
+    auto resolve_eleset = [&](const json& contact, int ctid,
+                              const char* field) -> entt::entity {
+        if (!contact.contains(field) || !contact[field].is_number_integer()) {
+            throw std::runtime_error(
+                "Contact " + std::to_string(ctid) +
+                " requires an integer '" + field + "' EleSet ID");
+        }
+        const int esid = contact[field].get<int>();
+        auto it = eleset_id_map.find(esid);
+        if (it == eleset_id_map.end()) {
+            throw std::runtime_error(
+                "Contact " + std::to_string(ctid) + " field '" + field +
+                "' references undefined EleSet ID " + std::to_string(esid));
+        }
+        return it->second;
+    };
+
+    // Shared stiffness_scale parsing (both types; positive, default 1.0)
+    auto parse_stiffness_scale = [&](const json& contact, int ctid) -> double {
+        if (!contact.contains("stiffness_scale")) {
+            return 1.0;
+        }
+        if (contact["stiffness_scale"].is_number() &&
+            contact["stiffness_scale"].get<double>() > 0.0) {
+            return contact["stiffness_scale"].get<double>();
+        }
+        spdlog::warn("Contact {} has invalid stiffness_scale; using default 1.0.",
+                     ctid);
+        return 1.0;
+    };
+
+    for (const auto& contact : contact_array) {
+        // ctid: required integer ID
+        if (!contact.contains("ctid") || !contact["ctid"].is_number_integer()) {
+            throw std::runtime_error("Contact definition missing required integer field 'ctid'");
+        }
+        const int ctid = contact["ctid"].get<int>();
+
+        // Duplicate ID: warn and skip (consistent with other entity types)
+        if (std::any_of(registry.view<Component::ContactID>().begin(),
+                        registry.view<Component::ContactID>().end(),
+                        [&](entt::entity e) {
+                            return registry.get<Component::ContactID>(e).value == ctid;
+                        })) {
+            spdlog::warn("Duplicate contact ID {}. Skipping.", ctid);
+            continue;
+        }
+
+        // type: "general" (penalty general contact) or "tie" (bonded contact)
+        const std::string type = contact.value("type", "general");
+
+        // self_contact: parsed but not supported in phase 1
+        if (contact.value("self_contact", false)) {
+            spdlog::warn("Contact {} requests self_contact, which is not supported "
+                         "yet. Skipping.", ctid);
+            continue;
+        }
+
+        // ---- type "tie": bonded contact with explicitly named slave/master ----
+        if (type == "tie") {
+            Component::ContactTie tie;
+            tie.slave_eleset = resolve_eleset(contact, ctid, "slave");
+            tie.master_eleset = resolve_eleset(contact, ctid, "master");
+            if (tie.slave_eleset == tie.master_eleset) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " (tie): 'slave' and 'master' must reference different EleSets");
+            }
+            tie.stiffness_scale = parse_stiffness_scale(contact, ctid);
+            if (contact.contains("position_tolerance")) {
+                if (contact["position_tolerance"].is_number() &&
+                    contact["position_tolerance"].get<double>() >= 0.0) {
+                    tie.position_tolerance = contact["position_tolerance"].get<double>();
+                } else {
+                    spdlog::warn("Contact {} has invalid position_tolerance; "
+                                 "using solver default.", ctid);
+                }
+            }
+
+            entt::entity e = registry.create();
+            registry.emplace<Component::ContactID>(e, ctid);
+            registry.emplace<Component::ContactTie>(e, tie);
+            tie_records.push_back({ctid, tie.slave_eleset, tie.master_eleset});
+            spdlog::debug("  Created Contact {} (tie): slave/master elesets, "
+                          "position_tolerance={}, stiffness_scale={}",
+                          ctid, tie.position_tolerance, tie.stiffness_scale);
+            continue;
+        }
+
+        // ---- type "mortar": Puso-Laursen mortar segment-to-segment contact ----
+        if (type == "mortar") {
+            Component::ContactMortar mortar;
+            mortar.slave_eleset = resolve_eleset(contact, ctid, "slave");
+            mortar.master_eleset = resolve_eleset(contact, ctid, "master");
+            if (mortar.slave_eleset == mortar.master_eleset) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " (mortar): 'slave' (non-mortar) and 'master' (mortar) "
+                    "must reference different EleSets");
+            }
+            mortar.stiffness_scale = parse_stiffness_scale(contact, ctid);
+            if (contact.contains("normal_behavior")) {
+                if (contact["normal_behavior"].is_string()) {
+                    const std::string behavior =
+                        contact["normal_behavior"].get<std::string>();
+                    if (behavior == "penalty") {
+                        mortar.augmented_lagrange = false;
+                    } else if (behavior == "augmented_lagrange") {
+                        mortar.augmented_lagrange = true;
+                    } else {
+                        spdlog::warn("Contact {} has unknown normal_behavior "
+                                     "{}; using 'penalty'.", ctid, behavior);
+                    }
+                } else {
+                    spdlog::warn("Contact {} has non-string normal_behavior; "
+                                 "using 'penalty'.", ctid);
+                }
+            }
+            if (contact.contains("friction")) {
+                spdlog::warn("Contact {} (mortar): friction is not part of the "
+                             "mortar segment-to-segment formulation and is "
+                             "ignored.", ctid);
+            }
+
+            entt::entity e = registry.create();
+            registry.emplace<Component::ContactID>(e, ctid);
+            registry.emplace<Component::ContactMortar>(e, mortar);
+            mortar_records.push_back(
+                {ctid, mortar.slave_eleset, mortar.master_eleset});
+            spdlog::debug("  Created Contact {} (mortar): non-mortar/mortar "
+                          "elesets, stiffness_scale={}, normal_behavior={}",
+                          ctid, mortar.stiffness_scale,
+                          mortar.augmented_lagrange ? "augmented_lagrange"
+                                                    : "penalty");
+            continue;
+        }
+
+        // ---- type "general": frictionless penalty general contact ----
+        if (type != "general") {
+            spdlog::warn("Contact {} has type '{}', which is not supported yet "
+                         "(only 'general' and 'tie'). Skipping.", ctid, type);
+            continue;
+        }
+
+        // surfaces: required, non-empty list of esid
+        if (!contact.contains("surfaces") || !contact["surfaces"].is_array() ||
+            contact["surfaces"].empty()) {
+            throw std::runtime_error(
+                "Contact " + std::to_string(ctid) +
+                " requires a non-empty 'surfaces' array of EleSet IDs (esid)");
+        }
+
+        Component::ContactGeneral general;
+        general.stiffness_scale = parse_stiffness_scale(contact, ctid);
+
+        // Resolve surface esids to EleSet entities (dedup, keep first occurrence)
+        for (const auto& esid_val : contact["surfaces"]) {
+            if (!esid_val.is_number_integer()) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " has a non-integer entry in 'surfaces'");
+            }
+            const int esid = esid_val.get<int>();
+            auto it = eleset_id_map.find(esid);
+            if (it == eleset_id_map.end()) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " references undefined EleSet ID " + std::to_string(esid));
+            }
+            if (std::find(general.surface_elesets.begin(),
+                          general.surface_elesets.end(),
+                          it->second) == general.surface_elesets.end()) {
+                general.surface_elesets.push_back(it->second);
+            }
+        }
+
+        // exclude: optional list of [esid_a, esid_b] pairs
+        if (contact.contains("exclude")) {
+            const json& exclude = contact["exclude"];
+            if (!exclude.is_array()) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " field 'exclude' must be an array of [esid, esid] pairs");
+            }
+            for (const auto& pair : exclude) {
+                if (!pair.is_array() || pair.size() != 2 ||
+                    !pair[0].is_number_integer() || !pair[1].is_number_integer()) {
+                    throw std::runtime_error(
+                        "Contact " + std::to_string(ctid) +
+                        " has a malformed 'exclude' entry (expected [esid, esid])");
+                }
+                const int esid_a = pair[0].get<int>();
+                const int esid_b = pair[1].get<int>();
+                auto it_a = eleset_id_map.find(esid_a);
+                auto it_b = eleset_id_map.find(esid_b);
+                if (it_a == eleset_id_map.end() || it_b == eleset_id_map.end()) {
+                    throw std::runtime_error(
+                        "Contact " + std::to_string(ctid) +
+                        " 'exclude' references undefined EleSet ID ([" +
+                        std::to_string(esid_a) + ", " + std::to_string(esid_b) + "])");
+                }
+                // Normalize pair order and dedup
+                auto lo = std::min(it_a->second, it_b->second);
+                auto hi = std::max(it_a->second, it_b->second);
+                std::pair<entt::entity, entt::entity> key{lo, hi};
+                if (std::find(general.exclusions.begin(),
+                              general.exclusions.end(), key) == general.exclusions.end()) {
+                    general.exclusions.push_back(key);
+                }
+            }
+        }
+
+        // friction: optional Coulomb friction parameter block (implicit path)
+        if (contact.contains("friction")) {
+            const json& friction = contact["friction"];
+            if (!friction.is_object()) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " field 'friction' must be an object "
+                    "{coefficient, shear_stiffness_scale}");
+            }
+            if (friction.contains("coefficient")) {
+                if (friction["coefficient"].is_number()) {
+                    const double mu = friction["coefficient"].get<double>();
+                    if (mu >= 0.0) {
+                        general.friction_coefficient = mu;
+                    } else {
+                        spdlog::warn("Contact {} has negative friction "
+                                     "coefficient {}; using 0 (frictionless).",
+                                     ctid, mu);
+                    }
+                } else {
+                    spdlog::warn("Contact {} has non-numeric friction "
+                                 "coefficient; using 0 (frictionless).", ctid);
+                }
+            }
+            if (friction.contains("shear_stiffness_scale")) {
+                if (friction["shear_stiffness_scale"].is_number() &&
+                    friction["shear_stiffness_scale"].get<double>() > 0.0) {
+                    general.shear_stiffness_scale =
+                        friction["shear_stiffness_scale"].get<double>();
+                } else {
+                    spdlog::warn("Contact {} has invalid friction "
+                                 "shear_stiffness_scale; using default 1.0.",
+                                 ctid);
+                }
+            }
+        }
+
+        // normal_behavior: optional normal constraint method
+        // ("penalty", default, or "augmented_lagrange")
+        if (contact.contains("normal_behavior")) {
+            if (contact["normal_behavior"].is_string()) {
+                const std::string behavior = contact["normal_behavior"].get<std::string>();
+                if (behavior == "penalty") {
+                    general.augmented_lagrange = false;
+                } else if (behavior == "augmented_lagrange") {
+                    general.augmented_lagrange = true;
+                } else {
+                    spdlog::warn("Contact {} has unknown normal_behavior '{}'; "
+                                 "using 'penalty'.", ctid, behavior);
+                }
+            } else {
+                spdlog::warn("Contact {} has non-string normal_behavior; "
+                             "using 'penalty'.", ctid);
+            }
+        }
+
+        entt::entity e = registry.create();
+        registry.emplace<Component::ContactID>(e, ctid);
+        registry.emplace<Component::ContactGeneral>(e, std::move(general));
+        general_records.push_back(
+            {ctid, registry.get<Component::ContactGeneral>(e).surface_elesets});
+        spdlog::debug("  Created Contact {}: {} surface(s), {} exclusion(s), stiffness_scale={}, "
+                      "mu={}, normal_behavior={}",
+                      ctid, registry.get<Component::ContactGeneral>(e).surface_elesets.size(),
+                      registry.get<Component::ContactGeneral>(e).exclusions.size(),
+                      registry.get<Component::ContactGeneral>(e).stiffness_scale,
+                      registry.get<Component::ContactGeneral>(e).friction_coefficient,
+                      registry.get<Component::ContactGeneral>(e).augmented_lagrange
+                          ? "augmented_lagrange" : "penalty");
+    }
+
+    // ---- tie x general overlap check: a surface EleSet cannot serve both ----
+    for (const auto& tie : tie_records) {
+        for (const auto& general : general_records) {
+            const bool overlaps =
+                std::find(general.surfaces.begin(), general.surfaces.end(),
+                          tie.slave) != general.surfaces.end() ||
+                std::find(general.surfaces.begin(), general.surfaces.end(),
+                          tie.master) != general.surfaces.end();
+            if (overlaps) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(tie.ctid) +
+                    " (tie) surfaces overlap contact " +
+                    std::to_string(general.ctid) +
+                    " (general) surfaces; an EleSet cannot be used by both a "
+                    "tie and a general contact");
+            }
+        }
+    }
+
+    // ---- mortar overlap checks: a surface EleSet cannot be shared across ----
+    // ---- mortar / tie / general contact definitions                       ----
+    auto mortar_overlaps = [](const std::vector<entt::entity>& a,
+                              const std::vector<entt::entity>& b) {
+        for (entt::entity ea : a) {
+            if (std::find(b.begin(), b.end(), ea) != b.end()) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (const auto& mortar : mortar_records) {
+        const std::vector<entt::entity> mortar_surfaces = {mortar.slave,
+                                                           mortar.master};
+        for (const auto& tie : tie_records) {
+            if (mortar_overlaps(mortar_surfaces, {tie.slave, tie.master})) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(mortar.ctid) +
+                    " (mortar) surfaces overlap contact " +
+                    std::to_string(tie.ctid) +
+                    " (tie) surfaces; an EleSet cannot be used by both a "
+                    "mortar and a tie contact");
+            }
+        }
+        for (const auto& general : general_records) {
+            if (mortar_overlaps(mortar_surfaces, general.surfaces)) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(mortar.ctid) +
+                    " (mortar) surfaces overlap contact " +
+                    std::to_string(general.ctid) +
+                    " (general) surfaces; an EleSet cannot be used by both a "
+                    "mortar and a general contact");
+            }
+        }
+        for (const auto& other : mortar_records) {
+            if (other.ctid <= mortar.ctid) {
+                continue;  // pairs checked once
+            }
+            if (mortar_overlaps(mortar_surfaces, {other.slave, other.master})) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(mortar.ctid) +
+                    " (mortar) surfaces overlap contact " +
+                    std::to_string(other.ctid) +
+                    " (mortar) surfaces; an EleSet cannot be used by two "
+                    "mortar contacts");
+            }
+        }
+    }
+
+    spdlog::info("Contacts parsed: {} entit{} created.",
+                 registry.view<Component::ContactID>().size(),
+                 registry.view<Component::ContactID>().size() == 1 ? "y" : "ies");
 }
 
 // ============================================================================

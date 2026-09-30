@@ -1,0 +1,75 @@
+{
+    // TDD 用例：隐式一般接触向后兼容守卫 —— friction 字段存在但 mu=0
+    //
+    // 与 contact_press_wall_im 完全相同的模型，仅在 contact 定义中显式给出
+    // "friction": {"coefficient": 0.0}（缺省字段路径）。验收目标与
+    // contact_press_wall_im 逐项一致：mu=0 时摩擦分支必须完全不改变
+    // 无摩擦罚接触的数值行为（同解析目标、同容差）。
+    //
+    // 解析目标（同 contact_press_wall_im）：
+    //   罚刚度 k_i = stiffness_scale × E × h_char = 2e7
+    //   每对接触力 f = F/4 = 25 → 贯入量 |g| = 1.25e-6
+    //   u3(A 底面从节点 11-14) = -1.25e-6
+    //   u3(A 顶面节点 15-18)   = -1.125e-5
+    //   界面合力 s0_fz = +100，自平衡 |s0_fz + s1_fz| ≈ 0
+    "material": [
+        {"mid":1, "typeid":1, "rho":1000.0, "E":2.0e7, "nu":0.0}
+    ],
+    "property": [
+        {"pid":1, "typeid":1, "mid":1}
+    ],
+    "mesh": {
+        "nodes": [
+            // ---- 墙块 B：[0,1]³，全固定 ----
+            {"nid":1, "x":0.0,  "y":0.0,  "z":0.0},
+            {"nid":2, "x":1.0,  "y":0.0,  "z":0.0},
+            {"nid":3, "x":1.0,  "y":1.0,  "z":0.0},
+            {"nid":4, "x":0.0,  "y":1.0,  "z":0.0},
+            {"nid":5, "x":0.0,  "y":0.0,  "z":1.0},
+            {"nid":6, "x":1.0,  "y":0.0,  "z":1.0},
+            {"nid":7, "x":1.0,  "y":1.0,  "z":1.0},
+            {"nid":8, "x":0.0,  "y":1.0,  "z":1.0},
+            // ---- 弹性块 A：[0.25,0.75]²×[1,1.5] ----
+            {"nid":11, "x":0.25, "y":0.25, "z":1.0},
+            {"nid":12, "x":0.75, "y":0.25, "z":1.0},
+            {"nid":13, "x":0.75, "y":0.75, "z":1.0},
+            {"nid":14, "x":0.25, "y":0.75, "z":1.0},
+            {"nid":15, "x":0.25, "y":0.25, "z":1.5},
+            {"nid":16, "x":0.75, "y":0.25, "z":1.5},
+            {"nid":17, "x":0.75, "y":0.75, "z":1.5},
+            {"nid":18, "x":0.25, "y":0.75, "z":1.5}
+        ],
+        "elements": [
+            {"eid":1, "etype":308, "pid":1, "nids":[1, 2, 3, 4, 5, 6, 7, 8]},
+            {"eid":2, "etype":308, "pid":1, "nids":[11, 12, 13, 14, 15, 16, 17, 18]}
+        ]
+    },
+    "nodeset": [
+        {"nsid":1, "name":"wall_fix", "nids":[1, 2, 3, 4, 5, 6, 7, 8]},
+        {"nsid":2, "name":"load",     "nids":[15, 16, 17, 18]},
+        {"nsid":3, "name":"lateral_x","nids":[11, 12, 13, 14]},
+        {"nsid":4, "name":"lateral_y","nids":[11, 12, 13, 14]}
+    ],
+    "eleset": [
+        {"esid":1, "name":"block_a", "eids":[2]},
+        {"esid":2, "name":"wall",    "eids":[1]}
+    ],
+    "boundary": [
+        {"bid":1, "typeid":1, "nsid":1, "dof":"all", "value":0.0},
+        {"bid":2, "typeid":1, "nsid":3, "dof":"x",   "value":0.0},
+        {"bid":3, "typeid":1, "nsid":4, "dof":"y",   "value":0.0}
+    ],
+    "load": [
+        {"lid":1, "typeid":1, "nsid":2, "dof":"z", "value":-25.0}
+    ],
+    "contact": [
+        {"ctid":1, "name":"wall_contact", "type":"general",
+         "surfaces":[1, 2], "stiffness_scale":1.0,
+         "friction": {"coefficient":0.0, "shear_stiffness_scale":1.0}}
+    ],
+    "analysis": [
+        {"aid":1, "analysis_type":"static", "nlgeom":true,
+         "endtime":1.0, "fixed_time_step":0.1}
+    ],
+    "output": {"node_output":["displacement"]}
+}

@@ -112,7 +112,7 @@ add_compile_definitions(ENTT_ID_TYPE=std::uint64_t)
 
 # --- Solver core: kernel + data center + solver-side IO (no TUI, no Simdroid tooling) ---
 set(NOVAFEA_CORE_SUBDIRS
-    element material assemble force mass explicit dof load curve output mesh
+    element material assemble force mass explicit dof load curve output mesh contact
     parser_json parser_abaqus
     exporter_json exporter_abaqus
 )
@@ -237,4 +237,48 @@ if(WIN32)
             COMMENT "Copying runtime DLLs for MinGW build"
         )
     endif()
+endif()
+
+# ============================================================================
+# Unit tests (GoogleTest) — enabled when GTest is present in vcpkg_installed
+# ============================================================================
+enable_testing()
+
+find_package(GTest CONFIG QUIET)
+if(GTest_FOUND)
+    file(GLOB_RECURSE NOVAFEA_TEST_SOURCES ${CMAKE_SOURCE_DIR}/tests/*.cpp)
+    add_executable(novafea_tests ${NOVAFEA_TEST_SOURCES})
+    target_link_libraries(novafea_tests PRIVATE novafea_core GTest::gtest_main)
+    add_test(NAME novafea_tests COMMAND novafea_tests)
+
+    # Runtime DLLs next to the test executable (same triplet layout as NovaFEA_app).
+    if(WIN32)
+        if(MSVC)
+            add_custom_command(TARGET novafea_tests POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_directory
+                    "${CMAKE_SOURCE_DIR}/vcpkg_installed/x64-windows/$<IF:$<CONFIG:Debug>,debug/,>bin"
+                    "$<TARGET_FILE_DIR:novafea_tests>"
+                COMMENT "Copying runtime DLLs for unit tests (MSVC)"
+            )
+        else()
+            if(CMAKE_BUILD_TYPE STREQUAL "Debug")
+                set(TEST_VCPKG_BIN_DIR "${CMAKE_SOURCE_DIR}/vcpkg_installed/${NOVAFEA_VCPKG_TRIPLET}/debug/bin")
+            else()
+                set(TEST_VCPKG_BIN_DIR "${CMAKE_SOURCE_DIR}/vcpkg_installed/${NOVAFEA_VCPKG_TRIPLET}/bin")
+            endif()
+            add_custom_command(TARGET novafea_tests POST_BUILD
+                COMMAND ${CMAKE_COMMAND} -E copy_directory
+                    "${TEST_VCPKG_BIN_DIR}" "$<TARGET_FILE_DIR:novafea_tests>"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${MINGW_BIN_DIR}/libgcc_s_seh-1.dll" "$<TARGET_FILE_DIR:novafea_tests>"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${MINGW_BIN_DIR}/libstdc++-6.dll" "$<TARGET_FILE_DIR:novafea_tests>"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                    "${MINGW_BIN_DIR}/libwinpthread-1.dll" "$<TARGET_FILE_DIR:novafea_tests>"
+                COMMENT "Copying runtime DLLs for unit tests (MinGW)"
+            )
+        endif()
+    endif()
+else()
+    message(STATUS "GTest not found in ${CMAKE_PREFIX_PATH} — unit tests disabled")
 endif()

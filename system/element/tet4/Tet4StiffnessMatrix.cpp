@@ -342,3 +342,96 @@ double compute_tet4_stiffness(const double* coords, const double* D, double* Ke)
     // 返回单元体积（带符号），方便外层做体积检查或后处理
     return x28;
 }
+
+bool compute_tet4_stress_strain(
+    const entt::registry& registry,
+    entt::entity element_entity,
+    const Eigen::Matrix<double, 6, 6>& D,
+    Eigen::Vector<double, 6>& stress_out,
+    Eigen::Vector<double, 6>& strain_out
+) {
+    stress_out.setZero();
+    strain_out.setZero();
+
+    if (!registry.all_of<Component::Connectivity>(element_entity)) {
+        return false;
+    }
+    const auto& conn = registry.get<Component::Connectivity>(element_entity);
+    if (conn.nodes.size() != 4) {
+        return false;
+    }
+
+    // Gather current-configuration coordinates (consistent with the internal
+    // force computation, which builds B from current coordinates).
+    double x[4], y[4], z[4];
+    for (int i = 0; i < 4; ++i) {
+        const entt::entity node = conn.nodes[static_cast<size_t>(i)];
+        if (!registry.all_of<Component::Position>(node)) {
+            return false;
+        }
+        const auto& p = registry.get<Component::Position>(node);
+        x[i] = p.x;
+        y[i] = p.y;
+        z[i] = p.z;
+    }
+
+    // 6V = a . (b x c) with edges a/b/c from node 0 (positive for a
+    // positively-oriented tetrahedron).
+    const double ax = x[1] - x[0], ay = y[1] - y[0], az = z[1] - z[0];
+    const double bx = x[2] - x[0], by = y[2] - y[0], bz = z[2] - z[0];
+    const double cx = x[3] - x[0], cy = y[3] - y[0], cz = z[3] - z[0];
+    const double beta = ax * (by * cz - bz * cy)
+                      - ay * (bx * cz - bz * cx)
+                      + az * (bx * cy - by * cx);
+    if (std::abs(beta) < 1.0e-20) {
+        return false;
+    }
+    const double inv_beta = 1.0 / beta;
+
+    // Constant shape function gradients (analytic, verified on the unit tet).
+    double gx[4], gy[4], gz[4];
+    // grad N0 = (1/beta) * (P3-P1) x (P2-P1)
+    gx[0] = ((y[3] - y[1]) * (z[2] - z[1]) - (z[3] - z[1]) * (y[2] - y[1])) * inv_beta;
+    gy[0] = ((z[3] - z[1]) * (x[2] - x[1]) - (x[3] - x[1]) * (z[2] - z[1])) * inv_beta;
+    gz[0] = ((x[3] - x[1]) * (y[2] - y[1]) - (y[3] - y[1]) * (x[2] - x[1])) * inv_beta;
+    // grad N1 = (1/beta) * (P2-P0) x (P3-P0)
+    gx[1] = ((y[2] - y[0]) * (z[3] - z[0]) - (z[2] - z[0]) * (y[3] - y[0])) * inv_beta;
+    gy[1] = ((z[2] - z[0]) * (x[3] - x[0]) - (x[2] - x[0]) * (z[3] - z[0])) * inv_beta;
+    gz[1] = ((x[2] - x[0]) * (y[3] - y[0]) - (y[2] - y[0]) * (x[3] - x[0])) * inv_beta;
+    // grad N2 = (1/beta) * (P3-P0) x (P1-P0)
+    gx[2] = ((y[3] - y[0]) * (z[1] - z[0]) - (z[3] - z[0]) * (y[1] - y[0])) * inv_beta;
+    gy[2] = ((z[3] - z[0]) * (x[1] - x[0]) - (x[3] - x[0]) * (z[1] - z[0])) * inv_beta;
+    gz[2] = ((x[3] - x[0]) * (y[1] - y[0]) - (y[3] - y[0]) * (x[1] - x[0])) * inv_beta;
+    // grad N3 = (1/beta) * (P1-P0) x (P2-P0)
+    gx[3] = ((y[1] - y[0]) * (z[2] - z[0]) - (z[1] - z[0]) * (y[2] - y[0])) * inv_beta;
+    gy[3] = ((z[1] - z[0]) * (x[2] - x[0]) - (x[1] - x[0]) * (z[2] - z[0])) * inv_beta;
+    gz[3] = ((x[1] - x[0]) * (y[2] - y[0]) - (y[1] - y[0]) * (x[2] - x[0])) * inv_beta;
+
+    // B matrix (6x12), Voigt order: xx, yy, zz, xy, yz, xz (engineering shear)
+    Eigen::Matrix<double, 6, 12> B = Eigen::Matrix<double, 6, 12>::Zero();
+    for (int i = 0; i < 4; ++i) {
+        const int c = 3 * i;
+        B(0, c + 0) = gx[i];
+        B(1, c + 1) = gy[i];
+        B(2, c + 2) = gz[i];
+        B(3, c + 0) = gy[i]; B(3, c + 1) = gx[i];
+        B(4, c + 1) = gz[i]; B(4, c + 2) = gy[i];
+        B(5, c + 0) = gz[i]; B(5, c + 2) = gx[i];
+    }
+
+    // Nodal displacements
+    Eigen::Vector<double, 12> u = Eigen::Vector<double, 12>::Zero();
+    for (int i = 0; i < 4; ++i) {
+        const entt::entity node = conn.nodes[static_cast<size_t>(i)];
+        if (registry.all_of<Component::Displacement>(node)) {
+            const auto& d = registry.get<Component::Displacement>(node);
+            u(3 * i + 0) = d.dx;
+            u(3 * i + 1) = d.dy;
+            u(3 * i + 2) = d.dz;
+        }
+    }
+
+    strain_out = B * u;
+    stress_out = D * strain_out;
+    return true;
+}

@@ -157,6 +157,8 @@ def validation_evidence(metadata, results, workspace, cases):
         hashes = {}
         for spec in comparisons:
             for key in ("actual", "baseline"):
+                if key not in spec:
+                    continue
                 path = workspace / spec[key]
                 if path.is_file():
                     hashes[spec[key]] = sha256(path)

@@ -1,5 +1,40 @@
 # NovaFEA JSON 格式参考
 
+## 目录
+
+- [概述](#概述)
+- [文件结构](#文件结构)
+- [解析顺序与依赖](#解析顺序与依赖)
+- [详细说明](#详细说明)
+  - [1. Material（材料）](#1-material材料)
+    - [1.1 线弹性材料 (typeid: 1)](#11-线弹性材料-typeid-1)
+    - [1.2 减缩多项式超弹材料 (typeid: 102)](#12-减缩多项式超弹材料-typeid-102)
+    - [未来扩展](#未来扩展)
+  - [2. Property（属性 / 截面）](#2-property属性--截面)
+    - [2.1 固体单元属性 (typeid: 1)](#21-固体单元属性-typeid-1)
+  - [3. Mesh（网格）](#3-mesh网格)
+    - [3.1 Nodes（节点）](#31-nodes节点)
+    - [3.2 Elements（单元）](#32-elements单元)
+  - [4. NodeSet（节点集）](#4-nodeset节点集)
+  - [5. EleSet（单元集）](#5-eleset单元集)
+  - [5.5 Contact（接触与绑定）](#55-contact接触与绑定)
+    - [5.5.1 general（通用接触）](#551-general通用接触)
+    - [5.5.2 tie（绑定）](#552-tie绑定)
+    - [5.5.3 诊断输出](#553-诊断输出)
+  - [6. Curve（时间曲线）](#6-curve时间曲线)
+  - [7. Load（载荷）](#7-load载荷)
+    - [7.1 节点载荷 (typeid: 1)](#71-节点载荷-typeid-1)
+    - [未来扩展](#未来扩展-1)
+  - [8. Boundary（边界条件）](#8-boundary边界条件)
+    - [8.1 单点约束 (typeid: 1)](#81-单点约束-typeid-1)
+  - [9. Analysis（分析设置）](#9-analysis分析设置)
+  - [10. Output（输出请求）](#10-output输出请求)
+- [完整示例](#完整示例)
+- [使用方法](#使用方法)
+  - [命令行（批处理模式）](#命令行批处理模式)
+  - [交互 / 脚本模式](#交互--脚本模式)
+  - [注释支持](#注释支持)
+
 ## 概述
 
 NovaFEA 支持使用 JSON 格式定义有限元模型。JSON 格式比传统的 `.xfem` 文本格式更易读、更易解析，并且支持注释（使用 `.jsonc` 扩展名）。
@@ -20,6 +55,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
     },
     "nodeset":  [ /* 节点集定义 */ ],
     "eleset":   [ /* 单元集定义 */ ],
+    "contact":  [ /* 接触定义 */ ],
     "curve":    [ /* 时间曲线定义 */ ],
     "load":     [ /* 载荷定义 */ ],
     "boundary": [ /* 边界条件定义 */ ],
@@ -39,11 +75,12 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 5. **NodeSet**（依赖 Node）
 6. **EleSet**（依赖 Element）
 7. **Curve**（无依赖，须先于 Load）
-8. **Load**（依赖 Curve）
-9. **Boundary**（无依赖）
-10. **Apply Load**（依赖 Load、NodeSet）
-11. **Apply Boundary**（依赖 Boundary、NodeSet）
-12. **Analysis / Output**（最后解析）
+8. **Contact**（依赖 EleSet）
+9. **Load**（依赖 Curve）
+10. **Boundary**（无依赖）
+11. **Apply Load**（依赖 Load、NodeSet）
+12. **Apply Boundary**（依赖 Boundary、NodeSet）
+13. **Analysis / Output**（最后解析）
 
 ## 详细说明
 
@@ -206,6 +243,133 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 **说明**：
 - `eids` 中未定义的单元 ID 会告警并跳过（不影响其余单元）
 
+### 5.5 Contact（接触与绑定）
+
+接触是抽象的定义实体，通过引用 EleSet（`esid`）声明接触面。支持两类定义：
+`type: "general"`（无摩擦罚函数通用接触）与 `type: "tie"`（罚函数绑定）。
+`general` 在显式动力学与隐式非线性静力（NLGEOM）路径均可用；`tie` 在线性静力
+与隐式非线性静力路径可用。**同一 EleSet 不得同时被 tie 与 general contact 引用**
+（解析报错中止）。
+
+#### 5.5.1 general（通用接触）
+
+```jsonc
+{
+    "ctid": 1,               // Contact ID（必填，整数；命名为 ctid 以避开 Curve 的 cid）
+    "name": "gc",            // 名称（可选，默认无）
+    "type": "general",       // 类型（可选，默认 "general"）
+    "surfaces": [1, 2],      // 接触面引用的 EleSet ID 列表（必填，≥1 项）
+    "self_contact": false,   // 自接触开关（可选，默认 false；解析但不支持）
+    "exclude": [[1, 2]],     // 排除的表面对（可选；元素为 [esid_a, esid_b]）
+    "stiffness_scale": 1.0,  // 罚刚度缩放因子（可选，默认 1.0，必须为正数）
+    "friction": {            // 库仑摩擦（可选，缺省无摩擦；仅隐式 NLGEOM 路径）
+        "coefficient": 0.3,          // 摩擦系数 mu（可选，默认 0 = 无摩擦，须 ≥ 0）
+        "shear_stiffness_scale": 1.0 // 切向罚刚度缩放 k_t = scale × k_n（可选，默认 1.0，须为正数）
+    },
+    "normal_behavior": "penalty"  // 法向行为（可选，默认 "penalty"；仅隐式 NLGEOM 路径）
+                                  // "penalty" = 罚函数；"augmented_lagrange" = 增广拉格朗日
+}
+```
+
+**接触面的确定**：每个 `surfaces` 条目引用一个 EleSet；预处理阶段经 `TopologyData` 提取该 EleSet 内实体单元的**外表面**（仅被一个单元共享的面）作为接触面。面节点序保持单元局部面定义，法向在求解时按父单元质心几何定向。
+
+**接触检测与力计算**（显式每步执行）：
+
+- 桶排序（均匀网格）全局搜索候选配对；排除同体（`self_contact=false` 时）、`exclude` 命中的表面对、以及节点自身所属面
+- 单侧配对：面 `i` 的节点作为从节点仅对面 `j > i` 的主面检测（经典主从语义，每个几何干涉只建模一次）
+- 节点到面做平面投影，投影需落在面多边形内（含边界）；带限过滤剔除几何上的非局部假贯入
+- 罚刚度为质量基 `k = 0.05 × stiffness_scale × m_slave / dt²`，并施加法向粘性阻尼（0.1 临界阻尼比）抑制接触振铃；主面反力按形函数权分配
+- 接触力作为独立的节点力贡献（`ContactForce`）参与显式积分净力合成，动量严格成对守恒
+
+**接触检测与力计算**（隐式 NLGEOM，每 Newton 迭代以 `x0 + u_trial` 重估，状态自由、不污染 `Position`）：
+
+- 与显式共享同一套桶搜索 + 投影几何（`ContactGeometry`），同样排除同体/排除对/自身面
+- 激活带宽：`gap ≤ 0.05 × 搜索网格尺寸` 的对进入活跃集（提供切线刚度；`gap=0` 的对有力为零的切线，保证增量起步时切线非奇异）；仅 `gap < 0` 的对贡献罚力
+- **罚刚度为刚度基**：`k = stiffness_scale × E_ref × h_char`，其中 `E_ref` 取从面侧材料弹性模量，`h_char` 取主面父单元特征长度（平行六面体体积^(1/3)；矩形 Hex8 为 `|det(x2−x1, x4−x1, x5−x1)|^(1/3)`，Tet4 为 `(|det(x2−x1, x3−x1, x4−x1)|/6)^(1/3)`）。注意与显式路径的质量基公式不同源，`stiffness_scale` 的参考量随求解器而异
+- 切线取冻法向对称形式 `k·n·nᵀ`（一期不含几何刚度项）；接触残差计入内力（约束反力）
+- 隐式接触收敛判据相对无接触路径放宽（力 1e-4 相对 + 1e-6 绝对，位移 1e-6 相对；残差滞留时接受当前状态），与接触类问题的工程惯例一致
+- 保留"最深贯入只取一个主面"规则（一期简化假设）
+
+**库仑罚摩擦**（隐式 NLGEOM，`friction` 提供且 `coefficient > 0` 时启用）：
+
+- 增量式 return mapping：每个从节点对维护冻结锚点（增量提交时冻结的主面 +
+  随动形函数权重 + 相对位置偏移），切向滑移相对锚点度量
+- 试切向牵引 `t_trial = t_n − k_t·Δg_t`；`|t_trial| ≤ mu·p_n` 为 stick
+  （粘着，切向力连续），否则 slip（滑移，切向力饱和于 `mu·p_n`，方向取
+  `t_trial` 方向），`p_n` 为该对法向力，`k_t = shear_stiffness_scale × k_n`
+- 状态接受语义（P5）：Newton 试算是接受状态的纯函数，不写历史；仅增量
+  收敛提交时更新锚点/牵引/slip 标记；cutback 无需恢复；接触分离时历史清零
+- 切线：stick 对携带完整对称块 `k_n·n·nᵀ + k_t·(I − n·nᵀ)`；slip 对仅保留
+  法向块（文档化对称近似：省略非对称的 mu 法向-切向耦合项 `∂t/∂g_n`，
+  保持 LDLT 适用）
+- 摩擦只接隐式 general contact；tie（已约束全部方向）与显式路径不支持
+
+**增广拉格朗日法向行为**（隐式 NLGEOM，`normal_behavior: "augmented_lagrange"`）：
+
+- 每个接触对维护乘子估计 `lambda`（不增加自由度，复用罚切线与 LDLT）；
+  Newton 内层法向力为 `p_n = max(0, lambda + k·max(0, −g_n))`
+- 增量收敛后在试算状态上做乘子更新 `lambda ← max(0, lambda − k·g_n)`
+  （带符号间隙：贯入对增大 lambda，张开对减小到 0），并以更新后的乘子
+  重跑同一增量，直到修正量 `k·|g_n|` 低于 `1e-6 × 增量外力尺度`（外层上限
+  30 次）；增量提交时试算乘子晋升为接受状态
+- 收敛后贯入量远小于纯罚路径（乘子精确平衡外力），反力仍精确；
+  与摩擦组合时库仑饱和值 `mu·p_n` 不再受罚贯入误差影响
+
+**校验规则**：
+
+- 缺少 `ctid` 或 `surfaces`（或 `surfaces` 为空/非数组）会报错并**中止整个解析**
+- `surfaces` 中引用未定义的 `esid` 会报错并**中止整个解析**
+- `exclude` 引用未定义的 `esid` 或格式不是二元数组会报错并**中止整个解析**
+- 重复 `ctid` 会告警并跳过
+- `type` 不是 `"general"` 或 `"tie"` 会告警"暂不支持"并跳过该接触定义
+- `self_contact: true` 会告警"暂不支持"并跳过该接触定义
+- `stiffness_scale` 非正或非数字时告警并使用默认值 1.0
+- `friction` 不是对象会报错并**中止整个解析**；`coefficient` 为负或非数字时
+  告警并使用 0（无摩擦）；`shear_stiffness_scale` 非正或非数字时告警并使用
+  默认值 1.0
+- `normal_behavior` 不是 `"penalty"` / `"augmented_lagrange"`（或非字符串）时
+  告警并使用默认 `"penalty"`
+- **tie 与 general contact 引用重叠的 EleSet 会报错并中止整个解析**（错误信息含 "overlap"）
+- 预处理阶段若某接触面提取不到任何外表面（eleset 为空、无实体单元或无边界面），求解中止并报错
+
+**求解器支持**：`general` 支持 `explicit` 与 `static`+`nlgeom`（隐式非线性静力）。线性静力路径忽略 `general` 定义。
+
+#### 5.5.2 tie（绑定）
+
+```jsonc
+{
+    "ctid": 1,                 // Contact ID（必填，整数）
+    "name": "bond",            // 名称（可选，默认无）
+    "type": "tie",             // 类型：绑定
+    "slave": 1,                // 从面 EleSet ID（必填；建议取网格较密一侧）
+    "master": 2,               // 主面 EleSet ID（必填，须不同于 slave）
+    "position_tolerance": 0.15,// 绑定容差（可选；默认 0.25 × 主面最大面尺寸）
+    "stiffness_scale": 1.0     // 罚刚度缩放因子（可选，默认 1.0，必须为正数）
+}
+```
+
+**语义**（position-adjusted 罚绑定，对应 Abaqus `*TIE`）：
+
+- 从面候选节点取从面 EleSet 外表面中**外法向指向主面一侧**的面的节点
+- 预处理在参考构形一次性计算投影、形函数权重与初始偏距并冻结（几何冻结，Newton 看到光滑约束）；从节点到主面的最近可投影面距离 ≤ `position_tolerance` 时绑定，容差外的从节点**逐节点告警**（`untied slave node`，含节点号与距离）并保持自由
+- 约束只作用于相对运动：`g(u) = u_s − Σ wᵢ·u_m,i = 0`，初始几何偏距被保留
+- 罚刚度同 5.5.1 隐式公式（`k = stiffness_scale × E_ref × h_char`，`E_ref` 取从面侧材料，`h_char` 取主面父单元特征长度）
+- SPC 优先于 tie：被绑定的从节点若同时被 SPC 约束，SPC 消去占优，tie 罚项的贡献进入反力
+
+**求解器支持**：`tie` 支持 `static`（线性静力）与 `static`+`nlgeom`（隐式非线性静力）。显式路径忽略 `tie` 定义。
+
+#### 5.5.3 诊断输出
+
+存在接触定义且命令行指定 `--output-csv` 时：
+
+- 显式：写出 `<prefix>_contact.csv`（每行一个时间步）
+- 隐式 NLGEOM：写出 `<prefix>_contact.csv`（每行一个收敛增量）
+
+列格式相同：`time, active_pairs, max_penetration, px, py, pz, ke` 及每个接触面的合力 `s{i}_fx, s{i}_fy, s{i}_fz`（面序号按 `surfaces` 声明顺序；隐式路径 `px/py/pz/ke` 恒为 0）。
+
+**预留扩展**：`self_contact`（自接触）、单体拉格朗日乘子（鞍点系统，需扩展
+DofMap）、几何刚度项等将在后续版本接入（摩擦与增广拉格朗日已实现，见上）。
+
 ### 6. Curve（时间曲线）
 
 时间曲线用于随时间缩放载荷值。每条曲线通过 `cid` 标识。
@@ -316,10 +480,24 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 ```jsonc
 "output": {
     "node_output":    ["displacement"],   // 节点输出变量列表（可选）
-    "element_output": ["stress"],         // 单元输出变量列表（可选）
+    "element_output": ["stress", "strain", "vonmises"], // 单元输出变量列表（可选）
     "interval_time": 0.01                 // 输出时间间隔（可选）
 }
 ```
+
+**支持的输出变量**（大小写不敏感，无别名）：
+
+| 位置 | 变量 | 含义 | 支持单元 |
+|---|---|---|---|
+| node | `displacement` | 节点位移矢量 | 全部 |
+| element | `stress` | 积分点应力分量 S11,S22,S33,S12,S23,S13 | Tet4(304), C3D8R(308) |
+| element | `strain` | 积分点应变分量 E11,E22,E33,E12,E23,E13 | Tet4(304), C3D8R(308) |
+| element | `vonmises` | von Mises 等效应力（标量） | Tet4(304) |
+
+**说明**：
+- `node_output` / `element_output` 未提供时保持默认行为（输出位移，不输出单元场）
+- 列表存在时按列表精确控制：例如 `node_output` 中不含 `displacement` 则不输出位移
+- 不支持的单元类型输出 0 占位，保证数据数组长度一致
 
 ## 完整示例
 

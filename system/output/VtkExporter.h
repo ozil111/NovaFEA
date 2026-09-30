@@ -20,4 +20,11 @@ struct DataContext;
 class VtkExporter {
 public:
     static bool save(const std::string& filepath, const DataContext& data_context, entt::entity output_entity = entt::null);
+
+    /**
+     * @brief XML VTK format exporter (UnstructuredGrid, ASCII .vtu)
+     * @details Writes .vtu files (XML UnstructuredGrid) usable inside .pvd
+     *          time-series collections read by ParaView.
+     */
+    static bool save_xml(const std::string& filepath, const DataContext& data_context, entt::entity output_entity = entt::null);
 };

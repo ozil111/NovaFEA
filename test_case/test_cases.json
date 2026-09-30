@@ -161,9 +161,39 @@
     },
     {
       "tags": [
+        "implicit",
+        "hyperelastic",
+        "material-fitting"
+      ],
+      "import": "implicit_c3d8r_hyper_fit/test_cases.json"
+    },
+    {
+      "tags": [
         "core-regression"
       ],
       "import": "core_regressions/test_cases.json"
+    },
+    {
+      "tags": [
+        "contact",
+        "explicit"
+      ],
+      "import": "contact/test_cases.json"
+    },
+    {
+      "tags": [
+        "contact",
+        "implicit"
+      ],
+      "import": "contact_implicit/test_cases.json"
+    },
+    {
+      "tags": [
+        "contact",
+        "mortar",
+        "implicit"
+      ],
+      "import": "contact_mortar/test_cases.json"
     }
   ]
 }

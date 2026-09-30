@@ -409,8 +409,6 @@ int main(int argc, char* argv[]) {
         spdlog::info("Processing input file: {}", input_file_path);
 
         DataContext data_context;
-        data_context.cli_output_path = output_result_path;
-        data_context.cli_output_csv_prefix = output_csv_prefix;
 
         std::filesystem::path path(input_file_path);
         std::string extension = path.extension().string();
@@ -425,6 +423,11 @@ int main(int argc, char* argv[]) {
         }
 
         if (parse_success) {
+            // CLI output options are assigned after parsing: a full-import parse
+            // calls DataContext::clear(), which would otherwise wipe them.
+            data_context.cli_output_path = output_result_path;
+            data_context.cli_output_csv_prefix = output_csv_prefix;
+
             spdlog::info("Successfully parsed input file: {}", input_file_path);
 
             auto node_count = data_context.registry.view<Component::Position>().size();

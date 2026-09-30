@@ -1,0 +1,77 @@
+{
+    // TDD 用例：隐式一般接触 ALM 法向 + Coulomb 罚摩擦组合 —— 滑移
+    //
+    // 与 friction_slip 完全相同的模型，仅法向行为改为
+    // "normal_behavior": "augmented_lagrange"。法向约束由乘子精确满足后，
+    // 库仑饱和值 mu*N 不再受罚贯入误差影响，断言比纯罚路径更紧。
+    //
+    // 解析目标：
+    //   slip 转换位移 u_x* = mu·N/K_t = 30/8e7 = 3.75e-7 << 2e-6
+    //   → 切向合力库仑饱和：s0_fx = -mu·N = -30（rel_tol 收紧到 0.001）
+    //   法向：s0_fz = +100（精确），贯入量 < 1.25e-7（ALM，降一个数量级）
+    //   u3(A 顶 15) = -1e-5（罚贯入部分消失，rtol 收紧到 0.01）
+    "material": [
+        {"mid":1, "typeid":1, "rho":1000.0, "E":2.0e7, "nu":0.0}
+    ],
+    "property": [
+        {"pid":1, "typeid":1, "mid":1}
+    ],
+    "mesh": {
+        "nodes": [
+            // ---- 基块 B：[0,1]³，全固定 ----
+            {"nid":1, "x":0.0,  "y":0.0,  "z":0.0},
+            {"nid":2, "x":1.0,  "y":0.0,  "z":0.0},
+            {"nid":3, "x":1.0,  "y":1.0,  "z":0.0},
+            {"nid":4, "x":0.0,  "y":1.0,  "z":0.0},
+            {"nid":5, "x":0.0,  "y":0.0,  "z":1.0},
+            {"nid":6, "x":1.0,  "y":0.0,  "z":1.0},
+            {"nid":7, "x":1.0,  "y":1.0,  "z":1.0},
+            {"nid":8, "x":0.0,  "y":1.0,  "z":1.0},
+            // ---- 滑块 A：[0.25,0.75]²×[1,1.5] ----
+            {"nid":11, "x":0.25, "y":0.25, "z":1.0},
+            {"nid":12, "x":0.75, "y":0.25, "z":1.0},
+            {"nid":13, "x":0.75, "y":0.75, "z":1.0},
+            {"nid":14, "x":0.25, "y":0.75, "z":1.0},
+            {"nid":15, "x":0.25, "y":0.25, "z":1.5},
+            {"nid":16, "x":0.75, "y":0.25, "z":1.5},
+            {"nid":17, "x":0.75, "y":0.75, "z":1.5},
+            {"nid":18, "x":0.25, "y":0.75, "z":1.5}
+        ],
+        "elements": [
+            {"eid":1, "etype":308, "pid":1, "nids":[1, 2, 3, 4, 5, 6, 7, 8]},
+            {"eid":2, "etype":308, "pid":1, "nids":[11, 12, 13, 14, 15, 16, 17, 18]}
+        ]
+    },
+    "nodeset": [
+        {"nsid":1, "name":"base_fix", "nids":[1, 2, 3, 4, 5, 6, 7, 8]},
+        {"nsid":2, "name":"load",     "nids":[15, 16, 17, 18]},
+        {"nsid":3, "name":"slider",   "nids":[11, 12, 13, 14, 15, 16, 17, 18]}
+    ],
+    "eleset": [
+        {"esid":1, "name":"block_a", "eids":[2]},
+        {"esid":2, "name":"base",    "eids":[1]}
+    ],
+    "curve": [
+        {"cid":1, "type":"linear", "x":[0.0, 0.5, 1.0],      "y":[0.0, 1.0, 1.0]},
+        {"cid":2, "type":"linear", "x":[0.0, 0.5, 0.6, 1.0], "y":[0.0, 0.0, 1.0, 1.0]}
+    ],
+    "boundary": [
+        {"bid":1, "typeid":1, "nsid":1, "dof":"all", "value":0.0},
+        {"bid":2, "typeid":1, "nsid":3, "dof":"y",   "value":0.0},
+        {"bid":3, "typeid":1, "nsid":3, "dof":"x",   "value":2.0e-6, "curve":2}
+    ],
+    "load": [
+        {"lid":1, "typeid":1, "nsid":2, "dof":"z", "value":-25.0, "curve":1}
+    ],
+    "contact": [
+        {"ctid":1, "name":"friction_alm_interface", "type":"general",
+         "surfaces":[1, 2], "stiffness_scale":1.0,
+         "normal_behavior": "augmented_lagrange",
+         "friction": {"coefficient":0.3, "shear_stiffness_scale":1.0}}
+    ],
+    "analysis": [
+        {"aid":1, "analysis_type":"static", "nlgeom":true,
+         "endtime":1.0, "fixed_time_step":0.05}
+    ],
+    "output": {"node_output":["displacement"]}
+}

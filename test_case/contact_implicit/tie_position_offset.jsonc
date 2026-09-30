@@ -1,0 +1,68 @@
+{
+    // 一期验收用例：罚绑定 position-adjusted 语义 —— 初始偏距面
+    //
+    // 模型与 tie_tension_two_block_linear.jsonc 的区别：
+    //   上方块 A 整体上移 0.05（z ∈ [1.05, 1.55]），初始界面间隙 0.05，
+    //   显式 position_tolerance = 0.15 > 0.05 → 全部 4 个从节点绑定。
+    //
+    // position-adjusted 语义：约束只作用于相对运动
+    //   g(u) = (x_s+u_s) - Σw(x_m+u_m) - [x_s0 - Σw·x_m0] = 0
+    // 初始偏距被保留，受载后的相对运动与贴合模型完全相同 →
+    // 位移目标与 tie_tension_two_block_linear 完全一致：
+    //   u3(B 顶面节点 5-8)     = 0.009
+    //   u3(A 底面从节点 11-14) = 0.01125
+    //   u3(A 顶面节点 15-18)   = 0.01575
+    "material": [
+        {"mid":1, "typeid":1, "rho":1000.0, "E":1000.0, "nu":0.0}
+    ],
+    "property": [
+        {"pid":1, "typeid":1, "mid":1}
+    ],
+    "mesh": {
+        "nodes": [
+            {"nid":1, "x":0.0,  "y":0.0,  "z":0.0},
+            {"nid":2, "x":1.0,  "y":0.0,  "z":0.0},
+            {"nid":3, "x":1.0,  "y":1.0,  "z":0.0},
+            {"nid":4, "x":0.0,  "y":1.0,  "z":0.0},
+            {"nid":5, "x":0.0,  "y":0.0,  "z":1.0},
+            {"nid":6, "x":1.0,  "y":0.0,  "z":1.0},
+            {"nid":7, "x":1.0,  "y":1.0,  "z":1.0},
+            {"nid":8, "x":0.0,  "y":1.0,  "z":1.0},
+            {"nid":11, "x":0.0, "y":0.0, "z":1.05},
+            {"nid":12, "x":1.0, "y":0.0, "z":1.05},
+            {"nid":13, "x":1.0, "y":1.0, "z":1.05},
+            {"nid":14, "x":0.0, "y":1.0, "z":1.05},
+            {"nid":15, "x":0.0, "y":0.0, "z":1.55},
+            {"nid":16, "x":1.0, "y":0.0, "z":1.55},
+            {"nid":17, "x":1.0, "y":1.0, "z":1.55},
+            {"nid":18, "x":0.0, "y":1.0, "z":1.55}
+        ],
+        "elements": [
+            {"eid":1, "etype":308, "pid":1, "nids":[1, 2, 3, 4, 5, 6, 7, 8]},
+            {"eid":2, "etype":308, "pid":1, "nids":[11, 12, 13, 14, 15, 16, 17, 18]}
+        ]
+    },
+    "nodeset": [
+        {"nsid":1, "name":"fix",  "nids":[1, 2, 3, 4]},
+        {"nsid":2, "name":"load", "nids":[15, 16, 17, 18]}
+    ],
+    "eleset": [
+        {"esid":1, "name":"top_block",    "eids":[2]},
+        {"esid":2, "name":"bottom_block", "eids":[1]}
+    ],
+    "boundary": [
+        {"bid":1, "typeid":1, "nsid":1, "dof":"all", "value":0.0}
+    ],
+    "load": [
+        {"lid":1, "typeid":1, "nsid":2, "dof":"z", "value":2.25}
+    ],
+    "contact": [
+        {"ctid":1, "name":"bond", "type":"tie",
+         "slave":1, "master":2, "position_tolerance":0.15,
+         "stiffness_scale":1.0}
+    ],
+    "analysis": [
+        {"aid":1, "analysis_type":"static", "endtime":1.0, "fixed_time_step":1.0}
+    ],
+    "output": {"node_output":["displacement"]}
+}

@@ -9,6 +9,7 @@
 #include "ExplicitSolver.h"
 #include "../../data_center/components/mesh_components.h"
 #include "../../data_center/components/load_components.h"
+#include "../../data_center/components/contact_components.h"
 #include "../../data_center/components/material_components.h"
 #include "../../data_center/TopologyData.h"
 #include <spdlog/spdlog.h>
@@ -47,6 +48,12 @@ void ExplicitSolver::integrate(entt::registry& registry, double dt) {
             fx_net -= int_force->fx;  // Internal force opposes motion
             fy_net -= int_force->fy;
             fz_net -= int_force->fz;
+        }
+
+        if (const auto* contact_force = registry.try_get<Component::ContactForce>(node_entity)) {
+            fx_net += contact_force->fx;
+            fy_net += contact_force->fy;
+            fz_net += contact_force->fz;
         }
 
         // Compute acceleration

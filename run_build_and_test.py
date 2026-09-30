@@ -233,6 +233,8 @@ def main():
         default='debug',
         help="Build mode: debug/release = Clang (default toolchain); gcc/gcc-release = MinGW GCC",
     )
+    parser.add_argument('--utest', action='store_true',
+                        help="Run unit tests (GoogleTest) via ctest in the preset build directory")
     parser.add_argument('--suite', choices=['regression', 'validation'], default='regression', help='Test suite for --itest (default: regression, no Abaqus)')
     parser.add_argument('--rebuild', action='store_true', help="Clean build directories before building")
     
@@ -298,6 +300,17 @@ def main():
         script_name = 'build.bat' if platform.system() == "Windows" else 'build.sh'
         run_script(os.path.join('build_scripts', script_name), build_args, log_file, show_time=True)
         print(f"Build log saved to {log_file}")
+
+    if args.utest:
+        build_dir = os.path.join('build', preset_name)
+        if not os.path.isdir(build_dir):
+            print(f"Unit tests skipped: build directory '{build_dir}' does not exist. "
+                  f"Run with --build first.")
+            sys.exit(1)
+        print("Running unit tests (ctest)...")
+        run_script('ctest', ['--test-dir', build_dir, '--output-on-failure'],
+                   os.path.join('build', 'utest_log.txt'), show_time=True)
+        print("Unit test log saved to build/utest_log.txt")
 
     if args.itest:
         # Use project root for resolving .venv and test_case

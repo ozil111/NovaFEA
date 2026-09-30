@@ -19,6 +19,8 @@
 #include "material/dmatMain.h"
 #include "material/mat1/LinearElasticMatrixSystem.h"
 #include "components/material_components.h"
+#include "contact/ContactPreprocessor.h"
+#include "contact/ImplicitContact.h"
 #include "mesh/TopologySystems.h"
 #include "output/VtkExporter.h"
 
@@ -177,6 +179,29 @@ void run_linearstatic_solver(DataContext& data_context) {
         spdlog::error("LinearStatic: Stiffness matrix size mismatch. K is {}x{}, expected {}x{}.",
                       K.rows(), K.cols(), ndof, ndof);
         return;
+    }
+
+    // 4.5) Tie (bonded) penalty contributions: K += k * G^T G.
+    // The position-adjusted constraint is homogeneous in u, so the linear
+    // path needs tangent blocks only (no right-hand-side term). SPC-reduced
+    // DOFs keep their priority: the existing reduction moves tied-to-SPC
+    // column contributions to the RHS.
+    if (!ContactPreprocessor::build_tie_pairs(registry)) {
+        spdlog::error("LinearStatic: tie preprocessing failed.");
+        return;
+    }
+    {
+        std::vector<AssemblySystem::Triplet> tie_triplets;
+        ImplicitContact::assemble_tie(registry, Eigen::VectorXd::Zero(ndof),
+                                      /*F_int=*/nullptr, &tie_triplets);
+        if (!tie_triplets.empty()) {
+            AssemblySystem::SparseMatrix K_tie(ndof, ndof);
+            K_tie.setFromTriplets(tie_triplets.begin(), tie_triplets.end());
+            K += K_tie;
+            K.makeCompressed();
+            spdlog::info("LinearStatic: added tie penalty stiffness ({} triplet(s)).",
+                         tie_triplets.size());
+        }
     }
 
     // 5) Constraints (SPC) and reduction
