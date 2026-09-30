@@ -38,6 +38,7 @@
 #include "contact/ContactPreprocessor.h"
 #include "contact/ContactState.h"
 #include "contact/ContactSystem.h"
+#include "contact/ImplicitMortarContact.h"
 #include "contact/ImplicitContact.h"
 #include "mesh/TopologySystems.h"
 #include "output/CsvExporter.h"
@@ -479,6 +480,11 @@ static AssembleResult assemble_nonlinear(
             result.first_error = "Contact penalty assembly failed (missing ContactSurfaceCollection/DofMap)";
             return result;
         }
+        if (!ImplicitMortarContact::assemble_mortar(registry, u_trial, &F_int, &triplets)) {
+            result.ok = false;
+            result.first_error = "Mortar contact assembly failed (missing MortarSurfaceCollection/DofMap)";
+            return result;
+        }
         K_global->resize(ndof, ndof);
         K_global->setFromTriplets(triplets.begin(), triplets.end());
         K_global->makeCompressed();
@@ -496,14 +502,19 @@ static AssembleResult assemble_nonlinear(
     return result;
 }
 
-// 求解 K_ff δu = R_free, LDLT 失败回退 SparseLU; 返回 false 表示分解失败
+// 求解 K_ff δu = R_free, LDLT 失败回退 SparseLU; 返回 false 表示分解失败。
+// nonsymmetric: mortar 接触的精确切线非对称, LDLT 只读下三角会静默对称化,
+// 必须直接走 SparseLU。
 static bool solve_reduced(const AssemblySystem::SparseMatrix& Kff,
-                          const Eigen::VectorXd& rhs, Eigen::VectorXd& uf) {
-    Eigen::SimplicialLDLT<AssemblySystem::SparseMatrix> ldlt;
-    ldlt.compute(Kff);
-    if (ldlt.info() == Eigen::Success) {
-        uf = ldlt.solve(rhs);
-        if (ldlt.info() == Eigen::Success) return true;
+                          const Eigen::VectorXd& rhs, Eigen::VectorXd& uf,
+                          bool nonsymmetric = false) {
+    if (!nonsymmetric) {
+        Eigen::SimplicialLDLT<AssemblySystem::SparseMatrix> ldlt;
+        ldlt.compute(Kff);
+        if (ldlt.info() == Eigen::Success) {
+            uf = ldlt.solve(rhs);
+            if (ldlt.info() == Eigen::Success) return true;
+        }
     }
     Eigen::SparseLU<AssemblySystem::SparseMatrix> lu;
     lu.analyzePattern(Kff);
@@ -571,6 +582,27 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         spdlog::error("NonlinearStatic: contact preprocessing failed.");
         return false;
     }
+    if (!ContactPreprocessor::build_mortar_surfaces(registry)) {
+        spdlog::error("NonlinearStatic: mortar contact preprocessing failed.");
+        return false;
+    }
+    const bool has_mortar_contact =
+        registry.ctx().contains<MortarSurfaceCollection>() &&
+        !registry.ctx().get<MortarSurfaceCollection>().contacts.empty();
+    const bool has_alm_mortar = [ &registry ]() {
+        if (!registry.ctx().contains<MortarSurfaceCollection>()) return false;
+        for (const auto& msd : registry.ctx().get<MortarSurfaceCollection>().contacts) {
+            if (msd.augmented_lagrange) return true;
+        }
+        return false;
+    }();
+    if (has_mortar_contact) {
+        if (!registry.ctx().contains<MortarStateCollection>()) {
+            auto& mstates = registry.ctx().emplace<MortarStateCollection>();
+            mstates.resize_for(
+                registry.ctx().get<MortarSurfaceCollection>().contacts.size());
+        }
+    }
     const bool has_general_contact =
         registry.ctx().contains<ContactSurfaceCollection>() &&
         !registry.ctx().get<ContactSurfaceCollection>().contacts.empty();
@@ -584,7 +616,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         }
         return false;
     }();
-    if (has_general_contact) {
+    if (has_general_contact || has_mortar_contact) {
         if (!registry.ctx().contains<ContactHistory>()) {
             registry.ctx().emplace<ContactHistory>();
         }
@@ -592,7 +624,8 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         // Trial evaluations are pure functions of the accepted state; the
         // accepted state is only mutated by commit_contact_state at an
         // accepted increment (P5), so cutbacks need no restore hook.
-        if (!registry.ctx().contains<ContactStateCollection>()) {
+        if (has_general_contact &&
+            !registry.ctx().contains<ContactStateCollection>()) {
             auto& states = registry.ctx().emplace<ContactStateCollection>();
             states.resize_for(
                 registry.ctx().get<ContactSurfaceCollection>().contacts.size());
@@ -836,7 +869,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                     // 其中 F_int 已由单元在完整 u_trial (含约束位移) 下算出,
                     // 因此约束列的贡献天然包含在残差里, Newton 线性化只需 K_ff.
                     const AssemblySystem::SparseMatrix Kff = reduce_to_free(K, old_to_free, nfree);
-                    if (!solve_reduced(Kff, rhs, du_free)) {
+                    if (!solve_reduced(Kff, rhs, du_free, has_mortar_contact)) {
                         spdlog::warn("NonlinearStatic: linear solve failed, cutting back.");
                         need_cutback = true;
                         break;
@@ -914,9 +947,14 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             // 在收敛的试算状态上评估乘子修正量 k*|g_n|: 超过容差时乘子已在
             // 试算状态中更新 (alm_augment_if_needed), 不提交本增量, 以更新后
             // 的乘子重跑同一增量的 Newton (u_trial 从 u_n 重新出发)。
-            if (has_alm_contact) {
-                const double corr =
-                    ImplicitContact::alm_augment_if_needed(registry, u_trial);
+            if (has_alm_contact || has_alm_mortar) {
+                double corr = 0.0;
+                if (has_alm_contact) {
+                    corr = ImplicitContact::alm_augment_if_needed(registry, u_trial);
+                }
+                if (has_alm_mortar) {
+                    corr = std::max(corr, ImplicitMortarContact::alm_augment_mortar(registry, u_trial));
+                }
                 const double alm_force_scale = F_ext.cwiseAbs().maxCoeff();
                 const double alm_tol = 1.0e-6 * alm_force_scale + 1.0e-9;
                 if (corr > alm_tol) {
@@ -951,11 +989,22 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             // 接触历史提交 (摩擦锚点/牵引、ALM 乘子): 仅在接受的增量边界
             // 写入接受状态; Newton 试算不写状态, cutback 无需恢复钩子 (P5)。
             ImplicitContact::commit_contact_state(registry, u_n);
+            ImplicitMortarContact::commit_mortar_state(registry, u_n);
 
             // 收敛增量的接触诊断 (供 <prefix>_contact.csv / contact_physics 检查)
-            if (has_general_contact) {
+            if (has_general_contact || has_mortar_contact) {
                 ContactDiagnostics diag;
-                if (ImplicitContact::evaluate_contact_diagnostics(registry, u_n, diag)) {
+                bool diag_ok = true;
+                if (has_general_contact) {
+                    diag_ok = ImplicitContact::evaluate_contact_diagnostics(registry, u_n, diag);
+                }
+                if (diag_ok && has_mortar_contact) {
+                    const int surface_offset =
+                        static_cast<int>(diag.surface_force.size()) / 3;
+                    diag_ok = ImplicitMortarContact::evaluate_mortar_diagnostics(
+                        registry, u_n, surface_offset, diag);
+                }
+                if (diag_ok) {
                     auto& history = registry.ctx().get<ContactHistory>();
                     ContactHistoryRow row;
                     row.time = t_new;
@@ -1010,8 +1059,10 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         }
     }
 
-    // 6) 接触诊断 CSV (命令行指定 --output-csv 且存在一般接触时)
-    if (has_general_contact && !data_context.cli_output_csv_prefix.empty()) {
+    // 6) 接触诊断 CSV (命令行指定 --output-csv 且存在接触时)
+    if ((has_general_contact || has_mortar_contact) &&
+        !data_context.cli_output_csv_prefix.empty() &&
+        registry.ctx().contains<ContactHistory>()) {
         const auto& history = registry.ctx().get<ContactHistory>();
         CsvExporter::write_contact_csv(data_context.cli_output_csv_prefix + "_contact.csv",
                                        history.rows);

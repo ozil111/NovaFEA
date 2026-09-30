@@ -80,6 +80,28 @@ namespace Component {
     };
 
     /**
+     * @brief Attached to Contact entity, mortar segment-to-segment definition
+     * @details Corresponds to the "contact" object in JSON (type "mortar"),
+     *          implementing Puso & Laursen (2003) mortar segment-to-segment
+     *          contact. The method is biased single-pass: the slave side is
+     *          the non-mortar (constraint / pressure interpolation) surface,
+     *          the master side is the mortar (integration partner) surface.
+     *  - slave_eleset / master_eleset: non-mortar / mortar surface EleSets
+     *    (JSON "slave" / "master", referencing EleSet entities).
+     *  - stiffness_scale: user scale factor on the mortar penalty modulus
+     *    kappa (implicit path only).
+     *  - augmented_lagrange: ALM normal behavior (per-node multiplier with an
+     *    outer augmentation loop) instead of the plain penalty default.
+     *  - Friction is not part of the mortar formulation (paper future work).
+     */
+    struct ContactMortar {
+        entt::entity slave_eleset = entt::null;
+        entt::entity master_eleset = entt::null;
+        double stiffness_scale = 1.0;
+        bool augmented_lagrange = false;
+    };
+
+    /**
      * @brief Node contact force contribution (explicit dynamics)
      * @details Attached to node entities alongside ExternalForce/InternalForce.
      * Computed by ContactSystem each step from the current configuration and

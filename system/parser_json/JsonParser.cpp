@@ -881,11 +881,13 @@ void JsonParser::parse_contacts(
         throw std::runtime_error("'contact' must be an array of contact definitions");
     }
 
-    // Bookkeeping for the tie x general overlap check (after all contacts parsed)
+    // Bookkeeping for the tie x general x mortar overlap check (after all contacts parsed)
     struct TieRecord { int ctid; entt::entity slave; entt::entity master; };
     struct GeneralRecord { int ctid; std::vector<entt::entity> surfaces; };
+    struct MortarRecord { int ctid; entt::entity slave; entt::entity master; };
     std::vector<TieRecord> tie_records;
     std::vector<GeneralRecord> general_records;
+    std::vector<MortarRecord> mortar_records;
 
     // Resolve one integer esid field to an EleSet entity (throws on error)
     auto resolve_eleset = [&](const json& contact, int ctid,
@@ -974,6 +976,54 @@ void JsonParser::parse_contacts(
             spdlog::debug("  Created Contact {} (tie): slave/master elesets, "
                           "position_tolerance={}, stiffness_scale={}",
                           ctid, tie.position_tolerance, tie.stiffness_scale);
+            continue;
+        }
+
+        // ---- type "mortar": Puso-Laursen mortar segment-to-segment contact ----
+        if (type == "mortar") {
+            Component::ContactMortar mortar;
+            mortar.slave_eleset = resolve_eleset(contact, ctid, "slave");
+            mortar.master_eleset = resolve_eleset(contact, ctid, "master");
+            if (mortar.slave_eleset == mortar.master_eleset) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(ctid) +
+                    " (mortar): 'slave' (non-mortar) and 'master' (mortar) "
+                    "must reference different EleSets");
+            }
+            mortar.stiffness_scale = parse_stiffness_scale(contact, ctid);
+            if (contact.contains("normal_behavior")) {
+                if (contact["normal_behavior"].is_string()) {
+                    const std::string behavior =
+                        contact["normal_behavior"].get<std::string>();
+                    if (behavior == "penalty") {
+                        mortar.augmented_lagrange = false;
+                    } else if (behavior == "augmented_lagrange") {
+                        mortar.augmented_lagrange = true;
+                    } else {
+                        spdlog::warn("Contact {} has unknown normal_behavior "
+                                     "{}; using 'penalty'.", ctid, behavior);
+                    }
+                } else {
+                    spdlog::warn("Contact {} has non-string normal_behavior; "
+                                 "using 'penalty'.", ctid);
+                }
+            }
+            if (contact.contains("friction")) {
+                spdlog::warn("Contact {} (mortar): friction is not part of the "
+                             "mortar segment-to-segment formulation and is "
+                             "ignored.", ctid);
+            }
+
+            entt::entity e = registry.create();
+            registry.emplace<Component::ContactID>(e, ctid);
+            registry.emplace<Component::ContactMortar>(e, mortar);
+            mortar_records.push_back(
+                {ctid, mortar.slave_eleset, mortar.master_eleset});
+            spdlog::debug("  Created Contact {} (mortar): non-mortar/mortar "
+                          "elesets, stiffness_scale={}, normal_behavior={}",
+                          ctid, mortar.stiffness_scale,
+                          mortar.augmented_lagrange ? "augmented_lagrange"
+                                                    : "penalty");
             continue;
         }
 
@@ -1138,6 +1188,55 @@ void JsonParser::parse_contacts(
                     std::to_string(general.ctid) +
                     " (general) surfaces; an EleSet cannot be used by both a "
                     "tie and a general contact");
+            }
+        }
+    }
+
+    // ---- mortar overlap checks: a surface EleSet cannot be shared across ----
+    // ---- mortar / tie / general contact definitions                       ----
+    auto mortar_overlaps = [](const std::vector<entt::entity>& a,
+                              const std::vector<entt::entity>& b) {
+        for (entt::entity ea : a) {
+            if (std::find(b.begin(), b.end(), ea) != b.end()) {
+                return true;
+            }
+        }
+        return false;
+    };
+    for (const auto& mortar : mortar_records) {
+        const std::vector<entt::entity> mortar_surfaces = {mortar.slave,
+                                                           mortar.master};
+        for (const auto& tie : tie_records) {
+            if (mortar_overlaps(mortar_surfaces, {tie.slave, tie.master})) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(mortar.ctid) +
+                    " (mortar) surfaces overlap contact " +
+                    std::to_string(tie.ctid) +
+                    " (tie) surfaces; an EleSet cannot be used by both a "
+                    "mortar and a tie contact");
+            }
+        }
+        for (const auto& general : general_records) {
+            if (mortar_overlaps(mortar_surfaces, general.surfaces)) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(mortar.ctid) +
+                    " (mortar) surfaces overlap contact " +
+                    std::to_string(general.ctid) +
+                    " (general) surfaces; an EleSet cannot be used by both a "
+                    "mortar and a general contact");
+            }
+        }
+        for (const auto& other : mortar_records) {
+            if (other.ctid <= mortar.ctid) {
+                continue;  // pairs checked once
+            }
+            if (mortar_overlaps(mortar_surfaces, {other.slave, other.master})) {
+                throw std::runtime_error(
+                    "Contact " + std::to_string(mortar.ctid) +
+                    " (mortar) surfaces overlap contact " +
+                    std::to_string(other.ctid) +
+                    " (mortar) surfaces; an EleSet cannot be used by two "
+                    "mortar contacts");
             }
         }
     }

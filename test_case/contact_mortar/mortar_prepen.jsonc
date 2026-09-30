@@ -1,0 +1,88 @@
+{
+    // TEMPORARY pre-penetrated variant (diagnostic for Newton kink bring-up):
+    // slave bottom face starts 1e-4 inside the master so the contact is
+    // solidly active from the first Newton iteration.
+    "material": [
+        {"mid":1, "typeid":1, "rho":1000.0, "E":2.0e7, "nu":0.0}
+    ],
+    "property": [
+        {"pid":1, "typeid":1, "mid":1}
+    ],
+    "mesh": {
+        "nodes": [
+            {"nid":1,  "x":0.0,  "y":0.0,  "z":0.0},
+            {"nid":2,  "x":0.5,  "y":0.0,  "z":0.0},
+            {"nid":3,  "x":1.0,  "y":0.0,  "z":0.0},
+            {"nid":4,  "x":0.0,  "y":0.5,  "z":0.0},
+            {"nid":5,  "x":0.5,  "y":0.5,  "z":0.0},
+            {"nid":6,  "x":1.0,  "y":0.5,  "z":0.0},
+            {"nid":7,  "x":0.0,  "y":1.0,  "z":0.0},
+            {"nid":8,  "x":0.5,  "y":1.0,  "z":0.0},
+            {"nid":9,  "x":1.0,  "y":1.0,  "z":0.0},
+            {"nid":10, "x":0.0,  "y":0.0,  "z":0.5},
+            {"nid":11, "x":0.5,  "y":0.0,  "z":0.5},
+            {"nid":12, "x":1.0,  "y":0.0,  "z":0.5},
+            {"nid":13, "x":0.0,  "y":0.5,  "z":0.5},
+            {"nid":14, "x":0.5,  "y":0.5,  "z":0.5},
+            {"nid":15, "x":1.0,  "y":0.5,  "z":0.5},
+            {"nid":16, "x":0.0,  "y":1.0,  "z":0.5},
+            {"nid":17, "x":0.5,  "y":1.0,  "z":0.5},
+            {"nid":18, "x":1.0,  "y":1.0,  "z":0.5},
+            {"nid":19, "x":0.0,  "y":0.0,  "z":1.0},
+            {"nid":20, "x":0.5,  "y":0.0,  "z":1.0},
+            {"nid":21, "x":1.0,  "y":0.0,  "z":1.0},
+            {"nid":22, "x":0.0,  "y":0.5,  "z":1.0},
+            {"nid":23, "x":0.5,  "y":0.5,  "z":1.0},
+            {"nid":24, "x":1.0,  "y":0.5,  "z":1.0},
+            {"nid":25, "x":0.0,  "y":1.0,  "z":1.0},
+            {"nid":26, "x":0.5,  "y":1.0,  "z":1.0},
+            {"nid":27, "x":1.0,  "y":1.0,  "z":1.0},
+            {"nid":31, "x":0.25, "y":0.25, "z":0.9999},
+            {"nid":32, "x":0.75, "y":0.25, "z":0.9999},
+            {"nid":33, "x":0.75, "y":0.75, "z":0.9999},
+            {"nid":34, "x":0.25, "y":0.75, "z":0.9999},
+            {"nid":35, "x":0.25, "y":0.25, "z":1.4999},
+            {"nid":36, "x":0.75, "y":0.25, "z":1.4999},
+            {"nid":37, "x":0.75, "y":0.75, "z":1.4999},
+            {"nid":38, "x":0.25, "y":0.75, "z":1.4999}
+        ],
+        "elements": [
+            {"eid":1, "etype":308, "pid":1, "nids":[1, 2, 5, 4, 10, 11, 14, 13]},
+            {"eid":2, "etype":308, "pid":1, "nids":[2, 3, 6, 5, 11, 12, 15, 14]},
+            {"eid":3, "etype":308, "pid":1, "nids":[4, 5, 8, 7, 13, 14, 17, 16]},
+            {"eid":4, "etype":308, "pid":1, "nids":[5, 6, 9, 8, 14, 15, 18, 17]},
+            {"eid":5, "etype":308, "pid":1, "nids":[10, 11, 14, 13, 19, 20, 23, 22]},
+            {"eid":6, "etype":308, "pid":1, "nids":[11, 12, 15, 14, 20, 21, 24, 23]},
+            {"eid":7, "etype":308, "pid":1, "nids":[13, 14, 17, 16, 22, 23, 26, 25]},
+            {"eid":8, "etype":308, "pid":1, "nids":[14, 15, 18, 17, 23, 24, 27, 26]},
+            {"eid":11, "etype":308, "pid":1, "nids":[31, 32, 33, 34, 35, 36, 37, 38]}
+        ]
+    },
+    "nodeset": [
+        {"nsid":1, "name":"base_fix", "nids":[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27]},
+        {"nsid":2, "name":"load",     "nids":[35, 36, 37, 38]},
+        {"nsid":3, "name":"lateral_x","nids":[31, 32, 33, 34]},
+        {"nsid":4, "name":"lateral_y","nids":[31, 32, 33, 34]}
+    ],
+    "eleset": [
+        {"esid":1, "name":"top_block",    "eids":[11]},
+        {"esid":2, "name":"bottom_block", "eids":[1, 2, 3, 4, 5, 6, 7, 8]}
+    ],
+    "boundary": [
+        {"bid":1, "typeid":1, "nsid":1, "dof":"all", "value":0.0},
+        {"bid":2, "typeid":1, "nsid":3, "dof":"x",   "value":0.0},
+        {"bid":3, "typeid":1, "nsid":4, "dof":"y",   "value":0.0}
+    ],
+    "load": [
+        {"lid":1, "typeid":1, "nsid":2, "dof":"z", "value":-25.0}
+    ],
+    "contact": [
+        {"ctid":1, "name":"interface", "type":"mortar",
+         "slave":1, "master":2, "stiffness_scale":1.0}
+    ],
+    "analysis": [
+        {"aid":1, "analysis_type":"static", "nlgeom":true,
+         "endtime":1.0, "fixed_time_step":0.5}
+    ],
+    "output": {"node_output":["displacement"]}
+}

@@ -186,6 +186,14 @@
         "implicit"
       ],
       "import": "contact_implicit/test_cases.json"
+    },
+    {
+      "tags": [
+        "contact",
+        "mortar",
+        "implicit"
+      ],
+      "import": "contact_mortar/test_cases.json"
     }
   ]
 }
