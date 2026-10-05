@@ -77,9 +77,10 @@ def main(argv=None):
     job = args.job or inp.stem
 
     # ---- 定位 extractODB 脚本 ----
-    # 相对于本脚本: tools/ -> extern/vuel/extractODB/
-    script_dir = Path(__file__).resolve().parent.parent.parent.parent / 'extern' / 'vuel' / 'extractODB'
-    script_dir = args.extractor_dir or script_dir
+    # vuel 子模块已移除；ODB 提取脚本需通过 --extractor-dir 显式提供。
+    script_dir = args.extractor_dir
+    if script_dir is None:
+        sys.exit("错误: 未指定 --extractor-dir（vuel 子模块已移除，ODB 提取脚本需显式提供）")
     extract_disp = script_dir / 'extract_displacement_csv.py'
     extract_elem = script_dir / 'extract_validation_csv.py'
 

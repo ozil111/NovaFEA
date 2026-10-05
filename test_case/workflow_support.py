@@ -129,7 +129,7 @@ def abaqus_release():
 
 def provenance(source, solver, inputs, extractor_dir=None):
     root = Path(source).parent
-    extractor = Path(extractor_dir) if extractor_dir else root / "extern" / "vuel" / "extractODB"
+    extractors = {p.name: sha256(p) for p in Path(extractor_dir).glob("*.py")} if extractor_dir else {}
     return {
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "git_commit": git_output(root, "rev-parse", "HEAD"),
@@ -140,7 +140,7 @@ def provenance(source, solver, inputs, extractor_dir=None):
         "solver": {"name": Path(solver).name, "sha256": sha256(solver)},
         "inputs_sha256": inputs,
         "config_sha256": {p.relative_to(source).as_posix(): sha256(p) for p in Path(source).rglob("*cases.json") if not any(x.startswith(".") for x in p.relative_to(source).parts)},
-        "extractors_sha256": {p.name: sha256(p) for p in extractor.glob("*.py")},
+        "extractors_sha256": extractors,
         "abaqus_release": abaqus_release(),
     }
 

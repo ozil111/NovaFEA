@@ -48,7 +48,7 @@ CSV 回归使用 `rtol=1e-5, atol=1e-8`，避免把跨编译器浮点舍入当�
 
 ## 开发阶段验证与基准晋升
 
-验证需要可用的 Abaqus、许可证及 `extern/vuel/extractODB` 提取脚本：
+验证需要可用的 Abaqus、许可证，以及通过 `--extractor-dir` 显式提供的 ODB 提取脚本（原 `extern/vuel/extractODB` 已随 vuel 子模块移除）：
 
 ```powershell
 # 保留原来的 TDD 验证流程，按正在开发的用例运行

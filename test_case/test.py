@@ -267,7 +267,6 @@ def main():
 
     variables["solver"] = str(Path(variables["solver"]).resolve())
     variables.setdefault("python", sys.executable)
-    variables.setdefault("extractor_dir", str(source.parent / "extern" / "vuel" / "extractODB"))
 
     mode_name = args.mode or "debug"
     if args.workspace:
@@ -290,7 +289,7 @@ def main():
         parser.error(str(exc))
     report_dir = source / "reports" / args.suite / mode_name
     report_dir.mkdir(parents=True, exist_ok=True)
-    metadata = provenance(source, variables["solver"], inputs, variables["extractor_dir"]) if args.suite == "validation" and not args.config else None
+    metadata = provenance(source, variables["solver"], inputs, variables.get("extractor_dir")) if args.suite == "validation" and not args.config else None
 
     # ---- 创建 runner ----
     runner = _auto_create_runner(
