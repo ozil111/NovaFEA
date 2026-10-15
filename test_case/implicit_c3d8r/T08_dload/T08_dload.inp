@@ -1,0 +1,63 @@
+**
+** T08_dload: linear static, single C3D8R cube, uniform pressure on top face.
+** DSLOAD gap coverage: flat face gives the hand-checkable anchor
+** (sigma33 = -P, u3_top = -P*h/E, lateral u = nu*P*h/E).
+** Element connectivity 5,6,8,7,1,2,4,3 puts the z=1 plane on Abaqus face S3.
+**
+*HEADING
+T08_dload - linear static DSLOAD on flat top face
+*PREPRINT,CONTACT=NO,ECHO=NO,HISTORY=NO,MODEL=NO
+*NODE
+         1,  1.0            ,  1.0            ,  1.0
+         2,  1.0            ,  0.0            ,  1.0
+         3,  1.0            ,  1.0            ,  0.0
+         4,  1.0            ,  0.0            ,  0.0
+         5,  0.0            ,  1.0            ,  1.0
+         6,  0.0            ,  0.0            ,  1.0
+         7,  0.0            ,  1.0            ,  0.0
+         8,  0.0            ,  0.0            ,  0.0
+*ELEMENT,TYPE=C3D8R,ELSET=PART-1-1_SET-1
+         1,         5,         6,         8,         7,         1,         2,         4,         3
+*ELSET, ELSET=PART-1-1_SET-1
+         1,
+*ELSET, ELSET=TOP_E
+         1,
+*SOLID SECTION, ELSET=PART-1-1_SET-1, CONTROLS=EC-1, MATERIAL=MATERIAL-1
+,
+**
+** Sets: bottom face (z=0) fully clamped
+**
+*NSET, NSET=BOT
+         8,         7,         3,         4
+**
+** Element-based surface on the z=1 top face (S3)
+**
+*Surface, NAME = TOP, TYPE = ELEMENT
+TOP_E,S3
+**
+** Materials
+**
+*MATERIAL, NAME=MATERIAL-1
+*DENSITY
+1000.0    ,0.0
+*ELASTIC, TYPE = ISOTROPIC
+21000000.0,0.3       ,0.0
+**
+** Element controls
+**
+*SECTION CONTROLS, NAME = EC-1, HOURGLASS = ENHANCED, ELEMENT DELETION = NO
+1.0       ,1.0
+**
+** Step
+**
+*STEP, NAME = Step-1, NLGEOM = NO
+*STATIC
+1.0       ,1.0       ,1.0000E-05,1.0
+*BOUNDARY
+BOT,1,3,0.0
+*DSLOAD
+TOP,P,100.0
+*OUTPUT, FIELD, VARIABLE = PRESELECT
+*OUTPUT, HISTORY, VARIABLE = PRESELECT
+*RESTART, WRITE, FREQUENCY =     0
+*END STEP

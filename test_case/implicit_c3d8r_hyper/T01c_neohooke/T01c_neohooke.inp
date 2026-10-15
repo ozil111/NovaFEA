@@ -1,0 +1,73 @@
+**
+** T01c_neohooke: identical to T01c (hyperelastic 50% uniaxial tension,
+** single C3D8R) with the material keyword switched from REDUCED POLYNOMIAL
+** to NEO HOOKE. Abaqus treats the two forms identically for C10/D1 data
+** lines (NEO HOOKE = reduced polynomial N=1), so results must match T01c.
+** Isolates the parser alias mapping from the DSLOAD feature.
+**
+*HEADING
+T01c_neohooke - hyperelastic 50% tension, NEO HOOKE keyword form
+*PREPRINT,CONTACT=NO,ECHO=NO,HISTORY=NO,MODEL=NO
+*NODE
+         1,  1.0            ,  1.0            ,  1.0
+         2,  1.0            ,  0.0            ,  1.0
+         3,  1.0            ,  1.0            ,  0.0
+         4,  1.0            ,  0.0            ,  0.0
+         5,  0.0            ,  1.0            ,  1.0
+         6,  0.0            ,  0.0            ,  1.0
+         7,  0.0            ,  1.0            ,  0.0
+         8,  0.0            ,  0.0            ,  0.0
+*ELEMENT,TYPE=C3D8R,ELSET=PART-1-1_SET-1
+         1,         5,         6,         8,         7,         1,         2,         4,         3
+*ELSET, ELSET=PART-1-1_SET-1
+         1,
+*SOLID SECTION, ELSET=PART-1-1_SET-1, CONTROLS=EC-1, MATERIAL=MATERIAL-1
+,
+**
+** Sets
+**
+*NSET, NSET=FIX
+         2,         4,         6,         8
+*NSET, NSET=LOAD
+         1,         3,         5,         7
+*NSET, NSET=SET-3
+         6,
+*NSET, NSET=SET-4
+         4,
+*NSET, NSET=HGFIX
+         8,
+**
+** Materials
+**
+*MATERIAL, NAME=MATERIAL-1
+*DENSITY
+1000.0    ,0.0
+*HYPERELASTIC, NEO HOOKE
+4038461.5384615385,1.1428571428571431e-07,
+**
+** Element controls
+**
+*SECTION CONTROLS, NAME = EC-1, HOURGLASS = ENHANCED, ELEMENT DELETION = NO
+1.0       ,1.0
+*AMPLITUDE, NAME = AMP-1
+0.0       ,0.0       ,1.0       ,1.0
+**
+** Step
+**
+*STEP, NAME = Step-1, NLGEOM = YES
+*STATIC
+0.1       ,1.0       ,1.0000E-05,1.0
+*BOUNDARY, AMPLITUDE=AMP-1
+LOAD,2,2,0.5
+*BOUNDARY
+FIX,2,2,0.0
+*BOUNDARY
+SET-3,1,1,0.0
+*BOUNDARY
+SET-4,3,3,0.0
+*BOUNDARY
+HGFIX,1,1,0.0
+*OUTPUT, FIELD, VARIABLE = ALL
+*OUTPUT, HISTORY, VARIABLE = ALL
+*RESTART, WRITE, FREQUENCY =     0
+*END STEP

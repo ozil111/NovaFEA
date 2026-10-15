@@ -211,6 +211,9 @@ struct ParseCtx {
     std::unordered_map<std::string, entt::entity> elset_name_map;
     std::unordered_map<std::string, entt::entity> material_name_map;
     std::unordered_map<std::string, entt::entity> curve_name_map;
+    // *Surface definitions: NAME -> [(elset name, Abaqus face id 1..6)]
+    // Kept parse-context-only; consumed by *DSLOAD to build load entities.
+    std::unordered_map<std::string, std::vector<std::pair<std::string, int>>> surface_name_map;
     std::unordered_map<std::string, SectionControlData> section_controls;  // NAME -> controls
     std::unordered_map<entt::entity, std::string> element_abaqus_type;     // element entity -> Abaqus type string
 
@@ -535,22 +538,29 @@ void process_material(const AbaqusBlock& block,
                 }
             }
         } else if (sub.keyword == "HYPERELASTIC") {
-            // Only REDUCED POLYNOMIAL N=1..3 maps to NovaFEA typeid 102.
+            // REDUCED POLYNOMIAL N=1..3 and NEO HOOKE map to NovaFEA typeid 102.
             // Keyword line forms: *HYPERELASTIC, REDUCED POLYNOMIAL[, N=<order>]
             //                 or  *HYPERELASTIC, TYPE=REDUCED POLYNOMIAL[, N=<order>]
+            //                 or  *HYPERELASTIC, NEO HOOKE (incl. TYPE=NEO HOOKE)
             // Data line (single): C10[, C20[, C30]][, D1[, D2[, D3]]]
             // (all C_i0 first, then all D_i — 2*N values, trailing commas ignored)
+            // Abaqus NEO HOOKE stores C10, D1 — identical to reduced polynomial
+            // N=1, so it is mapped as the N=1 alias.
+            const auto type_param_it = sub.params.find("TYPE");
+            const std::string type_param = (type_param_it != sub.params.end())
+                ? to_upper(trim_copy(type_param_it->second)) : "";
             bool reduced = sub.params.count("REDUCED POLYNOMIAL") > 0
-                || (sub.params.count("TYPE")
-                    && to_upper(trim_copy(sub.params.at("TYPE"))) == "REDUCED POLYNOMIAL");
-            if (!reduced) {
+                || type_param == "REDUCED POLYNOMIAL";
+            const bool neo_hooke = sub.params.count("NEO HOOKE") > 0
+                || type_param == "NEO HOOKE";
+            if (!reduced && !neo_hooke) {
                 spdlog::warn("MATERIAL '{}': unsupported *HYPERELASTIC law "
-                             "(only REDUCED POLYNOMIAL is supported), skipping", name);
+                             "(only REDUCED POLYNOMIAL and NEO HOOKE are supported), skipping", name);
                 continue;
             }
             int order = 1;
             auto oit = sub.params.find("N");
-            if (oit != sub.params.end()) {
+            if (!neo_hooke && oit != sub.params.end()) {
                 try { order = std::stoi(trim_copy(oit->second)); }
                 catch (const std::exception&) { order = 1; }
             }
@@ -798,6 +808,64 @@ void process_amplitude(const AbaqusBlock& block, ParseCtx& ctx) {
     ctx.curve_name_map[name] = e;
 }
 
+/// Abaqus solid face label ("S1".."S6" or "FACE1".."FACE6") -> face id 1..6.
+/// Returns 0 for unknown labels.
+int face_label_to_id(const std::string& label_raw) {
+    std::string label = to_upper(trim_copy(label_raw));
+    if (label.rfind("S", 0) == 0 && label.size() == 2 &&
+        label[1] >= '1' && label[1] <= '6') {
+        return label[1] - '0';
+    }
+    if (label.rfind("FACE", 0) == 0 && label.size() == 5 &&
+        label[4] >= '1' && label[4] <= '6') {
+        return label[4] - '0';
+    }
+    return 0;
+}
+
+void process_surface(const AbaqusBlock& block, ParseCtx& ctx) {
+    auto nit = block.params.find("NAME");
+    if (nit == block.params.end()) {
+        spdlog::warn("*SURFACE without NAME, skipping");
+        return;
+    }
+    std::string name = nit->second;
+
+    // TYPE defaults to ELEMENT in Abaqus; node-based surfaces are not
+    // supported by the surface-pressure load path.
+    auto tit = block.params.find("TYPE");
+    if (tit != block.params.end()) {
+        std::string type = to_upper(trim_copy(tit->second));
+        if (type == "NODE") {
+            spdlog::warn("SURFACE '{}': node-based surfaces are not supported, skipping", name);
+            return;
+        }
+        if (type != "ELEMENT") {
+            spdlog::warn("SURFACE '{}': unsupported TYPE '{}', skipping", name, type);
+            return;
+        }
+    }
+
+    auto& faces = ctx.surface_name_map[name];
+    for (const auto& line : block.data_lines) {
+        auto f = split_csv(line);
+        if (f.size() < 2) continue;
+        std::string elset_name = trim_copy(f[0]);
+        int face_id = face_label_to_id(f[1]);
+        if (elset_name.empty() || face_id == 0) {
+            spdlog::warn("SURFACE '{}': malformed data line '{}' (expected 'elset, S<1-6>'), skipping",
+                         name, line);
+            continue;
+        }
+        if (ctx.elset_name_map.find(elset_name) == ctx.elset_name_map.end()) {
+            spdlog::warn("SURFACE '{}' references unknown ELSET '{}', skipping line", name, elset_name);
+            continue;
+        }
+        faces.emplace_back(elset_name, face_id);
+    }
+    spdlog::debug("  SURFACE '{}': {} element-face group(s)", name, faces.size());
+}
+
 void process_step(const AbaqusBlock& block,
                   const std::vector<AbaqusBlock>& sub_blocks,
                   ParseCtx& ctx, DataContext& data_context) {
@@ -960,6 +1028,76 @@ void process_step(const AbaqusBlock& block,
                     ref.load_entities.push_back(l_e);
                 }
             }
+        } else if (sub.keyword == "DSLOAD") {
+            // Element-based surface pressure: SURFACE_NAME, P, magnitude.
+            // Only the uniform pressure type "P" is supported (v1); other
+            // DSLOAD load types (Pn per-face on element sets, TRVEC, ...) are
+            // warned and skipped. Applied as a SurfacePressureLoad keeping the
+            // raw (element, face) definition; solvers integrate consistent
+            // nodal forces on the reference configuration.
+            entt::entity curve_e = entt::null;
+            auto ait = sub.params.find("AMPLITUDE");
+            if (ait != sub.params.end()) {
+                auto cit = ctx.curve_name_map.find(ait->second);
+                if (cit != ctx.curve_name_map.end()) {
+                    curve_e = cit->second;
+                } else {
+                    spdlog::warn("DSLOAD references unknown amplitude '{}'", ait->second);
+                }
+            }
+
+            for (const auto& line : sub.data_lines) {
+                auto f = split_csv(line);
+                if (f.size() < 3) continue;
+                const std::string surface_name = trim_copy(f[0]);
+                const std::string load_type = to_upper(trim_copy(f[1]));
+                double value = 0.0;
+                try { value = std::stod(trim_copy(f[2])); }
+                catch (const std::exception&) {
+                    spdlog::warn("DSLOAD '{}': non-numeric magnitude '{}', skipping",
+                                 surface_name, f[2]);
+                    continue;
+                }
+
+                if (load_type != "P") {
+                    spdlog::warn("DSLOAD '{}': unsupported load type '{}' (only P), skipping",
+                                 surface_name, load_type);
+                    continue;
+                }
+                auto sit = ctx.surface_name_map.find(surface_name);
+                if (sit == ctx.surface_name_map.end() || sit->second.empty()) {
+                    spdlog::warn("DSLOAD references unknown or empty surface '{}', skipping",
+                                 surface_name);
+                    continue;
+                }
+
+                // Expand surface definition into (element_uid, face_id) pairs.
+                Component::SurfacePressureLoad spl;
+                spl.type_id = 2;
+                spl.value = value;
+                spl.curve_entity = curve_e;
+                for (const auto& [elset_name, face_id] : sit->second) {
+                    auto eit = ctx.elset_name_map.find(elset_name);
+                    if (eit == ctx.elset_name_map.end()) continue;
+                    const auto& members = ctx.registry.get<Component::ElementSetMembers>(eit->second);
+                    for (auto elem : members.members) {
+                        auto uid = ctx.registry.get<Component::ElementUid>(elem).value;
+                        spl.faces.emplace_back(uid, face_id);
+                    }
+                }
+                if (spl.faces.empty()) {
+                    spdlog::warn("DSLOAD '{}': surface resolved to no elements, skipping",
+                                 surface_name);
+                    continue;
+                }
+
+                auto l_e = ctx.registry.create();
+                ctx.registry.emplace<Component::LoadID>(l_e, ctx.load_id_counter++);
+                const size_t face_count = spl.faces.size();
+                ctx.registry.emplace<Component::SurfacePressureLoad>(l_e, std::move(spl));
+                spdlog::debug("  DSLOAD '{}': P={} on {} element face(s)",
+                              surface_name, value, face_count);
+            }
         }
         // Other step sub-keywords (OUTPUT, RESTART, BULK VISCOSITY) are silently skipped
     }
@@ -1019,10 +1157,12 @@ bool AbaqusParser::parse(const std::string& filepath, DataContext& data_context)
         }
     }
 
-    // Phase 2c: solid sections (depend on elsets and materials)
+    // Phase 2c: solid sections and surfaces (depend on elsets and materials)
     for (const auto& block : blocks) {
         if (block.keyword == "SOLID SECTION") {
             process_solid_section(block, ctx);
+        } else if (block.keyword == "SURFACE") {
+            process_surface(block, ctx);
         }
     }
 

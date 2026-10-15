@@ -185,6 +185,7 @@ void run_explicit_solver(DataContext& data_context) {
         // Reset and apply external loads
         LoadSystem::reset_external_forces(data_context.registry);
         LoadSystem::apply_nodal_loads(data_context.registry, t);
+        LoadSystem::apply_surface_pressures(data_context.registry, t);
 
         // Contact forces (based on the current configuration)
         if (has_contact) {

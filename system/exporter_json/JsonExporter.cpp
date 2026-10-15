@@ -267,6 +267,24 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
             }
             j["load"].push_back(load_j);
         }
+
+        // Surface pressure loads (*DSLOAD): exported per load entity with an
+        // explicit (element_uid, face) list — no node-set cover applies.
+        for (auto [load_e, spl] : registry.view<Component::SurfacePressureLoad>().each()) {
+            json load_j;
+            load_j["lid"] = export_lid++;
+            load_j["typeid"] = spl.type_id;  // 2
+            json faces_j = json::array();
+            for (const auto& [elem_uid, face_id] : spl.faces) {
+                faces_j.push_back(json::array({elem_uid, face_id}));
+            }
+            load_j["faces"] = std::move(faces_j);
+            load_j["value"] = spl.value;
+            if (registry.valid(spl.curve_entity) && registry.all_of<Component::CurveID>(spl.curve_entity)) {
+                load_j["curve"] = registry.get<Component::CurveID>(spl.curve_entity).value;
+            }
+            j["load"].push_back(load_j);
+        }
     }
 
     // --- 8. Export Boundaries (Inverse application logic) ---

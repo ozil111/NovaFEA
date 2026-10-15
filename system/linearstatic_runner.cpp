@@ -163,6 +163,7 @@ void run_linearstatic_solver(DataContext& data_context) {
     spdlog::info("Applying loads (t={})...", load_time);
     LoadSystem::reset_external_forces(registry);
     LoadSystem::apply_nodal_loads(registry, load_time);
+    LoadSystem::apply_surface_pressures(registry, load_time);
     Eigen::VectorXd F = build_force_vector(registry, ndof);
 
     // 4) Assemble global stiffness K

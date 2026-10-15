@@ -31,4 +31,24 @@ public:
      *          If load has a curve reference, the load value is scaled by the curve value at time t.
      */
     static void apply_nodal_loads(entt::registry& registry, double t);
+
+    /**
+     * @brief Apply surface pressure loads (Abaqus *DSLOAD) as consistent nodal forces
+     * @param registry EnTT registry
+     * @param t Current time (for curve evaluation)
+     * @param u_global Optional global displacement vector (size = DofMap
+     *                 num_total_dofs, ordered x,y,z per node). When null the
+     *                 traction is integrated on the REFERENCE configuration
+     *                 (dead load, linear-static semantics); when given, the
+     *                 face geometry is deformed by u before integration
+     *                 (follower load, matching Abaqus *DSLOAD under NLGEOM).
+     * @details For each SurfacePressureLoad, integrates the pressure traction
+     *          over every (element, face) pair with 2x2 Gauss quadrature on
+     *          the hex8 face shape functions and accumulates the consistent
+     *          nodal forces into ExternalForce (positive pressure acts INTO
+     *          the surface, i.e. along the inward normal, matching Abaqus P).
+     *          Non-hex8 faces are warned and skipped.
+     */
+    static void apply_surface_pressures(entt::registry& registry, double t,
+                                        const double* u_global = nullptr);
 };

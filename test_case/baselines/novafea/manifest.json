@@ -180,6 +180,38 @@
     "baselines/novafea/c3d8r_hyper_fit_hyperfit_data/fit_verify_hyperfit_data_elements.csv": {
       "sha256": "6259e83b080cedcf4a3fae98519dc37465721611b1fbe6bafe23d7bbdb9e6038",
       "validation_record": "docs/validation/20260924T060833033364Z.json"
+    },
+    "baselines/novafea/c3d8r_im_t08_dload/T08_dload_disp.csv": {
+      "sha256": "6159348488f6421e824c413cbdcb6d269a1664b3d8a3b8c14066fa3886269972",
+      "validation_record": "docs/validation/20261015T023311080202Z.json"
+    },
+    "baselines/novafea/c3d8r_im_t08_dload/T08_dload_elements.csv": {
+      "sha256": "6b9c5e9eb65dc45f5d8ce4d4c9000d27977b707c50c20183d466b6cf3c5e29a0",
+      "validation_record": "docs/validation/20261015T023311080202Z.json"
+    },
+    "baselines/novafea/c3d8r_im_t08d_dload_warp/T08d_dload_warp_disp.csv": {
+      "sha256": "32da680ced757ffc7e143538836a3efcbdfbb2fd42bf021c3c2640eea02ad117",
+      "validation_record": "docs/validation/20261015T023311080202Z.json"
+    },
+    "baselines/novafea/c3d8r_im_t08d_dload_warp/T08d_dload_warp_elements.csv": {
+      "sha256": "37403c01a8dc879d6270eb9d6465bd8dd7193c52897866bdd66346a69e985ab3",
+      "validation_record": "docs/validation/20261015T023311080202Z.json"
+    },
+    "baselines/novafea/c3d8r_hyper_t01c_neohooke/T01c_neohooke_disp.csv": {
+      "sha256": "e2df0eb2617cdd32583ef58e763c53b5d5f2d144ea46b847794d923239264482",
+      "validation_record": "docs/validation/20261015T023311080202Z.json"
+    },
+    "baselines/novafea/c3d8r_hyper_t01c_neohooke/T01c_neohooke_elements.csv": {
+      "sha256": "ca160c979ac708eddb51f51ebeb794f374aa2d28bf7af4c87a05af73bb00334e",
+      "validation_record": "docs/validation/20261015T023311080202Z.json"
+    },
+    "baselines/novafea/c3d8r_hyper_t08c_dload/T08c_dload_disp.csv": {
+      "sha256": "81484e41e08a22511cc03e8db36c2626e91c2683b83292d03bef260eae8956dc",
+      "validation_record": "docs/validation/20261015T023311080202Z.json"
+    },
+    "baselines/novafea/c3d8r_hyper_t08c_dload/T08c_dload_elements.csv": {
+      "sha256": "ae7e45a22aba2ad56742f3c9a3a29a44b4cba834aafac84525c4e4b5ce8df300",
+      "validation_record": "docs/validation/20261015T023311080202Z.json"
     }
   }
 }

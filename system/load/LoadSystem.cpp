@@ -9,8 +9,11 @@
 #include "LoadSystem.h"
 #include "../../data_center/components/mesh_components.h"
 #include "../../data_center/components/load_components.h"
+#include "../../data_center/DofMap.h"
 #include "../curve/CurveSystem.h"
 #include <spdlog/spdlog.h>
+#include <array>
+#include <unordered_map>
 
 void LoadSystem::reset_external_forces(entt::registry& registry) {
     auto node_view = registry.view<Component::ExternalForce>();
@@ -86,5 +89,193 @@ void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
 
     if (load_count > 0) {
         spdlog::debug("Applied {} nodal loads at time {:.6e}.", load_count, t);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Surface pressure (*DSLOAD) -> consistent nodal forces
+// ---------------------------------------------------------------------------
+
+void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
+                                         const double* u_global) {
+    auto load_view = registry.view<Component::SurfacePressureLoad>();
+    if (load_view.size() == 0) return;
+
+    // Follower-load support: when a displacement vector is provided, face
+    // geometry is evaluated on the deformed configuration (position + u,
+    // initial position = InitialPosition if present, else Position — same
+    // convention as the assembly phase).
+    const DofMap* dof_map = nullptr;
+    if (u_global != nullptr) {
+        dof_map = registry.ctx().find<DofMap>();
+        if (dof_map == nullptr) {
+            static bool warned_no_dofmap = false;
+            if (!warned_no_dofmap) {
+                spdlog::warn("SurfacePressureLoad: displacement given but DofMap missing; "
+                             "falling back to reference configuration");
+                warned_no_dofmap = true;
+            }
+            u_global = nullptr;
+        }
+    }
+    auto base_position = [&](entt::entity node, int d) -> double {
+        const auto& pos = registry.get<Component::Position>(node);
+        double base = (d == 0) ? pos.x : (d == 1) ? pos.y : pos.z;
+        if (const auto* ip = registry.try_get<Component::InitialPosition>(node)) {
+            base = (d == 0) ? ip->x0 : (d == 1) ? ip->y0 : ip->z0;
+        }
+        return base;
+    };
+
+    // Element uid -> entity map (rebuilt per call; cost is one pass over the
+    // mesh, negligible next to the per-increment element assembly).
+    std::unordered_map<int, entt::entity> elem_by_uid;
+    for (auto [e, uid] : registry.view<Component::ElementUid>().each()) {
+        elem_by_uid.emplace(uid.value, e);
+    }
+
+    // Abaqus C3D8 face-node tables (0-based positions into Connectivity,
+    // ordered as proper quad cycles; the outward orientation is fixed
+    // geometrically below, so only cyclicity matters here):
+    //   S1: 1-2-3-4, S2: 5-8-7-6, S3: 1-2-6-5,
+    //   S4: 2-3-7-6, S5: 3-4-8-7, S6: 4-1-5-8
+    static constexpr int hex8_faces[6][4] = {
+        {0, 1, 2, 3}, {4, 7, 6, 5}, {0, 1, 5, 4},
+        {1, 2, 6, 5}, {2, 3, 7, 6}, {3, 0, 4, 7},
+    };
+    static constexpr double kGauss = 0.5773502691896258;  // 2-point Gauss
+    static constexpr double kGaussWeight = 1.0;
+
+    size_t applied_faces = 0;
+    for (auto [load_e, spl] : load_view.each()) {
+        double scale = 1.0;
+        if (registry.valid(spl.curve_entity)) {
+            scale = CurveSystem::evaluate_curve(registry, spl.curve_entity, t);
+        }
+        const double p = spl.value * scale;
+
+        for (const auto& [elem_uid, face_id] : spl.faces) {
+            if (face_id < 1 || face_id > 6) {
+                spdlog::warn("SurfacePressureLoad: element {} face id {} out of range [1,6], skipping",
+                             elem_uid, face_id);
+                continue;
+            }
+            auto eit = elem_by_uid.find(elem_uid);
+            if (eit == elem_by_uid.end()) {
+                spdlog::warn("SurfacePressureLoad: element uid {} not found, skipping", elem_uid);
+                continue;
+            }
+            const auto& conn = registry.get<Component::Connectivity>(eit->second);
+            if (conn.nodes.size() != 8) {
+                static bool warned_non_hex = false;
+                if (!warned_non_hex) {
+                    spdlog::warn("SurfacePressureLoad: non-hex8 element uid {} skipped "
+                                 "(only 8-node faces are supported)", elem_uid);
+                    warned_non_hex = true;
+                }
+                continue;
+            }
+
+            // Face corner positions (quad cycle order) and element centroid,
+            // evaluated on the reference or deformed configuration.
+            auto node_coord = [&](entt::entity node, int d) -> double {
+                double x = base_position(node, d);
+                if (u_global != nullptr && dof_map != nullptr) {
+                    const int gi = dof_map->get_dof_index(node, d);
+                    if (gi >= 0 && gi < dof_map->num_total_dofs) {
+                        x += u_global[gi];
+                    }
+                }
+                return x;
+            };
+            double xc[4][3];
+            double centroid[3] = {0.0, 0.0, 0.0};
+            for (int k = 0; k < 8; ++k) {
+                for (int d = 0; d < 3; ++d) {
+                    centroid[d] += node_coord(conn.nodes[k], d);
+                }
+            }
+            for (int a = 0; a < 3; ++a) centroid[a] *= 0.125;
+            for (int k = 0; k < 4; ++k) {
+                for (int d = 0; d < 3; ++d) {
+                    xc[k][d] = node_coord(conn.nodes[hex8_faces[face_id - 1][k]], d);
+                }
+            }
+
+            // 2x2 Gauss integration of the consistent load vector
+            //   f_a = -p * int( N_a * (dx/dxi x dx/deta) ) dxi deta
+            // The cross product already carries the area Jacobian; its
+            // direction is oriented OUTWARD against the element centroid so
+            // positive pressure always acts into the element (Abaqus P>0),
+            // independent of the per-face node ordering convention.
+            double f[4][3] = {};
+            for (int ig = 0; ig < 2; ++ig) {
+                for (int jg = 0; jg < 2; ++jg) {
+                    const double xi  = ig == 0 ? -kGauss : kGauss;
+                    const double eta = jg == 0 ? -kGauss : kGauss;
+                    // Bilinear quad shape functions (corner order = xc order)
+                    const double N[4] = {
+                        0.25 * (1.0 - xi) * (1.0 - eta),
+                        0.25 * (1.0 + xi) * (1.0 - eta),
+                        0.25 * (1.0 + xi) * (1.0 + eta),
+                        0.25 * (1.0 - xi) * (1.0 + eta),
+                    };
+                    const double dNdxi[4] = {
+                        -0.25 * (1.0 - eta), 0.25 * (1.0 - eta),
+                         0.25 * (1.0 + eta), -0.25 * (1.0 + eta),
+                    };
+                    const double dNdeta[4] = {
+                        -0.25 * (1.0 - xi), -0.25 * (1.0 + xi),
+                         0.25 * (1.0 + xi),  0.25 * (1.0 - xi),
+                    };
+
+                    double dx_dxi[3] = {0.0, 0.0, 0.0};
+                    double dx_deta[3] = {0.0, 0.0, 0.0};
+                    double face_center[3] = {0.0, 0.0, 0.0};
+                    for (int a = 0; a < 4; ++a) {
+                        for (int d = 0; d < 3; ++d) {
+                            dx_dxi[d]  += dNdxi[a]  * xc[a][d];
+                            dx_deta[d] += dNdeta[a] * xc[a][d];
+                            face_center[d] += 0.25 * xc[a][d];
+                        }
+                    }
+
+                    double m[3] = {
+                        dx_dxi[1] * dx_deta[2] - dx_dxi[2] * dx_deta[1],
+                        dx_dxi[2] * dx_deta[0] - dx_dxi[0] * dx_deta[2],
+                        dx_dxi[0] * dx_deta[1] - dx_dxi[1] * dx_deta[0],
+                    };
+                    // Outward check: away from the element interior.
+                    double outward[3] = {
+                        face_center[0] - centroid[0],
+                        face_center[1] - centroid[1],
+                        face_center[2] - centroid[2],
+                    };
+                    if (m[0] * outward[0] + m[1] * outward[1] + m[2] * outward[2] < 0.0) {
+                        m[0] = -m[0]; m[1] = -m[1]; m[2] = -m[2];
+                    }
+
+                    for (int a = 0; a < 4; ++a) {
+                        for (int d = 0; d < 3; ++d) {
+                            f[a][d] -= p * N[a] * m[d] * kGaussWeight * kGaussWeight;
+                        }
+                    }
+                }
+            }
+
+            for (int a = 0; a < 4; ++a) {
+                auto& ext = registry.get_or_emplace<Component::ExternalForce>(
+                    conn.nodes[hex8_faces[face_id - 1][a]], 0.0, 0.0, 0.0);
+                ext.fx += f[a][0];
+                ext.fy += f[a][1];
+                ext.fz += f[a][2];
+            }
+            ++applied_faces;
+        }
+    }
+
+    if (applied_faces > 0) {
+        spdlog::debug("Applied surface pressure on {} element face(s) at time {:.6e}.",
+                      applied_faces, t);
     }
 }

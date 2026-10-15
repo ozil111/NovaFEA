@@ -8,7 +8,8 @@
  *
  * 求解流程（对应 Abaqus/Standard *STATIC, NLGEOM=YES 的最小实现）:
  *   1. 载荷增量: t 按 fixed_time_step 前进, 末端截断到 endtime
- *   2. 每增量内 Newton-Raphson: R = F_ext(t) - F_int(u_trial), K_t 每迭代重组装
+ *   2. 每增量内 Newton-Raphson: R = F_ext(t, u_trial) - F_int(u_trial),
+ *      K_t 每迭代重组装; 表面压力为跟随载荷, F_ext 每迭代按试位移构形重算
  *   3. 收敛判据: 残差力相对量 + 位移增量相对量双判据
  *   4. cutback: 单元几何翻转(单元 detJ 失效) 或迭代不收敛时步长 x0.25 重试
  *      (对应 UEL pnewdt=0.25 语义); 步长低于下限 1e-5 则报错终止
@@ -142,9 +143,12 @@ static ConstraintInfo build_constraints(entt::registry& registry, int ndof) {
 }
 
 // t 时刻的外力向量 (节点力按曲线求值缩放)
-static Eigen::VectorXd build_force_vector_at(entt::registry& registry, int ndof, double t) {
+// u 给定时表面压力在对应位移构形上计算 (跟随载荷), 否则按参考构形 (死载荷)
+static Eigen::VectorXd build_force_vector_at(entt::registry& registry, int ndof, double t,
+                                             const Eigen::VectorXd* u = nullptr) {
     LoadSystem::reset_external_forces(registry);
     LoadSystem::apply_nodal_loads(registry, t);
+    LoadSystem::apply_surface_pressures(registry, t, u != nullptr ? u->data() : nullptr);
 
     Eigen::VectorXd F = Eigen::VectorXd::Zero(ndof);
     if (!registry.ctx().contains<DofMap>()) {
@@ -804,8 +808,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             const double lambda = (endtime > 0.0) ? (t_new / endtime) : 1.0;
             spdlog::info("Increment {}: t = {} (dt = {})", increment, t_new, t_new - t);
 
-            // 外力与指定位移 (RAMP: 线性缩放; 有幅值曲线的约束按曲线求值)
-            const Eigen::VectorXd F_ext = build_force_vector_at(registry, ndof, t_new);
+            // 指定位移 (RAMP: 线性缩放; 有幅值曲线的约束按曲线求值)
             Eigen::VectorXd u_presc = Eigen::VectorXd::Zero(ndof);
             for (int i = 0; i < ndof; ++i) {
                 if (cons.is_constrained[static_cast<size_t>(i)]) {
@@ -824,6 +827,11 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                     u_trial[i] = u_presc[i];
                 }
             }
+
+            // 外力: 节点力与构形无关; 表面压力为跟随载荷, 在当前试位移构形上
+            // 计算 (与 Abaqus *DSLOAD + NLGEOM 语义一致)。每个 Newton 迭代用
+            // 最新 u_trial 重算 (build_force_vector_at 内部会重置外力)。
+            Eigen::VectorXd F_ext = build_force_vector_at(registry, ndof, t_new, &u_trial);
 
             bool converged = false;
             bool need_cutback = false;

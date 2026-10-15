@@ -9,6 +9,7 @@
 #pragma once
 
 #include <string>
+#include <utility>
 #include <vector>
 #include <cctype>
 #include <entt/entt.hpp>
@@ -113,6 +114,26 @@ namespace Component {
         entt::entity y_curve_entity = entt::null;
         entt::entity z_curve_entity = entt::null;
         std::string coord_sys;
+    };
+
+    /**
+     * @brief [New] Attached to Load entity, stores definition of element-face
+     *        surface pressure (Abaqus *DSLOAD on an element-based *Surface)
+     * @details Corresponds to Type="PressureLoad" (typeid 2) in JSON.
+     *          The load keeps its raw face-level definition (element uid +
+     *          Abaqus face id 1..6) so solvers can compute consistent nodal
+     *          forces. v1 evaluates the traction on the REFERENCE
+     *          configuration (dead load) with 2x2 Gauss integration on each
+     *          face; follower-load support can reuse the same data.
+     *          Positive value = pressure acting INTO the surface (Abaqus P).
+     *          Only hex8 (8-node) connectivity is supported.
+     */
+    struct SurfacePressureLoad {
+        int type_id = 2;        // Load type ID (2 = surface pressure)
+        // (element_uid, face_id) pairs; face_id uses Abaqus S1..S6 numbering.
+        std::vector<std::pair<int, int>> faces;
+        double value = 0.0;     // Pressure magnitude (positive = into surface)
+        entt::entity curve_entity = entt::null;  // Optional time curve entity
     };
 
     /**

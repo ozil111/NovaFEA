@@ -886,6 +886,223 @@
           }
         ]
       }
+    },
+    {
+      "name": "c3d8r_hyper_t01c_neohooke",
+      "description": "T01c 的 NEO HOOKE 关键字变体（材料卡由 REDUCED POLYNOMIAL 换为 NEO HOOKE，C10/D1 不变）：Abaqus 视二者等价（NEO HOOKE = reduced polynomial N=1），隔离验证解析器别名映射，结果应与 T01c 一致",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "neohooke",
+        "single-element",
+        "large-strain",
+        "displacement-controlled",
+        "validation"
+      ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app", "element_fields": "S,LE,EVOL"},
+      "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.jsonc", "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.vtk", "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_disp.csv", "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_elements.csv"],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T01c_neohooke/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t08c_dload",
+      "description": "Neo Hooke 单块顶面压力压缩（*Surface/*DSLOAD P=3e6，NLGEOM=YES），超弹 DSLOAD 缺口覆盖：均匀应力态 sigma33=-P、~12% 名义压缩，演练 T07 特性组合（NEO HOOKE + DSLOAD + 非线性静力）；DSLOAD 按参考构形一致节点力施加（死载荷），本用例变形均匀法向转动可忽略",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "neohooke",
+        "single-element",
+        "dsload",
+        "surface-pressure",
+        "load-controlled",
+        "validation"
+      ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app", "element_fields": "S,LE,EVOL"},
+      "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T08c_dload/T08c_dload.jsonc", "implicit_c3d8r_hyper/T08c_dload/T08c_dload.vtk", "implicit_c3d8r_hyper/T08c_dload/T08c_dload_disp.csv", "implicit_c3d8r_hyper/T08c_dload/T08c_dload_elements.csv"],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T08c_dload/T08c_dload.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T08c_dload/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T08c_dload/T08c_dload.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T08c_dload/T08c_dload.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T08c_dload/T08c_dload"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
     }
   ]
 }
