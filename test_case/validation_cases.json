@@ -9,18 +9,10 @@
         "explicit",
         "validation"
       ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["abaqus_T01_explicit/abaqus_T01_export.inp"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "abaqus_T01_explicit/abaqus_T01_export.inp"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{solver}",
             "args": [
@@ -60,18 +52,10 @@
         "implicit",
         "validation"
       ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["abaqus_T01_explicit/abaqus_T01_implicit_export.inp"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "abaqus_T01_explicit/abaqus_T01_implicit_export.inp"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{solver}",
             "args": [

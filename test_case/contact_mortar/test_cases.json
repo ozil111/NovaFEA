@@ -4,16 +4,10 @@
       "name": "mortar_two_block_press_im",
       "description": "隐式 mortar seg-to-seg 接触双块静压传力（NLGEOM，非匹配网格 patch test 变体）：非 mort 面(顶块底面)朝向过滤后仅界面面参与；界面合力 s0_fz=+100 与外载平衡、self_balance s0+s1=0（式 15 线动量守恒的构造性体现）；平衡贯入 d=kappa^-1*F/Σtributary²=4e-5；顶块底面从初始贯入 1e-4 回弹至 +6e-5。",
       "tags": ["contact", "mortar", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_mortar/mortar_two_block_press_im_disp.csv", "contact_mortar/mortar_two_block_press_im_elements.csv", "contact_mortar/mortar_two_block_press_im_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_mortar/mortar_two_block_press_im_disp.csv",
-                     "contact_mortar/mortar_two_block_press_im_elements.csv",
-                     "contact_mortar/mortar_two_block_press_im_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -58,16 +52,10 @@
       "name": "mortar_alm_press_im",
       "description": "隐式 mortar seg-to-seg 接触 ALM 法向行为（NLGEOM）：乘子外层增广后间隙趋于 0，初始贯入 1e-4 完全回弹（u3(A 底面)=+1e-4），界面合力精确 s0_fz=100，顶面位移 = 回弹 - 弹性压缩 = +9e-5。",
       "tags": ["contact", "mortar", "alm", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_mortar/mortar_alm_press_im_disp.csv", "contact_mortar/mortar_alm_press_im_elements.csv", "contact_mortar/mortar_alm_press_im_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_mortar/mortar_alm_press_im_disp.csv",
-                     "contact_mortar/mortar_alm_press_im_elements.csv",
-                     "contact_mortar/mortar_alm_press_im_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [

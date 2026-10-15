@@ -1,0 +1,13 @@
+{
+  "run": {
+    "config_file": "test_cases.json",
+    "parallel": true,
+    "workers": 4,
+    "history_dir": ".symtest/regression"
+  },
+  "report": {
+    "text": "reports/regression/test_report.txt",
+    "html": "reports/regression/test_report.html",
+    "junit": "reports/regression/junit_report.xml"
+  }
+}

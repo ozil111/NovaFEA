@@ -124,11 +124,7 @@ def get_project_venv_python(project_root: str) -> str:
 
 
 def run_integration_tests(project_root: str, mode: str, show_time: bool = False, suite: str = "regression"):
-    """Run integration tests by delegating to test_case/test.py as a thin wrapper.
-
-    The solver path (bin/Debug vs bin/Release) is resolved inside test.py based
-    on the ``--mode`` argument, keeping this wrapper as thin as possible.
-    """
+    """Run regression with the SymTest CLI, or live validation with evidence."""
     start_time = time.time()
     elapsed_time = 0
     timer_thread = None
@@ -147,7 +143,6 @@ def run_integration_tests(project_root: str, mode: str, show_time: bool = False,
             time.sleep(1)
 
     project_root_path = Path(project_root)
-    test_script = project_root_path / "test_case" / "test.py"
     python_exe = get_project_venv_python(project_root)
 
     # Map build mode to solver variant: debug-ish modes use Debug, release-ish use Release.
@@ -156,11 +151,19 @@ def run_integration_tests(project_root: str, mode: str, show_time: bool = False,
     else:
         solver_mode = 'debug'
 
-    command = [python_exe, str(test_script), '--mode', solver_mode, '--suite', suite,
-               '--history-dir', os.path.join('.symtest', solver_mode)]
+    solver_dir = project_root_path / 'bin'
     if mode.startswith('msvc'):
-        solver = project_root_path / 'bin' / 'msvc' / ('Release' if solver_mode == 'release' else 'Debug') / 'NovaFEA_app.exe'
-        command += ['--var', f'solver={solver}']
+        solver_dir /= 'msvc'
+    solver = solver_dir / solver_mode.capitalize() / ('NovaFEA_app.exe' if os.name == 'nt' else 'NovaFEA_app')
+    if suite == 'regression':
+        command = [python_exe, '-m', 'symtest.cli', 'run',
+                   '--workspace', str(project_root_path / 'test_case'),
+                   '--history-dir', os.path.join('.symtest', 'regression', solver_mode),
+                   '--var', f'solver={solver}', '--var', f'python={python_exe}']
+    else:
+        command = [python_exe, str(project_root_path / 'test_case' / 'validate_solver.py'),
+                   '--mode', solver_mode, '--solver', str(solver),
+                   '--history-dir', os.path.join('.symtest', 'validation', solver_mode)]
     print(f"Executing integration tests: {' '.join(command)}")
 
     # Ensure the child Python process uses UTF-8 for stdio to avoid UnicodeEncodeError with '✓'
