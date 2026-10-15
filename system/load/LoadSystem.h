@@ -42,6 +42,11 @@ public:
      *                 (dead load, linear-static semantics); when given, the
      *                 face geometry is deformed by u before integration
      *                 (follower load, matching Abaqus *DSLOAD under NLGEOM).
+     * @param ramp_endtime Optional step end time. When > 0 and the load has no
+     *                 amplitude curve, the pressure is RAMP-scaled by
+     *                 t / ramp_endtime (Abaqus default amplitude for step
+     *                 loads). When 0 (default) the load keeps its current
+     *                 constant-with-time behavior (explicit dynamics callers).
      * @details For each SurfacePressureLoad, integrates the pressure traction
      *          over every (element, face) pair with 2x2 Gauss quadrature on
      *          the hex8 face shape functions and accumulates the consistent
@@ -50,5 +55,6 @@ public:
      *          Non-hex8 faces are warned and skipped.
      */
     static void apply_surface_pressures(entt::registry& registry, double t,
-                                        const double* u_global = nullptr);
+                                        const double* u_global = nullptr,
+                                        double ramp_endtime = 0.0);
 };

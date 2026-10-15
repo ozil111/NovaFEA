@@ -866,6 +866,66 @@ void process_surface(const AbaqusBlock& block, ParseCtx& ctx) {
     spdlog::debug("  SURFACE '{}': {} element-face group(s)", name, faces.size());
 }
 
+/// *BOUNDARY 数据行处理: set(或节点号), dof_start, dof_end(可选), value(可选)。
+/// STEP 内外共用 (Abaqus 允许模型级 *BOUNDARY, T07 等工程模型即此写法)。
+void apply_boundary_block(const AbaqusBlock& sub, ParseCtx& ctx) {
+    for (const auto& line : sub.data_lines) {
+        auto f = split_csv(line);
+        if (f.size() < 2) continue;
+        std::string set_name = trim_copy(f[0]);
+        std::string dof_s    = trim_copy(f[1]);
+        if (dof_s.empty()) continue;
+        int dof_start = std::stoi(dof_s);
+
+        // Format: set, dof_start, dof_end(optional), value(optional)
+        // If dof_end is empty or missing, only constrain dof_start
+        int dof_end = dof_start;
+        if (f.size() >= 3 && !trim_copy(f[2]).empty()) {
+            dof_end = std::stoi(trim_copy(f[2]));
+        }
+
+        double value = 0.0;
+        if (f.size() >= 4 && !trim_copy(f[3]).empty()) {
+            value = std::stod(trim_copy(f[3]));
+        }
+
+        // First field: node-set name or bare node label.
+        const std::vector<entt::entity> target_nodes =
+            resolve_nodes_by_name_or_label(ctx, set_name);
+        if (target_nodes.empty()) {
+            spdlog::warn("BOUNDARY references unknown node set or label '{}'", set_name);
+            continue;
+        }
+
+        // Optional amplitude (*BOUNDARY, AMPLITUDE=...)
+        entt::entity bnd_curve_e = entt::null;
+        auto bit = sub.params.find("AMPLITUDE");
+        if (bit != sub.params.end()) {
+            auto cit = ctx.curve_name_map.find(bit->second);
+            if (cit != ctx.curve_name_map.end()) {
+                bnd_curve_e = cit->second;
+            } else {
+                spdlog::warn("BOUNDARY references unknown amplitude '{}'", bit->second);
+            }
+        }
+
+        // Create a constraint for each DOF in the range
+        for (int dof = dof_start; dof <= dof_end; ++dof) {
+            auto b_e = ctx.registry.create();
+            ctx.registry.emplace<Component::BoundaryID>(b_e, ctx.boundary_id_counter++);
+            const std::string dof_str = dof_int_to_string(dof);
+            auto& spc = ctx.registry.emplace<Component::BoundarySPC>(b_e, 1,
+                dof_str, Component::parse_dof_mask(dof_str), value);
+            spc.curve_entity = bnd_curve_e;
+
+            for (auto node : target_nodes) {
+                auto& ref = ctx.registry.get_or_emplace<Component::AppliedBoundaryRef>(node);
+                ref.boundary_entities.push_back(b_e);
+            }
+        }
+    }
+}
+
 void process_step(const AbaqusBlock& block,
                   const std::vector<AbaqusBlock>& sub_blocks,
                   ParseCtx& ctx, DataContext& data_context) {
@@ -935,61 +995,7 @@ void process_step(const AbaqusBlock& block,
                 }
             }
         } else if (sub.keyword == "BOUNDARY") {
-            for (const auto& line : sub.data_lines) {
-                auto f = split_csv(line);
-                if (f.size() < 2) continue;
-                std::string set_name = trim_copy(f[0]);
-                std::string dof_s    = trim_copy(f[1]);
-                if (dof_s.empty()) continue;
-                int dof_start = std::stoi(dof_s);
-
-                // Format: set, dof_start, dof_end(optional), value(optional)
-                // If dof_end is empty or missing, only constrain dof_start
-                int dof_end = dof_start;
-                if (f.size() >= 3 && !trim_copy(f[2]).empty()) {
-                    dof_end = std::stoi(trim_copy(f[2]));
-                }
-
-                double value = 0.0;
-                if (f.size() >= 4 && !trim_copy(f[3]).empty()) {
-                    value = std::stod(trim_copy(f[3]));
-                }
-
-                // First field: node-set name or bare node label.
-                const std::vector<entt::entity> target_nodes =
-                    resolve_nodes_by_name_or_label(ctx, set_name);
-                if (target_nodes.empty()) {
-                    spdlog::warn("BOUNDARY references unknown node set or label '{}'", set_name);
-                    continue;
-                }
-
-                // Optional amplitude (*BOUNDARY, AMPLITUDE=...)
-                entt::entity bnd_curve_e = entt::null;
-                auto bit = sub.params.find("AMPLITUDE");
-                if (bit != sub.params.end()) {
-                    auto cit = ctx.curve_name_map.find(bit->second);
-                    if (cit != ctx.curve_name_map.end()) {
-                        bnd_curve_e = cit->second;
-                    } else {
-                        spdlog::warn("BOUNDARY references unknown amplitude '{}'", bit->second);
-                    }
-                }
-
-                // Create a constraint for each DOF in the range
-                for (int dof = dof_start; dof <= dof_end; ++dof) {
-                    auto b_e = ctx.registry.create();
-                    ctx.registry.emplace<Component::BoundaryID>(b_e, ctx.boundary_id_counter++);
-                    const std::string dof_str = dof_int_to_string(dof);
-                    auto& spc = ctx.registry.emplace<Component::BoundarySPC>(b_e, 1,
-                        dof_str, Component::parse_dof_mask(dof_str), value);
-                    spc.curve_entity = bnd_curve_e;
-
-                    for (auto node : target_nodes) {
-                        auto& ref = ctx.registry.get_or_emplace<Component::AppliedBoundaryRef>(node);
-                        ref.boundary_entities.push_back(b_e);
-                    }
-                }
-            }
+            apply_boundary_block(sub, ctx);
         } else if (sub.keyword == "CLOAD") {
             entt::entity curve_e = entt::null;
             auto ait = sub.params.find("AMPLITUDE");
@@ -1157,12 +1163,38 @@ bool AbaqusParser::parse(const std::string& filepath, DataContext& data_context)
         }
     }
 
+    // 标记 STEP..END STEP 范围内的块: read_blocks 把所有块平级存放,
+    // STEP 内子块既是数组元素又是 process_step 的 sub_blocks。
+    // 模型级处理 (Phase 2c) 必须跳过它们, 否则 STEP 内定义会被应用两遍。
+    std::vector<bool> in_step(blocks.size(), false);
+    {
+        bool inside = false;
+        for (size_t i = 0; i < blocks.size(); ++i) {
+            if (blocks[i].keyword == "STEP") {
+                inside = true;
+                in_step[i] = true;
+                continue;
+            }
+            if (blocks[i].keyword == "END STEP") {
+                in_step[i] = true;
+                inside = false;
+                continue;
+            }
+            if (inside) in_step[i] = true;
+        }
+    }
+
     // Phase 2c: solid sections and surfaces (depend on elsets and materials)
-    for (const auto& block : blocks) {
+    // 模型级 *BOUNDARY (STEP 外) 也在该阶段处理: 依赖 Phase 2a 的 nodesets,
+    // 且先于 Phase 2d 的 steps (STEP 内同名/后续定义可在其上叠加)。
+    for (size_t i = 0; i < blocks.size(); ++i) {
+        const auto& block = blocks[i];
         if (block.keyword == "SOLID SECTION") {
             process_solid_section(block, ctx);
         } else if (block.keyword == "SURFACE") {
             process_surface(block, ctx);
+        } else if (block.keyword == "BOUNDARY" && !in_step[i]) {
+            apply_boundary_block(block, ctx);
         }
     }
 

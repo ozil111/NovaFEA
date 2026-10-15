@@ -1311,13 +1311,15 @@ void JsonParser::parse_loads(
 
         // 解析curve字段：如果未指定，使用默认curve (cid=0)
         entt::entity curve_entity = entt::null;
-        
+        bool has_explicit_curve = false;
+
         if (load.contains("curve") && !load["curve"].is_null()) {
             // 使用指定的curve
             int curve_id = load["curve"];
             auto curve_it = curve_id_map.find(curve_id);
             if (curve_it != curve_id_map.end()) {
                 curve_entity = curve_it->second;
+                has_explicit_curve = true;
                 spdlog::debug("  Load {} linked to Curve {}", lid, curve_id);
             } else {
                 spdlog::warn("Load {} references undefined Curve ID {}. Ignoring curve.", lid, curve_id);
@@ -1352,8 +1354,13 @@ void JsonParser::parse_loads(
         if (curve_entity != entt::null && registry.all_of<Component::NodalLoad>(e)) {
             registry.patch<Component::NodalLoad>(e, [curve_entity](auto& nl) { nl.curve_entity = curve_entity; });
         }
-        // surface 压力载荷同样支持 curve 缩放
-        if (curve_entity != entt::null && registry.all_of<Component::SurfacePressureLoad>(e)) {
+        // surface 压力载荷: 仅显式指定 curve 时挂曲线。未指定时保持
+        // curve_entity=null, 由求解器按分析类型决定缩放 — 隐式静力按
+        // Abaqus 默认 RAMP (t/endtime), 显式动力学保持恒定。自动附加的
+        // 恒定默认曲线 (y={1,1}) 会让隐式路径每个增量都施加全量压力,
+        // 非线性大变形下首增量即发散 (T07 案例)。
+        if (has_explicit_curve && curve_entity != entt::null &&
+            registry.all_of<Component::SurfacePressureLoad>(e)) {
             registry.patch<Component::SurfacePressureLoad>(
                 e, [curve_entity](auto& spl) { spl.curve_entity = curve_entity; });
         }

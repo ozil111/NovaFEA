@@ -97,7 +97,8 @@ void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
 // ---------------------------------------------------------------------------
 
 void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
-                                         const double* u_global) {
+                                         const double* u_global,
+                                         double ramp_endtime) {
     auto load_view = registry.view<Component::SurfacePressureLoad>();
     if (load_view.size() == 0) return;
 
@@ -151,6 +152,9 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
         double scale = 1.0;
         if (registry.valid(spl.curve_entity)) {
             scale = CurveSystem::evaluate_curve(registry, spl.curve_entity, t);
+        } else if (ramp_endtime > 0.0) {
+            // Abaqus 默认幅值 RAMP: 载荷随 step 时间 0 -> value 线性上升
+            scale = t / ramp_endtime;
         }
         const double p = spl.value * scale;
 
