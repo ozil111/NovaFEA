@@ -26,7 +26,7 @@ flowchart LR
 安装 CI 同版本测试依赖，构建后运行：
 
 ```powershell
-python -m pip install "symtest-cli==1.5.2" "numpy<2.5"
+python -m pip install "symtest-cli==1.5.4" "numpy<2.5"
 python run_build_and_test.py --build --itest --mode release
 # 已有 Release 求解器时，在激活的项目 Python 环境中运行
 cd test_case
@@ -42,7 +42,7 @@ symtest run --error-analysis-all
 # symtest run --workspace test_case
 ```
 
-`test_case/.symtest/symtest.json` 保存默认配置：回归配置、4 个并行 worker、历史目录和文本 / HTML / JUnit 报告路径。命令行参数优先于项目默认值。每个用例通过原生 `variables` 提供默认 Release 求解器 `../bin/Release/NovaFEA_app`（Windows 自动查找 `.exe`）和 `python`；需要改变解释器时用 `--var python=<绝对路径>`。运行前应激活项目环境，保证 Python 及其 console scripts 位于 PATH。
+`test_case/.symtest/symtest.json` 保存默认配置：回归配置、4 个并行 worker、历史目录和文本 / HTML / JUnit 报告路径。命令行参数优先于项目默认值。验证入口的默认值（验证配置、并行、误差分析、验证报告路径）保存在 `test_case/.symtest/validation.json`，通过 `--defaults` 显式选用，替代默认的 `symtest.json`（见下文）。每个用例通过原生 `variables` 提供默认 Release 求解器 `../bin/Release/NovaFEA_app`（Windows 自动查找 `.exe`）和 `python`；需要改变解释器时用 `--var python=<绝对路径>`。运行前应激活项目环境，保证 Python 及其 console scripts 位于 PATH。
 
 CI 的 push/PR 工作流直接使用 `symtest run --workspace test_case`，既不调用 Abaqus，也不依赖 `extern/vuel` 或 `NOVAFEA_SKIP_ABAQUS`。当前回归套件包含 48 个用例，包括核心行为检查、C3D8R、超弹性、隐式绑定和接触验收。
 
@@ -75,7 +75,7 @@ python test_case/validate_solver.py --mode release --extractor-dir F:/workspace/
 
 验证脚本禁用 `--resume`、`--last-failed` 和 `--update-baseline`，确保记录本次完整步骤；原生 `symtest run` 提供这些选项，项目流程限制仅用于证据和晋升。不要对实时 Abaqus 参考配置使用 `--update-baseline`，它会覆盖独立参考文件。更新回归基准应使用上述验证后晋升流程。
 
-只需要原生测试结果时，也可以在 `test_case/` 运行 `symtest run validation_cases.json --var extractor_dir=<脚本目录> --error-analysis-all`；此命令在源目录执行，不生成项目验证证据或晋升基准。需要隔离目录、版本和文件指纹时使用验证脚本。
+只需要原生测试结果时，也可以在 `test_case/` 运行 `symtest run --defaults .symtest/validation.json --var extractor_dir=<脚本目录>`；`--defaults` 用显式默认参数文件替代 `.symtest/symtest.json`，其中已固定验证配置、并行与 `--error-analysis-all`，且严格校验（文件缺失或键写错直接报错）。此命令在源目录执行，不生成项目验证证据或晋升基准。需要隔离目录、版本和文件指纹时使用验证脚本。
 
 每次验证重新生成 ODB 和参考 CSV，提取失败即失败。`NOVAFEA_SKIP_ABAQUS=1` 在验证中会报错；缺少 Abaqus 时使用回归套件。
 

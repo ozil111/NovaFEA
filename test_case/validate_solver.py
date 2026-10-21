@@ -22,7 +22,8 @@ def main():
     args, cli_args = parser.parse_known_args()
     # These options would invalidate evidence of a complete, live validation.
     reserved = {'--resume', '--last-failed', '--update-baseline', '--output-format',
-                '--var', '--no-error-analysis', '--no-error-analysis-all'}
+                '--var', '--no-error-analysis', '--no-error-analysis-all',
+                '--defaults', '--no-config'}
     if any(option.startswith('--') and any(
             name.startswith(option.split('=', 1)[0]) for name in reserved
     ) for option in cli_args):
@@ -50,10 +51,18 @@ def main():
     metadata = provenance(source, solver, inputs, extractor)
     report_dir = source / 'reports' / 'validation' / args.mode
     report_dir.mkdir(parents=True, exist_ok=True)
+    # Validation defaults (parallel, error analysis) live in
+    # .symtest/validation.json; --defaults replaces .symtest/symtest.json
+    # for this run, mirroring the native `symtest run --defaults` entry.
+    # The config file is passed explicitly: staged workspaces do not copy
+    # *_cases.json, so the relative config_file in the defaults file
+    # (meant for running inside test_case/) cannot resolve here.
     command = [sys.executable, '-m', 'symtest.cli', 'run',
-               str(source / 'validation_cases.json'), '--parallel', *cli_args,
-               '--workspace', str(workspace), '--no-config',
-               '--error-analysis-all', '--output-format', 'json',
+               str(source / 'validation_cases.json'),
+               '--defaults', str(source / '.symtest' / 'validation.json'),
+               *cli_args,
+               '--workspace', str(workspace),
+               '--output-format', 'json',
                '--text-report', str(report_dir / 'test_report.txt'),
                '--html-report', str(report_dir / 'test_report.html'),
                '--junit-xml', str(report_dir / 'junit_report.xml'),

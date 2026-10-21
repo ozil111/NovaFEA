@@ -1,0 +1,13 @@
+{
+  "run": {
+    "config_file": "validation_cases.json",
+    "parallel": true,
+    "error_analysis": true,
+    "error_analysis_all": true
+  },
+  "report": {
+    "text": "reports/validation/test_report.txt",
+    "html": "reports/validation/test_report.html",
+    "junit": "reports/validation/junit_report.xml"
+  }
+}
