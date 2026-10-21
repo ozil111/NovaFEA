@@ -15,9 +15,10 @@
       "variables": {
         "case": "T00a",
         "path": "implicit_c3d8r_hyper/T00a",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
-      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
         "outputs": ["implicit_c3d8r_hyper/T00a/T00a.jsonc", "implicit_c3d8r_hyper/T00a/T00a.vtk", "implicit_c3d8r_hyper/T00a/T00a_disp.csv", "implicit_c3d8r_hyper/T00a/T00a_elements.csv"],
         "steps": [
@@ -126,9 +127,10 @@
       "variables": {
         "case": "T00b",
         "path": "implicit_c3d8r_hyper/T00b",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
-      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
         "outputs": ["implicit_c3d8r_hyper/T00b/T00b.jsonc", "implicit_c3d8r_hyper/T00b/T00b.vtk", "implicit_c3d8r_hyper/T00b/T00b_disp.csv", "implicit_c3d8r_hyper/T00b/T00b_elements.csv"],
         "steps": [
@@ -237,9 +239,10 @@
       "variables": {
         "case": "T01c",
         "path": "implicit_c3d8r_hyper/T01c",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
-      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
         "outputs": ["implicit_c3d8r_hyper/T01c/T01c.jsonc", "implicit_c3d8r_hyper/T01c/T01c.vtk", "implicit_c3d8r_hyper/T01c/T01c_disp.csv", "implicit_c3d8r_hyper/T01c/T01c_elements.csv"],
         "steps": [
@@ -348,9 +351,10 @@
       "variables": {
         "case": "T02c",
         "path": "implicit_c3d8r_hyper/T02c",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
-      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
         "outputs": ["implicit_c3d8r_hyper/T02c/T02c.jsonc", "implicit_c3d8r_hyper/T02c/T02c.vtk", "implicit_c3d8r_hyper/T02c/T02c_disp.csv", "implicit_c3d8r_hyper/T02c/T02c_elements.csv"],
         "steps": [
@@ -458,9 +462,10 @@
       "variables": {
         "case": "T03c",
         "path": "implicit_c3d8r_hyper/T03c",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
-      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
         "outputs": ["implicit_c3d8r_hyper/T03c/T03c.jsonc", "implicit_c3d8r_hyper/T03c/T03c.vtk", "implicit_c3d8r_hyper/T03c/T03c_disp.csv", "implicit_c3d8r_hyper/T03c/T03c_elements.csv"],
         "steps": [
@@ -570,9 +575,10 @@
       "variables": {
         "case": "T05c_warp_t50",
         "path": "implicit_c3d8r_hyper/T05c_warp_t50",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
-      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
         "outputs": ["implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.jsonc", "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.vtk", "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_disp.csv", "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_elements.csv"],
         "steps": [
@@ -681,9 +687,10 @@
       "variables": {
         "case": "T06a_skew_d40",
         "path": "implicit_c3d8r_hyper/T06a_skew_d40",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
-      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
         "outputs": ["implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.jsonc", "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.vtk", "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_disp.csv", "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_elements.csv"],
         "steps": [
@@ -792,9 +799,10 @@
       "variables": {
         "case": "T06c_warp_d40",
         "path": "implicit_c3d8r_hyper/T06c_warp_d40",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
-      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
         "outputs": ["implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.jsonc", "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.vtk", "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_disp.csv", "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_elements.csv"],
         "steps": [

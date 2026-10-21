@@ -30,6 +30,13 @@ def main():
                      'use --solver / --extractor-dir; resume and baseline overwrite are disabled')
     if os.environ.get('NOVAFEA_SKIP_ABAQUS', '').strip().lower() in ('1', 'true', 'yes'):
         parser.error('validation requires Abaqus; remove NOVAFEA_SKIP_ABAQUS')
+    if args.extractor_dir is None:
+        parser.error('validation requires --extractor-dir; example: '
+                     '--extractor-dir F:/workspace/abaqus_uel_vuel/extractODB')
+    extractor = args.extractor_dir.resolve()
+    for name in ('extract_displacement_csv.py', 'extract_validation_csv.py'):
+        if not (extractor / name).is_file():
+            parser.error(f'Extractor script not found: {extractor / name}')
     source = Path(__file__).resolve().parent
     solver = (args.solver or source.parent / 'bin' / args.mode.capitalize() /
               ('NovaFEA_app.exe' if os.name == 'nt' else 'NovaFEA_app')).resolve()
@@ -38,7 +45,6 @@ def main():
     workspace = (args.workspace or source / '.work' / 'validation' / args.mode).resolve()
     add_python_scripts_to_path()
     inputs = stage_workspace(source, workspace)
-    extractor = args.extractor_dir.resolve() if args.extractor_dir else None
     metadata = provenance(source, solver, inputs, extractor)
     report_dir = source / 'reports' / 'validation' / args.mode
     report_dir.mkdir(parents=True, exist_ok=True)
