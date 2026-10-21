@@ -1,0 +1,22 @@
+Test Results Summary:
+Total Tests: 12
+Passed: 12
+Failed: 0
+Total Duration: 0.63s
+
+Detailed Results:
+✓ c3d8r_hyper_t07_pressure50_completion (0.10s)
+   Description: One-element T07 material/pressure diagnostic with dt=0.02; native and UEL reach t=1; reproduces the pre-fix inversion near t=0.92.
+✓ c3d8r_hyper_t07_follower_pressure_equilibrium (0.08s)
+   Description: T07 material and pressure on a uniform one-element cube; check current-configuration pressure equilibrium against the exact Neo Hooke solution.
+✓ c3d8r_hyper_t00a (0.02s)
+✓ c3d8r_hyper_t00b (0.02s)
+✓ c3d8r_hyper_t01c (0.02s)
+✓ c3d8r_hyper_t02c (0.02s)
+✓ c3d8r_hyper_t03c (0.10s)
+✓ c3d8r_hyper_t05c_warp_t50 (0.03s)
+✓ c3d8r_hyper_t06a_skew_d40 (0.09s)
+✓ c3d8r_hyper_t06c_warp_d40 (0.09s)
+✓ c3d8r_hyper_t01c_neohooke (0.03s)
+✓ c3d8r_hyper_t08c_dload (0.02s)
+   Description: Neo Hooke 单块顶面压力压缩（*Surface/*DSLOAD P=3e6，NLGEOM=YES）。2026-10-15 baseline 更新：DSLOAD 无幅值时改为 Abaqus 默认 RAMP 缩放（此前 JsonParser 自动挂恒定曲线致每增量全载），末态解随之改变；RAMP 解随增量加密单调收敛到 Abaqus 基准（dt=1/0.5/0.2/0.1 → u3=-0.1170/-0.1231/-0.1269/-0.1282，Abaqus -0.1296），dt=0.1 残余 1% 为状态公式沙漏模量冻结的 O(dt) 截断。validation 侧对 Abaqus 基准的容差已覆盖该偏差

@@ -1,0 +1,91 @@
+Test Results Summary:
+Total Tests: 54
+Passed: 54
+Failed: 0
+Total Duration: 2.08s
+
+Detailed Results:
+✓ tet4_mat1_im (0.01s)
+✓ abaqus_parser_t01_explicit (0.01s)
+✓ abaqus_parser_t01_implicit (0.01s)
+✓ c3d8r_im_t01 (0.02s)
+✓ c3d8r_im_t01d_affine_skew (0.02s)
+✓ c3d8r_im_t01d_one_node_warped (0.02s)
+✓ c3d8r_im_t02 (0.02s)
+✓ c3d8r_im_t05 (0.02s)
+✓ c3d8r_im_t07 (0.02s)
+✓ c3d8r_im_t08_dload (0.02s)
+✓ c3d8r_im_t08d_dload_warp (0.02s)
+✓ c3d8r_lg_t00 (0.02s)
+✓ c3d8r_lg_t04a (0.02s)
+✓ c3d8r_lg_t05 (0.12s)
+✓ c3d8r_lg_t07 (0.12s)
+✓ c3d8r_hyper_t07_pressure50_completion (0.10s)
+   Description: One-element T07 material/pressure diagnostic with dt=0.02; native and UEL reach t=1; reproduces the pre-fix inversion near t=0.92.
+✓ c3d8r_hyper_t07_follower_pressure_equilibrium (0.09s)
+   Description: T07 material and pressure on a uniform one-element cube; check current-configuration pressure equilibrium against the exact Neo Hooke solution.
+✓ c3d8r_hyper_t00a (0.02s)
+✓ c3d8r_hyper_t00b (0.02s)
+✓ c3d8r_hyper_t01c (0.02s)
+✓ c3d8r_hyper_t02c (0.02s)
+✓ c3d8r_hyper_t03c (0.09s)
+✓ c3d8r_hyper_t05c_warp_t50 (0.02s)
+✓ c3d8r_hyper_t06a_skew_d40 (0.10s)
+✓ c3d8r_hyper_t06c_warp_d40 (0.09s)
+✓ c3d8r_hyper_t01c_neohooke (0.02s)
+✓ c3d8r_hyper_t08c_dload (0.02s)
+   Description: Neo Hooke 单块顶面压力压缩（*Surface/*DSLOAD P=3e6，NLGEOM=YES）。2026-10-15 baseline 更新：DSLOAD 无幅值时改为 Abaqus 默认 RAMP 缩放（此前 JsonParser 自动挂恒定曲线致每增量全载），末态解随之改变；RAMP 解随增量加密单调收敛到 Abaqus 基准（dt=1/0.5/0.2/0.1 → u3=-0.1170/-0.1231/-0.1269/-0.1282，Abaqus -0.1296），dt=0.1 残余 1% 为状态公式沙漏模量冻结的 O(dt) 截断。validation 侧对 Abaqus 基准的容差已覆盖该偏差
+✓ c3d8r_hyper_fit_n2_volumetric (0.01s)
+   Description: Reduced polynomial fit mode (typeid 102 'fit' block): N=2 uniaxial + volumetric synthetic test data; fitted parameters must reproduce the ground truth C10=8e5, C20=2e5, D1=1e-7 and drive the standard mat102 kernel
+✓ c3d8r_hyper_fit_n1_nu_fallback (0.01s)
+   Description: Reduced polynomial fit mode: N=1 uniaxial-only data; D1 must be derived from nu (nu-fallback path) and the material must drive the standard mat102 kernel
+✓ c3d8r_hyper_fit_hyperfit_data (0.01s)
+   Description: Reduced polynomial fit mode on the real experimental data used by HyperFit's comprehensive test suite (uniaxial 23 pts, biaxial 16 pts, planar 13 pts, volumetric 4 pts); fitted C_i0 match HyperFit LLS to machine precision, D2 negative term is dropped safely
+✓ json_roundtrip_duplicate_nodes (0.07s)
+   Description: 重复 nodeset 成员不得导致载荷和约束在 JSON 往返后消失。
+✓ nlgeom_displacement_control_reaction_scale (0.08s)
+   Description: 无节点力的高模量位移控制立方体应使用反力归一化，并允许横向自由收缩。
+✓ nlgeom_failure_stops_exports (0.07s)
+   Description: 非线性求解失败必须返回非零状态，且不得写出 JSON、VTK 或 CSV 正常结果。
+✓ contact_block_press_wall (0.15s)
+   Description: 弹性块低速压向固定刚墙：接触反力与外载平衡、无摩擦、贯入量有界。
+✓ contact_two_block_impact (0.16s)
+   Description: 两自由弹性块对心碰撞：冲量后总动量守恒、无横向动量、贯入量有界。
+✓ tie_tension_two_block_linear (0.01s)
+   Description: 罚绑定双块拉伸（线性静力）：sigma=F/A 平衡精确，界面跳量=F/(4k) 罚公式解析值。
+✓ tie_tension_two_block_nlgeom (0.02s)
+   Description: 罚绑定双块拉伸（NLGEOM，20% 工程应变）：ln(lambda)=F/(AE)=ln(1.2)，线性解偏差 ~8.8% 远超 1% 容差，可有效区分应变度量；含罚界面跳量 0.04558。
+✓ tie_position_offset (0.01s)
+   Description: 罚绑定 position-adjusted 语义：初始偏距 0.05 < position_tolerance 全绑定，位移目标与贴合模型一致。
+✓ tie_untied_warning (0.01s)
+   Description: tie 位置容差外从节点告警：5 个容差外从节点不绑定并输出 untied 告警，求解仍完成。
+✓ tie_overlap_reject (0.01s)
+   Description: tie 与 general contact 引用重叠 EleSet 面 → 解析报错中止（错误信息含 overlap）。
+✓ contact_press_wall_im (0.02s)
+   Description: 隐式一般接触块压刚墙（NLGEOM）：反力合力=F、贯入量=F/Σk 手算值、位移解析目标。
+✓ contact_separation (0.03s)
+   Description: 隐式一般接触分离/再接触（NLGEOM）：压紧 N=100 后顶面 u3 抬升 +5e-5 脱开（分离窗口 active_pairs=0、s0_fz=0，general contact 法向仅压不拉），再压回恢复 s0_fz=100、贯入量 1.25e-6，验证接触状态切换。
+✓ contact_cutback (0.01s)
+   Description: 隐式一般接触深贯入候选过滤回归（NLGEOM）。历史缺陷：四边形面按拆分三角形计算 min_weight，落在内部对角线上的投影被误判为面边界（顶面对搜索带收紧，从节点 11/13 正确顶面接触被剔除）；且从节点同时贯入同一主块体多个面时，deepest-penetration 规则选中侧面 bogus 候选（法向水平、竖向零阻力），块体无阻力压穿。已修复（四边形双线性角点权重 + 同块体多面贯入改选最浅贯入面），本用例校验修正后的接触物理。注：接触正确后单元素线弹性压缩对 Newton 足够温和（dt=0.5/1.0 均 9 次迭代收敛），不触发 cutback，故不再断言 'cutting back'。
+✓ contact_two_block_press_im (0.03s)
+   Description: 隐式一般接触双块静压传力（NLGEOM，基块 2x2x2 加密）：界面压力=F/A、贯入量=(F/4)/k=2.5e-6（k=E·h_char=1e7）、与显式路径同一平衡目标交叉对照；加密消除单单元沙漏模态导致的 Newton 极限环，反停滞断言下真正收敛。
+✓ friction_stick (0.02s)
+   Description: 隐式 Coulomb 罚摩擦 stick（NLGEOM）：u_x=2e-7 < mu*N/K_t=3.75e-7，切向合力=-K_t*u_x=-16 罚公式解析值，法向响应不受摩擦影响。
+✓ friction_slip (0.02s)
+   Description: 隐式 Coulomb 罚摩擦 slip（NLGEOM）：u_x=2e-6 >> 转换位移 3.75e-7，切向合力库仑饱和 s0_fx=-mu*N=-30，法向响应与切向滑移解耦。
+✓ friction_force_stick (0.02s)
+   Description: 隐式 Coulomb 罚摩擦力驱动 stick（NLGEOM）：滑块切向自由度全自由，顶面切向合力 15 N < mu*N=30，切向平衡完全依赖摩擦切向刚度参与求解——s0_fx=-15（独立外力对照）、从节点 u1=F_x/K_t=1.875e-7；倾覆力矩 7.5 N·m 由法向重分布平衡（前排 32.5 N/后排 17.5 N），max_penetration=1.625e-6。
+✓ friction_reversal (0.02s)
+   Description: 隐式 Coulomb 罚摩擦反向滑移（NLGEOM）：法向 ramp 完成后 u_x 正向 ramp 到 2e-6 再反向到 -2e-6，s0_fx 在正向平台 = -30、反向平台 = +30（逐行饱和判据），验证罚牵引锚点（摩擦历史状态）在滑移反向时的正确更新。
+✓ friction_press_then_slide (0.04s)
+   Description: 隐式 Coulomb 罚摩擦压紧后滑动（NLGEOM）：法向 N(t)=200t 与切向 u_x 同时 ramp，t*=0.2255 进入 slip；滑移段切向合力追踪增长包络 s0_fx=-mu*N(t)（窗口 [0.4,0.5] 均值 -27）；u_x 于 t=0.5 到达 2e-6 后滑动停止，摩擦力冻结在 μN(0.5)=-30（低于后续增长包络），验证历史状态路径依赖。
+✓ friction_zero_compat (0.02s)
+   Description: 向后兼容守卫：friction 字段存在但 mu=0，与 contact_press_wall_im 同模型同解析目标（贯入量 1.25e-6、s0_fz=100、位移目标），mu=0 不得改变无摩擦罚接触行为。
+✓ alm_press_wall (0.02s)
+   Description: 隐式一般接触增广拉格朗日法向行为（NLGEOM）：乘子外层更新后贯入量较罚路径 (1.25e-6) 降一个数量级以上，反力仍精确 s0_fz=100，位移目标扣除罚贯入部分。
+✓ alm_friction_slide (0.03s)
+   Description: 隐式一般接触 ALM 法向 + 罚摩擦组合（NLGEOM）：法向由乘子精确满足后库仑饱和 s0_fx=-mu*N=-30（rel_tol 收紧到 0.001），贯入量较罚路径降一个数量级，u3 顶=-1e-5。
+✓ mortar_two_block_press_im (0.03s)
+   Description: 隐式 mortar seg-to-seg 接触双块静压传力（NLGEOM，非匹配网格 patch test 变体）：非 mort 面(顶块底面)朝向过滤后仅界面面参与；界面合力 s0_fz=+100 与外载平衡、self_balance s0+s1=0（式 15 线动量守恒的构造性体现）；平衡贯入 d=kappa^-1*F/Σtributary²=4e-5；顶块底面从初始贯入 1e-4 回弹至 +6e-5。
+✓ mortar_alm_press_im (0.05s)
+   Description: 隐式 mortar seg-to-seg 接触 ALM 法向行为（NLGEOM）：乘子外层增广后间隙趋于 0，初始贯入 1e-4 完全回弹（u3(A 底面)=+1e-4），界面合力精确 s0_fz=100，顶面位移 = 回弹 - 弹性压缩 = +9e-5。

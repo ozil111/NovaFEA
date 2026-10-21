@@ -1,0 +1,14 @@
+{
+  "prefix": "implicit_c3d8r_hyper\\T07_pressure_red\\reference\\native",
+  "passed": true,
+  "pressure": 1.0,
+  "C10": 0.457,
+  "D1": 0.022,
+  "expected_J": 0.9890000000000001,
+  "expected_displacement": -0.0036801938790174127,
+  "stress_atol": 1e-05,
+  "displacement_atol": 1e-07,
+  "max_stress_error": 6.091993576262666e-11,
+  "max_displacement_error": 2.2522175097128283e-13,
+  "failures": []
+}

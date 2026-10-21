@@ -1,0 +1,125 @@
+{
+  "date": "2026-10-21",
+  "novafea_head": "5f598a80df3d9a06ba225ef6e5730b9ffe9bdfce",
+  "uel_head": "bca215e78a270489979e656c8d688029ba1ed416",
+  "abaqus": "3DEXPERIENCE R2019x",
+  "binary": "Existing bin/Release/NovaFEA_app.exe; no rebuild or production edits",
+  "hashes": [
+    {
+      "path": "F:\\workspace\\NovaFea\\bin\\Release\\NovaFEA_app.exe",
+      "sha256": "F83FDF6BF0315222FA7CD67A543DC45D9F75CB92DC2A5067E2D3D0714822E9A8"
+    },
+    {
+      "path": "F:\\workspace\\NovaFea\\system\\nonlinearstatic_runner.cpp",
+      "sha256": "15E33F4F1926787E6464BB1575F6C46D80D988CB1CA27C260FD4D50C74AE1113"
+    },
+    {
+      "path": "F:\\workspace\\NovaFea\\system\\element\\c3d8r\\C3D8RHyper53.cpp",
+      "sha256": "ED0919BD6770F6C5735F91A8948034A32696BA19AC28F01CA51DC38EFD1EEC68"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\uel_implicit.for",
+      "sha256": "F3F439ABDA87792C57E91FD317CA42FD9C026398129CA2866B7C6F12C12B96BE"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\vuel_unified.for",
+      "sha256": "E0A78A0A16DB2DC2C756CDCA84110CCF455D391751ED19D2AB5A71CCE98F12FB"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\common\\constants.for",
+      "sha256": "70C06DE30A7F6994AC5D3498F30A265EF8298549AB9E115B383BAE1B03010B7B"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\common\\eas_operators.for",
+      "sha256": "FF38A353EB910522DDF0BEF04A52BFE508F42906F30076CFD0C16F0D62543896"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\common\\geometry.for",
+      "sha256": "502BC51E8C554603A22CA5B8F76AEDADA10D69630062F1A26F2EFC762BBA87D9"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\common\\kinematics.for",
+      "sha256": "3617FD14554A6D97186B6B6AED3598A7F1484887673CC8CADF0822B576D5AB6A"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\common\\linalg.for",
+      "sha256": "A2C6F2432405AD014118B1B1E143FC34D6704C257EA707DB9C23328C88B80862"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\common\\options.for",
+      "sha256": "09D2A874209760C3B0AE6DAFE78CFE345BB885E4CCE08CDA6B049BCC1DBED462"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\diagnostics\\material_library_probe.for",
+      "sha256": "B7C1F8511436AA9CE5A33585A520040DEBD60992F337C1A55BD4FA3087C68B27"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\diagnostics\\output.for",
+      "sha256": "0E4B49E4B249726BF11DCE54BA3397CFA24F83DE3634E2C92F085B968C87DADE"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\explicit\\vuel.for",
+      "sha256": "1B74593D0BADF9E3139F9F7918EE84D9369C1ADD37EE5AFC61B88A65167A3F27"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\materials\\linear_elastic.for",
+      "sha256": "88DAEB6ACACE05D5DBE04D26A129A562A121B25BFAE984DD5BA8E6C55F22022A"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\materials\\material_dispatch.for",
+      "sha256": "ADA9D81EC052A7B59E2846E9A5118E6123ECAC8FE5EE85524A3069DF6F752F94"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\materials\\reduced_polynomial.for",
+      "sha256": "44869EF3B4D046FB8520E165B2E5591C941058FF244447428CDAF0CA26D78A44"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\finite_strain_tangent.for",
+      "sha256": "A0D12A01C3BCC1446D1C2AB7E19BD8407E7A92BA27CE490A677E32D596BC7AE2"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\geometric_stiffness.for",
+      "sha256": "394382B33B4C4A5968A7844C178ECF1074FDAFF3A375A496EDC279D7C5E62718"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\hyperelastic_driver.for",
+      "sha256": "983A0FDFD6288901057576FE9EB806E9E702F5AA770F43459399C59E57AA9C81"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\meanfield_response.for",
+      "sha256": "DBE2E62153CBA4D5B5C92061C14CA9043A84253B99FC0452ECCF9FB54E5AA408"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\meanfield_tangent.for",
+      "sha256": "C05BCA3CB9BD761C5A13C46A0591C034D18A7C06F07C2C48E70015FB7D0AD7C8"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\recursive_stabilization.for",
+      "sha256": "3537B297C17324D06067D20C9F623B9DCF9D5F5CAD418C62A119DB49F48A1777"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\request_and_geometry.for",
+      "sha256": "52C2A8F02CF993A77F2B62DE51F2E4F84D6CADB072356A5220B4405916F3BE84"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\stabilization_variants.for",
+      "sha256": "556FD6128CC19FEDE7F7B5B0F74A34DA4EA1C9394941634E980EE0DFE81E9153"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\uel.for",
+      "sha256": "21A190BB45190BAA644C4301809ABD67BE0657759AAA1CD3DEDD1DF501D7751A"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\uelmat_finite.for",
+      "sha256": "CF6C978CBD0B634A4BFFA34BE673F4632F7A73EE24CDF734647EB644318FEF72"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\uelmat.for",
+      "sha256": "14548FC494565D300F0FB77FDF64D521FAB0018F3884EBB029EEFBFBD4E336EF"
+    },
+    {
+      "path": "F:\\workspace\\abaqus_uel_vuel\\src\\standard\\volume_response.for",
+      "sha256": "30714606456DC9B9323CE927D82110686270C1C43B169819389388F28D0D4E0F"
+    }
+  ]
+}

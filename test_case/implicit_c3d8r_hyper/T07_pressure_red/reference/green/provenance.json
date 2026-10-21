@@ -1,0 +1,29 @@
+{
+  "date": "2026-10-21",
+  "solver_sha256": "90395A0D7BDA7D0E455EE4D6300C7F8634F724EB663A300084644CC4AB234483",
+  "source_head": "5f598a80df3d9a06ba225ef6e5730b9ffe9bdfce",
+  "small_models": "2 passed, 0 failed, original tolerances",
+  "hyper_regression": "12 passed, 0 failed",
+  "full_regression": "54 passed, 0 failed",
+  "unit_tests": "40 passed, 0 failed",
+  "t08_live_validation": "docs/validation/20261021T021749988598Z.json",
+  "t07_status": "unverified: first full run timed out at 7200 seconds after reaching t=0.8; no result CSV; rerun stopped at user request",
+  "sources": [
+    {
+      "path": "system/load/LoadSystem.cpp",
+      "sha256": "689CCA5696F41C3C858A122930F0B419FA2FC0260FB4670ADD3E9F9DAC71CB03"
+    },
+    {
+      "path": "system/load/LoadSystem.h",
+      "sha256": "9516A88E73A5225D88528CF7D1C7166E0961FA4E8136623BE3CC8D771E1AB929"
+    },
+    {
+      "path": "system/nonlinearstatic_runner.cpp",
+      "sha256": "D7F15E932E4851EA5781AA00E9403F8BD6B6E451111D08C47E9C13AFD2B8AC53"
+    },
+    {
+      "path": "tests/load/surface_pressure_tangent_test.cpp",
+      "sha256": "2164B5E5962F62F7CF544BC19463BDE662AEFE6FA29B5C7339D6DFF92F4C3884"
+    }
+  ]
+}

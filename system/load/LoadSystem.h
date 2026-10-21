@@ -9,6 +9,8 @@
 #pragma once
 
 #include <entt/entt.hpp>
+#include <Eigen/SparseCore>
+#include <vector>
 
 /**
  * @class LoadSystem
@@ -47,6 +49,9 @@ public:
      *                 t / ramp_endtime (Abaqus default amplitude for step
      *                 loads). When 0 (default) the load keeps its current
      *                 constant-with-time behavior (explicit dynamics callers).
+     * @param force_derivative Optional append-only sink for dF_ext/du triplets
+     *                 with global DOF indices and positive external-force sign.
+     *                 Entries are emitted only for a deformed configuration.
      * @details For each SurfacePressureLoad, integrates the pressure traction
      *          over every (element, face) pair with 2x2 Gauss quadrature on
      *          the hex8 face shape functions and accumulates the consistent
@@ -56,5 +61,6 @@ public:
      */
     static void apply_surface_pressures(entt::registry& registry, double t,
                                         const double* u_global = nullptr,
-                                        double ramp_endtime = 0.0);
+                                        double ramp_endtime = 0.0,
+                                        std::vector<Eigen::Triplet<double>>* force_derivative = nullptr);
 };

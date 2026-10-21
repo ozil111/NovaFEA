@@ -1,6 +1,10 @@
 {
   "test_cases": [
     {
+      "import": "T07_pressure_red/test_cases.json",
+      "tags": ["c3d8r", "pipeline", "regression"]
+    },
+    {
       "name": "c3d8r_hyper_t00a",
       "tags": [
         "c3d8r",

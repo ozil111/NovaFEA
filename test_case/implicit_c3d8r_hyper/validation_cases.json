@@ -997,7 +997,7 @@
     },
     {
       "name": "c3d8r_hyper_t08c_dload",
-      "description": "Neo Hooke 单块顶面压力压缩（*Surface/*DSLOAD P=3e6，NLGEOM=YES），超弹 DSLOAD 缺口覆盖：均匀应力态 sigma33=-P、~12% 名义压缩，演练 T07 特性组合（NEO HOOKE + DSLOAD + 非线性静力）；DSLOAD 按参考构形一致节点力施加（死载荷），本用例变形均匀法向转动可忽略",
+      "description": "Neo Hooke 单块顶面压力压缩（*Surface/*DSLOAD P=3e6，NLGEOM=YES），底面固支，演练 T07 特性组合（NEO HOOKE + DSLOAD + 非线性静力）；压力方向及面积按当前试算构形更新，并计入一致载荷切线，与 Abaqus 独立比较位移、应力、应变和体积",
       "tags": [
         "c3d8r",
         "nonlinear-static",

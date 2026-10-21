@@ -145,7 +145,8 @@ static ConstraintInfo build_constraints(entt::registry& registry, int ndof) {
 // t 时刻的外力向量 (节点力按曲线求值缩放; 表面压力无幅值时按 RAMP 缩放)
 // u 给定时表面压力在对应位移构形上计算 (跟随载荷), 否则按参考构形 (死载荷)
 static Eigen::VectorXd build_force_vector_at(entt::registry& registry, int ndof, double t,
-                                             const Eigen::VectorXd* u = nullptr) {
+                                             const Eigen::VectorXd* u = nullptr,
+                                             std::vector<Eigen::Triplet<double>>* force_derivative = nullptr) {
     // step 末时间 (RAMP 幅值基准); 取首个带 EndTime 的分析实体
     double ramp_endtime = 0.0;
     for (auto [e, et] : registry.view<Component::EndTime>().each()) {
@@ -155,7 +156,7 @@ static Eigen::VectorXd build_force_vector_at(entt::registry& registry, int ndof,
     LoadSystem::reset_external_forces(registry);
     LoadSystem::apply_nodal_loads(registry, t);
     LoadSystem::apply_surface_pressures(registry, t, u != nullptr ? u->data() : nullptr,
-                                        ramp_endtime);
+                                        ramp_endtime, force_derivative);
 
     Eigen::VectorXd F = Eigen::VectorXd::Zero(ndof);
     if (!registry.ctx().contains<DofMap>()) {
@@ -522,7 +523,7 @@ static AssembleResult assemble_nonlinear(
 }
 
 // 求解 K_ff δu = R_free, LDLT 失败回退 SparseLU; 返回 false 表示分解失败。
-// nonsymmetric: mortar 接触的精确切线非对称, LDLT 只读下三角会静默对称化,
+// mortar 接触和跟随压力切线可非对称; LDLT 只读下三角会静默对称化,
 // 必须直接走 SparseLU。
 static bool solve_reduced(const AssemblySystem::SparseMatrix& Kff,
                           const Eigen::VectorXd& rhs, Eigen::VectorXd& uf,
@@ -856,10 +857,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 }
             }
 
-            // 外力: 节点力与构形无关; 表面压力为跟随载荷, 在当前试位移构形上
-            // 计算 (与 Abaqus *DSLOAD + NLGEOM 语义一致)。每个 Newton 迭代用
-            // 最新 u_trial 重算 (build_force_vector_at 内部会重置外力)。
-            Eigen::VectorXd F_ext = build_force_vector_at(registry, ndof, t_new, &u_trial);
+            Eigen::VectorXd F_ext;
 
             bool converged = false;
             bool need_cutback = false;
@@ -868,6 +866,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             // 全部自由度被约束时 (位移控制全给定) 无需求解, 也不需要切线
             const bool need_tangent = nfree > 0;
             for (iter = 1; iter <= kMaxNewtonIterations; ++iter) {
+                std::vector<Eigen::Triplet<double>> force_derivative;
+                F_ext = build_force_vector_at(registry, ndof, t_new, &u_trial,
+                                              need_tangent ? &force_derivative : nullptr);
                 Eigen::VectorXd F_int;
                 AssemblySystem::SparseMatrix K;
                 const AssembleResult asm_result = assemble_nonlinear(
@@ -940,8 +941,14 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                     //   R_f = F_ext_f - F_int_f(u_trial) = 0
                     // 其中 F_int 已由单元在完整 u_trial (含约束位移) 下算出,
                     // 因此约束列的贡献天然包含在残差里, Newton 线性化只需 K_ff.
+                    if (!force_derivative.empty()) {
+                        AssemblySystem::SparseMatrix D(ndof, ndof);
+                        D.setFromTriplets(force_derivative.begin(), force_derivative.end());
+                        K -= D;
+                    }
                     const AssemblySystem::SparseMatrix Kff = reduce_to_free(K, old_to_free, nfree);
-                    if (!solve_reduced(Kff, rhs, du_free, has_mortar_contact)) {
+                    if (!solve_reduced(Kff, rhs, du_free,
+                                       has_mortar_contact || !force_derivative.empty())) {
                         spdlog::warn("NonlinearStatic: linear solve failed, cutting back.");
                         need_cutback = true;
                         break;

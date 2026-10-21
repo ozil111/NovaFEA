@@ -1,0 +1,177 @@
+[*] 工作目录: F:\workspace\NovaFea\test_case\implicit_c3d8r_hyper\T07_pressure_red
+[*] 运行命令: abaqus job=pressure50_uel input="pressure50_uel.inp" user="F:\workspace\abaqus_uel_vuel\src\uel_implicit.for" double=both output_precision=full int ask=off
+------------------------------------------------------------
+------------------------------------------------------------
+**********************************************************************
+** Visual Studio 2019 Developer Command Prompt v16.11.46
+** Copyright (c) 2021 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64'
+
+Intel(R) MPI Library 2019 Update 6 for Windows* Target Build Environment for Intel(R) 64 applications
+Copyright 2007-2019 Intel Corporation.
+
+
+ERROR: Visual Studio 2019 is not found in the system.
+Analysis initiated from SIMULIA established products
+Abaqus JOB pressure50_uel
+Abaqus 3DEXPERIENCE R2019x
+Abaqus License Manager checked out the following licenses:
+Abaqus/Standard checked out 5 tokens from Flexnet server Home.
+<1019 out of 1024 licenses remain available>.
+Begin Compiling Abaqus/Standard User Subroutines
+10/21/2026 10:00:17 AM
+Intel(R) Visual Fortran Intel(R) 64 Compiler for applications running on Intel(R) 64, Version 19.1.0.166 Build 20191121
+Copyright (C) 1985-2019 Intel Corporation.  All rights reserved.
+
+End Compiling Abaqus/Standard User Subroutines
+Begin Linking Abaqus/Standard User Subroutines
+  正在创建库 standardU.lib 和对象 standardU.exp
+standardU_static.lib(SMAStsStdU_IF.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(SMAStsUsubs_IF.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(contactperm.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(creep.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(dflow.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(dflux.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(disp.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(dload.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(film.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(flow.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(fric.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(fric_coef.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(gapcon.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(gapelectr.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(hardini.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(hetval.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(mpc.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(orient.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(rsurfu.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(sdvini.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(sigini.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(stdu_callallutils.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uamp.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uanisohyper_inv.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uanisohyper_strain.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ucohesiveoffset.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uconcentrationtensor.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ucorr.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ucosimulation.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ucrack.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ucreepnetwork.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(udamagemf.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(udecurrent.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(udempotential.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(udmgini.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(udsecurrent.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uelemdresp.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uepactivationfacet.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uepactivationsetup.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uepactivationvol.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uexpan.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uexternaldb.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ufield.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ufluid.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ufluidconnectorloss.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ufluidconnectorvalve.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ufluidleakoff.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ufluidpipefriction.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(ugens.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uhard.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uhypel.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uhyper.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uinter.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(umasfl.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(umat.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(umat_sst.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(umatht.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(umdflux.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(umdfluxsetup.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(umeshmotion.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(umixmodefatigue.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(umotion.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(umullins.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uporep.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(upress.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(upsd.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(urdfil.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(usdfld.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(usuperelashardmod.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(usuperelasplastmod.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(utemp.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(utracload.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(utrs.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(utrsnetwork.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uvarm.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uwave.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(uxfemnonlocalweight.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+standardU_static.lib(voidri.obj) : warning LNK4204: “C:\Users\Yiqing\AppData\Local\Temp\Yiqing_pressure50_uel_37308\vc140.pdb”缺少引用模块的调试信息；正在链接对象，如同没有调试信息一样
+End Linking Abaqus/Standard User Subroutines
+10/21/2026 10:00:18 AM
+Begin Analysis Input File Processor
+10/21/2026 10:00:18 AM
+Run pre.exe
+10/21/2026 10:00:27 AM
+End Analysis Input File Processor
+Begin Abaqus/Standard Analysis
+10/21/2026 10:00:27 AM
+Run standard.exe
+ ================================================
+  UEL C3D8 Implicit with B-bar + EAS
+  Small strain linear elastic (NLGEOM=NO)
+ ================================================
+  ndofel  =          24
+  nnode   =           8
+  nsvars  =          60
+  nprops  =          11
+ E       =  0.45700000E+00
+ nu      =  0.00000000E+00
+ rho     =  0.00000000E+00
+ UEL: unsupported LFLAGS(3) request; zero output
+ LFLAGS(1:4)=           2           1           4           0
+ ================================================
+  UEL Puso Section 5.3 hyperelastic TL branch
+  (total-displacement stabilization;
+   state-formula moduli frozen at increment start)
+ ================================================
+  C10 =   4.5700E-01
+  C20 =   0.0000E+00
+  C30 =   0.0000E+00
+  D1  =   2.2000E-02
+  D2  =   0.0000E+00
+  D3  =   0.0000E+00
+  HYPER53_QUAD_HG_TERM =  F
+  TRUE_VOLUME_ACTIVE =  T
+  ASQBI_ACTIVE =  F
+  CURRENT_J_PUSH_ACTIVE =  T
+  STAB_EFFECTIVE_ACTIVE =  F
+  STAB_CURRENT_DETJ_ACTIVE =  F
+  STAB_FULL_CURRENT_ACTIVE =  F
+  STAB_CURRENT_GAMMA_ACTIVE =  F
+  STAB_RECURSIVE_ACTIVE =  T
+  STAB_REPLAY_TOTAL_ACTIVE =  T
+  STATE_FORMULA (compile) =  T
+10/21/2026 10:00:37 AM
+End Abaqus/Standard Analysis
+Begin Convert MFS to SFS
+10/21/2026 10:00:37 AM
+Run SMASimUtility.exe
+10/21/2026 10:00:38 AM
+End Convert MFS to SFS
+Abaqus JOB pressure50_uel COMPLETED
+**********************************************************************
+** Visual Studio 2019 Developer Command Prompt v16.11.46
+** Copyright (c) 2021 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64'
+
+Intel(R) MPI Library 2019 Update 6 for Windows* Target Build Environment for Intel(R) 64 applications
+Copyright 2007-2019 Intel Corporation.
+
+
+ERROR: Visual Studio 2019 is not found in the system.
+Done: 8 nodes, step=Step-1, frame=50, time=1.000000
+
+[*] 提取位移: abaqus python "F:\workspace\abaqus_uel_vuel\extractODB\extract_displacement_csv.py" "F:\workspace\NovaFea\test_case\implicit_c3d8r_hyper\T07_pressure_red\pressure50_uel.odb" "F:\workspace\NovaFea\test_case\implicit_c3d8r_hyper\T07_pressure_red\pressure50_uel_disp.csv"
+------------------------------------------------------------
+------------------------------------------------------------
+[√] 运行完成，已清理 5 个中间文件；已保留 .sta: pressure50_uel.com, pressure50_uel.dat, pressure50_uel.msg, pressure50_uel.prt, pressure50_uel.sim

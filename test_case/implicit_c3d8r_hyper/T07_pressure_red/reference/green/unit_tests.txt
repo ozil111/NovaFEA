@@ -1,0 +1,122 @@
+Running main() from D:/Document/vcpkg/buildtrees/gtest/src/v1.16.0-a2e0b328c1.clean/googletest/src/gtest_main.cc
+[==========] Running 40 tests from 12 test suites.
+[----------] Global test environment set-up.
+[----------] 4 tests from SurfacePressureTangent
+[ RUN      ] SurfacePressureTangent.AllFacesMatchFullFiniteDifferenceOnDistortedHex
+[       OK ] SurfacePressureTangent.AllFacesMatchFullFiniteDifferenceOnDistortedHex (0 ms)
+[ RUN      ] SurfacePressureTangent.PositivePressureActsInwardOnEveryCubeFace
+[       OK ] SurfacePressureTangent.PositivePressureActsInwardOnEveryCubeFace (0 ms)
+[ RUN      ] SurfacePressureTangent.RepeatedFacesAndLoadsAccumulateAndReferenceHasNoDerivative
+[       OK ] SurfacePressureTangent.RepeatedFacesAndLoadsAccumulateAndReferenceHasNoDerivative (0 ms)
+[ RUN      ] SurfacePressureTangent.HydrostaticFollowerTangentRestoresPositiveFreeStiffness
+[       OK ] SurfacePressureTangent.HydrostaticFollowerTangentRestoresPositiveFreeStiffness (0 ms)
+[----------] 4 tests from SurfacePressureTangent (1 ms total)
+
+[----------] 2 tests from MortarAsmResidual
+[ RUN      ] MortarAsmResidual.SinglePairActiveAndBalanced
+[       OK ] MortarAsmResidual.SinglePairActiveAndBalanced (0 ms)
+[ RUN      ] MortarAsmResidual.TwoPairActiveAndBalanced
+[       OK ] MortarAsmResidual.TwoPairActiveAndBalanced (0 ms)
+[----------] 2 tests from MortarAsmResidual (0 ms total)
+
+[----------] 5 tests from MortarAsmTangent
+[ RUN      ] MortarAsmTangent.SinglePairFiniteDifference
+[       OK ] MortarAsmTangent.SinglePairFiniteDifference (0 ms)
+[ RUN      ] MortarAsmTangent.SinglePairFiniteDifferenceSecondDirection
+[       OK ] MortarAsmTangent.SinglePairFiniteDifferenceSecondDirection (0 ms)
+[ RUN      ] MortarAsmTangent.TwoPairFiniteDifference
+[       OK ] MortarAsmTangent.TwoPairFiniteDifference (0 ms)
+[ RUN      ] MortarAsmTangent.TwoPairFiniteDifferenceAlm
+[       OK ] MortarAsmTangent.TwoPairFiniteDifferenceAlm (0 ms)
+[ RUN      ] MortarAsmTangent.PairOperatorFiniteDifference
+[       OK ] MortarAsmTangent.PairOperatorFiniteDifference (0 ms)
+[----------] 5 tests from MortarAsmTangent (2 ms total)
+
+[----------] 1 test from MortarAsmAnalytic
+[ RUN      ] MortarAsmAnalytic.TriangleWeightsAreaOnly
+[       OK ] MortarAsmAnalytic.TriangleWeightsAreaOnly (0 ms)
+[----------] 1 test from MortarAsmAnalytic (0 ms total)
+
+[----------] 1 test from MortarAsmNormal
+[ RUN      ] MortarAsmNormal.AveragedNormalJacobianFiniteDifference
+[       OK ] MortarAsmNormal.AveragedNormalJacobianFiniteDifference (0 ms)
+[----------] 1 test from MortarAsmNormal (0 ms total)
+
+[----------] 2 tests from MortarShape
+[ RUN      ] MortarShape.QuadBilinearAtCorners
+[       OK ] MortarShape.QuadBilinearAtCorners (0 ms)
+[ RUN      ] MortarShape.TriLinearAtCorners
+[       OK ] MortarShape.TriLinearAtCorners (0 ms)
+[----------] 2 tests from MortarShape (0 ms total)
+
+[----------] 3 tests from MortarPlane
+[ RUN      ] MortarPlane.FlatQuadCenterAndNormal
+[       OK ] MortarPlane.FlatQuadCenterAndNormal (0 ms)
+[ RUN      ] MortarPlane.WarpedQuadNormalIsCrossOfCenterTangents
+[       OK ] MortarPlane.WarpedQuadNormalIsCrossOfCenterTangents (0 ms)
+[ RUN      ] MortarPlane.ProjectionDropsOutOfPlaneComponent
+[       OK ] MortarPlane.ProjectionDropsOutOfPlaneComponent (0 ms)
+[----------] 3 tests from MortarPlane (0 ms total)
+
+[----------] 6 tests from MortarClip
+[ RUN      ] MortarClip.IdenticalSquaresFullOverlap
+[       OK ] MortarClip.IdenticalSquaresFullOverlap (0 ms)
+[ RUN      ] MortarClip.HalfShiftedSquaresPartialOverlap
+[       OK ] MortarClip.HalfShiftedSquaresPartialOverlap (0 ms)
+[ RUN      ] MortarClip.TriangleWithinSquare
+[       OK ] MortarClip.TriangleWithinSquare (0 ms)
+[ RUN      ] MortarClip.DisjointIsEmpty
+[       OK ] MortarClip.DisjointIsEmpty (0 ms)
+[ RUN      ] MortarClip.EdgeOnEdgeTouchingIsDegenerate
+[       OK ] MortarClip.EdgeOnEdgeTouchingIsDegenerate (0 ms)
+[ RUN      ] MortarClip.PolygonAreaNewell
+[       OK ] MortarClip.PolygonAreaNewell (0 ms)
+[----------] 6 tests from MortarClip (0 ms total)
+
+[----------] 3 tests from MortarInverse
+[ RUN      ] MortarInverse.FlatQuadKnownPoint
+[       OK ] MortarInverse.FlatQuadKnownPoint (0 ms)
+[ RUN      ] MortarInverse.QuadRoundTripOnWarpedFacet
+[       OK ] MortarInverse.QuadRoundTripOnWarpedFacet (0 ms)
+[ RUN      ] MortarInverse.TriClosedFormAndRoundTrip
+[       OK ] MortarInverse.TriClosedFormAndRoundTrip (0 ms)
+[----------] 3 tests from MortarInverse (0 ms total)
+
+[----------] 7 tests from MortarWeights
+[ RUN      ] MortarWeights.IdenticalSquaresSevenPointExact
+[       OK ] MortarWeights.IdenticalSquaresSevenPointExact (0 ms)
+[ RUN      ] MortarWeights.IdenticalTrianglesThreePointExact
+[       OK ] MortarWeights.IdenticalTrianglesThreePointExact (0 ms)
+[ RUN      ] MortarWeights.OnePointRuleSatisfiesPartitionOnParallelogram
+[       OK ] MortarWeights.OnePointRuleSatisfiesPartitionOnParallelogram (0 ms)
+[ RUN      ] MortarWeights.ConsistencyConditionEq15OffsetSquares
+[       OK ] MortarWeights.ConsistencyConditionEq15OffsetSquares (0 ms)
+[ RUN      ] MortarWeights.ConsistencyConditionEq15WarpedQuads
+[       OK ] MortarWeights.ConsistencyConditionEq15WarpedQuads (0 ms)
+[ RUN      ] MortarWeights.QuadTrianglePartitionOnOverlap
+[       OK ] MortarWeights.QuadTrianglePartitionOnOverlap (0 ms)
+[ RUN      ] MortarWeights.DisjointPairRejected
+[       OK ] MortarWeights.DisjointPairRejected (0 ms)
+[----------] 7 tests from MortarWeights (0 ms total)
+
+[----------] 4 tests from MortarNormal
+[ RUN      ] MortarNormal.FlatInteriorNodeUnitNormalAtReference
+[       OK ] MortarNormal.FlatInteriorNodeUnitNormalAtReference (0 ms)
+[ RUN      ] MortarNormal.WarpedNodeAveragesFacetNormals
+[       OK ] MortarNormal.WarpedNodeAveragesFacetNormals (0 ms)
+[ RUN      ] MortarNormal.RotatedConfigRotatesTheNormal
+[       OK ] MortarNormal.RotatedConfigRotatesTheNormal (0 ms)
+[ RUN      ] MortarNormal.MagnitudeDriftFoldsIntoPressure
+[       OK ] MortarNormal.MagnitudeDriftFoldsIntoPressure (0 ms)
+[----------] 4 tests from MortarNormal (0 ms total)
+
+[----------] 2 tests from MortarAlmState
+[ RUN      ] MortarAlmState.ZeroGapPreservesStagedTrialMultiplier
+[       OK ] MortarAlmState.ZeroGapPreservesStagedTrialMultiplier (0 ms)
+[ RUN      ] MortarAlmState.CorrectionMeasuredFromEffectiveMultiplier
+[       OK ] MortarAlmState.CorrectionMeasuredFromEffectiveMultiplier (0 ms)
+[----------] 2 tests from MortarAlmState (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 40 tests from 12 test suites ran. (5 ms total)
+[  PASSED  ] 40 tests.

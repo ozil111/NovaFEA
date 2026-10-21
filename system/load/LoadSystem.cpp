@@ -98,7 +98,8 @@ void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
 
 void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                                          const double* u_global,
-                                         double ramp_endtime) {
+                                         double ramp_endtime,
+                                         std::vector<Eigen::Triplet<double>>* force_derivative) {
     auto load_view = registry.view<Component::SurfacePressureLoad>();
     if (load_view.size() == 0) return;
 
@@ -213,6 +214,8 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
             // positive pressure always acts into the element (Abaqus P>0),
             // independent of the per-face node ordering convention.
             double f[4][3] = {};
+            double derivative[12][12] = {};
+            const bool need_derivative = force_derivative != nullptr && u_global != nullptr;
             for (int ig = 0; ig < 2; ++ig) {
                 for (int jg = 0; jg < 2; ++jg) {
                     const double xi  = ig == 0 ? -kGauss : kGauss;
@@ -255,13 +258,38 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                         face_center[1] - centroid[1],
                         face_center[2] - centroid[2],
                     };
-                    if (m[0] * outward[0] + m[1] * outward[1] + m[2] * outward[2] < 0.0) {
+                    const double orientation =
+                        m[0] * outward[0] + m[1] * outward[1] + m[2] * outward[2] < 0.0
+                        ? -1.0 : 1.0;
+                    if (orientation < 0.0) {
                         m[0] = -m[0]; m[1] = -m[1]; m[2] = -m[2];
                     }
 
                     for (int a = 0; a < 4; ++a) {
                         for (int d = 0; d < 3; ++d) {
                             f[a][d] -= p * N[a] * m[d] * kGaussWeight * kGaussWeight;
+                        }
+                    }
+                    if (need_derivative) {
+                        for (int b = 0; b < 4; ++b) {
+                            for (int j = 0; j < 3; ++j) {
+                                double basis[3] = {};
+                                basis[j] = 1.0;
+                                double dm[3];
+                                for (int i = 0; i < 3; ++i) {
+                                    const int k = (i + 1) % 3;
+                                    const int l = (i + 2) % 3;
+                                    dm[i] = orientation * (
+                                        dNdxi[b] * (basis[k] * dx_deta[l] - basis[l] * dx_deta[k])
+                                        + dNdeta[b] * (dx_dxi[k] * basis[l] - dx_dxi[l] * basis[k]));
+                                }
+                                for (int a = 0; a < 4; ++a) {
+                                    for (int i = 0; i < 3; ++i) {
+                                        derivative[3 * a + i][3 * b + j] -=
+                                            p * N[a] * dm[i] * kGaussWeight * kGaussWeight;
+                                    }
+                                }
+                            }
                         }
                     }
                 }
@@ -273,6 +301,24 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                 ext.fx += f[a][0];
                 ext.fy += f[a][1];
                 ext.fz += f[a][2];
+            }
+            if (need_derivative) {
+                for (int a = 0; a < 4; ++a) {
+                    for (int i = 0; i < 3; ++i) {
+                        const int row = dof_map->get_dof_index(conn.nodes[hex8_faces[face_id - 1][a]], i);
+                        if (row < 0 || row >= dof_map->num_total_dofs) continue;
+                        for (int b = 0; b < 4; ++b) {
+                            for (int j = 0; j < 3; ++j) {
+                                const double value = derivative[3 * a + i][3 * b + j];
+                                if (value == 0.0) continue;
+                                const int col = dof_map->get_dof_index(conn.nodes[hex8_faces[face_id - 1][b]], j);
+                                if (col >= 0 && col < dof_map->num_total_dofs) {
+                                    force_derivative->emplace_back(row, col, value);
+                                }
+                            }
+                        }
+                    }
+                }
             }
             ++applied_faces;
         }
