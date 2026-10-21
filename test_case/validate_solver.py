@@ -30,14 +30,16 @@ def main():
                      'use --solver / --extractor-dir; resume and baseline overwrite are disabled')
     if os.environ.get('NOVAFEA_SKIP_ABAQUS', '').strip().lower() in ('1', 'true', 'yes'):
         parser.error('validation requires Abaqus; remove NOVAFEA_SKIP_ABAQUS')
-    if args.extractor_dir is None:
-        parser.error('validation requires --extractor-dir; example: '
-                     '--extractor-dir F:/workspace/abaqus_uel_vuel/extractODB')
-    extractor = args.extractor_dir.resolve()
+    source = Path(__file__).resolve().parent
+    default_extractor = source.parent / 'extern' / 'extractODB'
+    extractor = (args.extractor_dir or default_extractor).resolve()
     for name in ('extract_displacement_csv.py', 'extract_validation_csv.py'):
         if not (extractor / name).is_file():
+            if extractor == default_extractor.resolve():
+                parser.error(f'extractor submodule missing or incomplete: {default_extractor}; '
+                             'run `git submodule update --init extern/extractODB` '
+                             'or pass --extractor-dir')
             parser.error(f'Extractor script not found: {extractor / name}')
-    source = Path(__file__).resolve().parent
     solver = (args.solver or source.parent / 'bin' / args.mode.capitalize() /
               ('NovaFEA_app.exe' if os.name == 'nt' else 'NovaFEA_app')).resolve()
     if not solver.is_file():

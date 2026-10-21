@@ -133,6 +133,14 @@ def abaqus_release():
 def provenance(source, solver, inputs, extractor_dir=None):
     root = Path(source).parent
     extractors = {p.name: sha256(p) for p in Path(extractor_dir).glob("*.py")} if extractor_dir else {}
+    extractor_commit = "unknown (not a git repository)"
+    extractor_dirty = "unknown (not a git repository)"
+    if extractor_dir:
+        try:
+            extractor_commit = git_output(extractor_dir, "rev-parse", "HEAD")
+            extractor_dirty = git_output(extractor_dir, "status", "--short")
+        except (OSError, subprocess.CalledProcessError):
+            pass
     return {
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "git_commit": git_output(root, "rev-parse", "HEAD"),
@@ -144,6 +152,8 @@ def provenance(source, solver, inputs, extractor_dir=None):
         "inputs_sha256": inputs,
         "config_sha256": {p.relative_to(source).as_posix(): sha256(p) for p in Path(source).rglob("*cases.json") if not any(x.startswith(".") for x in p.relative_to(source).parts)},
         "extractors_sha256": extractors,
+        "extractor_commit": extractor_commit,
+        "extractor_dirty": extractor_dirty,
         "abaqus_release": abaqus_release(),
     }
 

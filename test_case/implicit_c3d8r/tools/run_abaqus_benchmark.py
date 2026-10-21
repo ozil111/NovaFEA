@@ -83,15 +83,19 @@ def main(argv=None):
     job = args.job or inp.stem
 
     # ---- 定位 extractODB 脚本 ----
-    # vuel 子模块已移除；ODB 提取脚本需通过 --extractor-dir 显式提供。
-    script_dir = args.extractor_dir
-    if script_dir is None:
-        sys.exit("错误: 未指定 --extractor-dir（vuel 子模块已移除，ODB 提取脚本需显式提供）")
+    # 默认使用 extern/extractODB 子模块（独立仓库 ozil111/extractODB）；
+    # 也可通过 --extractor-dir 显式指定（如开发中的提取器目录）。
+    default_dir = Path(__file__).resolve().parents[3] / 'extern' / 'extractODB'
+    script_dir = args.extractor_dir or default_dir
     extract_disp = script_dir / 'extract_displacement_csv.py'
     extract_elem = script_dir / 'extract_validation_csv.py'
 
     for script in (extract_disp, extract_elem):
         if not script.is_file():
+            if script_dir == default_dir:
+                sys.exit('错误: extern/extractODB 子模块未初始化，'
+                         '请运行 `git submodule update --init extern/extractODB`，'
+                         '或通过 --extractor-dir 指定提取脚本目录')
             sys.exit(f'错误: 提取脚本不存在: {script}')
     odb_file = (Path(args.odb).resolve() if args.odb
                 else job_dir / f'{job}.odb')

@@ -54,17 +54,19 @@ CSV 回归使用 `rtol=1e-5, atol=1e-8`，避免把跨编译器浮点舍入当�
 
 ## 开发阶段验证与基准晋升
 
-验证需要可用的 Abaqus、许可证，以及通过 `--extractor-dir` 显式提供的 ODB 提取脚本（原 `extern/vuel/extractODB` 已随 vuel 子模块移除）：
+验证需要可用的 Abaqus、许可证，以及 ODB 提取脚本 `extern/extractODB` 子模块（独立仓库 `ozil111/extractODB`）。克隆后先执行 `git submodule update --init`；也可用 `--extractor-dir` 临时指向开发中的提取器目录：
 
 ```powershell
 # 保留原来的 TDD 验证流程，按正在开发的用例运行
-python test_case/validate_solver.py --mode release --extractor-dir F:/workspace/abaqus_uel_vuel/extractODB -t c3d8r_im_t01 --workers 1
+python test_case/validate_solver.py --mode release -t c3d8r_im_t01 --workers 1
 # 完整验证
-python test_case/validate_solver.py --mode release --extractor-dir F:/workspace/abaqus_uel_vuel/extractODB --workers 1
+python test_case/validate_solver.py --mode release --workers 1
 # 确认有意改变的结果后，重新验证并晋升本次输出
-python test_case/validate_solver.py --mode release --extractor-dir F:/workspace/abaqus_uel_vuel/extractODB --promote-baseline --workers 1
+python test_case/validate_solver.py --mode release --promote-baseline --workers 1
 # 也可只晋升指定用例
-python test_case/validate_solver.py --mode release --extractor-dir F:/workspace/abaqus_uel_vuel/extractODB -t c3d8r_im_t01 --promote-baseline
+python test_case/validate_solver.py --mode release -t c3d8r_im_t01 --promote-baseline
+# 临时使用开发中的提取器版本
+python test_case/validate_solver.py --mode release --extractor-dir F:/workspace/extractODB --workers 1
 ```
 
 `--promote-baseline` 会完整重新运行选中用例；全部通过后，把用例在 `execution.outputs` 中声明的输出（如 JSONC、VTK、CSV、导出 INP）从 `.work` 复制回 `test_case/` 对应路径，并将回归比较所需的 NovaFEA 产物复制到 `test_case/baselines/novafea/<case>/`。它还会写入 `manifest.json` 和 `docs/validation/<UTC时间>.{md,json}`，记录晋升文件的哈希。选中用例失败、跳过或缺少输出时不会晋升。未选中的基准和源目录结果保留各自原有内容。局部晋升不代表当前版本的整套验证已通过；发布验证应不带 `-t`、`--tag` 等筛选运行完整套件。
