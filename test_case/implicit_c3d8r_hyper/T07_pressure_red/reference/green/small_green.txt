@@ -1,0 +1,11 @@
+Test Results Summary:
+Total Tests: 2
+Passed: 2
+Failed: 0
+Total Duration: 0.26s
+
+Detailed Results:
+✓ c3d8r_hyper_t07_pressure50_completion (0.18s)
+   Description: One-element T07 material/pressure diagnostic with dt=0.02; native and UEL reference must reach t=1, NovaFea currently inverts near t=0.92.
+✓ c3d8r_hyper_t07_follower_pressure_equilibrium (0.08s)
+   Description: T07 material and pressure on a uniform one-element cube; check current-configuration pressure equilibrium against the exact Neo Hooke solution.

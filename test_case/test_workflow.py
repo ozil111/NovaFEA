@@ -21,7 +21,7 @@ class WorkflowTests(unittest.TestCase):
         self.workspace.mkdir(parents=True)
         self.case = {
             'name': 'sample',
-            'execution': {'steps': [{'command': '{python}', 'args': ['prepare_case.py', 'actual.csv']}]},
+            'execution': {'outputs': ['actual.csv'], 'steps': [{'command': '{solver}', 'args': []}]},
             'expected': {'compare_files': [{'actual': 'actual.csv', 'baseline': 'baselines/novafea/sample/golden.csv', 'type': 'csv', 'rtol': 1e-5, 'atol': 1e-8}]},
         }
         for name in ('test_cases.json', 'validation_cases.json'):
@@ -68,7 +68,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_promotion_copies_all_declared_outputs_and_records_their_hashes(self):
         case = copy.deepcopy(self.case)
-        case['execution']['steps'][0]['args'].extend(['generated.jsonc', 'result.vtk'])
+        case['execution']['outputs'].extend(['generated.jsonc', 'result.vtk'])
         write_json(self.source / 'validation_cases.json', {'test_cases': [case]})
         (self.source / 'generated.jsonc').write_text('stale', encoding='utf-8')
         (self.workspace / 'generated.jsonc').write_text('{"typeid": 1}', encoding='utf-8')
@@ -85,7 +85,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_missing_declared_output_does_not_partially_promote(self):
         case = copy.deepcopy(self.case)
-        case['execution']['steps'][0]['args'].append('missing.jsonc')
+        case['execution']['outputs'].append('missing.jsonc')
         write_json(self.source / 'validation_cases.json', {'test_cases': [case]})
         (self.source / 'actual.csv').write_text('old', encoding='utf-8')
         with self.assertRaises(FileNotFoundError):
@@ -95,7 +95,8 @@ class WorkflowTests(unittest.TestCase):
 
     def test_staging_does_not_copy_old_outputs_or_keep_deleted_baselines(self):
         case = copy.deepcopy(self.case)
-        case['execution']['steps'][0]['args'].append('generated.jsonc')
+        case['execution']['outputs'].append('generated.jsonc')
+        case['expected']['compare_files'].append({'actual': 'actual.csv', 'type': 'analytic_disp'})
         for config in ('test_cases.json', 'validation_cases.json'):
             write_json(self.source / config, {'test_cases': [case]})
         # JSONC is an input candidate: CSV alone would be excluded by its suffix.
@@ -130,28 +131,25 @@ class WorkflowTests(unittest.TestCase):
                     self.assertEqual(shutil.which(probe.name), str(probe))
                     self.assertEqual(os.environ['PATH'].split(os.pathsep), [str(scripts), original_path])
 
-    def test_both_suites_require_cleanup_as_the_first_step(self):
+    def test_both_suites_declare_compared_outputs(self):
+        from workflow_support import declared_outputs
         for config in ('test_cases.json', 'validation_cases.json'):
-            for case in load_cases(Path(__file__).parent / config):
+            source = Path(__file__).resolve().parent
+            for case in load_cases(source / config):
                 with self.subTest(config=config, case=case['name']):
-                    first = case['execution']['steps'][0]
-                    self.assertEqual(first['command'], '{python}')
-                    self.assertEqual(first['args'][0], 'prepare_case.py')
-                    self.assertGreater(len(first['args']), 1)
-                    outputs = {Path(p) for p in first['args'][1:]}
-                    for spec in case.get('expected', {}).get('compare_files', []):
-                        self.assertIn(Path(spec['actual']), outputs)
+                    outputs = declared_outputs(case, source)
+                    self.assertTrue(outputs)
+                    for step in case['execution']['steps']:
+                        self.assertNotIn('prepare_case.py', step.get('args', []))
 
-    def test_broken_cleanup_contract_stops_staging_before_any_copy(self):
+    def test_broken_output_contract_stops_staging_before_any_copy(self):
         (self.source / 'input.inp').write_text('input', encoding='utf-8')
         for config in ('test_cases.json', 'validation_cases.json'):
-            for steps in ([], [{'command': '{solver}', 'args': ['prepare_case.py', 'actual.csv']}],
-                          [{'command': '{python}', 'args': ['different.py', 'actual.csv']}],
-                          [{'command': '{python}', 'args': ['prepare_case.py']}],
-                          [{'command': '{python}', 'args': ['prepare_case.py', 'unrelated.csv']}]):
-                with self.subTest(config=config, steps=steps):
+            for outputs in ([], ['../outside.csv'], ['baselines/reference.csv'],
+                            ['benchmark/reference.csv'], [''], ['unrelated.csv']):
+                with self.subTest(config=config, outputs=outputs):
                     broken = copy.deepcopy(self.case)
-                    broken['execution']['steps'] = steps
+                    broken['execution']['outputs'] = outputs
                     write_json(self.source / config, {'test_cases': [broken]})
                     with self.assertRaises(ValueError):
                         stage_workspace(self.source, self.workspace)

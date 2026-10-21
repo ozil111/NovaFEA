@@ -128,7 +128,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 - `E` / `nu` 仅作为沙漏模量的回退值（UEL props(10:11) 语义）；生产路径的沙漏模量由
   T036/T041 状态公式从上一收敛增量状态推导，一般无需提供
 - 单元内核为 Puso (2000) §5.3 总位移超弹格式（真体积均值场 + 状态公式沙漏模量 +
-  §5.1 稳定化总位移回放），移植自 `extern/vuel/src/uel_implicit_puso53*.for`
+  §5.1 稳定化总位移回放），移植自（已移除的）vuel 子模块 `src/uel_implicit_puso53*.for`
 - Ogden (103) / Polynomial (101) 等其他超弹形式尚未接入 JSON 解析
 
 #### 未来扩展

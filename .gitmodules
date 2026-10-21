@@ -1,8 +1,8 @@
-[submodule "extern/vuel"]
-	path = extern/vuel
-	url = https://github.com/ozil111/NovaFea-vuel.git
-	branch = develop
 [submodule "extern/fea_codegen"]
 	path = extern/fea_codegen
 	url = git@github.com:ozil111/fea_codegen.git
 	branch = develop
+[submodule "extern/extractODB"]
+	path = extern/extractODB
+	url = git@github.com:ozil111/extractODB.git
+	branch = main

@@ -29,10 +29,8 @@ jobs:
           python-version: "3.12"
 
       - name: Install test framework (symtest-cli)
-        # 固定 numpy<2.5: symtest-cli 1.3.2 未限制 numpy 上限, 拉最新 2.5 会与
-        # h5py 3.16 发生二进制 ABI 不兼容 (numpy.dtype size changed), 导致 CSV 对比崩溃。
         run: |
-          pip install "symtest-cli==1.5.1" "numpy<2.5"
+          pip install "symtest-cli==1.5.4" "numpy<2.5"
 
       - name: Test regression and validation workflow contracts
         run: python -m unittest discover -s test_case -p test_workflow.py
@@ -69,9 +67,9 @@ jobs:
       - name: NovaFEA regression tests (no Abaqus)
         run: |
           # MSVC 多配置生成器会在 RUNTIME_OUTPUT_DIRECTORY 后追加配置名 -> bin/msvc/Release
-          python test_case/test.py --suite regression --mode release `
+          symtest run --workspace test_case `
             --var solver="$PWD/bin/msvc/Release/NovaFEA_app.exe" `
-            --junit-xml junit_report.xml `
+            --junit-xml reports/regression/junit_report.xml `
             --workers 4
 
       - name: Upload reports
@@ -99,7 +97,7 @@ jobs:
       - name: Install test framework (symtest-cli)
         # 同 Windows: 固定 numpy<2.5 避免与 h5py 3.16 的二进制 ABI 不兼容
         run: |
-          pip install "symtest-cli==1.5.1" "numpy<2.5"
+          pip install "symtest-cli==1.5.4" "numpy<2.5"
 
       - name: Test regression and validation workflow contracts
         run: python -m unittest discover -s test_case -p test_workflow.py
@@ -135,9 +133,9 @@ jobs:
       - name: NovaFEA regression tests (no Abaqus)
         run: |
           # 单配置生成器直接输出 bin/Release (无 .exe 后缀)
-          python test_case/test.py --suite regression --mode release \
+          symtest run --workspace test_case \
             --var solver="$PWD/bin/Release/NovaFEA_app" \
-            --junit-xml junit_report.xml \
+            --junit-xml reports/regression/junit_report.xml \
             --workers 4
 
       - name: Upload reports

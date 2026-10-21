@@ -15,23 +15,13 @@
       "variables": {
         "case": "T00a",
         "path": "implicit_c3d8r_hyper/T00a",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T00a/T00a.jsonc", "implicit_c3d8r_hyper/T00a/T00a.vtk", "implicit_c3d8r_hyper/T00a/T00a_disp.csv", "implicit_c3d8r_hyper/T00a/T00a_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T00a/T00a.jsonc",
-              "implicit_c3d8r_hyper/T00a/T00a.vtk",
-              "implicit_c3d8r_hyper/T00a/T00a_disp.csv",
-              "implicit_c3d8r_hyper/T00a/T00a_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [
@@ -137,23 +127,13 @@
       "variables": {
         "case": "T00b",
         "path": "implicit_c3d8r_hyper/T00b",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T00b/T00b.jsonc", "implicit_c3d8r_hyper/T00b/T00b.vtk", "implicit_c3d8r_hyper/T00b/T00b_disp.csv", "implicit_c3d8r_hyper/T00b/T00b_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T00b/T00b.jsonc",
-              "implicit_c3d8r_hyper/T00b/T00b.vtk",
-              "implicit_c3d8r_hyper/T00b/T00b_disp.csv",
-              "implicit_c3d8r_hyper/T00b/T00b_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [
@@ -259,23 +239,13 @@
       "variables": {
         "case": "T01c",
         "path": "implicit_c3d8r_hyper/T01c",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T01c/T01c.jsonc", "implicit_c3d8r_hyper/T01c/T01c.vtk", "implicit_c3d8r_hyper/T01c/T01c_disp.csv", "implicit_c3d8r_hyper/T01c/T01c_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T01c/T01c.jsonc",
-              "implicit_c3d8r_hyper/T01c/T01c.vtk",
-              "implicit_c3d8r_hyper/T01c/T01c_disp.csv",
-              "implicit_c3d8r_hyper/T01c/T01c_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [
@@ -381,23 +351,13 @@
       "variables": {
         "case": "T02c",
         "path": "implicit_c3d8r_hyper/T02c",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T02c/T02c.jsonc", "implicit_c3d8r_hyper/T02c/T02c.vtk", "implicit_c3d8r_hyper/T02c/T02c_disp.csv", "implicit_c3d8r_hyper/T02c/T02c_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T02c/T02c.jsonc",
-              "implicit_c3d8r_hyper/T02c/T02c.vtk",
-              "implicit_c3d8r_hyper/T02c/T02c_disp.csv",
-              "implicit_c3d8r_hyper/T02c/T02c_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [
@@ -502,23 +462,13 @@
       "variables": {
         "case": "T03c",
         "path": "implicit_c3d8r_hyper/T03c",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T03c/T03c.jsonc", "implicit_c3d8r_hyper/T03c/T03c.vtk", "implicit_c3d8r_hyper/T03c/T03c_disp.csv", "implicit_c3d8r_hyper/T03c/T03c_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T03c/T03c.jsonc",
-              "implicit_c3d8r_hyper/T03c/T03c.vtk",
-              "implicit_c3d8r_hyper/T03c/T03c_disp.csv",
-              "implicit_c3d8r_hyper/T03c/T03c_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [
@@ -625,23 +575,13 @@
       "variables": {
         "case": "T05c_warp_t50",
         "path": "implicit_c3d8r_hyper/T05c_warp_t50",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.jsonc", "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.vtk", "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_disp.csv", "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.jsonc",
-              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.vtk",
-              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_disp.csv",
-              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [
@@ -747,23 +687,13 @@
       "variables": {
         "case": "T06a_skew_d40",
         "path": "implicit_c3d8r_hyper/T06a_skew_d40",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.jsonc", "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.vtk", "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_disp.csv", "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.jsonc",
-              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.vtk",
-              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_disp.csv",
-              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [
@@ -869,23 +799,13 @@
       "variables": {
         "case": "T06c_warp_d40",
         "path": "implicit_c3d8r_hyper/T06c_warp_d40",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.jsonc", "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.vtk", "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_disp.csv", "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.jsonc",
-              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.vtk",
-              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_disp.csv",
-              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [
@@ -969,6 +889,223 @@
             "type": "csv",
             "start_line": 98,
             "end_line": 105,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t01c_neohooke",
+      "description": "T01c 的 NEO HOOKE 关键字变体（材料卡由 REDUCED POLYNOMIAL 换为 NEO HOOKE，C10/D1 不变）：Abaqus 视二者等价（NEO HOOKE = reduced polynomial N=1），隔离验证解析器别名映射，结果应与 T01c 一致",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "neohooke",
+        "single-element",
+        "large-strain",
+        "displacement-controlled",
+        "validation"
+      ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app", "element_fields": "S,LE,EVOL"},
+      "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.jsonc", "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.vtk", "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_disp.csv", "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_elements.csv"],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T01c_neohooke/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t08c_dload",
+      "description": "Neo Hooke 单块顶面压力压缩（*Surface/*DSLOAD P=3e6，NLGEOM=YES），底面固支，演练 T07 特性组合（NEO HOOKE + DSLOAD + 非线性静力）；压力方向及面积按当前试算构形更新，并计入一致载荷切线，与 Abaqus 独立比较位移、应力、应变和体积",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "neohooke",
+        "single-element",
+        "dsload",
+        "surface-pressure",
+        "load-controlled",
+        "validation"
+      ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app", "element_fields": "S,LE,EVOL"},
+      "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T08c_dload/T08c_dload.jsonc", "implicit_c3d8r_hyper/T08c_dload/T08c_dload.vtk", "implicit_c3d8r_hyper/T08c_dload/T08c_dload_disp.csv", "implicit_c3d8r_hyper/T08c_dload/T08c_dload_elements.csv"],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "implicit_c3d8r_hyper/T08c_dload/T08c_dload.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T08c_dload/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T08c_dload/T08c_dload.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T08c_dload/T08c_dload.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T08c_dload/T08c_dload"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_abaqus_disp.csv",
+            "actual": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 2000.0
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 0.001
+          },
+          {
+            "baseline": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_abaqus_elements.csv",
+            "actual": "./implicit_c3d8r_hyper/T08c_dload/T08c_dload_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
             "rtol": 0.02,
             "atol": 0.01
           }

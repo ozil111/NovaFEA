@@ -1,0 +1,4 @@
+p=0.6 min(Kint)=0.0528904 min(Kint-dFext)=0.110262 |D|=0.546515 |F|=0.517326 asymmetry=8.32667e-10
+p=0.9 min(Kint)=0.00333602 min(Kint-dFext)=0.110384 |D|=0.818864 |F|=0.77427 asymmetry=2.05841e-09
+p=0.92 min(Kint)=3.63647e-05 min(Kint-dFext)=0.110392 |D|=0.836999 |F|=0.791359 asymmetry=1.12744e-09
+p=1 min(Kint)=-0.0131573 min(Kint-dFext)=0.110425 |D|=0.909511 |F|=0.859663 asymmetry=1.82005e-09

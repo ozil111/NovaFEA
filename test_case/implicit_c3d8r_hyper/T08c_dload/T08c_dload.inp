@@ -1,0 +1,65 @@
+**
+** T08c_dload: hyperelastic (Neo Hooke) compression of a single C3D8R cube
+** under uniform top-face pressure, NLGEOM=YES. Rehearses the exact T07
+** feature combination (NEO HOOKE material + *Surface/*DSLOAD pressure +
+** nonlinear static) on a hand-checkable model: uniform stress state
+** sigma33 = -P, lateral free expansion, ~12% nominal compression at P=3e6.
+** Element connectivity 5,6,8,7,1,2,4,3 puts the z=1 plane on Abaqus face S3.
+**
+*HEADING
+T08c_dload - hyperelastic DSLOAD compression, NLGEOM
+*PREPRINT,CONTACT=NO,ECHO=NO,HISTORY=NO,MODEL=NO
+*NODE
+         1,  1.0            ,  1.0            ,  1.0
+         2,  1.0            ,  0.0            ,  1.0
+         3,  1.0            ,  1.0            ,  0.0
+         4,  1.0            ,  0.0            ,  0.0
+         5,  0.0            ,  1.0            ,  1.0
+         6,  0.0            ,  0.0            ,  1.0
+         7,  0.0            ,  1.0            ,  0.0
+         8,  0.0            ,  0.0            ,  0.0
+*ELEMENT,TYPE=C3D8R,ELSET=PART-1-1_SET-1
+         1,         5,         6,         8,         7,         1,         2,         4,         3
+*ELSET, ELSET=PART-1-1_SET-1
+         1,
+*ELSET, ELSET=TOP_E
+         1,
+*SOLID SECTION, ELSET=PART-1-1_SET-1, CONTROLS=EC-1, MATERIAL=MATERIAL-1
+,
+**
+** Sets: bottom face (z=0) fully clamped
+**
+*NSET, NSET=BOT
+         8,         7,         3,         4
+**
+** Element-based surface on the z=1 top face (S3)
+**
+*Surface, NAME = TOP, TYPE = ELEMENT
+TOP_E,S3
+**
+** Materials
+**
+*MATERIAL, NAME=MATERIAL-1
+*DENSITY
+1000.0    ,0.0
+*HYPERELASTIC, NEO HOOKE
+4038461.5384615385,1.1428571428571431e-07,
+**
+** Element controls
+**
+*SECTION CONTROLS, NAME = EC-1, HOURGLASS = ENHANCED, ELEMENT DELETION = NO
+1.0       ,1.0
+**
+** Step
+**
+*STEP, NAME = Step-1, NLGEOM = YES
+*STATIC
+0.1       ,1.0       ,1.0000E-05,1.0
+*BOUNDARY
+BOT,1,3,0.0
+*DSLOAD
+TOP,P,3.0E6
+*OUTPUT, FIELD, VARIABLE = ALL
+*OUTPUT, HISTORY, VARIABLE = ALL
+*RESTART, WRITE, FREQUENCY =     0
+*END STEP

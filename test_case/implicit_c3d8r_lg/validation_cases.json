@@ -14,23 +14,13 @@
       "variables": {
         "case": "T00_LG",
         "path": "implicit_c3d8r_lg/T00_LG",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_lg/T00_LG/T00_LG.jsonc", "implicit_c3d8r_lg/T00_LG/T00_LG.vtk", "implicit_c3d8r_lg/T00_LG/T00_LG_disp.csv", "implicit_c3d8r_lg/T00_LG/T00_LG_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_lg/T00_LG/T00_LG.jsonc",
-              "implicit_c3d8r_lg/T00_LG/T00_LG.vtk",
-              "implicit_c3d8r_lg/T00_LG/T00_LG_disp.csv",
-              "implicit_c3d8r_lg/T00_LG/T00_LG_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [
@@ -114,23 +104,13 @@
       "variables": {
         "case": "T04a_LG",
         "path": "implicit_c3d8r_lg/T04a_LG",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_lg/T04a_LG/T04a_LG.jsonc", "implicit_c3d8r_lg/T04a_LG/T04a_LG.vtk", "implicit_c3d8r_lg/T04a_LG/T04a_LG_disp.csv", "implicit_c3d8r_lg/T04a_LG/T04a_LG_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_lg/T04a_LG/T04a_LG.jsonc",
-              "implicit_c3d8r_lg/T04a_LG/T04a_LG.vtk",
-              "implicit_c3d8r_lg/T04a_LG/T04a_LG_disp.csv",
-              "implicit_c3d8r_lg/T04a_LG/T04a_LG_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [
@@ -213,23 +193,13 @@
       "variables": {
         "case": "T05_LG",
         "path": "implicit_c3d8r_lg/T05_LG",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_lg/T05_LG/T05_LG.jsonc", "implicit_c3d8r_lg/T05_LG/T05_LG.vtk", "implicit_c3d8r_lg/T05_LG/T05_LG_disp.csv", "implicit_c3d8r_lg/T05_LG/T05_LG_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_lg/T05_LG/T05_LG.jsonc",
-              "implicit_c3d8r_lg/T05_LG/T05_LG.vtk",
-              "implicit_c3d8r_lg/T05_LG/T05_LG_disp.csv",
-              "implicit_c3d8r_lg/T05_LG/T05_LG_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [
@@ -335,23 +305,13 @@
       "variables": {
         "case": "T07_LG",
         "path": "implicit_c3d8r_lg/T07_LG",
-        "element_fields": "S,LE,EVOL"
+        "element_fields": "S,LE,EVOL",
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
+        "outputs": ["implicit_c3d8r_lg/T07_LG/T07_LG.jsonc", "implicit_c3d8r_lg/T07_LG/T07_LG.vtk", "implicit_c3d8r_lg/T07_LG/T07_LG_disp.csv", "implicit_c3d8r_lg/T07_LG/T07_LG_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_lg/T07_LG/T07_LG.jsonc",
-              "implicit_c3d8r_lg/T07_LG/T07_LG.vtk",
-              "implicit_c3d8r_lg/T07_LG/T07_LG_disp.csv",
-              "implicit_c3d8r_lg/T07_LG/T07_LG_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{python}",
             "args": [

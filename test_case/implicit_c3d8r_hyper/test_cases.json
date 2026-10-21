@@ -1,6 +1,10 @@
 {
   "test_cases": [
     {
+      "import": "T07_pressure_red/test_cases.json",
+      "tags": ["c3d8r", "pipeline", "regression"]
+    },
+    {
       "name": "c3d8r_hyper_t00a",
       "tags": [
         "c3d8r",
@@ -12,21 +16,10 @@
         "pipeline",
         "regression"
       ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T00a/T00a.jsonc", "implicit_c3d8r_hyper/T00a/T00a.vtk", "implicit_c3d8r_hyper/T00a/T00a_disp.csv", "implicit_c3d8r_hyper/T00a/T00a_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T00a/T00a.jsonc",
-              "implicit_c3d8r_hyper/T00a/T00a.vtk",
-              "implicit_c3d8r_hyper/T00a/T00a_disp.csv",
-              "implicit_c3d8r_hyper/T00a/T00a_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{solver}",
             "args": [
@@ -92,21 +85,10 @@
         "pipeline",
         "regression"
       ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T00b/T00b.jsonc", "implicit_c3d8r_hyper/T00b/T00b.vtk", "implicit_c3d8r_hyper/T00b/T00b_disp.csv", "implicit_c3d8r_hyper/T00b/T00b_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T00b/T00b.jsonc",
-              "implicit_c3d8r_hyper/T00b/T00b.vtk",
-              "implicit_c3d8r_hyper/T00b/T00b_disp.csv",
-              "implicit_c3d8r_hyper/T00b/T00b_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{solver}",
             "args": [
@@ -172,21 +154,10 @@
         "pipeline",
         "regression"
       ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T01c/T01c.jsonc", "implicit_c3d8r_hyper/T01c/T01c.vtk", "implicit_c3d8r_hyper/T01c/T01c_disp.csv", "implicit_c3d8r_hyper/T01c/T01c_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T01c/T01c.jsonc",
-              "implicit_c3d8r_hyper/T01c/T01c.vtk",
-              "implicit_c3d8r_hyper/T01c/T01c_disp.csv",
-              "implicit_c3d8r_hyper/T01c/T01c_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{solver}",
             "args": [
@@ -252,21 +223,10 @@
         "pipeline",
         "regression"
       ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T02c/T02c.jsonc", "implicit_c3d8r_hyper/T02c/T02c.vtk", "implicit_c3d8r_hyper/T02c/T02c_disp.csv", "implicit_c3d8r_hyper/T02c/T02c_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T02c/T02c.jsonc",
-              "implicit_c3d8r_hyper/T02c/T02c.vtk",
-              "implicit_c3d8r_hyper/T02c/T02c_disp.csv",
-              "implicit_c3d8r_hyper/T02c/T02c_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{solver}",
             "args": [
@@ -331,21 +291,10 @@
         "pipeline",
         "regression"
       ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T03c/T03c.jsonc", "implicit_c3d8r_hyper/T03c/T03c.vtk", "implicit_c3d8r_hyper/T03c/T03c_disp.csv", "implicit_c3d8r_hyper/T03c/T03c_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T03c/T03c.jsonc",
-              "implicit_c3d8r_hyper/T03c/T03c.vtk",
-              "implicit_c3d8r_hyper/T03c/T03c_disp.csv",
-              "implicit_c3d8r_hyper/T03c/T03c_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{solver}",
             "args": [
@@ -411,21 +360,10 @@
         "pipeline",
         "regression"
       ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.jsonc", "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.vtk", "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_disp.csv", "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.jsonc",
-              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.vtk",
-              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_disp.csv",
-              "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{solver}",
             "args": [
@@ -491,21 +429,10 @@
         "pipeline",
         "regression"
       ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.jsonc", "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.vtk", "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_disp.csv", "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.jsonc",
-              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.vtk",
-              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_disp.csv",
-              "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{solver}",
             "args": [
@@ -571,21 +498,10 @@
         "pipeline",
         "regression"
       ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.jsonc", "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.vtk", "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_disp.csv", "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": [
-              "prepare_case.py",
-              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.jsonc",
-              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.vtk",
-              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_disp.csv",
-              "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_elements.csv"
-            ],
-            "expected": {
-              "return_code": 0
-            }
-          },
           {
             "command": "{solver}",
             "args": [
@@ -631,6 +547,149 @@
           {
             "actual": "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40_elements.csv",
             "baseline": "baselines/novafea/c3d8r_hyper_t06c_warp_d40/T06c_warp_d40_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t01c_neohooke",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "neohooke",
+        "single-element",
+        "large-strain",
+        "displacement-controlled",
+        "pipeline",
+        "regression"
+      ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+      "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.jsonc", "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.vtk", "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_disp.csv", "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_elements.csv"],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T01c_neohooke/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_disp.csv",
+            "baseline": "baselines/novafea/c3d8r_hyper_t01c_neohooke/T01c_neohooke_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke_elements.csv",
+            "baseline": "baselines/novafea/c3d8r_hyper_t01c_neohooke/T01c_neohooke_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "c3d8r_hyper_t08c_dload",
+      "description": "Neo Hooke 单块顶面压力压缩（*Surface/*DSLOAD P=3e6，NLGEOM=YES）。2026-10-15 baseline 更新：DSLOAD 无幅值时改为 Abaqus 默认 RAMP 缩放（此前 JsonParser 自动挂恒定曲线致每增量全载），末态解随之改变；RAMP 解随增量加密单调收敛到 Abaqus 基准（dt=1/0.5/0.2/0.1 → u3=-0.1170/-0.1231/-0.1269/-0.1282，Abaqus -0.1296），dt=0.1 残余 1% 为状态公式沙漏模量冻结的 O(dt) 截断。validation 侧对 Abaqus 基准的容差已覆盖该偏差",
+      "tags": [
+        "c3d8r",
+        "nonlinear-static",
+        "nlgeom",
+        "hyperelastic",
+        "neohooke",
+        "single-element",
+        "dsload",
+        "surface-pressure",
+        "follower-load",
+        "load-controlled",
+        "pipeline",
+        "regression"
+      ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+      "execution": {
+        "outputs": ["implicit_c3d8r_hyper/T08c_dload/T08c_dload.jsonc", "implicit_c3d8r_hyper/T08c_dload/T08c_dload.vtk", "implicit_c3d8r_hyper/T08c_dload/T08c_dload_disp.csv", "implicit_c3d8r_hyper/T08c_dload/T08c_dload_elements.csv"],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit_c3d8r_hyper/T08c_dload/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit_c3d8r_hyper/T08c_dload/T08c_dload.jsonc",
+              "--output",
+              "implicit_c3d8r_hyper/T08c_dload/T08c_dload.vtk",
+              "--output-csv",
+              "implicit_c3d8r_hyper/T08c_dload/T08c_dload"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit_c3d8r_hyper/T08c_dload/T08c_dload_disp.csv",
+            "baseline": "baselines/novafea/c3d8r_hyper_t08c_dload/T08c_dload_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit_c3d8r_hyper/T08c_dload/T08c_dload_elements.csv",
+            "baseline": "baselines/novafea/c3d8r_hyper_t08c_dload/T08c_dload_elements.csv",
             "type": "csv",
             "rtol": 1e-05,
             "atol": 1e-08

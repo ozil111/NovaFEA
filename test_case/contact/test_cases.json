@@ -4,13 +4,10 @@
       "name": "contact_block_press_wall",
       "description": "弹性块低速压向固定刚墙：接触反力与外载平衡、无摩擦、贯入量有界。",
       "tags": ["contact", "explicit", "general-contact", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact/block_press_wall_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py", "contact/block_press_wall_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -47,13 +44,10 @@
       "name": "contact_two_block_impact",
       "description": "两自由弹性块对心碰撞：冲量后总动量守恒、无横向动量、贯入量有界。",
       "tags": ["contact", "explicit", "general-contact", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact/two_block_impact_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py", "contact/two_block_impact_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [

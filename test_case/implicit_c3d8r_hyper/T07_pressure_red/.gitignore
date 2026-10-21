@@ -1,0 +1,15 @@
+/pressure*.jsonc
+/pressure*_disp.csv
+/pressure*_elements.csv
+/actual*.json
+/pressure*.odb*
+/pressure*.sta
+/pressure_uel.*
+!/pressure_uel.inp
+/pressure_uel_*.csv
+/pressure50_uel.*
+!/pressure50_uel.inp
+/pressure50_uel_*.csv
+/reference/*_history.csv
+/reference/*_manifest.csv
+/reference/*_nodes.csv

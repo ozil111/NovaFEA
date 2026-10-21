@@ -1,0 +1,54 @@
+**********************************************************************
+** Visual Studio 2019 Developer Command Prompt v16.11.46
+** Copyright (c) 2021 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64'
+
+Intel(R) MPI Library 2019 Update 6 for Windows* Target Build Environment for Intel(R) 64 applications
+Copyright 2007-2019 Intel Corporation.
+
+
+ERROR: Visual Studio 2019 is not found in the system.
+Done: 8 nodes, step=Step-1, frame=50, time=1.000000
+[*] 工作目录: F:\workspace\NovaFea\test_case\implicit_c3d8r_hyper\T07_pressure_red
+[*] 运行命令: abaqus job=pressure50 input="pressure50.inp" double=both output_precision=full int ask=off
+------------------------------------------------------------
+------------------------------------------------------------
+**********************************************************************
+** Visual Studio 2019 Developer Command Prompt v16.11.46
+** Copyright (c) 2021 Microsoft Corporation
+**********************************************************************
+[vcvarsall.bat] Environment initialized for: 'x64'
+
+Intel(R) MPI Library 2019 Update 6 for Windows* Target Build Environment for Intel(R) 64 applications
+Copyright 2007-2019 Intel Corporation.
+
+
+ERROR: Visual Studio 2019 is not found in the system.
+Analysis initiated from SIMULIA established products
+Abaqus JOB pressure50
+Abaqus 3DEXPERIENCE R2019x
+Abaqus License Manager checked out the following licenses:
+Abaqus/Standard checked out 5 tokens from Flexnet server Home.
+<1014 out of 1024 licenses remain available>.
+Begin Analysis Input File Processor
+10/21/2026 10:00:37 AM
+Run pre.exe
+10/21/2026 10:00:46 AM
+End Analysis Input File Processor
+Begin Abaqus/Standard Analysis
+10/21/2026 10:00:46 AM
+Run standard.exe
+10/21/2026 10:00:55 AM
+End Abaqus/Standard Analysis
+Begin Convert MFS to SFS
+10/21/2026 10:00:57 AM
+Run SMASimUtility.exe
+10/21/2026 10:00:57 AM
+End Convert MFS to SFS
+Abaqus JOB pressure50 COMPLETED
+
+[*] 提取位移: abaqus python "F:\workspace\abaqus_uel_vuel\extractODB\extract_displacement_csv.py" "F:\workspace\NovaFea\test_case\implicit_c3d8r_hyper\T07_pressure_red\pressure50.odb" "F:\workspace\NovaFea\test_case\implicit_c3d8r_hyper\T07_pressure_red\pressure50_disp.csv"
+------------------------------------------------------------
+------------------------------------------------------------
+[√] 运行完成，已清理 5 个中间文件；已保留 .sta: pressure50.com, pressure50.dat, pressure50.msg, pressure50.prt, pressure50.sim

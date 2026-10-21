@@ -8,7 +8,8 @@
  *
  * 求解流程（对应 Abaqus/Standard *STATIC, NLGEOM=YES 的最小实现）:
  *   1. 载荷增量: t 按 fixed_time_step 前进, 末端截断到 endtime
- *   2. 每增量内 Newton-Raphson: R = F_ext(t) - F_int(u_trial), K_t 每迭代重组装
+ *   2. 每增量内 Newton-Raphson: R = F_ext(t, u_trial) - F_int(u_trial),
+ *      K_t 每迭代重组装; 表面压力为跟随载荷, F_ext 每迭代按试位移构形重算
  *   3. 收敛判据: 残差力相对量 + 位移增量相对量双判据
  *   4. cutback: 单元几何翻转(单元 detJ 失效) 或迭代不收敛时步长 x0.25 重试
  *      (对应 UEL pnewdt=0.25 语义); 步长低于下限 1e-5 则报错终止
@@ -141,10 +142,21 @@ static ConstraintInfo build_constraints(entt::registry& registry, int ndof) {
     return info;
 }
 
-// t 时刻的外力向量 (节点力按曲线求值缩放)
-static Eigen::VectorXd build_force_vector_at(entt::registry& registry, int ndof, double t) {
+// t 时刻的外力向量 (节点力按曲线求值缩放; 表面压力无幅值时按 RAMP 缩放)
+// u 给定时表面压力在对应位移构形上计算 (跟随载荷), 否则按参考构形 (死载荷)
+static Eigen::VectorXd build_force_vector_at(entt::registry& registry, int ndof, double t,
+                                             const Eigen::VectorXd* u = nullptr,
+                                             std::vector<Eigen::Triplet<double>>* force_derivative = nullptr) {
+    // step 末时间 (RAMP 幅值基准); 取首个带 EndTime 的分析实体
+    double ramp_endtime = 0.0;
+    for (auto [e, et] : registry.view<Component::EndTime>().each()) {
+        ramp_endtime = et.value;
+        break;
+    }
     LoadSystem::reset_external_forces(registry);
     LoadSystem::apply_nodal_loads(registry, t);
+    LoadSystem::apply_surface_pressures(registry, t, u != nullptr ? u->data() : nullptr,
+                                        ramp_endtime, force_derivative);
 
     Eigen::VectorXd F = Eigen::VectorXd::Zero(ndof);
     if (!registry.ctx().contains<DofMap>()) {
@@ -175,6 +187,8 @@ struct AssembleResult {
     bool ok = true;        // 装配本身是否成功 (材料/连接等)
     bool geom_ok = true;   // 所有单元几何是否有效
     std::string first_error;
+    int geom_fail_uid = -1;   // 首个几何失败单元的 uid (诊断用)
+    int geom_fail_count = 0;  // 几何失败单元总数 (诊断用)
 };
 
 /**
@@ -349,6 +363,7 @@ static AssembleResult assemble_nonlinear(
                 if (is_hyper) {
                     // 超弹 (Reduced Polynomial N=1..3) 内核分支
                     // 参数标量化由独立材料内核 mat102_rpoly 负责
+                    out.entity = entity;  // geom 失败也要携带 entity (诊断取 uid 用)
                     const auto& hp =
                         registry.get<Component::ReducedPolynomialParams>(mat_entity);
                     const auto mat = mat102_rpoly::make_scalars(hp);
@@ -359,7 +374,6 @@ static AssembleResult assemble_nonlinear(
                         out.geom_ok = false;
                         continue;
                     }
-                    out.entity = entity;
                     std::copy(hyper_result.f_int, hyper_result.f_int + 24,
                               out.f_int.begin());
                     out.dof = dof_g;
@@ -386,6 +400,7 @@ static AssembleResult assemble_nonlinear(
                 const auto& params = registry.get<Component::LinearElasticParams>(mat_entity);
                 const double E_mat = params.E;
                 const double nu_mat = params.nu;
+                out.entity = entity;  // geom 失败也要携带 entity (诊断取 uid 用)
 
                 const auto lg_result = c3d8r_lg::compute_c3d8r_lg_element(
                     coords0.data(), u_e.data(), u_n_e.data(), state_n,
@@ -396,7 +411,6 @@ static AssembleResult assemble_nonlinear(
                     continue;
                 }
 
-                out.entity = entity;
                 std::copy(lg_result.f_int, lg_result.f_int + 24, out.f_int.begin());
                 out.dof = dof_g;
                 out.trial_state = lg_result.trial;
@@ -427,12 +441,14 @@ static AssembleResult assemble_nonlinear(
     size_t skipped_count = 0;
     int first_elem_fail = -1;
     int first_geom_fail = -1;
+    int geom_fail_count = 0;
     for (int idx = 0; idx < n_elem; ++idx) {
         const ElementCompute& r = results[static_cast<size_t>(idx)];
         if (!r.elem_ok) {
             ++skipped_count;
             if (first_elem_fail < 0) first_elem_fail = idx;
         } else if (!r.geom_ok) {
+            ++geom_fail_count;
             if (first_geom_fail < 0) first_geom_fail = idx;
         }
     }
@@ -442,6 +458,10 @@ static AssembleResult assemble_nonlinear(
     }
     if (first_geom_fail >= 0) {
         result.geom_ok = false;
+        result.geom_fail_count = geom_fail_count;
+        const auto uid_view = registry.view<Component::ElementUid>();
+        result.geom_fail_uid = uid_view.get<Component::ElementUid>(
+            results[static_cast<size_t>(first_geom_fail)].entity).value;
         return result;  // 触发 cutback (与串行版本一致, 不做装配)
     }
     if (skipped_count > 0) {
@@ -503,7 +523,7 @@ static AssembleResult assemble_nonlinear(
 }
 
 // 求解 K_ff δu = R_free, LDLT 失败回退 SparseLU; 返回 false 表示分解失败。
-// nonsymmetric: mortar 接触的精确切线非对称, LDLT 只读下三角会静默对称化,
+// mortar 接触和跟随压力切线可非对称; LDLT 只读下三角会静默对称化,
 // 必须直接走 SparseLU。
 static bool solve_reduced(const AssemblySystem::SparseMatrix& Kff,
                           const Eigen::VectorXd& rhs, Eigen::VectorXd& uf,
@@ -514,6 +534,19 @@ static bool solve_reduced(const AssemblySystem::SparseMatrix& Kff,
         if (ldlt.info() == Eigen::Success) {
             uf = ldlt.solve(rhs);
             if (ldlt.info() == Eigen::Success) return true;
+        }
+        // 诊断: LDLT 失败或解失败时输出对角统计 (零/负对角指示奇异源)
+        {
+            const auto diag = Kff.diagonal();
+            long zero_diag = (diag.cwiseAbs().array() <= 1.0e-14).count();
+            long neg_diag = (diag.array() < -1.0e-14).count();
+            spdlog::warn("  solve diag: LDLT failed (info={}), Kff size={}, "
+                         "zero/near-zero diag={}, negative diag={}, "
+                         "diag min={:.3e}, max={:.3e}; falling back to LU",
+                         static_cast<int>(ldlt.info()), Kff.rows(),
+                         zero_diag, neg_diag,
+                         diag.size() ? diag.minCoeff() : 0.0,
+                         diag.size() ? diag.maxCoeff() : 0.0);
         }
     }
     Eigen::SparseLU<AssemblySystem::SparseMatrix> lu;
@@ -804,8 +837,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             const double lambda = (endtime > 0.0) ? (t_new / endtime) : 1.0;
             spdlog::info("Increment {}: t = {} (dt = {})", increment, t_new, t_new - t);
 
-            // 外力与指定位移 (RAMP: 线性缩放; 有幅值曲线的约束按曲线求值)
-            const Eigen::VectorXd F_ext = build_force_vector_at(registry, ndof, t_new);
+            // 指定位移 (RAMP: 线性缩放; 有幅值曲线的约束按曲线求值)
             Eigen::VectorXd u_presc = Eigen::VectorXd::Zero(ndof);
             for (int i = 0; i < ndof; ++i) {
                 if (cons.is_constrained[static_cast<size_t>(i)]) {
@@ -825,6 +857,8 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 }
             }
 
+            Eigen::VectorXd F_ext;
+
             bool converged = false;
             bool need_cutback = false;
             int iter = 0;
@@ -832,6 +866,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             // 全部自由度被约束时 (位移控制全给定) 无需求解, 也不需要切线
             const bool need_tangent = nfree > 0;
             for (iter = 1; iter <= kMaxNewtonIterations; ++iter) {
+                std::vector<Eigen::Triplet<double>> force_derivative;
+                F_ext = build_force_vector_at(registry, ndof, t_new, &u_trial,
+                                              need_tangent ? &force_derivative : nullptr);
                 Eigen::VectorXd F_int;
                 AssemblySystem::SparseMatrix K;
                 const AssembleResult asm_result = assemble_nonlinear(
@@ -843,6 +880,42 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 }
                 if (!asm_result.geom_ok) {
                     spdlog::warn("NonlinearStatic: element geometry failure (inverted element), cutting back.");
+                    spdlog::warn("  geom diag: {} element(s) failed, first uid = {}, "
+                                 "|u_trial|max = {:.3e}, increment t = {:.4e}",
+                                 asm_result.geom_fail_count, asm_result.geom_fail_uid,
+                                 u_trial.cwiseAbs().maxCoeff(), t_new);
+                    spdlog::warn("  force diag: |F_ext|max = {:.3e}, |F_int|max = {:.3e}",
+                                 F_ext.cwiseAbs().maxCoeff(), F_int.cwiseAbs().maxCoeff());
+                    // 定位最大位移节点 (区分整体机构 vs 局部病态)
+                    {
+                        auto node_view = registry.view<Component::Position>();
+                        double best2 = -1.0;
+                        entt::entity best_e = entt::null;
+                        for (auto e : node_view) {
+                            if (!dof_map.has_node(e)) continue;
+                            double u2 = 0.0;
+                            for (int d = 0; d < 3; ++d) {
+                                const int gi = dof_map.get_dof_index(e, d);
+                                const double uv = (gi >= 0 && gi < ndof) ? u_trial[gi] : 0.0;
+                                u2 += uv * uv;
+                            }
+                            if (u2 > best2) { best2 = u2; best_e = e; }
+                        }
+                        if (best_e != entt::null) {
+                            const auto& x0 = registry.get<Component::Position>(best_e);
+                            const int nu = registry.all_of<Component::NodeUid>(best_e)
+                                ? registry.get<Component::NodeUid>(best_e).value : -1;
+                            double ux = 0, uy = 0, uz = 0;
+                            for (int d = 0; d < 3; ++d) {
+                                const int gi = dof_map.get_dof_index(best_e, d);
+                                const double uv = (gi >= 0 && gi < ndof) ? u_trial[gi] : 0.0;
+                                if (d == 0) ux = uv; else if (d == 1) uy = uv; else uz = uv;
+                            }
+                            spdlog::warn("  max-disp node uid={} at ({:.3f},{:.3f},{:.3f}) "
+                                         "u=({:.4e},{:.4e},{:.4e})",
+                                         nu, x0.x, x0.y, x0.z, ux, uy, uz);
+                        }
+                    }
                     need_cutback = true;
                     break;
                 }
@@ -868,8 +941,14 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                     //   R_f = F_ext_f - F_int_f(u_trial) = 0
                     // 其中 F_int 已由单元在完整 u_trial (含约束位移) 下算出,
                     // 因此约束列的贡献天然包含在残差里, Newton 线性化只需 K_ff.
+                    if (!force_derivative.empty()) {
+                        AssemblySystem::SparseMatrix D(ndof, ndof);
+                        D.setFromTriplets(force_derivative.begin(), force_derivative.end());
+                        K -= D;
+                    }
                     const AssemblySystem::SparseMatrix Kff = reduce_to_free(K, old_to_free, nfree);
-                    if (!solve_reduced(Kff, rhs, du_free, has_mortar_contact)) {
+                    if (!solve_reduced(Kff, rhs, du_free,
+                                       has_mortar_contact || !force_derivative.empty())) {
                         spdlog::warn("NonlinearStatic: linear solve failed, cutting back.");
                         need_cutback = true;
                         break;

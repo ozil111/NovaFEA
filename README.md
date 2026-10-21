@@ -71,13 +71,14 @@ python run_build_and_test.py --build --itest
 基于 `symtest-cli`，默认回归无需安装 Abaqus；开发阶段保留显式选择的 Abaqus 验证。
 
 ```powershell
-python -m pip install "symtest-cli==1.4.0" "numpy<2.5"
+python -m pip install "symtest-cli==1.5.2" "numpy<2.5"
 # 日常 / CI：当前 NovaFEA 与冻结的 NovaFEA 结果比较
-python run_build_and_test.py --itest --mode release
-# 开发：重新运行 Abaqus 校核
-python test_case/test.py --suite validation --mode release --workers 1
+symtest run --workspace test_case
+# 开发：重新运行 Abaqus 校核（提取脚本位于 extern/extractODB 子模块，
+# 克隆后先执行 git submodule update --init）
+python test_case/validate_solver.py --mode release --workers 1
 # 验证全部通过后更新 NovaFEA 回归基准，并保存验证文档
-python test_case/test.py --suite validation --mode release --promote-baseline --workers 1
+python test_case/validate_solver.py --mode release --promote-baseline --workers 1
 ```
 
 详细命令、容差、产物与提交规则见 [测试说明](docs/testing.md)。实际 Abaqus 对照结果见 [验证记录](docs/validation/README.md)。

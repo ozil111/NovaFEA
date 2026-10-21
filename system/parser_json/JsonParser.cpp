@@ -1284,8 +1284,26 @@ void JsonParser::parse_loads(
                               lid, nodal_load.dof, nodal_load.value);
                 break;
             }
-            // 未来可以添加其他载荷类型
-            // case 2: { /* Pressure Load */ break; }
+            case 2: { // 表面压力载荷 (*DSLOAD)
+                Component::SurfacePressureLoad spl;
+                spl.type_id = type_id;
+                if (load.contains("faces") && load["faces"].is_array()) {
+                    for (const auto& face_j : load["faces"]) {
+                        if (face_j.is_array() && face_j.size() >= 2 &&
+                            face_j[0].is_number_integer() && face_j[1].is_number_integer()) {
+                            spl.faces.emplace_back(face_j[0].get<int>(), face_j[1].get<int>());
+                        }
+                    }
+                }
+                spl.value = load.value("value", 0.0);
+                // curve_entity 在下方解析 curve 后 patch 写入
+                const size_t face_count = spl.faces.size();
+                const double load_value = spl.value;
+                registry.emplace<Component::SurfacePressureLoad>(e, std::move(spl));
+                spdlog::debug("  Created SurfacePressureLoad {}: value={} on {} face(s)",
+                              lid, load_value, face_count);
+                break;
+            }
             default:
                 spdlog::warn("Unknown load typeid: {}. Skipping parameters.", type_id);
                 break;
@@ -1293,13 +1311,15 @@ void JsonParser::parse_loads(
 
         // 解析curve字段：如果未指定，使用默认curve (cid=0)
         entt::entity curve_entity = entt::null;
-        
+        bool has_explicit_curve = false;
+
         if (load.contains("curve") && !load["curve"].is_null()) {
             // 使用指定的curve
             int curve_id = load["curve"];
             auto curve_it = curve_id_map.find(curve_id);
             if (curve_it != curve_id_map.end()) {
                 curve_entity = curve_it->second;
+                has_explicit_curve = true;
                 spdlog::debug("  Load {} linked to Curve {}", lid, curve_id);
             } else {
                 spdlog::warn("Load {} references undefined Curve ID {}. Ignoring curve.", lid, curve_id);
@@ -1333,6 +1353,16 @@ void JsonParser::parse_loads(
         // �?curve 写入 NodalLoad.curve_entity（仅节点载荷�?
         if (curve_entity != entt::null && registry.all_of<Component::NodalLoad>(e)) {
             registry.patch<Component::NodalLoad>(e, [curve_entity](auto& nl) { nl.curve_entity = curve_entity; });
+        }
+        // surface 压力载荷: 仅显式指定 curve 时挂曲线。未指定时保持
+        // curve_entity=null, 由求解器按分析类型决定缩放 — 隐式静力按
+        // Abaqus 默认 RAMP (t/endtime), 显式动力学保持恒定。自动附加的
+        // 恒定默认曲线 (y={1,1}) 会让隐式路径每个增量都施加全量压力,
+        // 非线性大变形下首增量即发散 (T07 案例)。
+        if (has_explicit_curve && curve_entity != entt::null &&
+            registry.all_of<Component::SurfacePressureLoad>(e)) {
+            registry.patch<Component::SurfacePressureLoad>(
+                e, [curve_entity](auto& spl) { spl.curve_entity = curve_entity; });
         }
 
         load_id_map[lid] = e;
@@ -1413,6 +1443,13 @@ void JsonParser::apply_loads(
 
     for (const auto& load : j["load"]) {
         int lid = load["lid"];
+
+        // Surface pressure loads carry their own (element, face) list and
+        // have no node-set application step.
+        if (!load.contains("nsid")) {
+            continue;
+        }
+
         int nsid = load["nsid"];
 
         // 1. 找到 Load 实体

@@ -56,24 +56,25 @@ def add_python_scripts_to_path():
 
 def declared_outputs(case, source):
     """Validate the built-in suite's cleanup contract before copying inputs."""
-    steps = case.get("execution", {}).get("steps", [])
-    first = steps[0] if steps else {}
-    args = first.get("args", [])
-    if (first.get("command") != "{python}" or not isinstance(args, list)
-            or len(args) < 2 or args[0] != "prepare_case.py"):
-        raise ValueError(f"{case.get('name')}: first step must be {{python}} prepare_case.py <outputs...>")
+    execution = case.get("execution", {})
+    steps = execution.get("steps", [])
+    names = execution.get("outputs", []) + [
+        name for step in steps for name in step.get("outputs", [])
+    ]
+    if not names:
+        raise ValueError(f"{case.get('name')}: execution.outputs must declare generated artifacts")
     outputs = set()
-    for name in args[1:]:
+    for name in names:
         if not isinstance(name, str) or not name.strip():
-            raise ValueError(f"{case['name']}: cleanup outputs must be nonempty paths")
+            raise ValueError(f"{case['name']}: declared outputs must be nonempty paths")
         path = (source / name).resolve()
         if not path.is_relative_to(source) or "baselines" in path.parts or "benchmark" in path.parts:
-            raise ValueError(f"{case['name']}: invalid cleanup output: {name}")
+            raise ValueError(f"{case['name']}: invalid declared output: {name}")
         outputs.add(path.relative_to(source).as_posix())
     for expected in [case.get("expected", {}), *(step.get("expected", {}) for step in steps)]:
         for spec in expected.get("compare_files", []):
             if "actual" in spec and (source / spec["actual"]).resolve() not in {source / name for name in outputs}:
-                raise ValueError(f"{case['name']}: compared output is not declared for cleanup: {spec['actual']}")
+                raise ValueError(f"{case['name']}: compared output is not declared in execution.outputs: {spec['actual']}")
     return outputs
 
 
@@ -103,6 +104,8 @@ def stage_workspace(source, workspace):
     # A removed source baseline must not survive in a reused work directory.
     for case in load_cases(source / "test_cases.json"):
         for spec in case.get("expected", {}).get("compare_files", []):
+            if "baseline" not in spec:
+                continue
             rel = Path(spec["baseline"])
             if not (source / rel).is_file():
                 (workspace / rel).unlink(missing_ok=True)
@@ -129,7 +132,15 @@ def abaqus_release():
 
 def provenance(source, solver, inputs, extractor_dir=None):
     root = Path(source).parent
-    extractor = Path(extractor_dir) if extractor_dir else root / "extern" / "vuel" / "extractODB"
+    extractors = {p.name: sha256(p) for p in Path(extractor_dir).glob("*.py")} if extractor_dir else {}
+    extractor_commit = "unknown (not a git repository)"
+    extractor_dirty = "unknown (not a git repository)"
+    if extractor_dir:
+        try:
+            extractor_commit = git_output(extractor_dir, "rev-parse", "HEAD")
+            extractor_dirty = git_output(extractor_dir, "status", "--short")
+        except (OSError, subprocess.CalledProcessError):
+            pass
     return {
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "git_commit": git_output(root, "rev-parse", "HEAD"),
@@ -140,7 +151,9 @@ def provenance(source, solver, inputs, extractor_dir=None):
         "solver": {"name": Path(solver).name, "sha256": sha256(solver)},
         "inputs_sha256": inputs,
         "config_sha256": {p.relative_to(source).as_posix(): sha256(p) for p in Path(source).rglob("*cases.json") if not any(x.startswith(".") for x in p.relative_to(source).parts)},
-        "extractors_sha256": {p.name: sha256(p) for p in extractor.glob("*.py")},
+        "extractors_sha256": extractors,
+        "extractor_commit": extractor_commit,
+        "extractor_dirty": extractor_dirty,
         "abaqus_release": abaqus_release(),
     }
 

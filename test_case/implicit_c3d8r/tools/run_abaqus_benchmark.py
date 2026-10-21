@@ -64,6 +64,12 @@ def main(argv=None):
                     help='单元场变量列表(逗号分隔), 透传给 extract_validation_csv.py。'
                          '默认不传, 使用提取脚本的内置默认 (S,LE,E,SDV,EVOL,ENER)。'
                          'NLGEOM 基准可传 "S,LE,EVOL"')
+    ap.add_argument('--extract-only', action='store_true',
+                    help='跳过 Abaqus 求解, 直接从已有 ODB 提取基准 CSV '
+                         '(适用于已手工求解过的大模型, 避免每轮验证重跑 Abaqus)')
+    ap.add_argument('--odb', default=None,
+                    help='ODB 文件路径 (默认 <inp目录>/<job>.odb; --extract-only 时'
+                         '可指向外部目录的已有 ODB)')
     args = ap.parse_args(argv)
 
     if os.environ.get('NOVAFEA_SKIP_ABAQUS', '').strip().lower() in ('1', 'true', 'yes'):
@@ -77,31 +83,45 @@ def main(argv=None):
     job = args.job or inp.stem
 
     # ---- 定位 extractODB 脚本 ----
-    # 相对于本脚本: tools/ -> extern/vuel/extractODB/
-    script_dir = Path(__file__).resolve().parent.parent.parent.parent / 'extern' / 'vuel' / 'extractODB'
-    script_dir = args.extractor_dir or script_dir
+    # 默认使用 extern/extractODB 子模块（独立仓库 ozil111/extractODB）；
+    # 也可通过 --extractor-dir 显式指定（如开发中的提取器目录）。
+    default_dir = Path(__file__).resolve().parents[3] / 'extern' / 'extractODB'
+    script_dir = args.extractor_dir or default_dir
     extract_disp = script_dir / 'extract_displacement_csv.py'
     extract_elem = script_dir / 'extract_validation_csv.py'
 
     for script in (extract_disp, extract_elem):
         if not script.is_file():
+            if script_dir == default_dir:
+                sys.exit('错误: extern/extractODB 子模块未初始化，'
+                         '请运行 `git submodule update --init extern/extractODB`，'
+                         '或通过 --extractor-dir 指定提取脚本目录')
             sys.exit(f'错误: 提取脚本不存在: {script}')
-    for suffix in ('.odb', '_abaqus_disp.csv', '_abaqus_elements.csv'):
+    odb_file = (Path(args.odb).resolve() if args.odb
+                else job_dir / f'{job}.odb')
+    # 仅删除旧基准 CSV; ODB 是否删除取决于运行模式
+    for suffix in ('_abaqus_disp.csv', '_abaqus_elements.csv'):
         (job_dir / f'{job}{suffix}').unlink(missing_ok=True)
 
-    # ---- Step 1: 运行 Abaqus (标准 C3D8R, 不用 VUEL) ----
-    cmd = f'abaqus job={job} int ask=off'
-    print(f"[*] 工作目录: {job_dir}")
-    print(f"[*] 运行命令: {cmd}")
-    print('-' * 60)
-    ret = subprocess.run(cmd, cwd=str(job_dir), shell=True)
-    print('-' * 60)
-    if ret.returncode != 0:
-        sys.exit(f"错误: Abaqus 运行失败 (返回码 {ret.returncode})")
+    if args.extract_only:
+        # ---- extract-only: 复用已有 ODB, 不重跑 Abaqus ----
+        if not odb_file.exists():
+            sys.exit(f'错误: --extract-only 需要 ODB 已存在: {odb_file}')
+        print(f'[*] extract-only: 使用已有 ODB {odb_file}')
+    else:
+        # ---- Step 1: 运行 Abaqus (标准 C3D8R, 不用 VUEL) ----
+        odb_file.unlink(missing_ok=True)
+        cmd = f'abaqus job={job} int ask=off'
+        print(f"[*] 工作目录: {job_dir}")
+        print(f"[*] 运行命令: {cmd}")
+        print('-' * 60)
+        ret = subprocess.run(cmd, cwd=str(job_dir), shell=True)
+        print('-' * 60)
+        if ret.returncode != 0:
+            sys.exit(f"错误: Abaqus 运行失败 (返回码 {ret.returncode})")
 
-    odb_file = job_dir / f'{job}.odb'
-    if not odb_file.exists():
-        sys.exit(f"错误: ODB 未生成: {odb_file}")
+        if not odb_file.exists():
+            sys.exit(f"错误: ODB 未生成: {odb_file}")
 
     # ---- Step 2: 提取位移 CSV ----
     disp_csv = job_dir / f'{job}_abaqus_disp.csv'

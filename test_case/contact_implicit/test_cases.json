@@ -4,15 +4,10 @@
       "name": "tie_tension_two_block_linear",
       "description": "罚绑定双块拉伸（线性静力）：sigma=F/A 平衡精确，界面跳量=F/(4k) 罚公式解析值。",
       "tags": ["contact", "tie", "implicit", "linear-static", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/tie_tension_two_block_linear_disp.csv", "contact_implicit/tie_tension_two_block_linear_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/tie_tension_two_block_linear_disp.csv",
-                     "contact_implicit/tie_tension_two_block_linear_elements.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -46,15 +41,10 @@
       "name": "tie_tension_two_block_nlgeom",
       "description": "罚绑定双块拉伸（NLGEOM，20% 工程应变）：ln(lambda)=F/(AE)=ln(1.2)，线性解偏差 ~8.8% 远超 1% 容差，可有效区分应变度量；含罚界面跳量 0.04558。",
       "tags": ["contact", "tie", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/tie_tension_two_block_nlgeom_disp.csv", "contact_implicit/tie_tension_two_block_nlgeom_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/tie_tension_two_block_nlgeom_disp.csv",
-                     "contact_implicit/tie_tension_two_block_nlgeom_elements.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -86,15 +76,10 @@
       "name": "tie_position_offset",
       "description": "罚绑定 position-adjusted 语义：初始偏距 0.05 < position_tolerance 全绑定，位移目标与贴合模型一致。",
       "tags": ["contact", "tie", "implicit", "linear-static", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/tie_position_offset_disp.csv", "contact_implicit/tie_position_offset_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/tie_position_offset_disp.csv",
-                     "contact_implicit/tie_position_offset_elements.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -126,15 +111,10 @@
       "name": "tie_untied_warning",
       "description": "tie 位置容差外从节点告警：5 个容差外从节点不绑定并输出 untied 告警，求解仍完成。",
       "tags": ["contact", "tie", "implicit", "linear-static", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/tie_untied_warning_disp.csv", "contact_implicit/tie_untied_warning_elements.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/tie_untied_warning_disp.csv",
-                     "contact_implicit/tie_untied_warning_elements.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -155,13 +135,10 @@
       "name": "tie_overlap_reject",
       "description": "tie 与 general contact 引用重叠 EleSet 面 → 解析报错中止（错误信息含 overlap）。",
       "tags": ["contact", "tie", "implicit", "regression", "negative"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/tie_overlap_reject_disp.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py", "contact_implicit/tie_overlap_reject_disp.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": ["-i", "contact_implicit/tie_overlap_reject.jsonc"],
@@ -176,16 +153,10 @@
       "name": "contact_press_wall_im",
       "description": "隐式一般接触块压刚墙（NLGEOM）：反力合力=F、贯入量=F/Σk 手算值、位移解析目标。",
       "tags": ["contact", "general-contact", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/contact_press_wall_im_disp.csv", "contact_implicit/contact_press_wall_im_elements.csv", "contact_implicit/contact_press_wall_im_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/contact_press_wall_im_disp.csv",
-                     "contact_implicit/contact_press_wall_im_elements.csv",
-                     "contact_implicit/contact_press_wall_im_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -231,16 +202,10 @@
       "name": "contact_separation",
       "description": "隐式一般接触分离/再接触（NLGEOM）：压紧 N=100 后顶面 u3 抬升 +5e-5 脱开（分离窗口 active_pairs=0、s0_fz=0，general contact 法向仅压不拉），再压回恢复 s0_fz=100、贯入量 1.25e-6，验证接触状态切换。",
       "tags": ["contact", "general-contact", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/contact_separation_disp.csv", "contact_implicit/contact_separation_elements.csv", "contact_implicit/contact_separation_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/contact_separation_disp.csv",
-                     "contact_implicit/contact_separation_elements.csv",
-                     "contact_implicit/contact_separation_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -287,16 +252,10 @@
       "name": "contact_cutback",
       "description": "隐式一般接触深贯入候选过滤回归（NLGEOM）。历史缺陷：四边形面按拆分三角形计算 min_weight，落在内部对角线上的投影被误判为面边界（顶面对搜索带收紧，从节点 11/13 正确顶面接触被剔除）；且从节点同时贯入同一主块体多个面时，deepest-penetration 规则选中侧面 bogus 候选（法向水平、竖向零阻力），块体无阻力压穿。已修复（四边形双线性角点权重 + 同块体多面贯入改选最浅贯入面），本用例校验修正后的接触物理。注：接触正确后单元素线弹性压缩对 Newton 足够温和（dt=0.5/1.0 均 9 次迭代收敛），不触发 cutback，故不再断言 'cutting back'。",
       "tags": ["contact", "general-contact", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/contact_cutback_disp.csv", "contact_implicit/contact_cutback_elements.csv", "contact_implicit/contact_cutback_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/contact_cutback_disp.csv",
-                     "contact_implicit/contact_cutback_elements.csv",
-                     "contact_implicit/contact_cutback_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -340,16 +299,10 @@
       "name": "contact_two_block_press_im",
       "description": "隐式一般接触双块静压传力（NLGEOM，基块 2x2x2 加密）：界面压力=F/A、贯入量=(F/4)/k=2.5e-6（k=E·h_char=1e7）、与显式路径同一平衡目标交叉对照；加密消除单单元沙漏模态导致的 Newton 极限环，反停滞断言下真正收敛。",
       "tags": ["contact", "general-contact", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/contact_two_block_press_im_disp.csv", "contact_implicit/contact_two_block_press_im_elements.csv", "contact_implicit/contact_two_block_press_im_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/contact_two_block_press_im_disp.csv",
-                     "contact_implicit/contact_two_block_press_im_elements.csv",
-                     "contact_implicit/contact_two_block_press_im_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -396,16 +349,10 @@
       "name": "friction_stick",
       "description": "隐式 Coulomb 罚摩擦 stick（NLGEOM）：u_x=2e-7 < mu*N/K_t=3.75e-7，切向合力=-K_t*u_x=-16 罚公式解析值，法向响应不受摩擦影响。",
       "tags": ["contact", "general-contact", "friction", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/friction_stick_disp.csv", "contact_implicit/friction_stick_elements.csv", "contact_implicit/friction_stick_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/friction_stick_disp.csv",
-                     "contact_implicit/friction_stick_elements.csv",
-                     "contact_implicit/friction_stick_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -453,16 +400,10 @@
       "name": "friction_slip",
       "description": "隐式 Coulomb 罚摩擦 slip（NLGEOM）：u_x=2e-6 >> 转换位移 3.75e-7，切向合力库仑饱和 s0_fx=-mu*N=-30，法向响应与切向滑移解耦。",
       "tags": ["contact", "general-contact", "friction", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/friction_slip_disp.csv", "contact_implicit/friction_slip_elements.csv", "contact_implicit/friction_slip_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/friction_slip_disp.csv",
-                     "contact_implicit/friction_slip_elements.csv",
-                     "contact_implicit/friction_slip_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -509,16 +450,10 @@
       "name": "friction_force_stick",
       "description": "隐式 Coulomb 罚摩擦力驱动 stick（NLGEOM）：滑块切向自由度全自由，顶面切向合力 15 N < mu*N=30，切向平衡完全依赖摩擦切向刚度参与求解——s0_fx=-15（独立外力对照）、从节点 u1=F_x/K_t=1.875e-7；倾覆力矩 7.5 N·m 由法向重分布平衡（前排 32.5 N/后排 17.5 N），max_penetration=1.625e-6。",
       "tags": ["contact", "general-contact", "friction", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/friction_force_stick_disp.csv", "contact_implicit/friction_force_stick_elements.csv", "contact_implicit/friction_force_stick_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/friction_force_stick_disp.csv",
-                     "contact_implicit/friction_force_stick_elements.csv",
-                     "contact_implicit/friction_force_stick_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -567,16 +502,10 @@
       "name": "friction_reversal",
       "description": "隐式 Coulomb 罚摩擦反向滑移（NLGEOM）：法向 ramp 完成后 u_x 正向 ramp 到 2e-6 再反向到 -2e-6，s0_fx 在正向平台 = -30、反向平台 = +30（逐行饱和判据），验证罚牵引锚点（摩擦历史状态）在滑移反向时的正确更新。",
       "tags": ["contact", "general-contact", "friction", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/friction_reversal_disp.csv", "contact_implicit/friction_reversal_elements.csv", "contact_implicit/friction_reversal_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/friction_reversal_disp.csv",
-                     "contact_implicit/friction_reversal_elements.csv",
-                     "contact_implicit/friction_reversal_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -623,16 +552,10 @@
       "name": "friction_press_then_slide",
       "description": "隐式 Coulomb 罚摩擦压紧后滑动（NLGEOM）：法向 N(t)=200t 与切向 u_x 同时 ramp，t*=0.2255 进入 slip；滑移段切向合力追踪增长包络 s0_fx=-mu*N(t)（窗口 [0.4,0.5] 均值 -27）；u_x 于 t=0.5 到达 2e-6 后滑动停止，摩擦力冻结在 μN(0.5)=-30（低于后续增长包络），验证历史状态路径依赖。",
       "tags": ["contact", "general-contact", "friction", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/friction_press_then_slide_disp.csv", "contact_implicit/friction_press_then_slide_elements.csv", "contact_implicit/friction_press_then_slide_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/friction_press_then_slide_disp.csv",
-                     "contact_implicit/friction_press_then_slide_elements.csv",
-                     "contact_implicit/friction_press_then_slide_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -679,16 +602,10 @@
       "name": "friction_zero_compat",
       "description": "向后兼容守卫：friction 字段存在但 mu=0，与 contact_press_wall_im 同模型同解析目标（贯入量 1.25e-6、s0_fz=100、位移目标），mu=0 不得改变无摩擦罚接触行为。",
       "tags": ["contact", "general-contact", "friction", "implicit", "nlgeom", "regression", "compat"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/friction_zero_compat_disp.csv", "contact_implicit/friction_zero_compat_elements.csv", "contact_implicit/friction_zero_compat_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/friction_zero_compat_disp.csv",
-                     "contact_implicit/friction_zero_compat_elements.csv",
-                     "contact_implicit/friction_zero_compat_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -733,16 +650,10 @@
       "name": "alm_press_wall",
       "description": "隐式一般接触增广拉格朗日法向行为（NLGEOM）：乘子外层更新后贯入量较罚路径 (1.25e-6) 降一个数量级以上，反力仍精确 s0_fz=100，位移目标扣除罚贯入部分。",
       "tags": ["contact", "general-contact", "alm", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/alm_press_wall_disp.csv", "contact_implicit/alm_press_wall_elements.csv", "contact_implicit/alm_press_wall_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/alm_press_wall_disp.csv",
-                     "contact_implicit/alm_press_wall_elements.csv",
-                     "contact_implicit/alm_press_wall_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [
@@ -787,16 +698,10 @@
       "name": "alm_friction_slide",
       "description": "隐式一般接触 ALM 法向 + 罚摩擦组合（NLGEOM）：法向由乘子精确满足后库仑饱和 s0_fx=-mu*N=-30（rel_tol 收紧到 0.001），贯入量较罚路径降一个数量级，u3 顶=-1e-5。",
       "tags": ["contact", "general-contact", "alm", "friction", "implicit", "nlgeom", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
+        "outputs": ["contact_implicit/alm_friction_slide_disp.csv", "contact_implicit/alm_friction_slide_elements.csv", "contact_implicit/alm_friction_slide_contact.csv"],
         "steps": [
-          {
-            "command": "{python}",
-            "args": ["prepare_case.py",
-                     "contact_implicit/alm_friction_slide_disp.csv",
-                     "contact_implicit/alm_friction_slide_elements.csv",
-                     "contact_implicit/alm_friction_slide_contact.csv"],
-            "expected": {"return_code": 0}
-          },
           {
             "command": "{solver}",
             "args": [

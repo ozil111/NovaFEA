@@ -1,0 +1,30 @@
+{
+  "prefix": "implicit_c3d8r_hyper\\T07_pressure_red\\pressure",
+  "passed": false,
+  "pressure": 1.0,
+  "C10": 0.457,
+  "D1": 0.022,
+  "expected_J": 0.9890000000000001,
+  "expected_displacement": -0.0036801938790174127,
+  "stress_atol": 1e-05,
+  "displacement_atol": 1e-07,
+  "max_stress_error": 0.0007399999999999629,
+  "max_displacement_error": 2.736120982587374e-06,
+  "failures": [
+    "node 2 U1: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "node 3 U1: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "node 3 U2: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "node 4 U2: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "node 5 U3: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "node 6 U1: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "node 6 U3: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "node 7 U1: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "node 7 U2: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "node 7 U3: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "node 8 U2: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "node 8 U3: actual=-0.00368293, expected=-0.003680193879, abs_error=2.73612e-06 > 1e-7",
+    "S11: actual=-1.00074, expected=-1, abs_error=0.00074 > 1e-5",
+    "S22: actual=-1.00074, expected=-1, abs_error=0.00074 > 1e-5",
+    "S33: actual=-1.00074, expected=-1, abs_error=0.00074 > 1e-5"
+  ]
+}

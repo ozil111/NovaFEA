@@ -19,9 +19,10 @@
  *          introducing new ones.
  *
  * Supported keywords (T01 case scope):
- *   *NODE, *ELEMENT, *NSET, *ELSET, *MATERIAL (+*DENSITY, *ELASTIC),
- *   *SOLID SECTION, *AMPLITUDE, *STEP (+*DYNAMIC, *BOUNDARY, *CLOAD),
- *   *END STEP
+ *   *NODE, *ELEMENT, *NSET, *ELSET, *MATERIAL (+*DENSITY, *ELASTIC,
+ *   *HYPERELASTIC REDUCED POLYNOMIAL / NEO HOOKE), *SOLID SECTION,
+ *   *SURFACE (element-based), *AMPLITUDE,
+ *   *STEP (+*DYNAMIC, *STATIC, *BOUNDARY, *CLOAD, *DSLOAD), *END STEP
  *
  * Architecture:
  *   - Two-phase: pre-scan file into keyword blocks, then process by dependency order
