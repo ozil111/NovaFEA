@@ -25,7 +25,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_hyper/T00a/T00a.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -137,7 +137,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_hyper/T00b/T00b.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -249,7 +249,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_hyper/T01c/T01c.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -361,7 +361,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_hyper/T02c/T02c.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -472,7 +472,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_hyper/T03c/T03c.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -585,7 +585,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_hyper/T05c_warp_t50/T05c_warp_t50.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -697,7 +697,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_hyper/T06a_skew_d40/T06a_skew_d40.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -809,7 +809,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_hyper/T06c_warp_d40/T06c_warp_d40.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -916,7 +916,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_hyper/T01c_neohooke/T01c_neohooke.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -1025,7 +1025,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_hyper/T08c_dload/T08c_dload.inp",
               "--extractor-dir",
               "{extractor_dir}",
