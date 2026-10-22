@@ -1,0 +1,149 @@
+# S2S Tie 开发依据与 Abaqus 2019x 调查
+
+日期：2026-10-22。目标：为小变形、线弹性三维实体的 surface-to-surface tie 提供可追溯的开发依据；本轮不修改求解器。
+
+## 当前结论
+
+1. S2S Tie 可形成固定线性约束，当前任务无需以合并线性/非线性静力求解框架为前提。
+2. 公开算法首选候选是 Puso 的 **A 3D mortar method for solid mechanics**，不是仓库现有的 Puso–Laursen 大滑移接触论文。
+3. Abaqus 用户手册是兼容行为的依据；公开 mortar 文献是可实现算法的依据。两者不能未经验证就等同。
+4. 应分别确定“绑定系数如何生成”和“约束如何施加”。目前 NovaFea 用罚函数，Abaqus/Standard 文档说明采用自由度消元。只替换系数生成，仍会保留罚约束误差。
+5. REA 已完成第一轮定点分析：定位预处理权重分派入口及两个内部目标；尚未恢复权重公式。一个名称含 `nodeint` 的候选实际主要执行整数集合整理，不能按名称认定为积分核。下一轮应从实际权重实体继续追踪。
+
+## 1. 文献与阅读顺序
+
+### A. Abaqus 行为规范（已读在线正文）
+
+- [Mesh Tie Constraints](https://docs.software.vt.edu/abaqusv2025/English/SIMACAECSTRefMap/simacst-c-tiedconstraint.htm)。本地已有 `../reference_abaqus/Mesh_Tie_Constraints.pdf`，本轮核对的是在线 2025 文档，不能当作本机 2019x 的逐项验证。
+- [Surface-based tie constraint 验证算例](https://docs.software.vt.edu/abaqusv2025/English/SIMACAEVERRefMap/simaver-c-tie.htm)。包含 `xtie_solid.inp`、混合阶次实体、壳偏置等参考算例，可用于后续扩展验证范围。
+
+已确认的关键要求：S2S 在有限区域平均施加约束；每条 Tie 约束只有一个 secondary 节点，可以涉及多个 main 节点；Standard 通过消除受约束 secondary 自由度施加绑定。手册还规定位置容差、初始调整和降级 N2S 的条件。所读章节未给出完整 S2S 系数构造公式。
+
+### B. 最直接的算法候选（已核实出版社摘要，尚未逐式核验全文）
+
+Michael A. Puso, **A 3D mortar method for solid mechanics**, International Journal for Numerical Methods in Engineering, 59(3), 315–336 (2004).
+
+- DOI：[10.1002/nme.865](https://onlinelibrary.wiley.com/doi/abs/10.1002/nme.865)。在线发表时间为 2003-12-03，卷期按 2004 引用。
+- 研究对象是任意不匹配三维网格的绑定。
+- 摘要明确说明：表面投影积分可在初始化完成，保存系数供后续使用；使用 dual-space 插值进行自由度约减，允许不保留拉格朗日乘子的直接线性求解。
+- 因此非常适合支撑“预处理生成固定约束，再接入线性求解器”的方向。但摘要不足以确定具体 dual 基函数、边界节点处理和积分规则，正式实现前仍需全文核验。
+
+### C. 数学基础与补充
+
+- **已取得可核验全文**：Barbara I. Wohlmuth, **A comparison of dual Lagrange multiplier spaces for Mortar finite element discretizations**, ESAIM: M2AN 36(6), 995–1012 (2002), [DOI:10.1051/m2an:2003002](https://doi.org/10.1051/m2an:2003002)。[本地 PDF](references/wohlmuth_2002_comparison_dual_spaces.pdf)，[来源及阅读记录](references/README.md)。印刷页 997 的式 (1.3)–(1.5) 给出弱连续条件、鞍点形式及界面矩阵，正文说明双正交性质产生对角从侧矩阵并允许局部消元。式 (1.5) 还含边界/wirebasket 分组，不能省略相应边界处理。第 2.2 节从印刷页 1000 开始讨论三维空间。注意该文以标量椭圆问题为模型，不等于已经给出了实体弹性全部工程细节。
+- Barbara I. Wohlmuth, **A Mortar Finite Element Method Using Dual Spaces for the Lagrange Multiplier**, SIAM Journal on Numerical Analysis 38(3), 989–1012 (2000). [DOI:10.1137/S0036142999350929](https://epubs.siam.org/doi/10.1137/S0036142999350929)。用于双正交乘子空间及局部消元的理论基础；本轮未完成全文核验。
+- **Mesh tying on curved interfaces in 3D**, Engineering Computations 20, 305–319 (2003). [DOI:10.1108/02644400310467225](https://doi.org/10.1108/02644400310467225)。出版社摘要涉及位移跳跃投影、三维表面积分和边界条件稳定性；尚未逐式核验全文。
+- T. A. Laursen and M. W. Heinstein, **Consistent mesh tying methods for topologically distinct discretized surfaces in non-linear solid mechanics**, IJNME 57, 1197–1242 (2003). [DOI:10.1002/nme.721](https://doi.org/10.1002/nme.721)。作为曲面及初始不一致几何的后续参考，本轮不据此声称已解决相关问题。
+
+现有 `../contact_s2s_puso/contact_s2s_puso.md` 对应 **A mortar segment-to-segment contact method for large deformation solid mechanics**, CMAME 193, 601–629 (2004), [DOI:10.1016/j.cma.2003.10.010](https://doi.org/10.1016/j.cma.2003.10.010)。可研究其几何求交与积分模块的复用，但不能直接将接触激活集、仅法向约束变为完整 Tie 算法。
+
+## 2. 可检验的候选数学结构
+
+以下是分析者给出的标准 mortar 候选推导，不是从 Abaqus 二进制恢复的公式，也不是对尚未取得论文全文的逐式转写。
+
+在选定的参考界面及主从映射上，位移连续性的弱约束为：
+
+\[
+\int_{\Gamma_s}\Phi_i\left(\sum_jN_j^s u_j^s-\sum_kN_k^m u_k^m\right)\,d\Gamma=0.
+\]
+
+令
+
+\[
+D_{ij}=\int_{\Gamma_s}\Phi_iN_j^s\,d\Gamma,\qquad
+M_{ik}=\int_{\Gamma_s}\Phi_iN_k^m\,d\Gamma,
+\]
+
+以下简式假设边界/wirebasket 与其他独立从侧自由度已妥善处理；一般形式可能还含额外独立变量项，不能机械省略。
+
+则 \(D u_s-Mu_m=0\)。若选取满足双正交性质的乘子空间使 D 对角且相应对角元非零，可得：
+
+\[
+u_i^s=\sum_k W_{ik}u_k^m,\qquad W_{ik}=M_{ik}/D_{ii}.
+\]
+
+这种结构与手册中“每条约束一个 secondary 节点、多个 main 节点”相容。但 **相容不等于已证明 Abaqus 使用 dual mortar**；节点区域平均等其他方法也可能形成相同稀疏结构。
+
+固定几何与系数后，可写 \(u=Tq+u_0\)，由虚功得到：
+
+\[
+T^TKTq=T^T(f-Ku_0).
+\]
+
+这解释了为何可以接入线性求解器。实际还要处理非零边界条件、约束链、重复/冲突约束及反力恢复。不能只将从节点从 DOF map 删除而不变换刚度与载荷。
+
+## 3. REA 调查范围和证据
+
+历史入口：`abaqus_uel_vuel/research/rea_c3d8r_2019x/TARGET.md`；本轮只参考其目标识别、导出表、定点反编译、原始证据归档与数值核验方法，不改动该项目。
+
+### 已观察：本机文件身份与 PE 导出表
+
+安装目录：`D:/Program Files/Dassault Systemes/SimulationServices/V6R2019x/win_b64/code/bin`。
+
+| 文件 | SHA-256 | 证据类型 |
+| --- | --- | --- |
+| ABQSMAStaCore.dll | `664f2bac87538af3f2b721bbb2e1d68c18d7ec6169fac55d9c70138cb192eb41` | 本轮 PowerShell 文件哈希及 REA open_binary；与历史目标相同 |
+| ABQSMAPreCore.dll | `f45ec958a5354d65a5af1aed37caec1f4dd34ed1f57eac8bcff8a30f25228f34` | 本轮只读 PE 解析器及 REA open_binary |
+
+原始预处理导出表：[precore_exports.json](rea_2019x/precore_exports.json)。复用历史 `pe_exports.py`，通过 NovaFea `.venv` 执行；未加载 DLL、未运行目标代码。这份表是普通 PE 静态观察，不冒称 REA 反编译证据。
+
+下表为 **preferred VA**，运行时必须按模块基址换算 ASLR；地址仅适用于上述预处理 DLL 哈希。
+
+| 候选函数 | Preferred VA | 待核实的问题 |
+| --- | --- | --- |
+| pre_tieweights | `0x181752050` | 系数计算、归一化及 S2S/N2S 分支 |
+| pre_tiesurfnodeint | `0x18174d9a0` | 已见代码为整数键集合整理，不能解释为积分核 |
+| pre_formtierecord | `0x1811e7bd0` | 是否将系数及节点列表写入约束记录 |
+| pre_findtieprojections | `0x1811be090` | 投影与候选配对 |
+| pre_tieslvnormarea3d | `0x18174c040` | 从节点法向/面积及其与权重的关系 |
+| pre_rerankelimtie | `0x1815fae20` | 约束排序/消元关联 |
+
+仅靠函数名和相邻地址，不能认定这些函数共同实现了某条执行链，也不能认定 T01 调用了任何具体分支。
+
+定点 REA 脚本：[probe_precore.mjs](rea_2019x/probe_precore.mjs)，运行日志：[precore_run.log](rea_2019x/precore_run.log)。使用已安装 REA 6.5.0、Ghidra 12.1.4、JDK 21；进程内关闭 `Non-Returning Functions - Discovered` 与 `Decompiler Switch Analysis`，该配置沿用历史 lean 经验，会影响控制流恢复能力。未修改全局配置。分析结果和限制应以实际产生的 Evidence 为准。
+
+过程限制：先对 StaCore 发起的名称查询因首次全库分析超过 MCP 客户端 300 秒等待上限而超时，不能据此报告任何函数搜索结果；转向更直接的 PreCore 定点查询采用独立客户端和上述 lean 配置。原始启动曾被沙箱以 `spawn EPERM` 拒绝，随后经执行器批准启动分析进程，未绕过或修改沙箱配置。
+
+### 已完成的第一轮 REA 静态观察
+
+原始 [Evidence bundle](rea_2019x/precore/evidence.json) 已导出；分析会话已正常关闭。首次自动分析及权重入口反编译耗时约 490 秒，之后两个定点查询均正常完成。Ghidra 数据库为临时数据库，关闭后删除；没有可直接复用的持久数据库，不应宣称下次可直接打开本轮数据库。
+
+分析配置摘要 SHA-256：`9b52f3629a648d66455656918ba938ed24a0b8614d8f5dd0419547307f106f3f`。
+
+| 观察 | Evidence ID | 原始记录 |
+| --- | --- | --- |
+| `pre_tieweights` 根据同一全局标志掩码选择 `0x181752090` 或 `0x1817524d0`，另有初始化调用 `0x181858760` | `ev_ee15ed645385c30ed8a37b4e742f36f0f9101a6d2aacaad35fbf48d4ab6d2624` | [入口伪代码](rea_2019x/precore/pre_tieweights.json) |
+| 已解析的上述三个静态调用目标 | `ev_95af1c29564aa867b6540fe7ea88f014f172211a93f8d4e7d3f3bfe8796308c2` | [callee 记录](rea_2019x/precore/pre_tieweights_callees.json) |
+| `pre_tiesurfnodeint` 创建整数哈希结构，按数组条件查找/插入整数键并更新数量；已见伪代码没有浮点积分 | `ev_e904a0e2ace6d870e784253dffab0c25942d0e8c8f1c104ff15a1e8f570a326e` | [伪代码](rea_2019x/precore/pre_tiesurfnodeint.json) |
+| `pre_formtierecord` 计算内存片段偏移，调用 `pre_counttierecords` 后释放临时内存句柄；未直接显示权重生成式 | `ev_25b4ab792099caad6a26e61e1bc403bccb795ba74c2c57a477b050a80804914f` | [伪代码](rea_2019x/precore/pre_formtierecord.json) |
+
+解释边界：入口形态与此前 C3D8R 的 CPU 分派桩相似，因此“这是 CPU 多版本分派”是当前推断，尚未核实全局标志定义。这不是已证明的 S2S/N2S 分支。Ghidra 报告入口的两个终止调用在其流模型下无 fallthrough，原因未知；没有原始参数类型或 PDB 载入确认。上述伪代码均不是原始源码，也未观察到 T01 运行时执行。
+
+下一轮最小查询范围：先反编译 `0x181752090` 与 `0x1817524d0`，判断实体边界、权重算法和两分支的一致性；再依据其中真实调用定位平均区域/积分，而不继续按函数名猜测。保存相同哈希与配置的新 Evidence，旧证据不覆盖。
+
+### 待闭合的证据链
+
+1. 从输入解析识别 S2S/N2S 标志，确认权重函数消费的实际分支。
+2. 从几何与积分恢复权重的公式、支撑域、归一化与边界处理。
+3. 跟踪权重进入 Tie 记录、MPC 和消元路径；区分约束系数与罚参数。
+4. 用真实 2019x 小算例截取或恢复系数验证；静态伪代码不能替代运行证据。
+
+## 4. 最有效的数值辨别实验（尚未执行）
+
+不要仅以当前两个单元 T01 通过作为辨别依据：若界面网格恰好匹配，N2S 与不同 S2S 候选可能给出相同结果。
+
+- 平面不匹配网格：一粗多细、切向错位、从节点投影跨多个主面片；分别运行 N2S 与 S2S。
+- 先请求模型定义打印（`*PREPRINT, MODEL=YES`），核对 `.dat` 中每个从节点关联的主节点列表，便于判断支撑域和降级情况。手册保证节点关联表，不保证输出完整系数；不能将节点表冒称权重数据。
+- 系数辨识：对主面节点逐一施加单位基位移，读取无额外运动约束的从节点响应。需用能够直接观测约束映射的模型，避免未绑定节点的实体平衡或额外边界条件混入系数恢复。
+- 检查刚体平移再现 \(\sum_k W_{ik}=1\)；共面、初始几何一致且完备覆盖的模型再检查线性位移再现与 patch test。初始间隙、边界截断及曲面需另行定义预期。
+- 改变弹性模量和载荷尺度：排查罚约束误差及实体响应混入。不能凭单一位移/应力误差反推权重公式。
+- 分开测试 `ADJUST=NO`、位置容差、初始间隙及手册描述的降级行为。
+
+## 5. 对 NovaFea 实现范围的影响
+
+源码定位基于 `fbfc0b43761ef60d96c3ba5edba754a9f1604d1c` 的干净工作区（本轮新增研究文件之前）。
+
+- `system/contact/ContactPreprocessor.h` 的 TiePairData::Pair 只保存 4 个主节点及权重。S2S 可能跨主面片，不能预设每行最多 4 个主节点；应由辨识结果确定可变长稀疏行。
+- `system/contact/ImplicitContact.cpp` 与 `system/linearstatic_runner.cpp` 目前采用固定权重罚刚度。后续需独立选择约束施加方法；若目标是对齐 Standard 的约束精度，优先研究消元。
+- 先处理平面、零初始间隙、实体平移自由度及明确指定的面。壳厚、转动、复杂曲面和多层绑定属于后续范围。
+- 当前任务仍是找依据和判断方向，尚未实现 S2S Tie，也未运行新的 Abaqus 对照、修改容差或更新基线。
