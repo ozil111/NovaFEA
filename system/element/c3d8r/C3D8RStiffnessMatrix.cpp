@@ -826,12 +826,23 @@ bool compute_c3d8r_stress_strain(
 
     Eigen::Matrix<double, 8, 3> coords;
     for (size_t i = 0; i < 8; ++i) {
-        if (!registry.all_of<Component::Position>(connectivity.nodes[i]))
-            return false;
-        const auto& pos = registry.get<Component::Position>(connectivity.nodes[i]);
-        coords(i, 0) = pos.x;
-        coords(i, 1) = pos.y;
-        coords(i, 2) = pos.z;
+        const auto node = connectivity.nodes[i];
+        // Small-strain gradients use the reference configuration. Solvers
+        // preserve InitialPosition before updating Position for output.
+        if (registry.all_of<Component::InitialPosition>(node)) {
+            const auto& pos = registry.get<Component::InitialPosition>(node);
+            coords(i, 0) = pos.x0;
+            coords(i, 1) = pos.y0;
+            coords(i, 2) = pos.z0;
+        } else {
+            // Before solver initialization, Position is the input geometry.
+            if (!registry.all_of<Component::Position>(node))
+                return false;
+            const auto& pos = registry.get<Component::Position>(node);
+            coords(i, 0) = pos.x;
+            coords(i, 1) = pos.y;
+            coords(i, 2) = pos.z;
+        }
     }
 
     Eigen::Matrix<double, 8, 3> BiI;

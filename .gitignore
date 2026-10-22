@@ -62,3 +62,4 @@ test_case/contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_elements.csv
 test_case/contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_history.csv
 test_case/contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_manifest.csv
 test_case/contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_nodes.csv
+/docs/diagnostics/t01_precision_20261022

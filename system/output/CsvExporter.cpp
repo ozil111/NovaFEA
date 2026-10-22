@@ -17,6 +17,7 @@
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <iomanip>
+#include <limits>
 #include <cmath>
 #include <vector>
 #include <algorithm>
@@ -45,6 +46,7 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             spdlog::error("CsvExporter: cannot open {}", path);
             return false;
         }
+        out << std::setprecision(std::numeric_limits<double>::max_digits10);
         out << "instance,node_label,u1,u2,u3,mag\n";
 
         // Collect nodes with NodeID, sorted by NodeID
@@ -80,6 +82,7 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             spdlog::error("CsvExporter: cannot open {}", path);
             return false;
         }
+        out << std::setprecision(std::numeric_limits<double>::max_digits10);
         out << "variable,component,location,instance,element_label,node_label,integration_point,value\n";
 
         // Need TopologyData for D matrix lookup

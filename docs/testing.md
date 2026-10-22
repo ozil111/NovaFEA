@@ -48,7 +48,7 @@ CI 的 push/PR 工作流直接使用 `symtest run --workspace test_case`，既�
 
 日常回归直接在 `test_case/` 运行。每个用例在 `execution.outputs` 中声明生成文件，symtest 在执行前及重试前清理旧产物；`--resume` 使用框架对已完成步骤产物的信任规则。冻结基准从 `test_case/baselines/novafea/` 读取。旧的 `test_case/test.py` 与 `prepare_case.py` 已移除。
 
-CSV 回归使用 `rtol=1e-5, atol=1e-8`，避免把跨编译器浮点舍入当成回归；当前 CSV 输出精度约 6 位有效数字，不宜要求字节相同。VTK 和 INP 使用文本比较。容差改变需要说明理由，不能为了消除失败照搬 Abaqus 的 2% 容差。
+CSV 回归使用 `rtol=1e-5, atol=1e-8`，避免把跨编译器浮点舍入当成回归；位移和单元 CSV 使用 `double::max_digits10`（17 位有效数字）输出，采用数值比较，不要求字节相同。历史冻结 CSV 可能仅保留 6 位有效数字。VTK 和 INP 使用文本比较。容差改变需要说明理由，不能为了消除失败照搬 Abaqus 的 2% 容差。
 
 `run_build_and_test.py --mode` 默认 debug；直接 `symtest run` 默认使用 Release。Release 基准也用于 Debug 回归。`run_build_and_test.py --mode msvc-release --itest` 会选择 MSVC Release 求解器。
 
