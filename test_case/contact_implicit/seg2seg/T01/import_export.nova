@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import contact_implicit/seg2seg/T01/T01_seg2seg.inp
+info
+save contact_implicit/seg2seg/T01/T01_seg2seg.jsonc
