@@ -1,5 +1,9 @@
 # S2S Tie 开发依据与 Abaqus 2019x 调查
 
+维护入口（2026-10-23）：Abaqus Tie 逆向研究已整理至独立仓库 [abaqus-research](../../../abaqus-research/README.md)，当前函数认识见 [Tie 模型](../../../abaqus-research/model/preprocess/constraints/tie/README.md)，继续工作见 [权重调查](../../../abaqus-research/investigations/surface-tie-weights/README.md)。本文件以下保留历史研究记录，NovaFea 实现范围与文献依据仍留本项目；新的 Abaqus 逆向结论在独立仓库修订。
+
+初始化固定引用：`abaqus-research@8ec3ad0f9ed5d19885c783e0e2a9c8c4695b1430`，路径 `model/preprocess/constraints/tie/README.md`；上述相对链接打开的是当前工作区版本，审查历史依据时以固定提交为准。
+
 日期：2026-10-22。目标：为小变形、线弹性三维实体的 surface-to-surface tie 提供可追溯的开发依据；本轮不修改求解器。
 
 ## 当前结论
