@@ -342,6 +342,46 @@ Eigen::MatrixXd assemble_dense(PatchModel& model) {
     return K;
 }
 
+// Independent continuum loading for these axis-aligned rectangular meshes:
+// sigma = D * sym(grad u), t = sigma*n on x/y exterior faces. Uniform
+// traction on a rectangular Q4 face integrates to area*t/4 at each corner.
+// Do not derive F from K*u: that would hide stiffness/assembly errors.
+Eigen::VectorXd affine_lateral_loads(const PatchModel& model,
+                                    const Eigen::Matrix3d& A) {
+    Eigen::Vector<double, 6> strain;
+    strain << A(0, 0), A(1, 1), A(2, 2), A(0, 1) + A(1, 0),
+        A(0, 2) + A(2, 0), A(1, 2) + A(2, 1);
+    const Eigen::Vector<double, 6> s = model.D * strain;
+    Eigen::Matrix3d stress;
+    stress << s[0], s[3], s[4], s[3], s[1], s[5], s[4], s[5], s[2];
+    const std::array<std::array<int, 4>, 4> faces = {{
+        {0, 3, 7, 4}, {1, 2, 6, 5}, {0, 1, 5, 4}, {3, 2, 6, 7}}};
+    Eigen::VectorXd F = Eigen::VectorXd::Zero(model.ndof());
+    for (const auto& conn : model.conn) {
+        for (int f = 0; f < 4; ++f) {
+            const int axis = f / 2;
+            const double side = static_cast<double>(f % 2);
+            const auto& face = faces[static_cast<size_t>(f)];
+            bool exterior = true;
+            for (int local : face) {
+                exterior = exterior &&
+                    std::abs(model.pos[conn[local]][axis] - side) < 1e-12;
+            }
+            if (!exterior) continue;
+            const Vec3& p0 = model.pos[conn[face[0]]];
+            const double area =
+                (model.pos[conn[face[1]]] - p0)
+                    .cross(model.pos[conn[face[3]]] - p0).norm();
+            const Vec3 nodal_force =
+                (2.0 * side - 1.0) * stress.col(axis) * (area / 4.0);
+            for (int local : face) {
+                F.segment<3>(model.dof(conn[local], 0)) += nodal_force;
+            }
+        }
+    }
+    return F;
+}
+
 // Two-block model: lower block [0,1]^2 x [0,1] meshed 1x1x1 (master side,
 // interface z=1); upper block [0,1]^2 x [1,2] meshed 2x2x1 (slave side,
 // interface z=1). Interface nodes are duplicated between the blocks.
@@ -444,19 +484,14 @@ Eigen::SparseMatrix<double, Eigen::RowMajor> to_sparse(const Eigen::MatrixXd& Kd
     return K;
 }
 
-// Patch-test driver: prescribes the exact linear field u = A p on the bottom
-// (z=0) and top (z=2) faces (all 3 components, so the free lateral and
-// interface nodes reproduce A p only when the whole discretization —
-// elements AND tie weights — passes the patch test). No external loads.
-// tol is per-component: the C3D8R hourglass stabilization is NOT exactly
-// orthogonal to linear shear fields (see ShearControlMergedNoTie), so shear
-// runs use a loose out-of-plane tolerance while the driving component, the
-// tie constraint residual and the saddle cross-check stay tight.
+// Prescribes u = A p on the bottom (z=0) and top (z=2), and applies the
+// matching continuum tractions on the lateral boundary. Both tension and
+// shear must reproduce the affine field with strict component tolerances.
 void run_patch_test(const Eigen::Matrix3d& A, const Vec3& tol) {
     TwoBlockModel tb = build_two_block();
     const Eigen::MatrixXd Kd = assemble_dense(tb.model);
     const Eigen::SparseMatrix<double, Eigen::RowMajor> K = to_sparse(Kd);
-    const Eigen::VectorXd F = Eigen::VectorXd::Zero(tb.model.ndof());
+    const Eigen::VectorXd F = affine_lateral_loads(tb.model, A);
 
     const TieWeights w = tiemortar::assemble_tie_weights(
         tb.slave_facets, tb.slave_nodes, tb.master_facets, tb.master_nodes, 7);
@@ -521,7 +556,8 @@ void run_patch_test(const Eigen::Matrix3d& A, const Vec3& tol) {
     }
 
     // Upper-block equilibrium: the tie reactions on the slave side balance
-    // the prescribed reactions on the top face (per component).
+    // the prescribed reactions on the top face (per component). The lateral
+    // loads have zero resultant on this block for a constant stress field.
     const Eigen::VectorXd r = Kd * u - F;
     Vec3 rsum = Vec3::Zero();
     for (int n : tb.slave_iface_nodes) {
@@ -852,20 +888,17 @@ TEST(TiePatchTest, TensionRefinedSlave) {
 }
 
 TEST(TiePatchTest, ShearRefinedSlave) {
-    // Simple shear: u_x = gamma * z, sigma_xz = G * gamma. The driving
-    // component must be exact; the out-of-plane components inherit the
-    // C3D8R hourglass response (see ShearControlMergedNoTie), bounded loose.
+    // Simple shear: u_x = gamma * z, sigma_xz = G * gamma.
+    // The driver supplies t_z = +/- G*gamma on the x faces.
     const double gamma = 0.001;
     Eigen::Matrix3d A = Eigen::Matrix3d::Zero();
     A(0, 2) = gamma;
-    run_patch_test(A, Vec3(1e-9, 1e-2, 1e-2));
+    run_patch_test(A, Vec3(1e-9, 1e-9, 1e-9));
 }
 
-// Control experiments (no tie): plain merged C3D8R stacks isolate element
-// (hourglass) behavior from the tie machinery. The tension field is
-// reproduced exactly; the linear shear field drives a spurious out-of-plane
-// (hourglass) response of the current C3D8R stabilization — an element
-// property independent of the tie, recorded here for follow-up.
+// Control experiments (no tie): merged C3D8R stacks remove tie machinery
+// from the comparison. Apply the same continuum lateral tractions as in
+// the tied patch test, with top/bottom displacements prescribed exactly.
 struct ControlResult {
     double err[3] = {};  // max |u_c - u_exact_c| per component
 };
@@ -882,6 +915,7 @@ ControlResult run_merged_control(const Eigen::Matrix3d& A) {
     merged.add_hexa({0, 1, 2, 3, 4, 5, 6, 7});
     merged.add_hexa({4, 5, 6, 7, 8, 9, 10, 11});
     const Eigen::MatrixXd Km = assemble_dense(merged);
+    const Eigen::VectorXd F = affine_lateral_loads(merged, A);
 
     std::vector<int> prescribed;
     Eigen::VectorXd pres_val;
@@ -915,6 +949,7 @@ ControlResult run_merged_control(const Eigen::Matrix3d& A) {
     Eigen::MatrixXd Kff(free_dofs.size(), free_dofs.size());
     Eigen::VectorXd Ff = Eigen::VectorXd::Zero(free_dofs.size());
     for (size_t i = 0; i < free_dofs.size(); ++i) {
+        Ff[i] = F[free_dofs[i]];
         for (size_t j = 0; j < free_dofs.size(); ++j) {
             Kff(i, j) = Km(free_dofs[i], free_dofs[j]);
         }
@@ -956,17 +991,17 @@ TEST(TiePatchTest, TensionControlMergedNoTie) {
 }
 
 TEST(TiePatchTest, ShearControlMergedNoTie) {
-    // Findings (2026-10-23, gamma = 1e-3): u_x exact; u_y/u_z show a spurious
-    // hourglass response ~5e-4 (about half the applied field). This is the
-    // production C3D8R stiffness (AssemblySystem uses the same kernel), NOT a
-    // tie issue. Asserted here so a future element fix flips this test green.
+    // The target u_x = gamma*z requires t_z = +/- G*gamma on x=1/0.
+    // Omitting these loads gives max |u_z| = 5.294117647e-4; consistent
+    // lateral tractions restore the affine field with production stiffness.
     const double gamma = 0.001;
     Eigen::Matrix3d A = Eigen::Matrix3d::Zero();
     A(0, 2) = gamma;
     const ControlResult r = run_merged_control(A);
     EXPECT_LT(r.err[0], 1e-9) << "driving component must stay exact";
-    EXPECT_LT(r.err[1], 1e-2) << "u_y hourglass response (recorded: ~5e-4)";
-    EXPECT_LT(r.err[2], 1e-2) << "u_z hourglass response (recorded: ~5e-4)";
+    EXPECT_LT(r.err[1], 1e-9) << "target affine field: u_y = 0";
+    EXPECT_LT(r.err[2], 1e-9)
+        << "target affine field: u_z = 0 with consistent lateral tractions";
 }
 
 TEST(TiePatchTest, ElementStressUniform) {
