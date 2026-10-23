@@ -13,6 +13,7 @@
 #include "components/load_components.h"
 #include "components/analysis_component.h"
 #include "components/simdroid_components.h"
+#include "components/contact_components.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <sstream>
@@ -225,6 +226,7 @@ struct ParseCtx {
     int load_id_counter      = 1;
     int nodeset_id_counter   = 1;
     int eleset_id_counter    = 1;
+    int contact_id_counter   = 1;
 };
 
 /// Resolve an Abaqus node reference. The first data field of BOUNDARY/CLOAD
@@ -866,6 +868,101 @@ void process_surface(const AbaqusBlock& block, ParseCtx& ctx) {
     spdlog::debug("  SURFACE '{}': {} element-face group(s)", name, faces.size());
 }
 
+/// *TIE: retain the exact element/face selection, rather than replacing a
+/// named surface with every exterior face of its ELSET. ADJUST is not yet
+/// implemented; the current mortar scope assumes zero initial gap.
+void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
+    if (block.data_lines.empty()) {
+        spdlog::warn("*TIE without a data line, skipping");
+        return;
+    }
+    auto f = split_csv(block.data_lines[0]);
+    if (f.size() < 2) {
+        spdlog::warn("*TIE data line must be '<secondary surface>, <main surface>', skipping");
+        return;
+    }
+    const std::string slave_surface = trim_copy(f[0]);
+    const std::string master_surface = trim_copy(f[1]);
+
+    bool mortar = true;
+    auto tit = block.params.find("TYPE");
+    if (tit != block.params.end()) {
+        const std::string type = to_upper(trim_copy(tit->second));
+        if (type == "NODE TO SURFACE") {
+            mortar = false;
+        } else if (type != "SURFACE TO SURFACE") {
+            spdlog::warn("*TIE: unknown TYPE '{}'; using SURFACE TO SURFACE.", type);
+        }
+    }
+
+    auto resolve_surface = [&](const std::string& surface, const char* role,
+                               std::vector<std::pair<entt::entity, int>>& faces)
+                               -> entt::entity {
+        auto sit = ctx.surface_name_map.find(surface);
+        if (sit == ctx.surface_name_map.end() || sit->second.empty()) {
+            spdlog::warn("*TIE: {} surface '{}' is undefined, skipping tie", role, surface);
+            return entt::null;
+        }
+        const std::string& elset_name = sit->second.front().first;
+        for (const auto& [en, face_id] : sit->second) {
+            if (en != elset_name) {
+                spdlog::warn("*TIE: {} surface '{}' spans multiple ELSETs; "
+                             "unsupported, skipping tie", role, surface);
+                return entt::null;
+            }
+            const auto set = ctx.elset_name_map.at(en);
+            for (auto element : ctx.registry.get<Component::ElementSetMembers>(set).members) {
+                const int type = ctx.registry.get<Component::ElementType>(element).type_id;
+                const int count = (type == 308 || type == 320) ? 6 :
+                                  (type == 304 || type == 310) ? 4 :
+                                  type == 306 ? 5 : 0;
+                if (face_id < 1 || face_id > count) {
+                    spdlog::warn("*TIE: {} surface '{}' has an unsupported element/face; "
+                                 "skipping tie", role, surface);
+                    return entt::null;
+                }
+                const auto face = std::make_pair(element, face_id);
+                if (std::find(faces.begin(), faces.end(), face) == faces.end()) {
+                    faces.push_back(face);
+                }
+            }
+        }
+        return ctx.elset_name_map.at(elset_name);
+    };
+
+    Component::ContactTie tie;
+    tie.mortar_elimination = mortar;
+    tie.slave_eleset = resolve_surface(slave_surface, "secondary", tie.slave_faces);
+    tie.master_eleset = resolve_surface(master_surface, "main", tie.master_faces);
+    if (tie.slave_eleset == entt::null || tie.master_eleset == entt::null ||
+        tie.slave_faces.empty() || tie.master_faces.empty()) {
+        return;
+    }
+    for (const auto& face : tie.slave_faces) {
+        if (std::find(tie.master_faces.begin(), tie.master_faces.end(), face) !=
+            tie.master_faces.end()) {
+            spdlog::warn("*TIE: secondary and main surfaces share a face; skipping tie");
+            return;
+        }
+    }
+
+    auto ptit = block.params.find("POSITION TOLERANCE");
+    if (ptit != block.params.end()) {
+        try {
+            tie.position_tolerance = std::stod(trim_copy(ptit->second));
+        } catch (const std::exception&) {
+            spdlog::warn("*TIE: invalid POSITION TOLERANCE '{}'; using solver default",
+                         ptit->second);
+        }
+    }
+    entt::entity e = ctx.registry.create();
+    ctx.registry.emplace<Component::ContactID>(e, ctx.contact_id_counter++);
+    ctx.registry.emplace<Component::ContactTie>(e, tie);
+    spdlog::debug("  TIE: secondary='{}' main='{}' method={} position_tolerance={}",
+                  slave_surface, master_surface,
+                  mortar ? "mortar" : "penalty", tie.position_tolerance);
+}
+
 /// *BOUNDARY 数据行处理: set(或节点号), dof_start, dof_end(可选), value(可选)。
 /// STEP 内外共用 (Abaqus 允许模型级 *BOUNDARY, T07 等工程模型即此写法)。
 void apply_boundary_block(const AbaqusBlock& sub, ParseCtx& ctx) {
@@ -1195,6 +1292,13 @@ bool AbaqusParser::parse(const std::string& filepath, DataContext& data_context)
             process_surface(block, ctx);
         } else if (block.keyword == "BOUNDARY" && !in_step[i]) {
             apply_boundary_block(block, ctx);
+        }
+    }
+
+    // Phase 2e: model-level *TIE (depends on Phase 2c surfaces).
+    for (size_t i = 0; i < blocks.size(); ++i) {
+        if (blocks[i].keyword == "TIE" && !in_step[i]) {
+            process_tie(blocks[i], ctx);
         }
     }
 

@@ -342,9 +342,14 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
     "name": "bond",            // 名称（可选，默认无）
     "type": "tie",             // 类型：绑定
     "slave": 1,                // 从面 EleSet ID（必填；建议取网格较密一侧）
-    "master": 2,               // 主面 EleSet ID（必填，须不同于 slave）
+    "master": 2,               // 主面 EleSet ID（必填；同一集合须显式指定双方不同面片）
     "position_tolerance": 0.15,// 绑定容差（可选；默认 0.25 × 主面最大面尺寸）
-    "stiffness_scale": 1.0     // 罚刚度缩放因子（可选，默认 1.0，必须为正数）
+    "stiffness_scale": 1.0,    // 罚刚度缩放因子（可选，默认 1.0，必须为正数；仅 penalty 方法）
+    "method": "penalty"        // 约束施加方法（可选，默认 "penalty"）
+                               // "penalty" = 位置修正罚函数 N2S（原有行为）
+                               // "mortar"  = dual mortar S2S 权重 + 自由度消元
+                               //             （Puso 2004，当前仅线性静力路径支持；
+                               //             Abaqus *TIE TYPE=SURFACE TO SURFACE 导入时映射到此方法）
 }
 ```
 
@@ -356,7 +361,23 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 - 罚刚度同 5.5.1 隐式公式（`k = stiffness_scale × E_ref × h_char`，`E_ref` 取从面侧材料，`h_char` 取主面父单元特征长度）
 - SPC 优先于 tie：被绑定的从节点若同时被 SPC 约束，SPC 消去占优，tie 罚项的贡献进入反力
 
-**求解器支持**：`tie` 支持 `static`（线性静力）与 `static`+`nlgeom`（隐式非线性静力）。显式路径忽略 `tie` 定义。
+**mortar 方法**（`method: "mortar"`，Puso 2004 双 mortar S2S + 自由度消元）：
+
+- 未指定面片时，从/主面取各自 eleset 外表面，双方均按外法向朝向对侧实体过滤界面，避免薄主块背面被重复积分。
+- 可选 `slave_faces` / `master_faces` 显式指定 `[[element_id, face_id], ...]`，面号沿用 Abaqus `S1…S6`（例如 `"slave_faces": [[2, 1]]`）。面片须属于对应 eleset；显式选择优先于自动方向推断。双方可引用同一 eleset，但须同时显式选择且不能包含相同面片。此字段也支持 penalty 方法。
+- INP `*TIE` 导入保留 `*SURFACE` 的单元和面号，JSON 导出/再导入保持这些选择；当前仍不支持跨多个 ELSET 的单个命名曲面，导入时告警并跳过该 tie。
+- 预处理在参考构形计算固定约束权重：每从侧面片构造 dual 基（式 18-20），段对
+  投影/裁剪/Gauss-Radau 积分（式 5-8），按式 (22) 归一化为每从节点可变长稀疏行
+  `u_A = Σ W_AB u_B`；权重对位移三分量一致
+- 施加方式为自由度消元（式 23-25，`K' = TᵀKT`），无罚参数、无罚误差；SPC 优先
+  于 tie（从节点被 SPC 约束时该行丢弃）；链式 tie（主节点同时是另一 tie 的从节点）报错
+- 一个模型可以同时定义 penalty 和 mortar tie：先装配 penalty 刚度，再施加 mortar 消元。
+- 当前适用范围：平面界面、零初始间隙、从侧完整覆盖、不匹配网格；覆盖不完整时
+  通过 off-diagonal dual mass 比率告警。法向初始间隙（如 Abaqus ADJUST=YES 场景）
+  的从节点重定位（论文 §3.4）暂未实现
+- 非线性静力路径暂不支持：解析告警并忽略该绑定
+
+**求解器支持**：`tie` 支持 `static`（线性静力）与 `static`+`nlgeom`（隐式非线性静力；仅 penalty 方法）。显式路径忽略 `tie` 定义。
 
 #### 5.5.3 诊断输出
 

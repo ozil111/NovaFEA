@@ -8,6 +8,7 @@
 #include "contact/ContactPreprocessor.h"
 
 #include "contact/ContactGeometry.h"
+#include "contact/TieMortar.h"
 #include "DataContext.h"
 #include "TopologyData.h"
 #include "components/contact_components.h"
@@ -271,7 +272,8 @@ struct TieFace {
 // Extract all exterior faces (shared by exactly one element) of an eleset.
 std::vector<TieFace> extract_exterior_faces(entt::registry& registry,
                                             TopologyData& topology,
-                                            entt::entity eleset_entity) {
+                                            entt::entity eleset_entity,
+                                            const std::vector<std::pair<entt::entity, int>>& selection = {}) {
     std::vector<TieFace> faces;
     if (!registry.all_of<Component::ElementSetMembers>(eleset_entity)) {
         return faces;
@@ -302,7 +304,18 @@ std::vector<TieFace> extract_exterior_faces(entt::registry& registry,
             id_to_entity[node_ids[i]] = conn[i];
         }
 
-        for (const auto& face_nodes : elem_faces) {
+        for (size_t local = 0; local < elem_faces.size(); ++local) {
+            const auto& face_nodes = elem_faces[local];
+            if (!selection.empty()) {
+                // Topology's hex face order differs from Abaqus S1..S6.
+                static constexpr int hex_face_ids[] = {1, 2, 3, 5, 6, 4};
+                const int face_id = (etype == 308 || etype == 320)
+                    ? hex_face_ids[local] : static_cast<int>(local + 1);
+                if (std::find(selection.begin(), selection.end(),
+                              std::make_pair(element, face_id)) == selection.end()) {
+                    continue;
+                }
+            }
             if (face_nodes.size() < 3 || face_nodes.size() > 4) {
                 continue;
             }
@@ -312,7 +325,7 @@ std::vector<TieFace> extract_exterior_faces(entt::registry& registry,
             if (fid_it == topology.face_key_to_id.end()) {
                 continue;
             }
-            if (topology.face_to_elements[fid_it->second].size() != 1) {
+            if (selection.empty() && topology.face_to_elements[fid_it->second].size() != 1) {
                 continue;  // interior face
             }
             TieFace face;
@@ -336,6 +349,20 @@ std::vector<TieFace> extract_exterior_faces(entt::registry& registry,
 Eigen::Vector3d node_pos(entt::registry& registry, entt::entity node) {
     const auto& p = registry.get<Component::Position>(node);
     return {p.x, p.y, p.z};
+}
+
+// Use the material side of the surface for orientation inference, even when
+// the other surface is an explicit zero-gap face lying on the same plane.
+Eigen::Vector3d tie_body_centroid(entt::registry& registry,
+                                  const std::vector<TieFace>& faces) {
+    Eigen::Vector3d center = Eigen::Vector3d::Zero();
+    std::unordered_set<entt::entity> seen;
+    for (const auto& face : faces) {
+        for (auto node : registry.get<Component::Connectivity>(face.parent_element).nodes) {
+            if (seen.insert(node).second) center += node_pos(registry, node);
+        }
+    }
+    return center / static_cast<double>(seen.size());
 }
 
 // Geometrically outward unit normal of a face (oriented by its parent element
@@ -480,33 +507,22 @@ bool ContactPreprocessor::build_tie_pairs(entt::registry& registry) {
     auto collection = std::make_unique<TiePairCollection>();
 
     for (auto [entity, cid, tie] : tie_view.each()) {
+        if (tie.mortar_elimination) {
+            continue;  // handled by build_tie_mortar (dual mortar S2S)
+        }
         TiePairData data;
         data.ctid = cid.value;
 
         // --- Master faces + reference centroid of the master surface nodes ---
         const std::vector<TieFace> master_faces =
-            extract_exterior_faces(registry, topology, tie.master_eleset);
+            extract_exterior_faces(registry, topology, tie.master_eleset, tie.master_faces);
         if (master_faces.empty()) {
             spdlog::error("Tie {}: master eleset produced no exterior faces "
                           "(empty eleset, no solid elements or no boundary faces).",
                           cid.value);
             return false;
         }
-        Eigen::Vector3d master_centroid = Eigen::Vector3d::Zero();
-        size_t master_node_count = 0;
-        {
-            std::unordered_set<entt::entity> seen;
-            for (const TieFace& face : master_faces) {
-                for (int i = 0; i < face.nnodes; ++i) {
-                    entt::entity node = face.nodes[static_cast<size_t>(i)];
-                    if (seen.insert(node).second) {
-                        master_centroid += node_pos(registry, node);
-                        ++master_node_count;
-                    }
-                }
-            }
-        }
-        master_centroid /= static_cast<double>(master_node_count);
+        const Eigen::Vector3d master_centroid = tie_body_centroid(registry, master_faces);
 
         double max_master_extent = 0.0;
         for (const TieFace& face : master_faces) {
@@ -530,7 +546,7 @@ bool ContactPreprocessor::build_tie_pairs(entt::registry& registry) {
         };
 
         const std::vector<TieFace> slave_faces =
-            extract_exterior_faces(registry, topology, tie.slave_eleset);
+            extract_exterior_faces(registry, topology, tie.slave_eleset, tie.slave_faces);
         if (slave_faces.empty()) {
             spdlog::error("Tie {}: slave eleset produced no exterior faces.",
                           cid.value);
@@ -589,7 +605,8 @@ bool ContactPreprocessor::build_tie_pairs(entt::registry& registry) {
                 face_centroid += node_pos(registry, slave_face.nodes[static_cast<size_t>(i)]);
             }
             face_centroid /= static_cast<double>(slave_face.nnodes);
-            if (n_out.dot(master_centroid - face_centroid) <= 0.0) {
+            if (tie.slave_faces.empty() &&
+                n_out.dot(master_centroid - face_centroid) <= 0.0) {
                 continue;  // face on the far side of the slave body
             }
 
@@ -662,6 +679,201 @@ bool ContactPreprocessor::build_tie_pairs(entt::registry& registry) {
     }
 
     registry.ctx().emplace<TiePairCollection>(std::move(*collection));
+    return true;
+}
+
+// ============================================================================
+// Dual mortar S2S tie preprocessing (Puso 2004)
+// ============================================================================
+
+bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
+    auto tie_view = registry.view<Component::ContactID, Component::ContactTie>();
+    bool any_mortar = false;
+    for (auto [entity, cid, tie] : tie_view.each()) {
+        if (tie.mortar_elimination) {
+            any_mortar = true;
+            break;
+        }
+    }
+    if (!any_mortar) {
+        return true;
+    }
+
+    // --- Ensure TopologyData exists (lazy, same policy as the runners) ---
+    if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
+        spdlog::info("ContactPreprocessor: TopologyData not found, building topology...");
+        TopologySystems::extract_topology(registry);
+    }
+    auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
+
+    auto collection = std::make_unique<TieMortarCollection>();
+
+    for (auto [entity, cid, tie] : tie_view.each()) {
+        if (!tie.mortar_elimination) {
+            continue;  // penalty N2S: handled by build_tie_pairs
+        }
+        TieMortarData data;
+        data.ctid = cid.value;
+
+        const std::vector<TieFace> master_faces =
+            extract_exterior_faces(registry, topology, tie.master_eleset, tie.master_faces);
+        if (master_faces.empty()) {
+            spdlog::error("Tie {}: master eleset produced no exterior faces "
+                          "(empty eleset, no solid elements or no boundary faces).",
+                          cid.value);
+            return false;
+        }
+        const std::vector<TieFace> slave_faces =
+            extract_exterior_faces(registry, topology, tie.slave_eleset, tie.slave_faces);
+        if (slave_faces.empty()) {
+            spdlog::error("Tie {}: slave eleset produced no exterior faces.",
+                          cid.value);
+            return false;
+        }
+
+        // Master-surface centroid for the orientation filter (same policy as
+        // build_tie_pairs: only slave faces pointing toward the master side
+        // form the interface).
+        const Eigen::Vector3d master_centroid = tie_body_centroid(registry, master_faces);
+
+        // Interface facets + node ids in one integer space (slave ids first,
+        // then master ids; deterministic first-appearance order).
+        std::vector<mortar::Facet> slave_facets;
+        std::vector<std::array<int, 4>> slave_nodes;
+        std::vector<mortar::Facet> master_facets;
+        std::vector<std::array<int, 4>> master_nodes;
+        std::vector<entt::entity> id_to_entity;
+        std::unordered_map<entt::entity, int> entity_to_id;
+        auto intern = [&](entt::entity node) {
+            auto it = entity_to_id.find(node);
+            if (it != entity_to_id.end()) {
+                return it->second;
+            }
+            const int id = static_cast<int>(id_to_entity.size());
+            entity_to_id.emplace(node, id);
+            id_to_entity.push_back(node);
+            return id;
+        };
+        auto push_facet = [&](const TieFace& face,
+                              std::vector<mortar::Facet>& facets,
+                              std::vector<std::array<int, 4>>& nodes) {
+            mortar::Facet f;
+            f.nnodes = face.nnodes;
+            std::array<int, 4> ids{};
+            for (int i = 0; i < face.nnodes; ++i) {
+                f.x[static_cast<size_t>(i)] = node_pos(registry, face.nodes[static_cast<size_t>(i)]);
+                ids[static_cast<size_t>(i)] = intern(face.nodes[static_cast<size_t>(i)]);
+            }
+            facets.push_back(f);
+            nodes.push_back(ids);
+        };
+
+        for (const TieFace& slave_face : slave_faces) {
+            const Eigen::Vector3d n_out = face_outward_normal(registry, slave_face);
+            if (n_out.norm() < 0.5) {
+                continue;  // degenerate face
+            }
+            Eigen::Vector3d face_centroid = Eigen::Vector3d::Zero();
+            for (int i = 0; i < slave_face.nnodes; ++i) {
+                face_centroid += node_pos(registry, slave_face.nodes[static_cast<size_t>(i)]);
+            }
+            face_centroid /= static_cast<double>(slave_face.nnodes);
+            if (tie.slave_faces.empty() &&
+                n_out.dot(master_centroid - face_centroid) <= 0.0) {
+                continue;  // face on the far side of the slave body
+            }
+            push_facet(slave_face, slave_facets, slave_nodes);
+        }
+        const Eigen::Vector3d slave_centroid = tie_body_centroid(registry, slave_faces);
+        for (const TieFace& master_face : master_faces) {
+            if (tie.master_faces.empty()) {
+                // Infer both sides of an interface. Merely padding AABBs
+                // also admits the back face of a thin master solid; after
+                // projection that face would duplicate the coverage.
+                Eigen::Vector3d center = Eigen::Vector3d::Zero();
+                for (int i = 0; i < master_face.nnodes; ++i) {
+                    center += node_pos(registry, master_face.nodes[i]);
+                }
+                center /= static_cast<double>(master_face.nnodes);
+                if (face_outward_normal(registry, master_face).dot(
+                        slave_centroid - center) <= 0.0) {
+                    continue;
+                }
+            }
+            push_facet(master_face, master_facets, master_nodes);
+        }
+        if (slave_facets.empty() || master_facets.empty()) {
+            spdlog::error("Tie {}: no slave interface faces pointing toward the "
+                          "master surface (orientation filter).", cid.value);
+            return false;
+        }
+
+        // Pair-screen tolerance: the tie position tolerance (default 0.25 x
+        // max master face extent, same resolution as the penalty path) so
+        // parallel interfaces with an initial normal gap are not rejected by
+        // the AABB screen (the pair integration itself projects the master
+        // facet onto the slave plane).
+        double screen_tol = tie.position_tolerance;
+        if (screen_tol <= 0.0) {
+            double max_extent = 0.0;
+            for (const TieFace& face : master_faces) {
+                max_extent = std::max(max_extent,
+                                      tie_face_extent(registry, face));
+            }
+            screen_tol = 0.25 * max_extent;
+        }
+
+        const tiemortar::TieWeights w = tiemortar::assemble_tie_weights(
+            slave_facets, slave_nodes, master_facets, master_nodes, 7,
+            screen_tol);
+
+        for (size_t k : w.degenerate_facets) {
+            spdlog::warn("Tie {}: slave facet {} is degenerate (dual basis "
+                         "failed); its nodes are not tied.", cid.value, k);
+        }
+        for (int id : w.untied) {
+            const int nid = registry.get<Component::NodeUid>(
+                id_to_entity[static_cast<size_t>(id)]).value;
+            spdlog::warn("Tie {}: node {} is an untied slave node "
+                         "(no master coverage of its support); "
+                         "it will not follow the master surface.",
+                         cid.value, nid);
+            data.untied_nodes.push_back(id_to_entity[static_cast<size_t>(id)]);
+        }
+
+        for (const auto& row : w.rows) {
+            TieMortarData::Row r;
+            r.slave_node = id_to_entity[static_cast<size_t>(row.slave)];
+            r.master_nodes.reserve(row.masters.size());
+            r.weights.reserve(row.weights.size());
+            for (size_t i = 0; i < row.masters.size(); ++i) {
+                r.master_nodes.push_back(
+                    id_to_entity[static_cast<size_t>(row.masters[i])]);
+                r.weights.push_back(row.weights[i]);
+            }
+            data.rows.push_back(std::move(r));
+            if (row.diag_mass > 0.0) {
+                data.max_offdiag_mass_ratio =
+                    std::max(data.max_offdiag_mass_ratio,
+                             row.offdiag_mass / row.diag_mass);
+            }
+        }
+        if (data.max_offdiag_mass_ratio > 1e-6) {
+            spdlog::warn("Tie {}: incomplete slave-side coverage detected "
+                         "(max off-diagonal dual mass ratio {:.3g}); the "
+                         "eliminated constraints are an approximation outside "
+                         "the flat/complete-coverage scope.",
+                         cid.value, data.max_offdiag_mass_ratio);
+        }
+
+        spdlog::info("Tie {}: mortar tie materialized: {} tied / {} untied "
+                     "slave node(s), off-diagonal ratio {:.3g}",
+                     data.ctid, data.rows.size(), data.untied_nodes.size(),
+                     data.max_offdiag_mass_ratio);
+        collection->ties.push_back(std::move(data));
+    }
+
+    registry.ctx().emplace<TieMortarCollection>(std::move(*collection));
     return true;
 }
 

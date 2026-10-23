@@ -12,6 +12,7 @@
 #include "components/simdroid_components.h"
 #include "components/load_components.h"
 #include "components/analysis_component.h"
+#include "components/contact_components.h"
 #include "nlohmann/json.hpp"
 #include <spdlog/spdlog.h>
 #include <fstream>
@@ -175,6 +176,46 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
             }
         }
         j["eleset"].push_back(es_j);
+    }
+
+    // --- 5.5 Export Contacts (tie definitions) ---
+    j["contact"] = json::array();
+    {
+        auto esid_of = [&](entt::entity set_e) -> int {
+            if (registry.valid(set_e) && registry.all_of<Component::EleSetID>(set_e)) {
+                return registry.get<Component::EleSetID>(set_e).value;
+            }
+            return 0;
+        };
+        auto ct_view = registry.view<Component::ContactID, Component::ContactTie>();
+        for (auto e : ct_view) {
+            const int ctid = registry.get<Component::ContactID>(e).value;
+            const auto& tie = registry.get<Component::ContactTie>(e);
+            json ct_j;
+            ct_j["ctid"] = ctid;
+            ct_j["type"] = "tie";
+            ct_j["slave"] = esid_of(tie.slave_eleset);
+            ct_j["master"] = esid_of(tie.master_eleset);
+            ct_j["position_tolerance"] = tie.position_tolerance;
+            ct_j["stiffness_scale"] = tie.stiffness_scale;
+            ct_j["method"] = tie.mortar_elimination ? "mortar" : "penalty";
+            auto export_faces = [&](const char* field, const auto& faces) {
+                if (faces.empty()) return;
+                ct_j[field] = json::array();
+                for (const auto& [element, face_id] : faces) {
+                    ct_j[field].push_back(json::array({
+                        registry.get<Component::ElementUid>(element).value, face_id}));
+                }
+            };
+            export_faces("slave_faces", tie.slave_faces);
+            export_faces("master_faces", tie.master_faces);
+            j["contact"].push_back(ct_j);
+        }
+        if (registry.view<Component::ContactGeneral>().size() != 0 ||
+            registry.view<Component::ContactMortar>().size() != 0) {
+            spdlog::warn("JsonExporter: general/mortar contact definitions "
+                         "are not exported yet (only 'tie' is).");
+        }
     }
 
     // --- 6. Export Curves ---

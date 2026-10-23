@@ -953,10 +953,56 @@ void JsonParser::parse_contacts(
             Component::ContactTie tie;
             tie.slave_eleset = resolve_eleset(contact, ctid, "slave");
             tie.master_eleset = resolve_eleset(contact, ctid, "master");
-            if (tie.slave_eleset == tie.master_eleset) {
+            auto parse_faces = [&](const char* field, entt::entity set,
+                                   std::vector<std::pair<entt::entity, int>>& faces) {
+                if (!contact.contains(field)) return;
+                const auto& input = contact[field];
+                if (!input.is_array() || input.empty()) {
+                    throw std::runtime_error(std::string("Tie '") + field +
+                                             "' must be a nonempty array of [element, face]");
+                }
+                std::unordered_map<int, entt::entity> elements;
+                for (auto e : registry.get<Component::ElementSetMembers>(set).members) {
+                    elements.emplace(registry.get<Component::ElementUid>(e).value, e);
+                }
+                for (const auto& item : input) {
+                    if (!item.is_array() || item.size() != 2 ||
+                        !item[0].is_number_integer() || !item[1].is_number_integer()) {
+                        throw std::runtime_error(std::string("Invalid tie '") + field + "' entry");
+                    }
+                    const auto it = elements.find(item[0].get<int>());
+                    if (it == elements.end()) {
+                        throw std::runtime_error(std::string("Tie '") + field +
+                                                 "' element is not in its EleSet");
+                    }
+                    const int type = registry.get<Component::ElementType>(it->second).type_id;
+                    const int count = (type == 308 || type == 320) ? 6 :
+                                      (type == 304 || type == 310) ? 4 :
+                                      type == 306 ? 5 : 0;
+                    const int face_id = item[1].get<int>();
+                    if (face_id < 1 || face_id > count) {
+                        throw std::runtime_error(std::string("Tie '") + field +
+                                                 "' has an unsupported element/face");
+                    }
+                    const auto face = std::make_pair(it->second, face_id);
+                    if (std::find(faces.begin(), faces.end(), face) == faces.end()) {
+                        faces.push_back(face);
+                    }
+                }
+            };
+            parse_faces("slave_faces", tie.slave_eleset, tie.slave_faces);
+            parse_faces("master_faces", tie.master_eleset, tie.master_faces);
+            if (tie.slave_eleset == tie.master_eleset &&
+                (tie.slave_faces.empty() || tie.master_faces.empty())) {
                 throw std::runtime_error(
                     "Contact " + std::to_string(ctid) +
-                    " (tie): 'slave' and 'master' must reference different EleSets");
+                    " (tie): same EleSet requires explicit slave_faces and master_faces");
+            }
+            for (const auto& face : tie.slave_faces) {
+                if (std::find(tie.master_faces.begin(), tie.master_faces.end(), face) !=
+                    tie.master_faces.end()) {
+                    throw std::runtime_error("Tie slave and master surfaces share a face");
+                }
             }
             tie.stiffness_scale = parse_stiffness_scale(contact, ctid);
             if (contact.contains("position_tolerance")) {
@@ -966,6 +1012,22 @@ void JsonParser::parse_contacts(
                 } else {
                     spdlog::warn("Contact {} has invalid position_tolerance; "
                                  "using solver default.", ctid);
+                }
+            }
+            // method: "penalty" (default, legacy N2S) or "mortar" (dual
+            // mortar S2S with DOF elimination, Puso 2004).
+            if (contact.contains("method")) {
+                if (contact["method"].is_string()) {
+                    const std::string method = contact["method"].get<std::string>();
+                    if (method == "mortar") {
+                        tie.mortar_elimination = true;
+                    } else if (method != "penalty") {
+                        spdlog::warn("Contact {} has unknown method '{}'; "
+                                     "using 'penalty'.", ctid, method);
+                    }
+                } else {
+                    spdlog::warn("Contact {} has non-string method; "
+                                 "using 'penalty'.", ctid);
                 }
             }
 

@@ -71,12 +71,24 @@ namespace Component {
      *  - stiffness_scale: user scale factor on the implicit penalty
      *    stiffness k = stiffness_scale * E_ref * h_char (stiffness-based;
      *    the explicit path keeps its mass-based definition).
+     *  - mortar_elimination: constraint application method (JSON "method",
+     *    Abaqus *TIE TYPE). false (default, "penalty"): legacy position-
+     *    adjusted penalty N2S. true ("mortar", Abaqus TYPE=SURFACE TO
+     *    SURFACE): dual mortar S2S weights (Puso 2004) with DOF elimination,
+     *    currently supported by the linear static path only.
+     *  - slave_faces / master_faces: optional exact (element, Abaqus face id)
+     *    selections; when present these override exterior-face inference.
      */
     struct ContactTie {
         entt::entity slave_eleset = entt::null;
         entt::entity master_eleset = entt::null;
         double position_tolerance = 0.0;
         double stiffness_scale = 1.0;
+        bool mortar_elimination = false;
+        // Optional exact surfaces: (element entity, Abaqus S1..S6 face id).
+        // Empty means infer the interface from the eleset's exterior faces.
+        std::vector<std::pair<entt::entity, int>> slave_faces;
+        std::vector<std::pair<entt::entity, int>> master_faces;
     };
 
     /**

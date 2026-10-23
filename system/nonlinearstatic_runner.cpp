@@ -611,6 +611,17 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         spdlog::error("NonlinearStatic: tie preprocessing failed.");
         return false;
     }
+    // Dual mortar S2S ties (method "mortar") are not implemented in the
+    // nonlinear path yet: they are skipped by build_tie_pairs above, so make
+    // the silent behavior change explicit instead of dropping the constraint.
+    for (auto [e, cid, tie] :
+         registry.view<Component::ContactID, Component::ContactTie>().each()) {
+        if (tie.mortar_elimination) {
+            spdlog::warn("NonlinearStatic: tie {} (method \"mortar\") is not "
+                         "supported by this solver path and is ignored.",
+                         cid.value);
+        }
+    }
     if (!ContactPreprocessor::build_contact_surfaces(registry)) {
         spdlog::error("NonlinearStatic: contact preprocessing failed.");
         return false;

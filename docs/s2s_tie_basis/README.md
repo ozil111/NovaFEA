@@ -4,7 +4,20 @@
 
 初始化固定引用：`abaqus-research@8ec3ad0f9ed5d19885c783e0e2a9c8c4695b1430`，路径 `model/preprocess/constraints/tie/README.md`；上述相对链接打开的是当前工作区版本，审查历史依据时以固定提交为准。
 
-## 2026-10-23：Puso 全文适用性评估
+## 2026-10-23：论文算法复现实施状态（NovaFea 第一阶段）
+
+复现范围与验收四项（独立参考权重、消元一致性、拉伸/剪切 patch test、匹配网格退化）已按计划实施，代码与验证记录如下：
+
+- **算法核** `system/contact/TieMortar.h/.cpp`（纯函数，无 entt 依赖）：面片级 dual 基（式 18-20，quad 2×2 Gauss / tri 闭式）；权重装配复用 `mortar::integrate_segment_pair`（§2.2 裁剪积分，n1/n2 经 dual 系数线性组合，式 21-22 归一化，可变长稀疏行）；自由度消元（式 22-25，`u = Tq + u0`、`K' = TᵀKT`，SPC 优先、链式 tie 拒绝，LDLT+LU 回退）。
+- **单测** `tests/contact/tie_mortar_test.cpp` 与 `tests/contact/tie_preprocessor_test.cpp`（23 项 tie 测试全绿）：双正交性与单位分解；匹配网格退化单位行（验收4单元级）；2:1 加密与切向错位权重 vs 独立参考实现（不走裁剪路径的张量积 Gauss，验收1）；手造 SPD 系统消元 vs 独立鞍点拉格朗日乘子求解（验收2第一层）；C3D8R 双块不匹配界面拉伸/剪切 patch test——拉伸精确到 1e-9、约束残差 1e-12、鞍点交叉核对、上块平衡（验收2第二层+验收3）；tie vs 合并节点共形模型全等（验收4模型级）。
+- **求解器接入**：`ContactTie` 新增 `mortar_elimination`（jsonc `method: "mortar"`，默认 `penalty` 行为不变）；`ContactPreprocessor::build_tie_mortar` 物化 `TieMortarData`；`linearstatic_runner` 按方法分派（罚路径不动）；非线性路径显式告警并忽略。Abaqus INP 侧补齐 `*TIE` 模型级解析（TYPE=SURFACE TO SURFACE→mortar，缺省亦按 S2S；POSITION TOLERANCE 透传；曲面引用保留精确单元/面号选择（目前限单一 eleset））与 JsonExporter 的 contact 导出（此前 INP→jsonc 管线会静默丢弃 `*TIE`）。
+- **验证结果**（`validate_solver.py --mode release`）：`seg2seg_tie_t01` **通过**（位移最大绝对误差 4.36e-13，单元场最大绝对误差 3.31e-7）；`seg2seg_tie_t02` **未通过**（位移差 3–5%，max_abs 5.2e-3）：T02 界面为平行面 + 法向初始间隙 0.1，Abaqus `ADJUST=YES` 将从节点重定位到主面（单元 2 的 x 宽度 1.0→1.1），本实现保持原始几何施加齐次约束——即论文 §3.4 的节点重定位（Eq. 26）尚未实现，属于既定范围外事项，非权重/消元错误。另修复权重内核 AABB 粗筛对平行间隙面片对的误拒（粗筛容差取绑定容差）。
+- **审查修复与回归**：混用 penalty/mortar 时先装配全部 penalty 刚度，再做 mortar 消元；dual 基在归一化坐标上按活动质量矩阵的相对秩判定退化，三角形只求解 3×3 块；自动界面推断同时过滤从/主侧，排除薄主块背面；新增 `slave_faces` / `master_faces` 精确面片选择贯穿 INP→JSON→预处理，保留 Abaqus 面号映射，并允许同一 eleset 的不同面。新增测试覆盖单位缩放、三角形、小界面、薄块、显式/自动混合选择、六个 hex 面号、非法 JSON 面片、同 eleset 往返和混合方法实际求解。Release **63 项单测、54 项集成回归全部通过**；再次运行 T01/T02 Abaqus 对照，T01 通过，T02 的 max_abs 仍为 0.005204795，未调整容差或更新基线。验证记录保存在本地 `test_case/reports/validation/release/validation.md`。
+- **下一步候选**（未实施）：§3.4 从节点重定位（ADJUST 语义，预处理需前移到刚度装配之前）；曲面界面与 Hermite 平滑；cross-point 处理；T02 转绿验证。
+
+---
+
+
 
 结论：**适合作为 NovaFea 三维实体 S2S mesh tying 的主要算法参考，足以从理论候选进入具体算法设计；不能单独作为 Abaqus S2S Tie 的精确兼容规格。** 论文实现对象是 NIKE3D；公开理论与 Abaqus 实际权重仍需分别验证。
 

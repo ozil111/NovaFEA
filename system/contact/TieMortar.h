@@ -1,0 +1,145 @@
+// system/contact/TieMortar.h
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Copyright (c) 2025 NovaFEA. All rights reserved.
+ */
+//
+// Dual mortar surface-to-surface tie (Puso 2004, IJNME 59(3), "A 3D mortar
+// method for solid mechanics").
+//
+// Pure algorithms — no entt/registry dependency (same policy as
+// MortarGeometry.h): the weight kernel operates on facet geometry + integer
+// node ids, the elimination on Eigen matrices, so every routine is directly
+// unit-testable (tests/contact/tie_mortar_test.cpp).
+//
+// Scope (first phase, see docs/s2s_tie_basis/README.md):
+//   - 3D linear-elastic solids, four-node (quad) planar interface facets
+//   - flat interface, zero initial gap, complete slave-side coverage,
+//     non-matching meshes allowed
+//   - §2.2 overlap clipping/integration is REUSED from mortar::MortarGeometry
+//     (same segment-pair integration as the Puso & Laursen contact kernel)
+//   - §3.2 dual basis per non-mortar facet (Eqs. 18-20)
+//   - §3.3 weight generation (Eqs. 21-22) and DOF elimination (Eqs. 23-25)
+//
+// NOT in scope: curved interfaces / initial-gap adjustment (§2.4-2.5, §3.4),
+// Hermite smoothing (§4), cross-point constant multipliers (§3.1) and
+// chained ties (slave of one tie mastered by another tie's slave).
+
+#pragma once
+
+#include <array>
+#include <utility>
+#include <vector>
+
+#include <Eigen/Dense>
+#include <Eigen/SparseCore>
+
+#include "contact/MortarGeometry.h"
+
+namespace tiemortar {
+
+using mortar::Facet;
+
+// ---------------------------------------------------------------------------
+// Dual basis (Section 3.2, Eqs. 18-20)
+// ---------------------------------------------------------------------------
+
+/**
+ * @brief Per-facet dual basis coefficients a = d m^{-1} (Eqs. 19-20)
+ * @details For the facet's locally numbered shape functions N_B,
+ *            N_hat_A(xi) = sum_B a(A,B) N_B(xi)                 (Eq. 18)
+ *          with m_CB = int_Gamma_i N_C N_B dGamma and
+ *               d_AC = delta_AC int_Gamma_i N_A dGamma          (Eq. 20)
+ *          so that int_Gamma_i N_hat_A N_B = delta_AB int N_A
+ *          (per-facet biorthogonality; exact by construction).
+ *          Quads: 2x2 Gauss (exact for flat facets); triangles: closed form.
+ * @return false for degenerate facets (zero area / singular mass matrix)
+ */
+bool build_dual_basis(const Facet& f, Eigen::Matrix4d& a);
+
+// ---------------------------------------------------------------------------
+// Tie weight assembly (Sections 2.2 + 3.2 + 3.3)
+// ---------------------------------------------------------------------------
+
+/** One tied slave node row: u_A = sum_B w_B u_B (Eq. 22). */
+struct TieWeightRow {
+    int slave = -1;                    ///< slave (non-mortar) node id
+    std::vector<int> masters;          ///< M(A), sorted ascending
+    std::vector<double> weights;       ///< W_AB, parallel to masters
+    double diag_mass = 0.0;            ///< D_AA = int N_A dGamma (overlap-assembled)
+    double offdiag_mass = 0.0;         ///< sum |dual n1 off-diagonals| (coverage diagnostic)
+};
+
+struct TieWeights {
+    std::vector<TieWeightRow> rows;    ///< tied slave nodes (facet iteration order)
+    std::vector<int> untied;           ///< slave nodes with no (or degenerate) coverage
+    std::vector<size_t> degenerate_facets;  ///< slave facets whose dual basis failed
+};
+
+/**
+ * @brief Assemble the fixed tie constraint weights (Eqs. 5-8, 21-22)
+ * @details Loop 1 over slave (non-mortar) facets k; loop 2 over master facets
+ *          l with an AABB screen; each overlapping pair is integrated by
+ *          mortar::integrate_segment_pair (plane projection, convex clipping,
+ *          pallet triangulation, Gauss-Radau — §2.2). The pair integrals
+ *          n1/n2 (bilinear x bilinear) are linearly combined with the
+ *          per-facet dual coefficients (Eq. 18):
+ *            n_dual[A][B] = sum_C a_AC n1[C][B]   (slave-slave mass)
+ *            n_dual[A][C] = sum_B a_AB n2[B][C]   (slave-master coupling)
+ *          Rows are normalized by the assembled diagonal D_AA (Eq. 22). For
+ *          complete flat coverage the assembled dual mass is diagonal; the
+ *          offdiag_mass diagnostic flags incomplete coverage.
+ *          Slave and master node ids share one integer space (caller-defined).
+ * @param n_gauss  Gauss-Radau rule per pallet: 1, 3 or 7 (paper default 7)
+ * @param screen_tolerance  AABB screen slack: parallel facets with an initial
+ *        normal gap (master projected onto the slave plane during pair
+ *        integration) must not be rejected by the screen. Pass the tie
+ *        position tolerance (0 = touching boxes only, exact for zero-gap
+ *        interfaces).
+ */
+TieWeights assemble_tie_weights(
+    const std::vector<Facet>& slave_facets,
+    const std::vector<std::array<int, 4>>& slave_nodes,   // facet-local node ids, -1 padded
+    const std::vector<Facet>& master_facets,
+    const std::vector<std::array<int, 4>>& master_nodes,
+    int n_gauss = 7,
+    double screen_tolerance = 0.0);
+
+// ---------------------------------------------------------------------------
+// DOF elimination (Section 3.3, Eqs. 22-25)
+// ---------------------------------------------------------------------------
+
+/** One scalar-dof constraint row: u[slave] = sum w u[master]. */
+struct TieRow {
+    int slave = -1;
+    std::vector<std::pair<int, double>> masters;  ///< (dof, weight)
+};
+
+/**
+ * @brief Solve K u = F with tie rows applied by DOF elimination
+ * @details Global transform u = T q + u0 (Eq. 23 extends non-slave dofs with
+ *          delta_AB; slave rows use the fixed weights of Eq. 22):
+ *            (T^T K T) q = T^T (F - K u0)                       (Eq. 25)
+ *          - Prescribed (SPC) dofs keep priority: a tie row whose slave dof
+ *            is prescribed is dropped; prescribed masters contribute to u0.
+ *          - Chained ties (a master dof that is itself a slave dof) are
+ *            rejected: returns false.
+ *          - The reduced system is solved with SimplicialLDLT and falls back
+ *            to SparseLU, mirroring linearstatic_runner.
+ * @param K  full stiffness (row-major, prescribed and slave dofs included)
+ * @param F  full force vector
+ * @param rows  constraint rows (one per slave scalar dof)
+ * @param prescribed_dofs / prescribed_values  parallel SPC arrays
+ * @param u_out  recovered full displacement vector
+ */
+bool solve_with_tie_elimination(
+    const Eigen::SparseMatrix<double, Eigen::RowMajor>& K,
+    const Eigen::VectorXd& F,
+    const std::vector<TieRow>& rows,
+    const std::vector<int>& prescribed_dofs,
+    const Eigen::VectorXd& prescribed_values,
+    Eigen::VectorXd& u_out);
+
+}  // namespace tiemortar
