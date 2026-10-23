@@ -212,6 +212,14 @@
     "baselines/novafea/c3d8r_hyper_t08c_dload/T08c_dload_elements.csv": {
       "sha256": "26f6b192acad150660db302c535a1d0b456a45ae48a0e07616b4b733f520d93b",
       "validation_record": "docs/validation/20261021T021749988598Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_t01/T01_seg2seg_disp.csv": {
+      "sha256": "a6c83dc8a0da2a8f821c61f1cd63fbbf35d403158714454428b0d8d1681dccb3",
+      "validation_record": "docs/validation/20261023T061814752693Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_t01/T01_seg2seg_elements.csv": {
+      "sha256": "52c0d966a28d6dce737e20de8a37f92d5d47d6f9171fb16b7c668f67e749d80f",
+      "validation_record": "docs/validation/20261023T061814752693Z.json"
     }
   }
 }

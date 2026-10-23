@@ -695,6 +695,67 @@
       }
     },
     {
+      "name": "seg2seg_tie_t01",
+      "description": "面面绑定（*TIE, surface to surface）双单元拉伸（线性静力）回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/validation_cases.json。",
+      "tags": ["contact", "seg2seg", "tie", "implicit", "linear-static", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+      "execution": {
+        "outputs": ["contact_implicit/seg2seg/T01/T01_seg2seg.jsonc", "contact_implicit/seg2seg/T01/T01_seg2seg.vtk", "contact_implicit/seg2seg/T01/T01_seg2seg_disp.csv", "contact_implicit/seg2seg/T01/T01_seg2seg_elements.csv"],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/T01/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/T01/T01_seg2seg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/T01/T01_seg2seg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/T01/T01_seg2seg"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/T01/T01_seg2seg_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_t01/T01_seg2seg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/T01/T01_seg2seg_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_t01/T01_seg2seg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
       "name": "alm_friction_slide",
       "description": "隐式一般接触 ALM 法向 + 罚摩擦组合（NLGEOM）：法向由乘子精确满足后库仑饱和 s0_fx=-mu*N=-30（rel_tol 收紧到 0.001），贯入量较罚路径降一个数量级，u3 顶=-1e-5。",
       "tags": ["contact", "general-contact", "alm", "friction", "implicit", "nlgeom", "regression"],
