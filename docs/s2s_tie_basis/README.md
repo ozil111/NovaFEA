@@ -17,6 +17,20 @@
 
 ---
 
+## 2026-10-26：§3.4 节点重定位 α=1 分支实施状态（NovaFea 第二阶段）
+
+复现范围：§3.4 的式 (26) 完整重定位分支（α=1），即 `X'_A = Σ_B W_AB X_B`；式 (27)–(29) 的 α<1 缩回与 shift 修正**未实施**（边界与 `abaqus_uel_vuel` 侧记录见 Obsidian 面面绑定开发 2026-10-26 条目）。
+
+- **数据与解析**：`Component::ContactTie` 新增 `adjust`（Abaqus `*TIE ADJUST`，缺省 YES，对齐 Abaqus；仅 mortar 路径消费，penalty N2S 保持既有 initial_offset 行为）；INP 解析、`JsonExporter`（`"adjust"` 字段）、`JsonParser` 三处透传，T02 的 INP→jsonc 管线自动携带该开关。
+- **算法核** `tiemortar::relocate_slave_nodes`（`TieMortar.h/.cpp`，纯函数）：在共享整数 id 空间内按既有权重行执行式 (26)，主节点/非界面节点不动，untied 不动；空主行、重复从行、越界 id 返回 false 且不改坐标。权重始终由**原始几何**生成并保持固定，重定位后同一组 W 满足 `X'_s − W X_m = 0`。
+- **预处理**：`build_tie_mortar` 物化权重后按 `tie.adjust` 把从节点坐标写回 `Component::Position`（参考构形变更，有副作用，头文件文档已声明）；诊断字段 `adjust_applied` / `max_adjust_move`；论文 80% 边长规则仅作 warning（扫描从侧父实体单元全部边，α 恒为 1 不缩回）。
+- **求解器顺序**：`linearstatic_runner` 把 `has_mortar_tie` 检测与 `build_tie_mortar` 前移为第 2.5 步（DOF map 之后、面压/刚度装配之前），第 5 步消元直接读已物化的 `TieMortarCollection`；penalty 路径与消元逻辑未动。材料 D 矩阵、DOF map、TopologyData 均不依赖几何，无额外缓存同步。
+- **验收**（对应计划四项）：①公式验收——`TieRelocation.FlatNormalGap*`：带 0.1 法向间隙的 2:1 不匹配网格，X' 落在主平面（x/y 精确再现）、同 W 残差 0、主/非界面节点不变、权重 vs 独立参考 1e-9；②参考几何验收——`AdjustMatchesManuallyRelocatedGeometry`：自动调整模型 vs 人工预改坐标+ADJUST=NO 模型，位移全等（1e-10），零载荷模型位移 <1e-12（无调整引起的应力）；③开关与回归——ADJUST=NO/零间隙不移动节点、INP 缺省 YES、JSON 往返保留开关；新增 10 项单测（73 单测全绿）+ 55 项集成回归全绿，T01 精度不变（4.36e-13 / 3.31e-7）。
+- **T02 转绿**：`seg2seg_tie_t02` 位移 max_abs **5.2e-3 → 2.58e-9**、单元场 max_abs 1.81e-9，0 mismatched cells（rtol 0.02，容差与基线未改动）。定位到主面后单元 2 的 x 宽度 1.0→1.1，与 Abaqus ADJUST=YES 行为一致。
+- **下一步候选**（未实施）：α<1 缩回与 shift 修正（式 27–29）；曲面界面与 Hermite 平滑；cross-point 处理；链式绑定；Abaqus 完整容差/降级规则（见 abaqus-research 侧调查）。
+
+---
+
 
 
 结论：**适合作为 NovaFea 三维实体 S2S mesh tying 的主要算法参考，足以从理论候选进入具体算法设计；不能单独作为 Abaqus S2S Tie 的精确兼容规格。** 论文实现对象是 NIKE3D；公开理论与 Abaqus 实际权重仍需分别验证。

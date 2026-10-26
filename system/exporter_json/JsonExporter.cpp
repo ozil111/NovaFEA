@@ -199,6 +199,7 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
             ct_j["position_tolerance"] = tie.position_tolerance;
             ct_j["stiffness_scale"] = tie.stiffness_scale;
             ct_j["method"] = tie.mortar_elimination ? "mortar" : "penalty";
+            ct_j["adjust"] = tie.adjust;
             auto export_faces = [&](const char* field, const auto& faces) {
                 if (faces.empty()) return;
                 ct_j[field] = json::array();

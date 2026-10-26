@@ -866,6 +866,102 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
                          cid.value, data.max_offdiag_mass_ratio);
         }
 
+        // Mesh initialization (Puso 2004 Eq. 26, alpha=1): with ADJUST the
+        // tied slave nodes move to the mortar-weighted master position so
+        // the adjusted reference geometry satisfies the same fixed weights
+        // used by the elimination. Side effect on Component::Position —
+        // callers must run this before anything geometry-dependent.
+        if (tie.adjust) {
+            // Original coordinates of every node attached to the slave-side
+            // exterior-face parent elements (for the 80% edge diagnostic).
+            std::unordered_set<entt::entity> slave_parents;
+            for (const TieFace& face : slave_faces) {
+                slave_parents.insert(face.parent_element);
+            }
+            std::unordered_map<entt::entity, Eigen::Vector3d> x0;
+            for (entt::entity element : slave_parents) {
+                for (entt::entity node :
+                     registry.get<Component::Connectivity>(element).nodes) {
+                    x0.emplace(node, node_pos(registry, node));
+                }
+            }
+
+            std::vector<mortar::Vec3> positions(id_to_entity.size());
+            for (size_t i = 0; i < id_to_entity.size(); ++i) {
+                positions[i] = node_pos(registry, id_to_entity[i]);
+            }
+            tiemortar::RelocationStats stats;
+            if (!tiemortar::relocate_slave_nodes(w, positions, stats)) {
+                spdlog::error("Tie {}: slave-node relocation failed "
+                              "(invalid weight rows).", cid.value);
+                return false;
+            }
+            for (const auto& row : w.rows) {
+                const mortar::Vec3& X = positions[static_cast<size_t>(row.slave)];
+                auto& p = registry.get<Component::Position>(
+                    id_to_entity[static_cast<size_t>(row.slave)]);
+                p.x = X.x();
+                p.y = X.y();
+                p.z = X.z();
+            }
+            data.adjust_applied = true;
+            data.max_adjust_move = stats.max_move;
+
+            // 80% edge-change heuristic from the paper's alpha rule: with
+            // alpha=1 a move that alters an attached element edge by more
+            // than 80% of its length signals mesh distortion (possible
+            // element inversion). Diagnostic warning only; the scale-back +
+            // 'shift' branch (Eqs. 27-29) stays out of scope.
+            double worst_ratio = 0.0;
+            entt::entity worst_node = entt::null;
+            for (entt::entity element : slave_parents) {
+                const auto& conn =
+                    registry.get<Component::Connectivity>(element).nodes;
+                auto check_edge = [&](entt::entity a, entt::entity b) {
+                    const auto ia = x0.find(a);
+                    const auto ib = x0.find(b);
+                    if (ia == x0.end() || ib == x0.end()) {
+                        return;
+                    }
+                    const double L0 = (ia->second - ib->second).norm();
+                    if (L0 <= 0.0) {
+                        return;
+                    }
+                    const double ratio = std::abs(
+                        (node_pos(registry, a) - node_pos(registry, b)).norm() - L0) / L0;
+                    if (ratio > worst_ratio) {
+                        worst_ratio = ratio;
+                        worst_node = a;
+                    }
+                };
+                if (conn.size() == 8) {  // hex edges (bottom/top ring + posts)
+                    for (size_t i = 0; i < 4; ++i) {
+                        check_edge(conn[i], conn[(i + 1) % 4]);
+                        check_edge(conn[4 + i], conn[4 + (i + 1) % 4]);
+                        check_edge(conn[i], conn[4 + i]);
+                    }
+                } else if (conn.size() == 4) {  // tet4 edges
+                    for (size_t i = 0; i < 4; ++i) {
+                        for (size_t j = i + 1; j < 4; ++j) {
+                            check_edge(conn[i], conn[j]);
+                        }
+                    }
+                }
+            }
+            if (worst_ratio > 0.8 && worst_node != entt::null) {
+                spdlog::warn("Tie {}: ADJUST moves slave node {} far enough to "
+                             "change an attached element edge by {:.0f}% of "
+                             "its length; likely mesh distortion (the alpha<1 "
+                             "shift correction is not implemented).",
+                             cid.value,
+                             registry.get<Component::NodeUid>(worst_node).value,
+                             100.0 * worst_ratio);
+            }
+            spdlog::info("Tie {}: ADJUST relocated {} slave node(s), "
+                         "max move {:.3g}.",
+                         cid.value, stats.relocated, stats.max_move);
+        }
+
         spdlog::info("Tie {}: mortar tie materialized: {} tied / {} untied "
                      "slave node(s), off-diagonal ratio {:.3g}",
                      data.ctid, data.rows.size(), data.untied_nodes.size(),

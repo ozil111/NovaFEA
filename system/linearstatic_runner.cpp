@@ -153,6 +153,28 @@ void run_linearstatic_solver(DataContext& data_context) {
         return;
     }
 
+    // 2.5) Mortar tie preprocessing (dual mortar S2S, Puso 2004): the fixed
+    //   constraint weights are assembled from the ORIGINAL geometry and,
+    //   with ADJUST (Eq. 26, alpha=1), the tied slave node coordinates are
+    //   relocated — a reference-geometry change. Must run before the
+    //   geometry-dependent steps below (surface pressures, stiffness).
+    bool has_mortar_tie = false;
+    {
+        auto tie_view = registry.view<Component::ContactTie>();
+        for (auto e : tie_view) {
+            if (registry.get<Component::ContactTie>(e).mortar_elimination) {
+                has_mortar_tie = true;
+                break;
+            }
+        }
+    }
+    if (has_mortar_tie) {
+        if (!ContactPreprocessor::build_tie_mortar(registry)) {
+            spdlog::error("LinearStatic: mortar tie preprocessing failed.");
+            return;
+        }
+    }
+
     // 3) Apply loads at end-time (static)
     double load_time = 1.0;  // default end time
     {
@@ -192,16 +214,7 @@ void run_linearstatic_solver(DataContext& data_context) {
     //   - "mortar" (dual mortar S2S, Puso 2004): no penalty stiffness; the
     //     fixed constraint rows are applied below by DOF elimination
     //     (u = T q + u0, K' = T^T K T), replacing the plain SPC reduction.
-    bool has_mortar_tie = false;
-    {
-        auto tie_view = registry.view<Component::ContactTie>();
-        for (auto e : tie_view) {
-            if (registry.get<Component::ContactTie>(e).mortar_elimination) {
-                has_mortar_tie = true;
-                break;
-            }
-        }
-    }
+    //     (Materialized above in step 2.5, before geometry-dependent work.)
 
     {
         if (!ContactPreprocessor::build_tie_pairs(registry)) {
@@ -230,10 +243,8 @@ void run_linearstatic_solver(DataContext& data_context) {
         // Dual mortar S2S tie: fixed constraint rows u_s = sum W u_m applied
         // by elimination (tiemortar::solve_with_tie_elimination also handles
         // the SPC reduction and the SPC-priority-over-tie rule internally).
-        if (!ContactPreprocessor::build_tie_mortar(registry)) {
-            spdlog::error("LinearStatic: mortar tie preprocessing failed.");
-            return;
-        }
+        // The collection (and any ADJUST relocation) was materialized in
+        // step 2.5 above, before geometry-dependent computations.
         const auto& mortar_ties = registry.ctx().get<TieMortarCollection>().ties;
         std::vector<tiemortar::TieRow> rows;
         for (const auto& tie : mortar_ties) {

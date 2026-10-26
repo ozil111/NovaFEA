@@ -220,6 +220,14 @@
     "baselines/novafea/seg2seg_tie_t01/T01_seg2seg_elements.csv": {
       "sha256": "52c0d966a28d6dce737e20de8a37f92d5d47d6f9171fb16b7c668f67e749d80f",
       "validation_record": "docs/validation/20261023T061814752693Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_t02/T02_xtie_solid_disp.csv": {
+      "sha256": "4aeafa4e2aff3eb96bcdcff914da3073950f825a9c0e6c4835bf05f3df9e3fd4",
+      "validation_record": "docs/validation/20261026T025434133721Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_t02/T02_xtie_solid_elements.csv": {
+      "sha256": "2c5e3e6fdc982628ffad4b53a4af8d103efd50bdb188a6e5538d732a7fbc6b12",
+      "validation_record": "docs/validation/20261026T025434133721Z.json"
     }
   }
 }

@@ -76,6 +76,12 @@ namespace Component {
      *    adjusted penalty N2S. true ("mortar", Abaqus TYPE=SURFACE TO
      *    SURFACE): dual mortar S2S weights (Puso 2004) with DOF elimination,
      *    currently supported by the linear static path only.
+     *  - adjust: Abaqus *TIE ADJUST. true (the Abaqus default): before any
+     *    geometry-dependent computation, tied slave nodes are relocated to
+     *    the mortar-weighted master position X'_A = sum_B W_AB X_B (Puso
+     *    2004 Eq. 26, alpha = 1; reference-geometry change, not a solved
+     *    displacement). Consumed by the mortar path only; the penalty N2S
+     *    path keeps its position-adjusted constraint with initial_offset.
      *  - slave_faces / master_faces: optional exact (element, Abaqus face id)
      *    selections; when present these override exterior-face inference.
      */
@@ -85,6 +91,7 @@ namespace Component {
         double position_tolerance = 0.0;
         double stiffness_scale = 1.0;
         bool mortar_elimination = false;
+        bool adjust = true;
         // Optional exact surfaces: (element entity, Abaqus S1..S6 face id).
         // Empty means infer the interface from the eleset's exterior faces.
         std::vector<std::pair<entt::entity, int>> slave_faces;

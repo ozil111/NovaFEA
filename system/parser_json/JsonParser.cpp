@@ -1030,6 +1030,17 @@ void JsonParser::parse_contacts(
                                  "using 'penalty'.", ctid);
                 }
             }
+            // adjust: slave-node relocation (Puso 2004 Eq. 26, Abaqus *TIE
+            // ADJUST). Default true (the Abaqus default); consumed by the
+            // mortar path only.
+            if (contact.contains("adjust")) {
+                if (contact["adjust"].is_boolean()) {
+                    tie.adjust = contact["adjust"].get<bool>();
+                } else {
+                    spdlog::warn("Contact {} has non-boolean adjust; "
+                                 "using YES.", ctid);
+                }
+            }
 
             entt::entity e = registry.create();
             registry.emplace<Component::ContactID>(e, ctid);

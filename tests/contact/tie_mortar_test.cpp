@@ -808,6 +808,153 @@ TEST(TieWeights, PartialCoverageFlagsOffDiagonalMass) {
 }
 
 // ===========================================================================
+// 2.5 Mesh initialization: slave-node relocation (Section 3.4, Eq. 26)
+// ===========================================================================
+
+namespace {
+
+// Shared id-space position array for the refined-slave setup: slaves 0..5
+// (at z=gap), master 10..13 (at z=0), one non-interface node 6.
+struct RelocationSetup {
+    std::vector<Facet> slave_facets;
+    std::vector<std::array<int, 4>> slave_nodes;
+    std::vector<Facet> master_facets;
+    std::vector<std::array<int, 4>> master_nodes;
+    std::vector<Vec3> slave_pos;
+    std::vector<Vec3> master_pos;
+    std::vector<Vec3> positions;
+};
+
+RelocationSetup make_relocation_setup(double gap) {
+    RelocationSetup s;
+    s.slave_facets = {
+        rect_facet(0.0, 0.0, 0.5, 1.0, gap), rect_facet(0.5, 0.0, 1.0, 1.0, gap)};
+    s.slave_nodes = {{0, 1, 4, 3}, {1, 2, 5, 4}};
+    s.slave_pos = {Vec3(0, 0, gap), Vec3(0.5, 0, gap), Vec3(1, 0, gap),
+                   Vec3(0, 1, gap), Vec3(0.5, 1, gap), Vec3(1, 1, gap)};
+    s.master_facets = {rect_facet(0.0, 0.0, 1.0, 1.0, 0.0)};
+    s.master_nodes = {{10, 11, 12, 13}};
+    s.master_pos = {Vec3(0, 0, 0), Vec3(1, 0, 0), Vec3(1, 1, 0), Vec3(0, 1, 0)};
+    s.positions.assign(14, Vec3::Zero());
+    for (int i = 0; i < 6; ++i) {
+        s.positions[static_cast<size_t>(i)] = s.slave_pos[static_cast<size_t>(i)];
+    }
+    s.positions[6] = Vec3(7, 7, 7);  // non-interface node must stay untouched
+    for (int i = 0; i < 4; ++i) {
+        s.positions[static_cast<size_t>(10 + i)] = s.master_pos[static_cast<size_t>(i)];
+    }
+    return s;
+}
+
+}  // namespace
+
+TEST(TieRelocation, FlatNormalGapMatchesIndependentReference) {
+    // 公式验收: flat mismatched interface with a known normal gap. The
+    // relocation must follow Eq. 26 with the SAME assembled weights, so the
+    // adjusted coordinates land exactly on the master plane (x/y preserved
+    // by linear reproduction) and satisfy X' - W X = 0.
+    const double gap = 0.1;
+    RelocationSetup s = make_relocation_setup(gap);
+    const TieWeights w = tiemortar::assemble_tie_weights(
+        s.slave_facets, s.slave_nodes, s.master_facets, s.master_nodes, 7, 0.5);
+    ASSERT_EQ(w.rows.size(), 6u);
+    ASSERT_EQ(w.untied.size(), 0u);
+
+    // Weights independent of the relocation: the master is projected onto
+    // the slave plane during pair integration, so they equal the zero-gap
+    // reference weights.
+    const auto ref = reference_weights(
+        s.slave_facets, s.slave_nodes,
+        RectDomain{0.0, 0.0, 1.0, 1.0, 0.0}, {10, 11, 12, 13});
+
+    tiemortar::RelocationStats stats;
+    ASSERT_TRUE(tiemortar::relocate_slave_nodes(w, s.positions, stats));
+    EXPECT_EQ(stats.relocated, 6u);
+    EXPECT_NEAR(stats.max_move, gap, 1e-12);
+
+    for (const auto& row : w.rows) {
+        // Same-W constraint residual: X'_A - sum_B W_AB X_B = 0.
+        Vec3 interp = Vec3::Zero();
+        for (size_t i = 0; i < row.masters.size(); ++i) {
+            interp += row.weights[i] * s.positions[static_cast<size_t>(row.masters[i])];
+        }
+        EXPECT_LT((s.positions[static_cast<size_t>(row.slave)] - interp).norm(), 1e-12)
+            << "slave " << row.slave;
+
+        // Weights cross-checked against the independent reference.
+        for (size_t i = 0; i < row.masters.size(); ++i) {
+            EXPECT_NEAR(row.weights[i], ref.at(row.slave).at(row.masters[i]), 1e-9)
+                << "slave " << row.slave << " master " << row.masters[i];
+        }
+
+        // Adjusted coordinates: gap closed, in-plane position preserved.
+        const Vec3& X = s.positions[static_cast<size_t>(row.slave)];
+        EXPECT_NEAR(X.x(), s.slave_pos[static_cast<size_t>(row.slave)].x(), 1e-9);
+        EXPECT_NEAR(X.y(), s.slave_pos[static_cast<size_t>(row.slave)].y(), 1e-9);
+        EXPECT_NEAR(X.z(), 0.0, 1e-12);
+    }
+
+    // Masters and non-interface nodes stay unchanged.
+    for (int i = 0; i < 4; ++i) {
+        EXPECT_LT((s.positions[static_cast<size_t>(10 + i)] -
+                   s.master_pos[static_cast<size_t>(i)]).norm(), 1e-15);
+    }
+    EXPECT_LT((s.positions[6] - Vec3(7, 7, 7)).norm(), 1e-15);
+}
+
+TEST(TieRelocation, ZeroGapProducesNoMovement) {
+    RelocationSetup s = make_relocation_setup(0.0);
+    const TieWeights w = tiemortar::assemble_tie_weights(
+        s.slave_facets, s.slave_nodes, s.master_facets, s.master_nodes, 7);
+    ASSERT_EQ(w.rows.size(), 6u);
+
+    const std::vector<Vec3> original = s.positions;
+    tiemortar::RelocationStats stats;
+    ASSERT_TRUE(tiemortar::relocate_slave_nodes(w, s.positions, stats));
+    EXPECT_EQ(stats.relocated, 6u);
+    EXPECT_LT(stats.max_move, 1e-14);
+    for (size_t i = 0; i < original.size(); ++i) {
+        EXPECT_LT((s.positions[i] - original[i]).norm(), 1e-14) << i;
+    }
+}
+
+TEST(TieRelocation, InvalidRowsLeavePositionsUnmodified) {
+    std::vector<Vec3> positions = {Vec3(1, 2, 3), Vec3(4, 5, 6)};
+    const std::vector<Vec3> original = positions;
+    tiemortar::RelocationStats stats;
+
+    {
+        TieWeights w;
+        tiemortar::TieWeightRow row;
+        row.slave = 0;
+        w.rows.push_back(row);  // empty master row
+        EXPECT_FALSE(tiemortar::relocate_slave_nodes(w, positions, stats));
+    }
+    {
+        TieWeights w;
+        tiemortar::TieWeightRow a;
+        a.slave = 0;
+        a.masters = {1};
+        a.weights = {1.0};
+        tiemortar::TieWeightRow b = a;  // duplicate slave
+        w.rows = {a, b};
+        EXPECT_FALSE(tiemortar::relocate_slave_nodes(w, positions, stats));
+    }
+    {
+        TieWeights w;
+        tiemortar::TieWeightRow a;
+        a.slave = 0;
+        a.masters = {5};  // out-of-range master id
+        a.weights = {1.0};
+        w.rows = {a};
+        EXPECT_FALSE(tiemortar::relocate_slave_nodes(w, positions, stats));
+    }
+    for (size_t i = 0; i < original.size(); ++i) {
+        EXPECT_LT((positions[i] - original[i]).norm(), 1e-15) << i;
+    }
+}
+
+// ===========================================================================
 // 3. Elimination vs saddle point on a hand-crafted SPD system
 // ===========================================================================
 

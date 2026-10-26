@@ -73,6 +73,17 @@ protected:
         ASSERT_EQ(c.registry.view<Component::ContactTie>().size(), pairs);
         c.cli_output_path = (dir / "result.vtk").string();
     }
+    // Two stacked hexes with a normal gap between the master top face (z=0)
+    // and the slave bottom face (z=gap). Defined below gapped_blocks().
+    std::string gapped_blocks(double gap, bool cload, const char* adjust);
+    void parse_gapped(DataContext& c, double gap, bool cload = true,
+                      const char* adjust = "ADJUST=YES") {
+        auto path = dir / "gapped.inp";
+        { std::ofstream out(path); out << gapped_blocks(gap, cload, adjust); }
+        ASSERT_TRUE(AbaqusParser::parse(path.string(), c));
+        ASSERT_EQ(c.registry.view<Component::ContactTie>().size(), 1);
+        c.cli_output_path = (dir / "result.vtk").string();
+    }
 };
 
 TEST_F(TiePreprocessor, ThinMasterAutoSurfaceExcludesBackFace) {
@@ -219,6 +230,213 @@ TEST_F(TiePreprocessor, MortarTieDoesNotDisableIndependentPenaltyTie) {
             else EXPECT_LT((v-reference.at(uid.value)).norm(), 1e-10) << uid.value;
             if (uid.value >= 13) EXPECT_GT(d.dz, 1e-4);
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// ADJUST / slave-node relocation (Puso 2004 Eq. 26, alpha=1)
+// ---------------------------------------------------------------------------
+
+// Two stacked hexes with a normal gap: lower block z in [-1,0] (element 1,
+// top face = master M at z=0), upper block z in [gap, 1+gap] (element 2,
+// bottom face = slave S at z=gap). POSITION TOLERANCE covers the gap so the
+// pair screen admits the parallel facets (same setting as T02).
+std::string TiePreprocessor::gapped_blocks(double gap, bool cload,
+                                           const char* adjust) {
+    std::ostringstream s;
+    s << "*NODE\n";
+    const double xy[4][2] = {{0,0}, {1,0}, {1,1}, {0,1}};
+    for (int a = 0; a < 4; ++a)
+        s << a + 1 << ',' << xy[a][0] << ',' << xy[a][1] << ",-1\n";
+    for (int a = 0; a < 4; ++a)
+        s << a + 5 << ',' << xy[a][0] << ',' << xy[a][1] << ",0\n";
+    for (int a = 0; a < 4; ++a)
+        s << a + 9 << ',' << xy[a][0] << ',' << xy[a][1] << ',' << gap << '\n';
+    for (int a = 0; a < 4; ++a)
+        s << a + 13 << ',' << xy[a][0] << ',' << xy[a][1] << ',' << 1 + gap << '\n';
+    s << "*ELEMENT, TYPE=C3D8R, ELSET=E1\n1,1,2,3,4,5,6,7,8\n"
+         "*ELSET, ELSET=E1\n1\n"
+         "*ELEMENT, TYPE=C3D8R, ELSET=E2\n2,9,10,11,12,13,14,15,16\n"
+         "*ELSET, ELSET=E2\n2\n"
+         "*ELSET, ELSET=ALL\n1,2\n"
+         "*MATERIAL, NAME=MAT\n*ELASTIC\n1000,0.3\n"
+         "*SOLID SECTION, ELSET=ALL, MATERIAL=MAT\n"
+         "*SURFACE, NAME=M, TYPE=ELEMENT\nE1,S2\n"
+         "*SURFACE, NAME=S, TYPE=ELEMENT\nE2,S1\n"
+         "*TIE, TYPE=SURFACE TO SURFACE, POSITION TOLERANCE=1.0";
+    if (*adjust != '\0') {
+        s << ", " << adjust;
+    }
+    s << "\nS,M\n";
+    if (cload) {
+        s << "*STEP\n*STATIC\n1,1\n*BOUNDARY\n"
+             "1,1,3,0\n2,1,3,0\n3,1,3,0\n4,1,3,0\n*CLOAD\n"
+             "13,3,1\n14,3,1\n15,3,1\n16,3,1\n*END STEP\n";
+    } else {
+        s << "*STEP\n*STATIC\n1,1\n*BOUNDARY\n"
+             "1,1,3,0\n2,1,3,0\n3,1,3,0\n4,1,3,0\n*END STEP\n";
+    }
+    return s.str();
+}
+
+std::map<int, Eigen::Vector3d> node_positions(entt::registry& r) {
+    std::map<int, Eigen::Vector3d> out;
+    for (auto [n, uid, p] : r.view<Component::NodeUid, Component::Position>().each()) {
+        out[uid.value] = Eigen::Vector3d(p.x, p.y, p.z);
+    }
+    return out;
+}
+
+TEST_F(TiePreprocessor, AdjustYesMovesOnlySlaveNodesToMasterPlane) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1));
+    auto& r = c.registry;
+    const auto& tie = r.get<Component::ContactTie>(*r.view<Component::ContactTie>().begin());
+    EXPECT_TRUE(tie.adjust);
+
+    const std::map<int, Eigen::Vector3d> original = node_positions(r);
+    ASSERT_TRUE(ContactPreprocessor::build_tie_mortar(r));
+    const auto& data = r.ctx().get<TieMortarCollection>().ties.at(0);
+    EXPECT_TRUE(data.adjust_applied);
+    EXPECT_NEAR(data.max_adjust_move, 0.1, 1e-12);
+    ASSERT_EQ(data.rows.size(), 4u);  // slave nodes 9..12
+
+    const std::map<int, Eigen::Vector3d> moved = node_positions(r);
+    for (int uid = 1; uid <= 16; ++uid) {
+        const Eigen::Vector3d d = moved.at(uid) - original.at(uid);
+        if (uid >= 9 && uid <= 12) {
+            EXPECT_NEAR(d.x(), 0.0, 1e-12) << uid;   // in-plane preserved
+            EXPECT_NEAR(d.y(), 0.0, 1e-12) << uid;
+            EXPECT_NEAR(moved.at(uid).z(), 0.0, 1e-12) << uid;  // gap closed
+        } else {
+            EXPECT_LT(d.norm(), 1e-15) << uid;      // everyone else fixed
+        }
+    }
+}
+
+TEST_F(TiePreprocessor, AdjustNoKeepsOriginalGeometry) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1, true, "ADJUST=NO"));
+    auto& r = c.registry;
+    const auto& tie = r.get<Component::ContactTie>(*r.view<Component::ContactTie>().begin());
+    EXPECT_FALSE(tie.adjust);
+
+    const std::map<int, Eigen::Vector3d> original = node_positions(r);
+    ASSERT_TRUE(ContactPreprocessor::build_tie_mortar(r));
+    const auto& data = r.ctx().get<TieMortarCollection>().ties.at(0);
+    EXPECT_FALSE(data.adjust_applied);
+    EXPECT_EQ(data.max_adjust_move, 0.0);
+    const std::map<int, Eigen::Vector3d> moved = node_positions(r);
+    for (const auto& [uid, p] : moved) {
+        EXPECT_LT((p - original.at(uid)).norm(), 1e-15) << uid;
+    }
+}
+
+TEST_F(TiePreprocessor, InpAdjustDefaultsToYes) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1, true, ""));
+    auto& r = c.registry;
+    const auto& tie = r.get<Component::ContactTie>(*r.view<Component::ContactTie>().begin());
+    EXPECT_TRUE(tie.adjust);  // Abaqus *TIE default ADJUST=YES
+}
+
+TEST_F(TiePreprocessor, AdjustMatchesManuallyRelocatedGeometry) {
+    // 参考几何验收: solving on the auto-adjusted model must equal solving on
+    // a model whose coordinates were modified by hand with ADJUST=NO.
+    const double gap = 0.1;
+    std::map<int, Eigen::Vector3d> reference;
+    for (bool manual : {false, true}) {
+        DataContext c;
+        ASSERT_NO_FATAL_FAILURE(
+            parse_gapped(c, gap, true, manual ? "ADJUST=NO" : "ADJUST=YES"));
+        auto& r = c.registry;
+        if (manual) {
+            // Move the slave nodes down by the gap by hand: the reference
+            // geometry then equals the auto-adjusted one exactly.
+            for (auto [n, uid, p] : r.view<Component::NodeUid, Component::Position>().each()) {
+                if (uid.value >= 9 && uid.value <= 12) {
+                    p.z -= gap;
+                }
+            }
+        }
+        run_linearstatic_solver(c);
+        for (auto [n, uid, d] : r.view<Component::NodeUid, Component::Displacement>().each()) {
+            const Eigen::Vector3d v(d.dx, d.dy, d.dz);
+            ASSERT_TRUE(v.allFinite()) << uid.value;
+            if (!manual) {
+                reference[uid.value] = v;
+            } else {
+                EXPECT_LT((v - reference.at(uid.value)).norm(), 1e-10) << uid.value;
+            }
+        }
+    }
+}
+
+TEST_F(TiePreprocessor, AdjustWithZeroLoadProducesNoDisplacement) {
+    // 零载荷: the reference-geometry change alone must not create strain.
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1, false, "ADJUST=YES"));
+    auto& r = c.registry;
+    run_linearstatic_solver(c);
+    for (auto [n, uid, d] : r.view<Component::NodeUid, Component::Displacement>().each()) {
+        EXPECT_LT(Eigen::Vector3d(d.dx, d.dy, d.dz).norm(), 1e-12) << uid.value;
+    }
+}
+
+TEST_F(TiePreprocessor, ZeroGapAdjustDoesNotMoveNodes) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse(c));  // blocks(): zero-gap interface
+    auto& r = c.registry;
+    auto& tie = r.get<Component::ContactTie>(*r.view<Component::ContactTie>().begin());
+    tie.adjust = true;  // even with ADJUST, zero gap must not move nodes
+
+    const std::map<int, Eigen::Vector3d> original = node_positions(r);
+    ASSERT_TRUE(ContactPreprocessor::build_tie_mortar(r));
+    const auto& data = r.ctx().get<TieMortarCollection>().ties.at(0);
+    EXPECT_TRUE(data.adjust_applied);
+    EXPECT_LT(data.max_adjust_move, 1e-14);
+    const std::map<int, Eigen::Vector3d> moved = node_positions(r);
+    for (const auto& [uid, p] : moved) {
+        EXPECT_LT((p - original.at(uid)).norm(), 1e-14) << uid;
+    }
+}
+
+TEST_F(TiePreprocessor, AdjustSurvivesJsonRoundTrip) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1));
+    auto& r = c.registry;
+    const auto& tie = r.get<Component::ContactTie>(*r.view<Component::ContactTie>().begin());
+    EXPECT_TRUE(tie.adjust);
+
+    const auto json_path = dir / "roundtrip.json";
+    ASSERT_TRUE(JsonExporter::save(json_path.string(), c));
+    {
+        DataContext reloaded;
+        ASSERT_TRUE(JsonParser::parse(json_path.string(), reloaded));
+        const auto& rt = reloaded.registry.get<Component::ContactTie>(
+            *reloaded.registry.view<Component::ContactTie>().begin());
+        EXPECT_TRUE(rt.adjust);  // exported as true, default true
+    }
+    {
+        // Explicit false must be honored, and a non-boolean falls back to
+        // the Abaqus default (true).
+        nlohmann::json j;
+        { std::ifstream in(json_path.string()); in >> j; }
+        j["contact"][0]["adjust"] = false;
+        { std::ofstream out(json_path); out << j; }
+        DataContext reloaded;
+        ASSERT_TRUE(JsonParser::parse(json_path.string(), reloaded));
+        const auto& rt = reloaded.registry.get<Component::ContactTie>(
+            *reloaded.registry.view<Component::ContactTie>().begin());
+        EXPECT_FALSE(rt.adjust);
+
+        j["contact"][0]["adjust"] = "yes";
+        { std::ofstream out(json_path); out << j; }
+        DataContext fallback;
+        ASSERT_TRUE(JsonParser::parse(json_path.string(), fallback));
+        const auto& rt2 = fallback.registry.get<Component::ContactTie>(
+            *fallback.registry.view<Component::ContactTie>().begin());
+        EXPECT_TRUE(rt2.adjust);
     }
 }
 

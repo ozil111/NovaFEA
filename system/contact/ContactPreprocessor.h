@@ -125,10 +125,14 @@ struct TiePairCollection {
  *        stored in registry.ctx())
  * @details Built once by ContactPreprocessor from the ContactTie entities
  *          with mortar_elimination = true. Constraint weights are fixed in
- *          the reference configuration (flat interface, zero initial gap,
- *          complete slave-side coverage — see TieMortar.h): each tied slave
- *          node satisfies u_A = sum W_AB u_B with variable-length master
- *          rows, applied by DOF elimination in the linear static path.
+ *          the ORIGINAL reference configuration (flat interface, complete
+ *          slave-side coverage — see TieMortar.h): each tied slave node
+ *          satisfies u_A = sum W_AB u_B with variable-length master rows,
+ *          applied by DOF elimination in the linear static path. When the
+ *          tie has adjust = true, build_tie_mortar ALSO relocates the tied
+ *          slave node coordinates (Eq. 26, alpha=1) — a side effect on the
+ *          authoritative model geometry, so the call must precede every
+ *          geometry-dependent computation (loads, stiffness assembly).
  *          No solver state is stored here.
  */
 struct TieMortarData {
@@ -145,6 +149,10 @@ struct TieMortarData {
     /** Max |off-diagonal dual mass| / diag over rows: nonzero flags
      *  incomplete slave coverage (out of the current scope's assumptions). */
     double max_offdiag_mass_ratio = 0.0;
+    /** Eq. 26 relocation was applied to the slave node coordinates. */
+    bool adjust_applied = false;
+    /** Max |X' - X| over relocated slave nodes (diagnostics). */
+    double max_adjust_move = 0.0;
 };
 
 /** Collection of all materialized mortar tie definitions (ctx() storage). */
@@ -256,6 +264,11 @@ public:
      *          node); a significant off-diagonal mass ratio warns about
      *          incomplete coverage (outside the flat/complete-coverage scope
      *          and not exactly eliminable).
+     *          When the tie has adjust = true, tied slave node coordinates
+     *          are relocated with the SAME weights (Puso 2004 Eq. 26,
+     *          alpha=1): a side effect on the model geometry (Component::
+     *          Position), so this must run before any geometry-dependent
+     *          computation. Untied nodes are never moved.
      *          ContactTie entities with mortar_elimination = false are
      *          skipped here (handled by build_tie_pairs).
      * @param registry EnTT registry with the parsed model
