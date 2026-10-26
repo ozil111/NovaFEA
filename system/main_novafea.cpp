@@ -28,6 +28,7 @@
 #include "linearstatic_runner.h"          // Linear static solver logic
 #include "nonlinearstatic_runner.h"       // Nonlinear static (NLGEOM) solver logic
 #include <algorithm>
+#include <exception>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -457,7 +458,12 @@ int main(int argc, char* argv[]) {
                         return 1;
                     }
                 } else {
-                    run_linearstatic_solver(data_context);
+                    try {
+                        run_linearstatic_solver(data_context);
+                    } catch (const std::exception& e) {
+                        spdlog::error("Linear static analysis failed: {}", e.what());
+                        return 1;
+                    }
                 }
             }
 

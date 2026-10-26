@@ -16,6 +16,8 @@ struct DataContext;
 /**
  * @brief Run linear static solver (K u = f with SPC constraints)
  * @param data_context The data context containing the mesh and analysis configuration
+ * @throws std::runtime_error If mortar tie preprocessing fails (including
+ *         an ADJUST move that would invalidate reference element geometry).
  */
 void run_linearstatic_solver(DataContext& data_context);
 

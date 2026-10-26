@@ -7,6 +7,7 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <stdexcept>
 #include <nlohmann/json.hpp>
 
 #include "DataContext.h"
@@ -329,6 +330,79 @@ TEST_F(TiePreprocessor, AdjustNoKeepsOriginalGeometry) {
     const std::map<int, Eigen::Vector3d> moved = node_positions(r);
     for (const auto& [uid, p] : moved) {
         EXPECT_LT((p - original.at(uid)).norm(), 1e-15) << uid;
+    }
+}
+
+TEST_F(TiePreprocessor, AdjustRejectsInvertedAndCollapsedHexWithoutMovingNodes) {
+    // Original positive thickness 0.1. Moving the bottom to z=0 either
+    // inverts it (edge length changes by only 50%, below the old warning)
+    // or collapses it. Neither may reach assembly or mutate reference nodes.
+    for (double top : {-0.05, 0.0}) {
+        SCOPED_TRACE(top);
+        DataContext c;
+        ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1));
+        auto& r = c.registry;
+        for (auto [n, uid, p] : r.view<Component::NodeUid, Component::Position>().each()) {
+            if (uid.value >= 9 && uid.value <= 12) p.z = top - 0.1;
+            if (uid.value >= 13 && uid.value <= 16) p.z = top;
+        }
+        const auto original = node_positions(r);
+        EXPECT_FALSE(ContactPreprocessor::build_tie_mortar(r));
+        for (const auto& [uid, p] : node_positions(r)) {
+            EXPECT_EQ(p, original.at(uid)) << uid;
+        }
+        EXPECT_FALSE(r.ctx().contains<TieMortarCollection>());
+        EXPECT_THROW(run_linearstatic_solver(c), std::runtime_error);
+    }
+}
+
+TEST_F(TiePreprocessor, AdjustRejectsLocalHexInversionWithPositiveCenter) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse_gapped(c, -0.1));
+    auto& r = c.registry;
+    // All original vertical thicknesses are positive. After moving the
+    // bottom face to z=0, the corner at node 13 is inverted, even though
+    // the mean thickness (and hence the center determinant) stays positive.
+    for (auto [n, uid, p] : r.view<Component::NodeUid, Component::Position>().each()) {
+        if (uid.value == 13) p.z = -0.05;
+    }
+    const auto original = node_positions(r);
+    EXPECT_FALSE(ContactPreprocessor::build_tie_mortar(r));
+    for (const auto& [uid, p] : node_positions(r)) {
+        EXPECT_EQ(p, original.at(uid)) << uid;
+    }
+}
+
+TEST_F(TiePreprocessor, AdjustChecksIncidentElementsWithoutSelectedTieFaces) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1));
+    auto& r = c.registry;
+    entt::entity slave = entt::null;
+    for (auto [n, uid] : r.view<Component::NodeUid>().each()) {
+        if (uid.value == 9) slave = n;
+    }
+    ASSERT_TRUE(slave != entt::null);
+    // A tet shares only the moving corner, not the selected tie face.
+    // Its base is z=0.05, and its apex moves from z=0.1 to z=0: the tie's
+    // parent hex remains valid but this neighboring tet would invert.
+    std::vector<entt::entity> nodes;
+    for (const Eigen::Vector3d p : {Eigen::Vector3d(0,0,0.05),
+                                  Eigen::Vector3d(1,0,0.05),
+                                  Eigen::Vector3d(0,1,0.05)}) {
+        const auto n = r.create();
+        r.emplace<Component::Position>(n, p.x(), p.y(), p.z());
+        r.emplace<Component::NodeUid>(n, 17 + static_cast<int>(nodes.size()));
+        nodes.push_back(n);
+    }
+    nodes.push_back(slave);
+    const auto element = r.create();
+    r.emplace<Component::ElementUid>(element, 3);
+    r.emplace<Component::ElementType>(element, 304);
+    r.emplace<Component::Connectivity>(element, nodes);
+    const auto original = node_positions(r);
+    EXPECT_FALSE(ContactPreprocessor::build_tie_mortar(r));
+    for (const auto& [uid, p] : node_positions(r)) {
+        EXPECT_EQ(p, original.at(uid)) << uid;
     }
 }
 

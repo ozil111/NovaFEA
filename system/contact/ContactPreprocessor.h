@@ -269,6 +269,10 @@ public:
      *          alpha=1): a side effect on the model geometry (Component::
      *          Position), so this must run before any geometry-dependent
      *          computation. Untied nodes are never moved.
+     *          Candidate coordinates must keep every incident solid's
+     *          Jacobian positive (hex center, Gauss points and corners, or
+     *          tet Jacobian). Invalid moves return false before writing
+     *          coordinates for that tie; alpha<1/shift is not implemented.
      *          ContactTie entities with mortar_elimination = false are
      *          skipped here (handled by build_tie_pairs).
      * @param registry EnTT registry with the parsed model

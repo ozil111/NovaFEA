@@ -33,6 +33,7 @@
 #include <filesystem>
 #include <iomanip>
 #include <sstream>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -170,8 +171,8 @@ void run_linearstatic_solver(DataContext& data_context) {
     }
     if (has_mortar_tie) {
         if (!ContactPreprocessor::build_tie_mortar(registry)) {
-            spdlog::error("LinearStatic: mortar tie preprocessing failed.");
-            return;
+            throw std::runtime_error("LinearStatic: mortar tie preprocessing failed; "
+                                     "analysis and result export aborted.");
         }
     }
 

@@ -351,6 +351,54 @@ Eigen::Vector3d node_pos(entt::registry& registry, entt::entity node) {
     return {p.x, p.y, p.z};
 }
 
+// Check candidate reference geometry before committing an ADJUST move. Use
+// relative, normalized coordinates to keep the sign check independent of units
+// and of the model's distance from the origin.
+bool valid_tie_element_geometry(std::vector<Eigen::Vector3d> x) {
+    if (x.size() != 4 && x.size() != 8) {
+        return false;
+    }
+    const Eigen::Vector3d origin = x.front();
+    double scale = 0.0;
+    for (auto& p : x) {
+        p -= origin;
+        if (!p.allFinite()) return false;
+        scale = std::max(scale, p.norm());
+    }
+    if (!(scale > 0.0) || !std::isfinite(scale)) return false;
+    for (auto& p : x) p /= scale;
+    auto positive = [](const Eigen::Matrix3d& jac) {
+        const double det = jac.determinant();
+        return std::isfinite(det) && det > 0.0;
+    };
+    if (x.size() == 4) {
+        Eigen::Matrix3d jac;
+        for (int j = 0; j < 3; ++j) jac.col(j) = x[j + 1] - x[0];
+        return positive(jac);
+    }
+    constexpr int signs[8][3] = {
+        {-1,-1,-1}, {1,-1,-1}, {1,1,-1}, {-1,1,-1},
+        {-1,-1,1}, {1,-1,1}, {1,1,1}, {-1,1,1}};
+    auto check_at = [&](double r, double s, double t) {
+        Eigen::Matrix3d jac = Eigen::Matrix3d::Zero();
+        for (size_t a = 0; a < 8; ++a) {
+            const auto& q = signs[a];
+            jac.col(0) += x[a] * (q[0] * (1 + q[1]*s) * (1 + q[2]*t) / 8.0);
+            jac.col(1) += x[a] * (q[1] * (1 + q[0]*r) * (1 + q[2]*t) / 8.0);
+            jac.col(2) += x[a] * (q[2] * (1 + q[0]*r) * (1 + q[1]*s) / 8.0);
+        }
+        return positive(jac);
+    };
+    if (!check_at(0, 0, 0)) return false;
+    // A positive center alone misses local inversion in a distorted hex.
+    const double g = 1.0 / std::sqrt(3.0);
+    for (const auto& q : signs) {
+        if (!check_at(q[0]*g, q[1]*g, q[2]*g) ||
+            !check_at(q[0], q[1], q[2])) return false;
+    }
+    return true;
+}
+
 // Use the material side of the surface for orientation inference, even when
 // the other surface is an explicit zero-gap face lying on the same plane.
 Eigen::Vector3d tie_body_centroid(entt::registry& registry,
@@ -895,6 +943,35 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
                 spdlog::error("Tie {}: slave-node relocation failed "
                               "(invalid weight rows).", cid.value);
                 return false;
+            }
+            std::unordered_map<entt::entity, Eigen::Vector3d> proposed;
+            for (const auto& row : w.rows) {
+                proposed.emplace(id_to_entity[static_cast<size_t>(row.slave)],
+                                 positions[static_cast<size_t>(row.slave)]);
+            }
+            // Every incident solid can change, including elements which do
+            // not own a selected tie face. Do not write any coordinates until
+            // the complete candidate move has passed validation.
+            for (auto [element, conn] : registry.view<Component::Connectivity>().each()) {
+                if (std::none_of(conn.nodes.begin(), conn.nodes.end(),
+                                 [&](entt::entity n) { return proposed.count(n) != 0; })) {
+                    continue;
+                }
+                std::vector<Eigen::Vector3d> candidate;
+                candidate.reserve(conn.nodes.size());
+                for (entt::entity node : conn.nodes) {
+                    const auto it = proposed.find(node);
+                    candidate.push_back(it != proposed.end() ? it->second : node_pos(registry, node));
+                }
+                if (!valid_tie_element_geometry(std::move(candidate))) {
+                    const auto* uid = registry.try_get<Component::ElementUid>(element);
+                    spdlog::error("Tie {}: ADJUST rejected: element {} would have "
+                                  "invalid reference geometry (non-positive/non-finite "
+                                  "Jacobian or unsupported topology); alpha<1/shift "
+                                  "correction is not implemented.",
+                                  cid.value, uid ? uid->value : -1);
+                    return false;
+                }
             }
             for (const auto& row : w.rows) {
                 const mortar::Vec3& X = positions[static_cast<size_t>(row.slave)];
