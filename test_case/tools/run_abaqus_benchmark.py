@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""运行 Abaqus 原生 C3D8R 求解并提取 benchmark CSV。
+"""运行 Abaqus 原生求解并提取 benchmark CSV。
 
 用法:
     python run_abaqus_benchmark.py <inp_file>
@@ -85,7 +85,7 @@ def main(argv=None):
     # ---- 定位 extractODB 脚本 ----
     # 默认使用 extern/extractODB 子模块（独立仓库 ozil111/extractODB）；
     # 也可通过 --extractor-dir 显式指定（如开发中的提取器目录）。
-    default_dir = Path(__file__).resolve().parents[3] / 'extern' / 'extractODB'
+    default_dir = Path(__file__).resolve().parents[2] / 'extern' / 'extractODB'
     script_dir = args.extractor_dir or default_dir
     extract_disp = script_dir / 'extract_displacement_csv.py'
     extract_elem = script_dir / 'extract_validation_csv.py'

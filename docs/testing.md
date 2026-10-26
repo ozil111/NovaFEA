@@ -44,11 +44,11 @@ symtest run --error-analysis-all
 
 `test_case/.symtest/symtest.json` 保存默认配置：回归配置、4 个并行 worker、历史目录和文本 / HTML / JUnit 报告路径。命令行参数优先于项目默认值。验证入口的默认值（验证配置、并行、误差分析、验证报告路径）保存在 `test_case/.symtest/validation.json`，通过 `--defaults` 显式选用，替代默认的 `symtest.json`（见下文）。每个用例通过原生 `variables` 提供默认 Release 求解器 `../bin/Release/NovaFEA_app`（Windows 自动查找 `.exe`）和 `python`；需要改变解释器时用 `--var python=<绝对路径>`。运行前应激活项目环境，保证 Python 及其 console scripts 位于 PATH。
 
-CI 的 push/PR 工作流直接使用 `symtest run --workspace test_case`，既不调用 Abaqus，也不依赖 `extern/vuel` 或 `NOVAFEA_SKIP_ABAQUS`。当前回归套件包含 48 个用例，包括核心行为检查、C3D8R、超弹性、隐式绑定和接触验收。
+CI 的 push/PR 工作流直接使用 `symtest run --workspace test_case`，既不调用 Abaqus，也不依赖 `extern/vuel` 或 `NOVAFEA_SKIP_ABAQUS`。当前回归套件包括核心行为检查、C3D8R、超弹性、隐式绑定和接触验收。
 
 日常回归直接在 `test_case/` 运行。每个用例在 `execution.outputs` 中声明生成文件，symtest 在执行前及重试前清理旧产物；`--resume` 使用框架对已完成步骤产物的信任规则。冻结基准从 `test_case/baselines/novafea/` 读取。旧的 `test_case/test.py` 与 `prepare_case.py` 已移除。
 
-CSV 回归使用 `rtol=1e-5, atol=1e-8`，避免把跨编译器浮点舍入当成回归；当前 CSV 输出精度约 6 位有效数字，不宜要求字节相同。VTK 和 INP 使用文本比较。容差改变需要说明理由，不能为了消除失败照搬 Abaqus 的 2% 容差。
+CSV 回归使用 `rtol=1e-5, atol=1e-8`，避免把跨编译器浮点舍入当成回归；位移和单元 CSV 使用 `double::max_digits10`（17 位有效数字）输出，采用数值比较，不要求字节相同。历史冻结 CSV 可能仅保留 6 位有效数字。VTK 和 INP 使用文本比较。容差改变需要说明理由，不能为了消除失败照搬 Abaqus 的 2% 容差。
 
 `run_build_and_test.py --mode` 默认 debug；直接 `symtest run` 默认使用 Release。Release 基准也用于 Debug 回归。`run_build_and_test.py --mode msvc-release --itest` 会选择 MSVC Release 求解器。
 
@@ -96,7 +96,7 @@ python test_case/validate_solver.py --mode release --extractor-dir F:/workspace/
 
 ## 目前能证明什么
 
-本轮已实际运行 Abaqus 并生成 [验证记录](validation/20260922T023033970155Z.md)。这个记录涵盖 9 个通过用例，其中 6 个是数值对比、2 个是导出 INP 被 Abaqus 成功求解、1 个 tet4 只比较历史 NovaFEA VTK。
+本轮已实际运行 Abaqus 并生成 [验证记录](validation/20260922T023033970155Z.md)。
 
 现有 Abaqus 容差和校核范围保留：位移相对容差 2%、绝对容差 `1e-8`；T01 与两种畸变单元的单元场相对容差 2%、绝对容差 `0.01`；T02 单元场仅比较 CSV 第 2–13 行（相对容差 2%、绝对容差 `1e-8`）。T05/T07 只校核位移。回归冻结更多单元场数据有助于发现行为变化，但不等于这些量已获得独立验证。
 

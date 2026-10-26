@@ -24,7 +24,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_lg/T00_LG/T00_LG.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -114,7 +114,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_lg/T04a_LG/T04a_LG.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -203,7 +203,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_lg/T05_LG/T05_LG.inp",
               "--extractor-dir",
               "{extractor_dir}",
@@ -315,7 +315,7 @@
           {
             "command": "{python}",
             "args": [
-              "implicit_c3d8r/tools/run_abaqus_benchmark.py",
+              "tools/run_abaqus_benchmark.py",
               "implicit_c3d8r_lg/T07_LG/T07_LG.inp",
               "--extractor-dir",
               "{extractor_dir}",

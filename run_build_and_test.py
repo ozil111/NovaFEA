@@ -10,7 +10,7 @@ import shutil
 import locale
 from pathlib import Path
 
-def run_script(script_path, args=[], log_file=None, show_time=False):
+def run_script(script_path, args=[], log_file=None, show_time=False, marker_dir='build'):
     """Runs a script and handles output, logging, and errors."""
     start_time = time.time()
     elapsed_time = 0
@@ -87,7 +87,7 @@ def run_script(script_path, args=[], log_file=None, show_time=False):
                 print(f"Error details:\n{e.stderr}", file=sys.stderr)
 
         # Create a 'bad.build' file to indicate failure
-        with open(os.path.join('build', 'bad.build'), 'w', encoding='utf-8') as f:
+        with open(os.path.join(marker_dir, 'bad.build'), 'w', encoding='utf-8') as f:
             f.write(f"Build failed in {int(minutes)}m {int(seconds)}s\n")
         sys.exit(e.returncode if hasattr(e, 'returncode') else 1)
     
@@ -103,7 +103,7 @@ def run_script(script_path, args=[], log_file=None, show_time=False):
         print(f"Completed successfully in {int(minutes)}m {int(seconds)}s")
         
         # Create a 'good.build' file to indicate success
-        with open(os.path.join('build', 'good.build'), 'w', encoding='utf-8') as f:
+        with open(os.path.join(marker_dir, 'good.build'), 'w', encoding='utf-8') as f:
             f.write(f"Build completed successfully in {int(minutes)}m {int(seconds)}s\n")
 
 def get_project_venv_python(project_root: str) -> str:
@@ -232,9 +232,9 @@ def main():
     parser.add_argument('--itest', action='store_true', help="Run integration tests in test_case using .venv if available")
     parser.add_argument(
         '--mode',
-        choices=['debug', 'release', 'gcc', 'gcc-release', 'msvc', 'msvc-release'],
         default='debug',
-        help="Build mode: debug/release = Clang (default toolchain); gcc/gcc-release = MinGW GCC",
+        help="Build mode(s), comma-separated (e.g. --mode debug,release), built sequentially: "
+             "debug/release = Clang (default toolchain); gcc/gcc-release = MinGW GCC",
     )
     parser.add_argument('--utest', action='store_true',
                         help="Run unit tests (GoogleTest) via ctest in the preset build directory")
@@ -243,84 +243,95 @@ def main():
     
     args = parser.parse_args()
 
+    # Split comma-separated modes (e.g. "debug,release") and validate each value.
+    valid_modes = ['debug', 'release', 'gcc', 'gcc-release', 'msvc', 'msvc-release']
+    modes = [m.strip() for m in args.mode.split(',') if m.strip()]
+    invalid = [m for m in modes if m not in valid_modes]
+    if invalid:
+        parser.error(f"invalid mode(s): {', '.join(invalid)} (choose from {', '.join(valid_modes)})")
+    if not modes:
+        parser.error("at least one mode is required")
+
     # Determine preset name based on mode (Linux/macOS use the linux-* presets;
     # the Windows-only presets are filtered out by their hostSystemName condition)
-    if platform.system() != 'Windows':
-        preset_name = 'linux-release' if args.mode in ('release', 'gcc-release', 'msvc-release') else 'linux'
-    elif args.mode == 'msvc':
-        preset_name = 'msvc'
-    elif args.mode == 'msvc-release':
-        preset_name = 'msvc_release'
-    elif args.mode == 'release':
-        preset_name = 'release'
-    elif args.mode == 'gcc':
-        preset_name = 'gcc'
-    elif args.mode == 'gcc-release':
-        preset_name = 'gcc-release'
-    else:  # debug (Clang)
-        preset_name = 'default'
+    def mode_to_preset(mode):
+        if platform.system() != 'Windows':
+            return 'linux-release' if mode in ('release', 'gcc-release', 'msvc-release') else 'linux'
+        if mode == 'msvc':
+            return 'msvc'
+        if mode == 'msvc-release':
+            return 'msvc_release'
+        if mode == 'release':
+            return 'release'
+        if mode == 'gcc':
+            return 'gcc'
+        if mode == 'gcc-release':
+            return 'gcc-release'
+        return 'default'  # debug (Clang)
 
-    build_args = [f'--{args.mode}']
-    
-    # The --rebuild logic is now handled entirely within this Python script
-    # by deleting the directory, so we no longer pass a --clean flag down.
+    # Modes are built (and tested) sequentially, one after another.
+    for mode in modes:
+        preset_name = mode_to_preset(mode)
+        mode_build_dir = os.path.join('build', preset_name)
 
-    log_file = os.path.join('build', 'log.txt')
+        build_args = [f'--{mode}']
 
-    if args.build:
-        # Ensure the top-level 'build' directory exists
-        os.makedirs('build', exist_ok=True)
+        # The --rebuild logic is now handled entirely within this Python script
+        # by deleting the directory, so we no longer pass a --clean flag down.
 
-        # Delete log.txt and all .build files before the run
-        if os.path.exists(log_file):
-            try:
-                os.remove(log_file)
-            except OSError as e:
-                print(f"Warning: Could not remove {log_file}: {e}")
-        
-        for build_file in glob.glob(os.path.join('build', '*.build')):
-            try:
-                os.remove(build_file)
-            except OSError as e:
-                print(f"Warning: Could not remove {build_file}: {e}")
+        log_file = os.path.join(mode_build_dir, 'log.txt')
 
-        # If --rebuild is specified, clean the correct build directory
-        if args.rebuild:
-            # Use the determined preset_name to find the correct directory to delete.
-            build_dir = os.path.join('build', preset_name)
-            
-            print(f"Rebuild requested: Cleaning directory '{build_dir}'...")
-            if os.path.exists(build_dir):
+        if args.build:
+            # Ensure the mode's build directory exists
+            os.makedirs(mode_build_dir, exist_ok=True)
+
+            # Delete log.txt and all .build files before the run
+            if os.path.exists(log_file):
                 try:
-                    shutil.rmtree(build_dir)
-                    print(f"Removed directory: {build_dir}")
+                    os.remove(log_file)
                 except OSError as e:
-                    print(f"Warning: Could not remove {build_dir}: {e}")
-            else:
-                print(f"Directory {build_dir} does not exist, nothing to clean.")
+                    print(f"Warning: Could not remove {log_file}: {e}")
 
-        print("Running build script...")
-        script_name = 'build.bat' if platform.system() == "Windows" else 'build.sh'
-        run_script(os.path.join('build_scripts', script_name), build_args, log_file, show_time=True)
-        print(f"Build log saved to {log_file}")
+            for build_file in glob.glob(os.path.join(mode_build_dir, '*.build')):
+                try:
+                    os.remove(build_file)
+                except OSError as e:
+                    print(f"Warning: Could not remove {build_file}: {e}")
 
-    if args.utest:
-        build_dir = os.path.join('build', preset_name)
-        if not os.path.isdir(build_dir):
-            print(f"Unit tests skipped: build directory '{build_dir}' does not exist. "
-                  f"Run with --build first.")
-            sys.exit(1)
-        print("Running unit tests (ctest)...")
-        run_script('ctest', ['--test-dir', build_dir, '--output-on-failure'],
-                   os.path.join('build', 'utest_log.txt'), show_time=True)
-        print("Unit test log saved to build/utest_log.txt")
+            # If --rebuild is specified, clean the correct build directory
+            if args.rebuild:
+                print(f"Rebuild requested: Cleaning directory '{mode_build_dir}'...")
+                if os.path.exists(mode_build_dir):
+                    try:
+                        shutil.rmtree(mode_build_dir)
+                        print(f"Removed directory: {mode_build_dir}")
+                    except OSError as e:
+                        print(f"Warning: Could not remove {mode_build_dir}: {e}")
+                else:
+                    print(f"Directory {mode_build_dir} does not exist, nothing to clean.")
+                os.makedirs(mode_build_dir, exist_ok=True)
 
-    if args.itest:
-        # Use project root for resolving .venv and test_case
-        project_root = str(Path(__file__).resolve().parent)
-        print("Running integration tests (test_case)...")
+            print(f"Running build script for mode '{mode}' (preset '{preset_name}')...")
+            script_name = 'build.bat' if platform.system() == "Windows" else 'build.sh'
+            run_script(os.path.join('build_scripts', script_name), build_args, log_file, show_time=True, marker_dir=mode_build_dir)
+            print(f"Build log saved to {log_file}")
 
-        run_integration_tests(project_root, mode=args.mode, show_time=True, suite=args.suite)
+        if args.utest:
+            if not os.path.isdir(mode_build_dir):
+                print(f"Unit tests skipped: build directory '{mode_build_dir}' does not exist. "
+                      f"Run with --build first.")
+                sys.exit(1)
+            print(f"Running unit tests (ctest) for mode '{mode}'...")
+            run_script('ctest', ['--test-dir', mode_build_dir, '--output-on-failure'],
+                       os.path.join(mode_build_dir, 'utest_log.txt'), show_time=True, marker_dir=mode_build_dir)
+            print(f"Unit test log saved to {os.path.join(mode_build_dir, 'utest_log.txt')}")
+
+        if args.itest:
+            # Use project root for resolving .venv and test_case
+            project_root = str(Path(__file__).resolve().parent)
+            print(f"Running integration tests (test_case) for mode '{mode}'...")
+
+            run_integration_tests(project_root, mode=mode, show_time=True, suite=args.suite)
 
 if __name__ == "__main__":
     main()

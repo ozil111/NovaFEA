@@ -121,6 +121,38 @@ struct TiePairCollection {
 };
 
 /**
+ * @brief Materialized dual mortar S2S tie data (Puso 2004, derived data,
+ *        stored in registry.ctx())
+ * @details Built once by ContactPreprocessor from the ContactTie entities
+ *          with mortar_elimination = true. Constraint weights are fixed in
+ *          the reference configuration (flat interface, zero initial gap,
+ *          complete slave-side coverage — see TieMortar.h): each tied slave
+ *          node satisfies u_A = sum W_AB u_B with variable-length master
+ *          rows, applied by DOF elimination in the linear static path.
+ *          No solver state is stored here.
+ */
+struct TieMortarData {
+    /** One tied slave node: u_A = sum_i w_i u_{m,i} for all 3 components. */
+    struct Row {
+        entt::entity slave_node = entt::null;
+        std::vector<entt::entity> master_nodes;  // M(A)
+        std::vector<double> weights;             // W_AB, parallel to masters
+    };
+
+    int ctid = 0;                     ///< source ContactID (diagnostics)
+    std::vector<Row> rows;
+    std::vector<entt::entity> untied_nodes;      ///< no interface coverage
+    /** Max |off-diagonal dual mass| / diag over rows: nonzero flags
+     *  incomplete slave coverage (out of the current scope's assumptions). */
+    double max_offdiag_mass_ratio = 0.0;
+};
+
+/** Collection of all materialized mortar tie definitions (ctx() storage). */
+struct TieMortarCollection {
+    std::vector<TieMortarData> ties;
+};
+
+/**
  * @brief Materialized runtime mortar segment-to-segment contact data
  * @details Built once by ContactPreprocessor from the ContactMortar definition
  *          entities (Puso & Laursen 2003). The slave side is the non-mortar
@@ -201,12 +233,36 @@ public:
      *          (0 = solver default: 0.25 x max master face extent). Candidates
      *          beyond tolerance are reported via one warning per node
      *          ("untied slave node") and collected in TiePairData::untied_nodes.
+     *          ContactTie entities with mortar_elimination = true are skipped
+     *          here (handled by build_tie_mortar).
      * @param registry EnTT registry with the parsed model
      * @return true on success; false when a tie definition yields no usable
      *         master faces or no slave-side material, so the caller can abort
      *         the solve with a clear diagnostic.
      */
     static bool build_tie_pairs(entt::registry& registry);
+
+    /**
+     * @brief Materialize the mortar-method ContactTie entities into
+     *        TieMortarData (dual mortar S2S weights, Puso 2004)
+     * @details For each ContactTie with mortar_elimination = true: extract
+     *          the exterior faces of the slave/master elesets, keep slave
+     *          faces whose outward normal points toward the opposite body
+     *          on both sides (unless explicit element/face selections exist),
+     *          and assemble the tie weights with tiemortar::assemble_tie_
+     *          weights (plane projection + clipping + Gauss-Radau segment
+     *          pairs + per-facet dual basis). Slave nodes whose support has
+     *          no coverage are collected in untied_nodes (one warning per
+     *          node); a significant off-diagonal mass ratio warns about
+     *          incomplete coverage (outside the flat/complete-coverage scope
+     *          and not exactly eliminable).
+     *          ContactTie entities with mortar_elimination = false are
+     *          skipped here (handled by build_tie_pairs).
+     * @param registry EnTT registry with the parsed model
+     * @return true on success; false when a tie definition yields no usable
+     *         faces (caller aborts with a diagnostic).
+     */
+    static bool build_tie_mortar(entt::registry& registry);
 
     /**
      * @brief Materialize all ContactMortar definition entities into

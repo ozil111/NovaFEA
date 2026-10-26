@@ -19,8 +19,10 @@
 #include "material/dmatMain.h"
 #include "material/mat1/LinearElasticMatrixSystem.h"
 #include "components/material_components.h"
+#include "components/contact_components.h"
 #include "contact/ContactPreprocessor.h"
 #include "contact/ImplicitContact.h"
+#include "contact/TieMortar.h"
 #include "mesh/TopologySystems.h"
 #include "output/VtkExporter.h"
 
@@ -182,16 +184,30 @@ void run_linearstatic_solver(DataContext& data_context) {
         return;
     }
 
-    // 4.5) Tie (bonded) penalty contributions: K += k * G^T G.
-    // The position-adjusted constraint is homogeneous in u, so the linear
-    // path needs tangent blocks only (no right-hand-side term). SPC-reduced
-    // DOFs keep their priority: the existing reduction moves tied-to-SPC
-    // column contributions to the RHS.
-    if (!ContactPreprocessor::build_tie_pairs(registry)) {
-        spdlog::error("LinearStatic: tie preprocessing failed.");
-        return;
-    }
+    // 4.5) Tie (bonded) contributions, by ContactTie method:
+    //   - "penalty" (default): K += k * G^T G; the position-adjusted
+    //     constraint is homogeneous in u, so the linear path needs tangent
+    //     blocks only. SPC-reduced DOFs keep their priority: the existing
+    //     reduction moves tied-to-SPC column contributions to the RHS.
+    //   - "mortar" (dual mortar S2S, Puso 2004): no penalty stiffness; the
+    //     fixed constraint rows are applied below by DOF elimination
+    //     (u = T q + u0, K' = T^T K T), replacing the plain SPC reduction.
+    bool has_mortar_tie = false;
     {
+        auto tie_view = registry.view<Component::ContactTie>();
+        for (auto e : tie_view) {
+            if (registry.get<Component::ContactTie>(e).mortar_elimination) {
+                has_mortar_tie = true;
+                break;
+            }
+        }
+    }
+
+    {
+        if (!ContactPreprocessor::build_tie_pairs(registry)) {
+            spdlog::error("LinearStatic: tie preprocessing failed.");
+            return;
+        }
         std::vector<AssemblySystem::Triplet> tie_triplets;
         ImplicitContact::assemble_tie(registry, Eigen::VectorXd::Zero(ndof),
                                       /*F_int=*/nullptr, &tie_triplets);
@@ -205,9 +221,63 @@ void run_linearstatic_solver(DataContext& data_context) {
         }
     }
 
-    // 5) Constraints (SPC) and reduction
+    // 5) Constraints (SPC) and reduction / mortar tie elimination
     spdlog::info("Collecting SPC constraints...");
     const ConstraintInfo cons = build_constraints(registry, ndof);
+
+    Eigen::VectorXd u = cons.u_prescribed;  // full solution, starts prescribed
+    if (has_mortar_tie) {
+        // Dual mortar S2S tie: fixed constraint rows u_s = sum W u_m applied
+        // by elimination (tiemortar::solve_with_tie_elimination also handles
+        // the SPC reduction and the SPC-priority-over-tie rule internally).
+        if (!ContactPreprocessor::build_tie_mortar(registry)) {
+            spdlog::error("LinearStatic: mortar tie preprocessing failed.");
+            return;
+        }
+        const auto& mortar_ties = registry.ctx().get<TieMortarCollection>().ties;
+        std::vector<tiemortar::TieRow> rows;
+        for (const auto& tie : mortar_ties) {
+            for (const auto& row : tie.rows) {
+                if (!dof_map.has_node(row.slave_node)) {
+                    continue;
+                }
+                for (int c = 0; c < 3; ++c) {
+                    tiemortar::TieRow r;
+                    r.slave = dof_map.get_dof_index(row.slave_node, c);
+                    if (r.slave < 0) {
+                        continue;
+                    }
+                    for (size_t i = 0; i < row.master_nodes.size(); ++i) {
+                        const int md = dof_map.get_dof_index(row.master_nodes[i], c);
+                        if (md >= 0) {
+                            r.masters.emplace_back(md, row.weights[i]);
+                        }
+                    }
+                    if (!r.masters.empty()) {
+                        rows.push_back(std::move(r));
+                    }
+                }
+            }
+        }
+        std::vector<int> prescribed_dofs;
+        Eigen::VectorXd prescribed_vals;
+        for (int d = 0; d < ndof; ++d) {
+            if (cons.is_constrained[static_cast<size_t>(d)]) {
+                prescribed_dofs.push_back(d);
+                prescribed_vals.conservativeResize(prescribed_dofs.size());
+                prescribed_vals[prescribed_dofs.size() - 1] = cons.u_prescribed[d];
+            }
+        }
+        spdlog::info("LinearStatic: applying {} mortar tie constraint row(s) "
+                     "by DOF elimination.", rows.size());
+        if (!tiemortar::solve_with_tie_elimination(K, F, rows,
+                                                   prescribed_dofs,
+                                                   prescribed_vals, u)) {
+            spdlog::error("LinearStatic: mortar tie elimination solve failed "
+                          "(chained tie or singular system).");
+            return;
+        }
+    } else {
 
     std::vector<int> old_to_free(ndof, -1);
     std::vector<int> free_to_old;
@@ -256,8 +326,7 @@ void run_linearstatic_solver(DataContext& data_context) {
     Kff.setFromTriplets(triplets.begin(), triplets.end());
     Kff.makeCompressed();
 
-    // 6) Solve
-    Eigen::VectorXd u = cons.u_prescribed;  // full solution, start with prescribed values
+    // 6) Solve (plain SPC-reduced path)
     if (nfree > 0) {
         spdlog::info("Solving linear system...");
 
@@ -291,6 +360,7 @@ void run_linearstatic_solver(DataContext& data_context) {
             u[free_to_old[fi]] = uf[fi];
         }
     }
+    }  // else (plain SPC path)
 
     // 7) Write back displacement and update positions for output
     spdlog::info("Writing displacements back to registry...");
