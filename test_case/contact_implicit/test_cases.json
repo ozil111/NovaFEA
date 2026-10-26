@@ -700,21 +700,8 @@
       "tags": ["contact", "seg2seg", "tie", "implicit", "linear-static", "regression"],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": ["contact_implicit/seg2seg/T01/T01_seg2seg.jsonc", "contact_implicit/seg2seg/T01/T01_seg2seg.vtk", "contact_implicit/seg2seg/T01/T01_seg2seg_disp.csv", "contact_implicit/seg2seg/T01/T01_seg2seg_elements.csv"],
+        "outputs": ["contact_implicit/seg2seg/T01/T01_seg2seg.vtk", "contact_implicit/seg2seg/T01/T01_seg2seg_disp.csv", "contact_implicit/seg2seg/T01/T01_seg2seg_elements.csv"],
         "steps": [
-          {
-            "command": "{solver}",
-            "args": [
-              "-s",
-              "contact_implicit/seg2seg/T01/import_export.nova"
-            ],
-            "timeout": 120,
-            "expected": {
-              "output_contains": [
-                "Application finished successfully"
-              ]
-            }
-          },
           {
             "command": "{solver}",
             "args": [

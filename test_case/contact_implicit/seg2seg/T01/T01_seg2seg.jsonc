@@ -1,0 +1,365 @@
+{
+    "analysis": [
+        {
+            "aid": 1,
+            "analysis_type": "static",
+            "endtime": 1.0,
+            "fixed_time_step": 1.0,
+            "max_increment": 1.0,
+            "min_increment": 1e-05
+        }
+    ],
+    "boundary": [
+        {
+            "bid": 1,
+            "dof": "x",
+            "nsid": 1,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 2,
+            "dof": "y",
+            "nsid": 1,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 3,
+            "dof": "z",
+            "nsid": 1,
+            "typeid": 1,
+            "value": 0.0
+        }
+    ],
+    "contact": [
+        {
+            "ctid": 1,
+            "master": 6,
+            "master_faces": [
+                [
+                    1,
+                    2
+                ]
+            ],
+            "method": "mortar",
+            "position_tolerance": 0.0,
+            "slave": 5,
+            "slave_faces": [
+                [
+                    2,
+                    1
+                ]
+            ],
+            "stiffness_scale": 1.0,
+            "type": "tie"
+        }
+    ],
+    "curve": [
+        {
+            "cid": 1,
+            "type": "linear",
+            "x": [
+                0.0,
+                1.0
+            ],
+            "y": [
+                0.0,
+                1.0
+            ]
+        }
+    ],
+    "eleset": [
+        {
+            "eids": [
+                1
+            ],
+            "esid": 6,
+            "name": "_SURFMASTER_S2"
+        },
+        {
+            "eids": [
+                2
+            ],
+            "esid": 5,
+            "name": "_SURFSLAVE_S1"
+        },
+        {
+            "eids": [
+                2
+            ],
+            "esid": 4,
+            "name": "PART-1-1_ETOP"
+        },
+        {
+            "eids": [
+                1
+            ],
+            "esid": 3,
+            "name": "PART-1-1_EBOT"
+        },
+        {
+            "eids": [
+                2
+            ],
+            "esid": 2,
+            "name": "HMprop_PART-1-1_ETOP"
+        },
+        {
+            "eids": [
+                1
+            ],
+            "esid": 1,
+            "name": "HMprop_PART-1-1_EBOT"
+        }
+    ],
+    "load": [
+        {
+            "curve": 1,
+            "dof": "z",
+            "lid": 1,
+            "nsid": 7,
+            "typeid": 1,
+            "value": 25.0
+        }
+    ],
+    "material": [
+        {
+            "E": 21000000.0,
+            "mid": 1,
+            "nu": 0.3,
+            "rho": 1000.0,
+            "typeid": 1
+        }
+    ],
+    "mesh": {
+        "elements": [
+            {
+                "eid": 2,
+                "etype": 308,
+                "nids": [
+                    9,
+                    10,
+                    11,
+                    12,
+                    13,
+                    14,
+                    15,
+                    16
+                ],
+                "pid": 2
+            },
+            {
+                "eid": 1,
+                "etype": 308,
+                "nids": [
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    7,
+                    8
+                ],
+                "pid": 1
+            }
+        ],
+        "nodes": [
+            {
+                "nid": 16,
+                "x": 0.0,
+                "y": 1.0,
+                "z": 2.0
+            },
+            {
+                "nid": 15,
+                "x": 1.0,
+                "y": 1.0,
+                "z": 2.0
+            },
+            {
+                "nid": 14,
+                "x": 1.0,
+                "y": 0.0,
+                "z": 2.0
+            },
+            {
+                "nid": 13,
+                "x": 0.0,
+                "y": 0.0,
+                "z": 2.0
+            },
+            {
+                "nid": 12,
+                "x": 0.0,
+                "y": 1.0,
+                "z": 1.0
+            },
+            {
+                "nid": 11,
+                "x": 1.0,
+                "y": 1.0,
+                "z": 1.0
+            },
+            {
+                "nid": 10,
+                "x": 1.0,
+                "y": 0.0,
+                "z": 1.0
+            },
+            {
+                "nid": 9,
+                "x": 0.0,
+                "y": 0.0,
+                "z": 1.0
+            },
+            {
+                "nid": 8,
+                "x": 0.0,
+                "y": 1.0,
+                "z": 1.0
+            },
+            {
+                "nid": 7,
+                "x": 1.0,
+                "y": 1.0,
+                "z": 1.0
+            },
+            {
+                "nid": 6,
+                "x": 1.0,
+                "y": 0.0,
+                "z": 1.0
+            },
+            {
+                "nid": 5,
+                "x": 0.0,
+                "y": 0.0,
+                "z": 1.0
+            },
+            {
+                "nid": 4,
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            {
+                "nid": 3,
+                "x": 1.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            {
+                "nid": 2,
+                "x": 1.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            {
+                "nid": 1,
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            }
+        ]
+    },
+    "nodeset": [
+        {
+            "name": "LOAD",
+            "nids": [
+                13,
+                14,
+                15,
+                16
+            ],
+            "nsid": 8
+        },
+        {
+            "name": "PART-1_PART-1-1-4",
+            "nids": [
+                13,
+                14,
+                15,
+                16
+            ],
+            "nsid": 7
+        },
+        {
+            "name": "IFACE_SLAVE",
+            "nids": [
+                9,
+                10,
+                11,
+                12
+            ],
+            "nsid": 6
+        },
+        {
+            "name": "PART-1_PART-1-1-3",
+            "nids": [
+                9,
+                10,
+                11,
+                12
+            ],
+            "nsid": 5
+        },
+        {
+            "name": "IFACE_MASTER",
+            "nids": [
+                5,
+                6,
+                7,
+                8
+            ],
+            "nsid": 4
+        },
+        {
+            "name": "PART-1_PART-1-1-2",
+            "nids": [
+                5,
+                6,
+                7,
+                8
+            ],
+            "nsid": 3
+        },
+        {
+            "name": "FIX",
+            "nids": [
+                1,
+                2,
+                3,
+                4
+            ],
+            "nsid": 2
+        },
+        {
+            "name": "PART-1_PART-1-1-1",
+            "nids": [
+                1,
+                2,
+                3,
+                4
+            ],
+            "nsid": 1
+        }
+    ],
+    "property": [
+        {
+            "hourglass_control": "enhanced",
+            "integration_network": 1,
+            "mid": 1,
+            "pid": 2,
+            "typeid": 1
+        },
+        {
+            "hourglass_control": "enhanced",
+            "integration_network": 1,
+            "mid": 1,
+            "pid": 1,
+            "typeid": 1
+        }
+    ]
+}

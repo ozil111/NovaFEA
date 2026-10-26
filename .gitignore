@@ -54,9 +54,9 @@ test_case/junit_report.xml
 /test_case/tet4_mat1_im/tet4_mat1_im.vtk
 /test_case/tet4_mat1_ex/displacement.csv
 /test_case/hex8_mat1_ex/displacement.csv
-test_case/contact*/*_contact.csv
-test_case/contact*/*_disp.csv
-test_case/contact*/*_elements.csv
+test_case/contact*/**/*_contact.csv
+test_case/contact*/**/*_disp.csv
+test_case/contact*/**/*_elements.csv
 test_case/contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_disp.csv
 test_case/contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_elements.csv
 test_case/contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_history.csv
@@ -69,5 +69,5 @@ test_case/contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_nodes.csv
 /test_case/implicit_c3d8r_hyper_fit/fit_verify_hyperfit_data_elements.csv
 /test_case/implicit_c3d8r_hyper_fit/fit_verify_n1_disp.csv
 /test_case/implicit_c3d8r_hyper_fit/fit_verify_n1_elements.csv
-test_case/contact_implicit/seg2seg/T01/T01_seg2seg*
+test_case/contact_implicit/seg2seg/T01/T01_seg2seg.vtk
 test_case/contact_implicit/seg2seg/T02/T02_xtie_solid*
