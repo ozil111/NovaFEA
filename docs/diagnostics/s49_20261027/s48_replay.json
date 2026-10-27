@@ -1,0 +1,26 @@
+{
+  "abaqus": {
+    "abaqus": {
+      "max_displacement_difference": 4.749745128457272e-11,
+      "max_stress_difference": 0.0004879798580077477,
+      "stress_components_above_tolerance": 0
+    },
+    "novafea": {
+      "max_displacement_difference": 1.718640426092528e-07,
+      "max_stress_difference": 9.509746882047693,
+      "stress_components_above_tolerance": 439
+    }
+  },
+  "puso": {
+    "abaqus": {
+      "max_displacement_difference": 1.718746653217064e-07,
+      "max_stress_difference": 9.50927901203977,
+      "stress_components_above_tolerance": 439
+    },
+    "novafea": {
+      "max_displacement_difference": 6.044427111606687e-18,
+      "max_stress_difference": 2.419255906715989e-10,
+      "stress_components_above_tolerance": 0
+    }
+  }
+}
