@@ -145,6 +145,13 @@
     },
     {
       "tags": [
+        "tet4",
+        "element"
+      ],
+      "import": "element/tet4/test_cases.json"
+    },
+    {
+      "tags": [
         "core-regression"
       ],
       "import": "core_regressions/test_cases.json"
