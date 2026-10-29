@@ -345,11 +345,13 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
     "master": 2,               // 主面 EleSet ID（必填；同一集合须显式指定双方不同面片）
     "position_tolerance": 0.15,// 绑定容差（可选；默认 0.25 × 主面最大面尺寸）
     "stiffness_scale": 1.0,    // 罚刚度缩放因子（可选，默认 1.0，必须为正数；仅 penalty 方法）
-    "method": "penalty"        // 约束施加方法（可选，默认 "penalty"）
+    "method": "penalty",       // 约束施加方法（可选，默认 "penalty"）
                                // "penalty" = 位置修正罚函数 N2S（原有行为）
                                // "mortar"  = dual mortar S2S 权重 + 自由度消元
                                //             （Puso 2004，当前仅线性静力路径支持；
                                //             Abaqus *TIE TYPE=SURFACE TO SURFACE 导入时映射到此方法）
+    "integration": "overlap",  // mortar 权重积分：overlap、triangle28 或 auto
+    "adjust": true             // mortar 从节点参考坐标调整，默认 true
 }
 ```
 
@@ -369,12 +371,19 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 - 预处理在参考构形计算固定约束权重：每从侧面片构造 dual 基（式 18-20），段对
   投影/裁剪/Gauss-Radau 积分（式 5-8），按式 (22) 归一化为每从节点可变长稀疏行
   `u_A = Σ W_AB u_B`；权重对位移三分量一致
+- `integration` 选择权重积分：`overlap` 是现有重叠区域裁剪积分（JSON 缺省）；
+  `triangle28` 使用从三角面上 28 个等权采样点，适用于两侧平行三角面、从面完整覆盖；
+  不满足几何条件时报错。`auto` 对三角形界面尝试 28 点，条件不满足时告警并回退
+  到 `overlap`，其他面型直接使用 `overlap`。Abaqus INP 导入默认为 `auto`，并在导出 JSON 时保留。
+  28 点检查重叠面积总和与采样点覆盖；对于主面相互重叠且同时存在空洞的情况，
+  这些检查不能证明完整覆盖。该规则目前仅在平面三角形测试中与 Abaqus 验证。
 - 施加方式为自由度消元（式 23-25，`K' = TᵀKT`），无罚参数、无罚误差；SPC 优先
   于 tie（从节点被 SPC 约束时该行丢弃）；链式 tie（主节点同时是另一 tie 的从节点）报错
 - 一个模型可以同时定义 penalty 和 mortar tie：先装配 penalty 刚度，再施加 mortar 消元。
-- 当前适用范围：平面界面、零初始间隙、从侧完整覆盖、不匹配网格；覆盖不完整时
-  通过 off-diagonal dual mass 比率告警。法向初始间隙（如 Abaqus ADJUST=YES 场景）
-  的从节点重定位（论文 §3.4）暂未实现
+- 当前主要适用范围：平面界面、从侧完整覆盖、不匹配网格。`adjust: true` 按固定权重
+  调整从节点的参考坐标，之后计算刚度和载荷；`false` 保留原坐标。调整会检查关联单元
+  的 Jacobian，暂不支持限制移动量的 shift 修正。重叠积分的覆盖不完整通过
+  off-diagonal dual mass 比率告警。
 - 非线性静力路径暂不支持：解析告警并忽略该绑定
 
 **求解器支持**：`tie` 支持 `static`（线性静力）与 `static`+`nlgeom`（隐式非线性静力；仅 penalty 方法）。显式路径忽略 `tie` 定义。

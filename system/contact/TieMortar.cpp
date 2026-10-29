@@ -148,7 +148,8 @@ TieWeights assemble_tie_weights(
     const std::vector<Facet>& master_facets,
     const std::vector<std::array<int, 4>>& master_nodes,
     int n_gauss,
-    double screen_tolerance) {
+    double screen_tolerance,
+    bool triangle28) {
     TieWeights result;
     if (slave_facets.size() != slave_nodes.size() ||
         master_facets.size() != master_nodes.size()) {
@@ -197,6 +198,7 @@ TieWeights assemble_tie_weights(
             continue;
         }
         const BBox bk = facet_bbox(fk);
+        double covered_area = 0.0;
 
         for (size_t l = 0; l < master_facets.size(); ++l) {
             if (!bbox_overlap(bk, master_bbox[l])) {
@@ -207,6 +209,17 @@ TieWeights assemble_tie_weights(
                                                 n_gauss, pw)) {
                 continue;  // no (or degenerate) overlap
             }
+            if (triangle28) {
+                mortar::Vec3 xs, ns, xm, nm;
+                if (fk.nnodes != 3 || master_facets[l].nnodes != 3 ||
+                    !mortar::facet_plane(fk, xs, ns) ||
+                    !mortar::facet_plane(master_facets[l], xm, nm) ||
+                    std::abs(ns.dot(nm)) < 1.0 - 1e-10) {
+                    result.error = "triangle28 requires parallel planar triangular facets";
+                    return result;
+                }
+            }
+            covered_area += pw.area;
             // Dual transform (Eq. 18 applied to Eqs. 6-7):
             //   n1_dual[A][B] = sum_C a_AC (n^1)_[C][B]
             //   n2_dual[A][C] = sum_B a_AB (n^2)_[B][C]
@@ -219,6 +232,7 @@ TieWeights assemble_tie_weights(
                     }
                     n1[sA][slave_nodes[k][static_cast<size_t>(B)]] += v;
                 }
+                if (triangle28) continue;
                 const int nl = master_facets[l].nnodes;
                 for (int C = 0; C < nl; ++C) {
                     double v = 0.0;
@@ -226,6 +240,57 @@ TieWeights assemble_tie_weights(
                         v += a(A, B) * pw.n2[B][C];
                     }
                     n2[sA][master_nodes[l][static_cast<size_t>(C)]] += v;
+                }
+            }
+        }
+        if (triangle28) {
+            if (fk.nnodes != 3) {
+                result.error = "triangle28 requires triangular facets";
+                return result;
+            }
+            const mortar::Vec3 cross = (fk.x[1] - fk.x[0]).cross(fk.x[2] - fk.x[0]);
+            const double area = 0.5 * cross.norm();
+            if (std::abs(covered_area - area) > 1e-7 * area) {
+                result.error = "triangle28 requires complete, non-overlapping slave coverage";
+                return result;
+            }
+            const mortar::Vec3 normal = cross.normalized();
+            const double alpha = std::sqrt(2.0 / 3.0);
+            for (int j = 0; j <= 6; ++j) {
+                for (int i = 0; i <= 6 - j; ++i) {
+                    const double n[3] = {(1.0-alpha)/3.0 + alpha*(6-i-j)/6.0,
+                                         (1.0-alpha)/3.0 + alpha*i/6.0,
+                                         (1.0-alpha)/3.0 + alpha*j/6.0};
+                    const mortar::Vec3 x = n[0]*fk.x[0] + n[1]*fk.x[1] + n[2]*fk.x[2];
+                    bool found = false;
+                    for (size_t l = 0; l < master_facets.size(); ++l) {
+                        const Facet& m = master_facets[l];
+                        if (m.nnodes != 3 || !bbox_overlap(bk, master_bbox[l])) continue;
+                        // Orthogonal projection onto the slave plane.
+                        const mortar::Vec3 a0 = m.x[0] - normal*normal.dot(m.x[0]-fk.x[0]);
+                        const mortar::Vec3 a1 = m.x[1] - normal*normal.dot(m.x[1]-fk.x[0]);
+                        const mortar::Vec3 a2 = m.x[2] - normal*normal.dot(m.x[2]-fk.x[0]);
+                        const mortar::Vec3 e0 = a1-a0, e1 = a2-a0, dx = x-a0;
+                        const double d00=e0.dot(e0), d01=e0.dot(e1), d11=e1.dot(e1);
+                        const double det=d00*d11-d01*d01;
+                        if (det <= 1e-24*d00*d11) continue;
+                        const double u=(d11*dx.dot(e0)-d01*dx.dot(e1))/det;
+                        const double v=(d00*dx.dot(e1)-d01*dx.dot(e0))/det;
+                        const double nm[3]={1.0-u-v,u,v};
+                        if (nm[0] < -1e-10 || nm[1] < -1e-10 || nm[2] < -1e-10) continue;
+                        for (int A=0; A<3; ++A) {
+                            for (int B=0; B<3; ++B) {
+                                n2[slave_nodes[k][A]][master_nodes[l][B]] +=
+                                    (area/28.0)*(4.0*n[A]-1.0)*nm[B];
+                            }
+                        }
+                        found = true;
+                        break;  // a shared edge must not be counted twice
+                    }
+                    if (!found) {
+                        result.error = "triangle28 sample has no master facet";
+                        return result;
+                    }
                 }
             }
         }

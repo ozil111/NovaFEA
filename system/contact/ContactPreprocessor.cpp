@@ -871,9 +871,27 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
             screen_tol = 0.25 * max_extent;
         }
 
-        const tiemortar::TieWeights w = tiemortar::assemble_tie_weights(
+        const bool triangles = std::all_of(slave_facets.begin(), slave_facets.end(),
+                                          [](const auto& f) { return f.nnodes == 3; }) &&
+            std::all_of(master_facets.begin(), master_facets.end(),
+                        [](const auto& f) { return f.nnodes == 3; });
+        if (tie.tie_integration == "triangle28" && !triangles) {
+            spdlog::error("Tie {}: triangle28 requires triangular facets on both sides", cid.value);
+            return false;
+        }
+        const bool triangle28 = triangles && tie.tie_integration != "overlap";
+        tiemortar::TieWeights w = tiemortar::assemble_tie_weights(
             slave_facets, slave_nodes, master_facets, master_nodes, 7,
-            screen_tol);
+            screen_tol, triangle28);
+        if (!w.error.empty() && tie.tie_integration == "auto") {
+            spdlog::warn("Tie {}: {}. Falling back to overlap integration.", cid.value, w.error);
+            w = tiemortar::assemble_tie_weights(slave_facets, slave_nodes,
+                                                master_facets, master_nodes, 7, screen_tol);
+        }
+        if (!w.error.empty()) {
+            spdlog::error("Tie {}: {}", cid.value, w.error);
+            return false;
+        }
 
         for (size_t k : w.degenerate_facets) {
             spdlog::warn("Tie {}: slave facet {} is degenerate (dual basis "

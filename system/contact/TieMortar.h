@@ -15,7 +15,7 @@
 // unit-testable (tests/contact/tie_mortar_test.cpp).
 //
 // Scope (first phase, see docs/s2s_tie_basis/README.md):
-//   - 3D linear-elastic solids, four-node (quad) planar interface facets
+//   - 3D linear-elastic solids, planar triangular or quad interface facets
 //   - flat interface, complete slave-side coverage, non-matching meshes
 //     allowed; an initial normal gap is closed by slave-node relocation
 //     (Section 3.4, Eq. 26 with alpha = 1)
@@ -35,6 +35,7 @@
 #pragma once
 
 #include <array>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -81,6 +82,7 @@ struct TieWeights {
     std::vector<TieWeightRow> rows;    ///< tied slave nodes (facet iteration order)
     std::vector<int> untied;           ///< slave nodes with no (or degenerate) coverage
     std::vector<size_t> degenerate_facets;  ///< slave facets whose dual basis failed
+    std::string error;                  ///< sampling branch unsupported or incomplete
 };
 
 /**
@@ -103,6 +105,9 @@ struct TieWeights {
  *        integration) must not be rejected by the screen. Pass the tie
  *        position tolerance (0 = touching boxes only, exact for zero-gap
  *        interfaces).
+ * @param triangle28  sample triangular slave facets with 28 equal-weight
+ *        points; requires parallel triangles and complete coverage. Errors
+ *        are returned in TieWeights::error.
  */
 TieWeights assemble_tie_weights(
     const std::vector<Facet>& slave_facets,
@@ -110,7 +115,8 @@ TieWeights assemble_tie_weights(
     const std::vector<Facet>& master_facets,
     const std::vector<std::array<int, 4>>& master_nodes,
     int n_gauss = 7,
-    double screen_tolerance = 0.0);
+    double screen_tolerance = 0.0,
+    bool triangle28 = false);
 
 // ---------------------------------------------------------------------------
 // Mesh initialization (Section 3.4, Eq. 26)

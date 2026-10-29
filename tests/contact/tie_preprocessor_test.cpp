@@ -294,6 +294,7 @@ TEST_F(TiePreprocessor, AdjustYesMovesOnlySlaveNodesToMasterPlane) {
     auto& r = c.registry;
     const auto& tie = r.get<Component::ContactTie>(*r.view<Component::ContactTie>().begin());
     EXPECT_TRUE(tie.adjust);
+    EXPECT_EQ(tie.tie_integration, "auto");
 
     const std::map<int, Eigen::Vector3d> original = node_positions(r);
     ASSERT_TRUE(ContactPreprocessor::build_tie_mortar(r));
@@ -490,6 +491,7 @@ TEST_F(TiePreprocessor, AdjustSurvivesJsonRoundTrip) {
         const auto& rt = reloaded.registry.get<Component::ContactTie>(
             *reloaded.registry.view<Component::ContactTie>().begin());
         EXPECT_TRUE(rt.adjust);  // exported as true, default true
+        EXPECT_EQ(rt.tie_integration, "auto");
     }
     {
         // Explicit false must be honored, and a non-boolean falls back to
@@ -497,12 +499,14 @@ TEST_F(TiePreprocessor, AdjustSurvivesJsonRoundTrip) {
         nlohmann::json j;
         { std::ifstream in(json_path.string()); in >> j; }
         j["contact"][0]["adjust"] = false;
+        j["contact"][0]["integration"] = "triangle28";
         { std::ofstream out(json_path); out << j; }
         DataContext reloaded;
         ASSERT_TRUE(JsonParser::parse(json_path.string(), reloaded));
         const auto& rt = reloaded.registry.get<Component::ContactTie>(
             *reloaded.registry.view<Component::ContactTie>().begin());
         EXPECT_FALSE(rt.adjust);
+        EXPECT_EQ(rt.tie_integration, "triangle28");
 
         j["contact"][0]["adjust"] = "yes";
         { std::ofstream out(json_path); out << j; }

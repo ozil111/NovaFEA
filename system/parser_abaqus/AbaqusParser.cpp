@@ -934,6 +934,7 @@ void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
 
     Component::ContactTie tie;
     tie.mortar_elimination = mortar;
+    tie.tie_integration = "auto";
     tie.slave_eleset = resolve_surface(slave_surface, "secondary", tie.slave_faces);
     tie.master_eleset = resolve_surface(master_surface, "main", tie.master_faces);
     if (tie.slave_eleset == entt::null || tie.master_eleset == entt::null ||

@@ -8,6 +8,7 @@
 #pragma once
 
 #include <utility>
+#include <string>
 #include <vector>
 #include <entt/entt.hpp>
 
@@ -91,6 +92,7 @@ namespace Component {
         double position_tolerance = 0.0;
         double stiffness_scale = 1.0;
         bool mortar_elimination = false;
+        std::string tie_integration = "overlap";
         bool adjust = true;
         // Optional exact surfaces: (element entity, Abaqus S1..S6 face id).
         // Empty means infer the interface from the eleset's exterior faces.
