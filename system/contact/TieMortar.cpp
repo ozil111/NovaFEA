@@ -149,7 +149,8 @@ TieWeights assemble_tie_weights(
     const std::vector<std::array<int, 4>>& master_nodes,
     int n_gauss,
     double screen_tolerance,
-    bool triangle28) {
+    bool triangle28,
+    bool quad49) {
     TieWeights result;
     if (slave_facets.size() != slave_nodes.size() ||
         master_facets.size() != master_nodes.size()) {
@@ -219,6 +220,28 @@ TieWeights assemble_tie_weights(
                     return result;
                 }
             }
+            if (quad49) {
+                mortar::Vec3 xs, ns, xm, nm;
+                if (fk.nnodes != 4 || master_facets[l].nnodes != 4 ||
+                    !mortar::facet_plane(fk, xs, ns) ||
+                    !mortar::facet_plane(master_facets[l], xm, nm) ||
+                    std::abs(ns.dot(nm)) < 1.0 - 1e-10) {
+                    result.error = "quad49 requires parallel planar quadrilateral facets";
+                    return result;
+                }
+                // The sample containment below is a closed-form solve on
+                // parallelogram master facets, so non-parallelogram quads are
+                // rejected here (the rule is only validated on regular
+                // rectangular interfaces).
+                const Facet& m = master_facets[l];
+                const mortar::Vec3 md1 = m.x[2] - m.x[0];
+                const mortar::Vec3 md2 = m.x[3] - m.x[1];
+                if (((m.x[0] + m.x[2]) - (m.x[1] + m.x[3])).norm() >
+                    1e-9 * (md1.norm() + md2.norm())) {
+                    result.error = "quad49 requires parallelogram facets";
+                    return result;
+                }
+            }
             covered_area += pw.area;
             // Dual transform (Eq. 18 applied to Eqs. 6-7):
             //   n1_dual[A][B] = sum_C a_AC (n^1)_[C][B]
@@ -232,7 +255,7 @@ TieWeights assemble_tie_weights(
                     }
                     n1[sA][slave_nodes[k][static_cast<size_t>(B)]] += v;
                 }
-                if (triangle28) continue;
+                if (triangle28 || quad49) continue;  // exact n2 replaced by sampling
                 const int nl = master_facets[l].nnodes;
                 for (int C = 0; C < nl; ++C) {
                     double v = 0.0;
@@ -289,6 +312,97 @@ TieWeights assemble_tie_weights(
                     }
                     if (!found) {
                         result.error = "triangle28 sample has no master facet";
+                        return result;
+                    }
+                }
+            }
+        }
+        if (quad49) {
+            if (fk.nnodes != 4) {
+                result.error = "quad49 requires quadrilateral facets";
+                return result;
+            }
+            // Area of a planar quad from the diagonal cross product.
+            const mortar::Vec3 sd1 = fk.x[2] - fk.x[0];
+            const mortar::Vec3 sd2 = fk.x[3] - fk.x[1];
+            const double area = 0.5 * sd1.cross(sd2).norm();
+            if (area <= 0.0) {
+                result.error = "quad49 requires quadrilateral facets";
+                return result;
+            }
+            if (((fk.x[0] + fk.x[2]) - (fk.x[1] + fk.x[3])).norm() >
+                1e-9 * (sd1.norm() + sd2.norm())) {
+                result.error = "quad49 requires parallelogram facets";
+                return result;
+            }
+            if (std::abs(covered_area - area) > 1e-7 * area) {
+                result.error = "quad49 requires complete, non-overlapping slave coverage";
+                return result;
+            }
+            mortar::Vec3 xs, ns;
+            if (!mortar::facet_plane(fk, xs, ns)) {
+                result.error = "quad49 requires planar quadrilateral facets";
+                return result;
+            }
+            // 7x7 equal-weight samples: per direction
+            //   sqrt(3)/2 * {-1, -2/3, -1/3, 0, 1/3, 2/3, 1}, weight A/49.
+            const double s = std::sqrt(3.0) / 2.0;
+            const double t[7] = {-1.0, -2.0 / 3.0, -1.0 / 3.0,
+                                 0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0};
+            for (int j = 0; j < 7; ++j) {
+                for (int i = 0; i < 7; ++i) {
+                    const mortar::Vec2 xi(s * t[i], s * t[j]);
+                    double Ns[4];
+                    mortar::facet_shape(fk, xi, Ns);
+                    mortar::Vec3 x = mortar::Vec3::Zero();
+                    for (int A = 0; A < 4; ++A) {
+                        x += Ns[A] * fk.x[static_cast<size_t>(A)];
+                    }
+                    bool found = false;
+                    for (size_t l = 0; l < master_facets.size(); ++l) {
+                        const Facet& m = master_facets[l];
+                        if (m.nnodes != 4 || !bbox_overlap(bk, master_bbox[l])) continue;
+                        // Orthogonal projection onto the slave plane.
+                        mortar::Vec3 pa[4];
+                        for (int I = 0; I < 4; ++I) {
+                            pa[I] = m.x[static_cast<size_t>(I)] -
+                                    ns * ns.dot(m.x[static_cast<size_t>(I)] - xs);
+                        }
+                        const mortar::Vec3 md1 = pa[2] - pa[0];
+                        const mortar::Vec3 md2 = pa[3] - pa[1];
+                        if (((pa[0] + pa[2]) - (pa[1] + pa[3])).norm() >
+                            1e-9 * (md1.norm() + md2.norm())) {
+                            continue;  // closed-form containment needs a parallelogram
+                        }
+                        // Closed-form parallelogram inverse map.
+                        const mortar::Vec3 c = 0.25 * (pa[0] + pa[1] + pa[2] + pa[3]);
+                        const mortar::Vec3 eu = 0.25 * (pa[1] - pa[0] + pa[2] - pa[3]);
+                        const mortar::Vec3 ev = 0.25 * (pa[3] - pa[0] + pa[2] - pa[1]);
+                        const mortar::Vec3 dx = x - c;
+                        const double d00 = eu.dot(eu), d01 = eu.dot(ev), d11 = ev.dot(ev);
+                        const double det = d00 * d11 - d01 * d01;
+                        if (det <= 1e-24 * d00 * d11) continue;
+                        const double u = (d11 * dx.dot(eu) - d01 * dx.dot(ev)) / det;
+                        const double v = (d00 * dx.dot(ev) - d01 * dx.dot(eu)) / det;
+                        if (std::abs(u) > 1.0 + 1e-10 || std::abs(v) > 1.0 + 1e-10) continue;
+                        double Nm[4];
+                        mortar::facet_shape(m, mortar::Vec2(u, v), Nm);
+                        for (int A = 0; A < 4; ++A) {
+                            double nhat = 0.0;
+                            for (int C = 0; C < 4; ++C) {
+                                nhat += a(A, C) * Ns[C];
+                            }
+                            for (int B = 0; B < 4; ++B) {
+                                n2[slave_nodes[k][static_cast<size_t>(A)]]
+                                  [master_nodes[l][static_cast<size_t>(B)]] +=
+                                    (area / 49.0) * nhat * Nm[B];
+                            }
+                        }
+                        found = true;
+                        break;  // a shared edge must not be counted twice
+                    }
+                    if (!found) {
+                        result.error = "quad49 sample has no master facet";
                         return result;
                     }
                 }

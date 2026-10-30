@@ -1036,7 +1036,7 @@ void JsonParser::parse_contacts(
                 }
                 tie.tie_integration = contact["integration"].get<std::string>();
                 if (tie.tie_integration != "auto" && tie.tie_integration != "overlap" &&
-                    tie.tie_integration != "triangle28") {
+                    tie.tie_integration != "triangle28" && tie.tie_integration != "quad49") {
                     throw std::runtime_error("Unknown tie integration: " + tie.tie_integration);
                 }
             }

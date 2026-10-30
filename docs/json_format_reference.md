@@ -350,7 +350,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
                                // "mortar"  = dual mortar S2S 权重 + 自由度消元
                                //             （Puso 2004，当前仅线性静力路径支持；
                                //             Abaqus *TIE TYPE=SURFACE TO SURFACE 导入时映射到此方法）
-    "integration": "overlap",  // mortar 权重积分：overlap、triangle28 或 auto
+    "integration": "overlap",  // mortar 权重积分：overlap、triangle28、quad49 或 auto
     "adjust": true             // mortar 从节点参考坐标调整，默认 true
 }
 ```
@@ -373,10 +373,14 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
   `u_A = Σ W_AB u_B`；权重对位移三分量一致
 - `integration` 选择权重积分：`overlap` 是现有重叠区域裁剪积分（JSON 缺省）；
   `triangle28` 使用从三角面上 28 个等权采样点，适用于两侧平行三角面、从面完整覆盖；
-  不满足几何条件时报错。`auto` 对三角形界面尝试 28 点，条件不满足时告警并回退
-  到 `overlap`，其他面型直接使用 `overlap`。Abaqus INP 导入默认为 `auto`，并在导出 JSON 时保留。
-  28 点检查重叠面积总和与采样点覆盖；对于主面相互重叠且同时存在空洞的情况，
-  这些检查不能证明完整覆盖。该规则目前仅在平面三角形测试中与 Abaqus 验证。
+  `quad49` 使用从四边形面上 7×7 等权采样点（每方向 `sqrt(3)/2·{-1,-2/3,…,1}`，
+  点权重 A/49），适用于两侧平行平行四边形面、从面完整覆盖；不满足几何条件时
+  二者均报错。`auto` 对三角形界面尝试 28 点、对四边形界面尝试 7×7 采样，条件
+  不满足时告警并回退到 `overlap`，混合面型直接使用 `overlap`。Abaqus INP 导入
+  默认为 `auto`，并在导出 JSON 时保留。采样积分检查重叠面积总和与采样点覆盖；
+  对于主面相互重叠且同时存在空洞的情况，这些检查不能证明完整覆盖。
+  `triangle28` 仅在平面三角形测试中与 Abaqus 验证；`quad49` 是规则矩形
+  界面的数值辨识候选（原生点集未观测），仅在平行四边形界面内适用。
 - 施加方式为自由度消元（式 23-25，`K' = TᵀKT`），无罚参数、无罚误差；SPC 优先
   于 tie（从节点被 SPC 约束时该行丢弃）；链式 tie（主节点同时是另一 tie 的从节点）报错
 - 一个模型可以同时定义 penalty 和 mortar tie：先装配 penalty 刚度，再施加 mortar 消元。
