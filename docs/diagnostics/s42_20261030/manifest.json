@@ -1,0 +1,103 @@
+{
+  "consumer_base_commit": "4a0f31330158664838fb7f0dbd378ef395264694",
+  "research_manifest": {
+    "bytes": 7496,
+    "sha256": "6da976cff27da4c5fc5ac25e1a9b111aef323811722dab8d931aaa1a4f2d4115"
+  },
+  "binaries": {
+    "bin\\Release\\libnovafea_core.a": {
+      "bytes": 28401434,
+      "sha256": "d4b0b3bb24e5bbf388b0052fe052bd8cab15b79a8027ee6d39dd7a64b795a473"
+    },
+    "bin\\Release\\NovaFEA_app.exe": {
+      "bytes": 3091456,
+      "sha256": "44db9bbfed51f70f73e35248251bfccff522bf0e5349cb7bc4c16c45a08ae7c3"
+    }
+  },
+  "files": {
+    "analysis.json": {
+      "bytes": 4755,
+      "sha256": "ee469bd668a770af3e512406b95e95cdaa07a2795fee8d72156c28f040975ba0"
+    },
+    "analyze.py": {
+      "bytes": 4592,
+      "sha256": "0b9be5567d12fa5726c1efd4f1bd73320f49772f32b2a71d5d98f7020e4152e9"
+    },
+    "build_exporter.ps1": {
+      "bytes": 1100,
+      "sha256": "2ca24bfa0107bba003b1b05e333eac71bdadfb80fce95f06a574a4d559294d81"
+    },
+    "export_stiffness.cpp": {
+      "bytes": 2019,
+      "sha256": "677daf28218078acd0f3f3344767a066a208c6be37d375561b5ac77b36e7baad"
+    },
+    "measured_weights.npz": {
+      "bytes": 109694,
+      "sha256": "d183aad1175594b805eb347c71a3087ceef49c8deda99a4388574e1e7d50c270"
+    },
+    "novafea_stiffness.bin": {
+      "bytes": 3548448,
+      "sha256": "6fb962c3f522c3378c56f8fc9970c4058ee97bfbd9ea5a78f853ef6812dc9803"
+    },
+    "overlap.jsonc": {
+      "bytes": 55729,
+      "sha256": "3c5ef4c52420c12efcb0f11a6e6e63ef5e5080aacb267109ecc275a749033e84"
+    },
+    "overlap.log": {
+      "bytes": 3823,
+      "sha256": "15b2f44e99075178ed3536723c6451a7a8a4158e90d44e71f1421246572496ed"
+    },
+    "overlap_basis.log": {
+      "bytes": 190411,
+      "sha256": "09196355510e8a1cf1572719c5590a185b030d4259c140051abdcf80e5f46a7c"
+    },
+    "overlap_disp.csv": {
+      "bytes": 18981,
+      "sha256": "046bd7029b959202c91da0a2713f6632049397af5666aaf782f7be978cbaa530"
+    },
+    "overlap_elements.csv": {
+      "bytes": 64154,
+      "sha256": "d474fe0c3bad2f0c4932c1bd4a6ad7c79007b5cbe752c847642aa5a521ba8fe2"
+    },
+    "overlap_weights.npz": {
+      "bytes": 40796,
+      "sha256": "eb39a11b7915f5ab187192aed0809a89f21b9173eff5d2f6eb323426af6c48b3"
+    },
+    "probe_overlap.py": {
+      "bytes": 2329,
+      "sha256": "521640f41eef78f8a1a742b714c2d726769c8d400340f19560470be02fb37ff4"
+    },
+    "README.md": {
+      "bytes": 8130,
+      "sha256": "3e337363edc81e6af42adc65da9d567b38c8b1c468e736c47eef248474738472"
+    },
+    "remaining_stress_failures.json": {
+      "bytes": 608,
+      "sha256": "6a2959d0c2e02317d60a08099cef5c804a23f654b78b2664e1729be8c97320b8"
+    },
+    "replay.json": {
+      "bytes": 7185,
+      "sha256": "bbb61f43ef7cdd35b65dc6e03c6fe210c46e033c21616a8bd1b48b0d2f661601"
+    },
+    "replay.py": {
+      "bytes": 7887,
+      "sha256": "ab74d5b5a1c91621dae46a9e67a0319938dbd2dbd54b4cb6388694c89ad7ee2a"
+    },
+    "replayed_displacements.npz": {
+      "bytes": 30034,
+      "sha256": "b1e7e03d3fb8d51b14001bec048c9f896e132ee18461b765c2c3d6b5cb63f6a9"
+    },
+    "s42_perturb_tension_abaqus_disp.csv": {
+      "bytes": 23534,
+      "sha256": "871b43d4bb62935c829028990e4413f84ec45e4f5fce8439e39c7e5775ee4f65"
+    },
+    "s42_perturb_tension_abaqus_elements.csv": {
+      "bytes": 63576,
+      "sha256": "53017899cb64e95195c0a53c40c206169b035838fb68f97c6d88d40d023a0642"
+    },
+    "validation_report.txt": {
+      "bytes": 5228,
+      "sha256": "8d85fc63fd9811c0266b2f24e4b001d43609638e21b86095127d74d9cd190bb1"
+    }
+  }
+}
