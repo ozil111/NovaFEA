@@ -12,6 +12,7 @@
 #include <utility>
 #include <vector>
 #include <entt/entt.hpp>
+#include <Eigen/Dense>
 
 struct DataContext;
 
@@ -136,11 +137,18 @@ struct TiePairCollection {
  *          No solver state is stored here.
  */
 struct TieMortarData {
-    /** One tied slave node: u_A = sum_i w_i u_{m,i} for all 3 components. */
+    /**
+     * One tied slave node: u_A,c = sum_i w_i u_{m_i,c}
+     *                      + sum_i offset_weights[i](c,d) u_{m_i,d}.
+     * The offset term is the retained-gap normal-rotation coupling
+     * (ADJUST=NO with an initial normal gap; see TieMortar.h).
+     */
     struct Row {
         entt::entity slave_node = entt::null;
         std::vector<entt::entity> master_nodes;  // M(A)
         std::vector<double> weights;             // W_AB, parallel to masters
+        std::vector<entt::entity> offset_master_nodes;  // coupling masters
+        std::vector<Eigen::Matrix3d> offset_weights;     // [c][d] coefficients, parallel
     };
 
     int ctid = 0;                     ///< source ContactID (diagnostics)

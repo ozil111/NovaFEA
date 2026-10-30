@@ -35,6 +35,7 @@
 #include "s49_triangle28_fixture.h"
 #include "s06_quad49_fixture.h"
 #include "s51_equal_weight_fixture.h"
+#include "s41_gap_fixture.h"
 #include "components/mesh_components.h"
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
 
@@ -829,6 +830,100 @@ TEST(TieWeights, EqualWeightMixedMatchesIndependentlyMeasuredS51) {
         ASSERT_EQ(reordered.rows[i].weights.size(), w.rows[i].weights.size());
         for (size_t j = 0; j < w.rows[i].weights.size(); ++j)
             EXPECT_NEAR(reordered.rows[i].weights[j], w.rows[i].weights[j], 1e-12);
+    }
+}
+
+TEST(TieWeights, Quad49GapCouplingMatchesIndependentlyMeasuredS41) {
+    const auto nodes = s41fixture::nodes();
+    const auto sf = s41fixture::slave_faces();
+    const auto mf = s41fixture::master_faces();
+    auto facets = [&](const auto& faces) {
+        std::vector<Facet> result;
+        for (const auto& conn : faces) {
+            Facet f;
+            f.nnodes = kQuad;
+            for (int i = 0; i < 4; ++i) f.x[static_cast<size_t>(i)] = nodes.at(conn[static_cast<size_t>(i)]);
+            result.push_back(f);
+        }
+        return result;
+    };
+    // Screen tolerance >= the retained gap, as the preprocessor passes the
+    // tie position tolerance.
+    const auto w = tiemortar::assemble_tie_weights(facets(sf), sf, facets(mf), mf,
+                                                  7, 0.5, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), s41fixture::slave_ids.size());
+    for (const auto& row : w.rows) {
+        const auto si = std::find(s41fixture::slave_ids.begin(), s41fixture::slave_ids.end(), row.slave);
+        ASSERT_NE(si, s41fixture::slave_ids.end());
+        const auto a = static_cast<size_t>(si - s41fixture::slave_ids.begin());
+        auto master_index = [&](int node) {
+            const auto bi = std::find(s41fixture::master_ids.begin(), s41fixture::master_ids.end(), node);
+            EXPECT_NE(bi, s41fixture::master_ids.end());
+            return static_cast<size_t>(bi - s41fixture::master_ids.begin());
+        };
+        // Combined coefficient of u_{B,d} in the constraint for u_{A,c}:
+        // same-component W plus the retained-gap coupling matrix.
+        double coef[3][9][3] = {};
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            const size_t b = master_index(row.masters[j]);
+            for (int c = 0; c < 3; ++c) coef[c][b][c] += row.weights[j];
+        }
+        for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+            const size_t b = master_index(row.offset_masters[j]);
+            for (int c = 0; c < 3; ++c)
+                for (int d = 0; d < 3; ++d)
+                    coef[c][b][d] += row.offset_weights[j](c, d);
+        }
+        for (int c = 0; c < 3; ++c)
+            for (size_t b = 0; b < s41fixture::master_ids.size(); ++b)
+                for (int d = 0; d < 3; ++d)
+                    EXPECT_NEAR(coef[c][b][d], s41fixture::coeffs[a][c][b][d], 1e-12)
+                        << "slave=" << row.slave << " c=" << c
+                        << " master=" << s41fixture::master_ids[b] << " d=" << d;
+    }
+}
+
+TEST(TieWeights, RetainedGapFollowsMasterNormalRotation) {
+    // A master surface tilted by u3 = s*x drags the retained gap vector with
+    // the surface normal: the slave gains the tangential displacement
+    // u1 = -s*g while u3 = s*x interpolates as usual.
+    const double g = 0.05;
+    const double s = 1e-3;
+    const Facet sl = rect_facet(0, 0, 1, 1, g);
+    const Facet m = rect_facet(0, 0, 1, 1, 0);
+    const auto w = tiemortar::assemble_tie_weights({sl}, {{0,1,2,3}},
+                                                   {m}, {{4,5,6,7}}, 7, 1.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 4);
+    const std::vector<Vec3> slave_xyz = {sl.x[0], sl.x[1], sl.x[2], sl.x[3]};
+    const std::vector<Vec3> master_xyz = {m.x[0], m.x[1], m.x[2], m.x[3]};
+    for (const auto& row : w.rows) {
+        Vec3 u = Vec3::Zero();
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            const Vec3& xm = master_xyz[static_cast<size_t>(row.masters[j] - 4)];
+            u += row.weights[j] * Vec3(0.0, 0.0, s * xm.x());
+        }
+        for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+            const Vec3& xm = master_xyz[static_cast<size_t>(row.offset_masters[j] - 4)];
+            u += row.offset_weights[j] * Vec3(0.0, 0.0, s * xm.x());
+        }
+        const Vec3& xs = slave_xyz[static_cast<size_t>(row.slave)];
+        EXPECT_NEAR(u.x(), -s * g, 1e-12) << "slave=" << row.slave;
+        EXPECT_NEAR(u.y(), 0.0, 1e-12) << "slave=" << row.slave;
+        EXPECT_NEAR(u.z(), s * xs.x(), 1e-12) << "slave=" << row.slave;
+    }
+}
+
+TEST(TieWeights, ZeroGapInterfaceHasNoNormalRotationCoupling) {
+    const Facet s = rect_facet(0, 0, 1, 1, 0);
+    const Facet m = rect_facet(0, 0, 1, 1, 0);
+    const auto w = tiemortar::assemble_tie_weights({s}, {{0,1,2,3}},
+                                                   {m}, {{4,5,6,7}}, 7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    for (const auto& row : w.rows) {
+        EXPECT_TRUE(row.offset_masters.empty());
+        EXPECT_TRUE(row.offset_weights.empty());
     }
 }
 

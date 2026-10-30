@@ -74,6 +74,19 @@ struct TieWeightRow {
     int slave = -1;                    ///< slave (non-mortar) node id
     std::vector<int> masters;          ///< M(A), sorted ascending
     std::vector<double> weights;       ///< W_AB, parallel to masters
+    /// Retained-gap normal-rotation coupling (s41 numeric identification,
+    /// docs/diagnostics/s41_20261030/): with an initial normal gap kept by
+    /// ADJUST=NO, a master-surface rotation moves the retained gap vector
+    /// with the surface normal and the slave gains a tangential displacement:
+    ///   u_A,c = sum_B W_AB u_B,c + sum_i offset_weights[i](c,d) u_{B_i,d}
+    /// with the equal-weight-sampling candidate (same slave points, dual
+    /// basis and D_A normalization as W):
+    ///   offset_weights[i] = -g * P_A,B_i,  P_AB = D_A^-1 sum_q w_q N_hat_A
+    ///                       * grad_parallel N_B (outer) n_{m->s}
+    /// where g is the local master->slave plane gap. Empty for zero gap and
+    /// for the overlap branch (no coupling is assembled there).
+    std::vector<int> offset_masters;        ///< coupling master nodes, sorted ascending
+    std::vector<Eigen::Matrix3d> offset_weights;  ///< [c][d] coefficient, parallel to offset_masters
     double diag_mass = 0.0;            ///< D_AA = int N_A dGamma (overlap-assembled)
     double offdiag_mass = 0.0;         ///< sum |dual n1 off-diagonals| (coverage diagnostic)
 };

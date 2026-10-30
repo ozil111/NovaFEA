@@ -903,6 +903,19 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
                     id_to_entity[static_cast<size_t>(row.masters[i])]);
                 r.weights.push_back(row.weights[i]);
             }
+            // Retained-gap coupling only exists while the gap is kept: with
+            // ADJUST the Eq. 26 relocation (alpha=1) puts each slave node
+            // exactly at sum W_AB X_B (zero retained gap), so the coupling
+            // is identically zero and is not carried over.
+            if (!tie.adjust) {
+                r.offset_master_nodes.reserve(row.offset_masters.size());
+                r.offset_weights.reserve(row.offset_weights.size());
+                for (size_t i = 0; i < row.offset_masters.size(); ++i) {
+                    r.offset_master_nodes.push_back(
+                        id_to_entity[static_cast<size_t>(row.offset_masters[i])]);
+                    r.offset_weights.push_back(row.offset_weights[i]);
+                }
+            }
             data.rows.push_back(std::move(r));
             if (row.diag_mass > 0.0) {
                 data.max_offdiag_mass_ratio =

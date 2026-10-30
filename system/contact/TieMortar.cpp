@@ -61,9 +61,14 @@ bool parallelogram(const Facet& f) {
 
 // Evaluate the master's own interpolation at a sample projected onto the
 // slave plane. The slave sample rule is independent of the master face type.
+// When grad is non-null it receives the in-plane (global-coordinates)
+// gradient of each master shape function at the same point (parallel facets:
+// the projection shifts all master nodes equally, so eu/ev and the gradient
+// are unchanged by it).
 bool projected_master_shape(const Facet& m, const mortar::Vec3& x,
                             const mortar::Vec3& origin,
-                            const mortar::Vec3& normal, double N[4]) {
+                            const mortar::Vec3& normal, double N[4],
+                            mortar::Vec3 grad[4] = nullptr) {
     if (m.nnodes != 3 && m.nnodes != 4) return false;
     mortar::Vec3 p[4];
     for (int i = 0; i < m.nnodes; ++i) {
@@ -87,10 +92,34 @@ bool projected_master_shape(const Facet& m, const mortar::Vec3& x,
     const double v = (d00 * dx.dot(ev) - d01 * dx.dot(eu)) / det;
     if (m.nnodes == 3) {
         N[0] = 1.0 - u - v; N[1] = u; N[2] = v; N[3] = 0.0;
-        return N[0] >= -1e-10 && N[1] >= -1e-10 && N[2] >= -1e-10;
+        if (!(N[0] >= -1e-10 && N[1] >= -1e-10 && N[2] >= -1e-10)) {
+            return false;
+        }
+    } else {
+        if (std::abs(u) > 1.0 + 1e-10 || std::abs(v) > 1.0 + 1e-10) return false;
+        mortar::facet_shape(m, mortar::Vec2(u, v), N);
     }
-    if (std::abs(u) > 1.0 + 1e-10 || std::abs(v) > 1.0 + 1e-10) return false;
-    mortar::facet_shape(m, mortar::Vec2(u, v), N);
+    if (grad == nullptr) {
+        return true;
+    }
+    // grad_B . eu = dN_B/du, grad_B . ev = dN_B/dv  (2x2 Gram solve).
+    double dNdu[4], dNdv[4];
+    if (m.nnodes == 3) {
+        dNdu[0] = -1.0; dNdu[1] = 1.0; dNdu[2] = 0.0; dNdu[3] = 0.0;
+        dNdv[0] = -1.0; dNdv[1] = 0.0; dNdv[2] = 1.0; dNdv[3] = 0.0;
+    } else {
+        mortar::Vec2 dg[4];
+        mortar::facet_shape_grad(m, mortar::Vec2(u, v), dg);
+        for (int i = 0; i < 4; ++i) {
+            dNdu[i] = dg[i].x();
+            dNdv[i] = dg[i].y();
+        }
+    }
+    for (int B = 0; B < m.nnodes; ++B) {
+        const double a = (d11 * dNdu[B] - d01 * dNdv[B]) / det;
+        const double b = (d00 * dNdv[B] - d01 * dNdu[B]) / det;
+        grad[B] = a * eu + b * ev;
+    }
     return true;
 }
 
@@ -202,6 +231,9 @@ TieWeights assemble_tie_weights(
     //   n2[A][C]: slave-master coupling
     std::unordered_map<int, std::map<int, double>> n1;
     std::unordered_map<int, std::map<int, double>> n2;
+    // Retained-gap coupling (equal_weight branch only): slave -> master -> 3x3
+    // coefficient of u_mB,d in the constraint for u_A,c (pre-normalization).
+    std::unordered_map<int, std::map<int, Eigen::Matrix3d>> n_offset;
 
     std::vector<BBox> master_bbox(master_facets.size());
     for (size_t l = 0; l < master_facets.size(); ++l) {
@@ -315,12 +347,37 @@ TieWeights assemble_tie_weights(
                     if (!bbox_overlap(bk, master_bbox[l])) continue;
                     const Facet& m = master_facets[l];
                     double Nm[4] = {};
-                    if (!projected_master_shape(m, x, origin, normal, Nm)) continue;
+                    mortar::Vec3 gm[4];
+                    if (!projected_master_shape(m, x, origin, normal, Nm, gm)) continue;
+                    // Retained master->slave plane gap along the master->slave
+                    // normal (zero for touching facets): a master-surface
+                    // rotation drags the retained gap vector with the surface
+                    // normal, so the constraint gains a tangential term
+                    // -g * grad N_B (outer) n_ms (s41 candidate).
+                    const double h = normal.dot(m.x[0] - origin);
+                    const double gap = std::abs(h);
+                    const mortar::Vec3 n_ms = (h <= 0.0) ? normal : -normal;
                     for (int A = 0; A < fk.nnodes; ++A) {
                         double nhat = 0.0;
                         for (int C = 0; C < fk.nnodes; ++C) nhat += a(A, C) * Ns[C];
                         for (int B = 0; B < m.nnodes; ++B) {
                             n2[slave_nodes[k][A]][master_nodes[l][B]] += weight * nhat * Nm[B];
+                        }
+                        if (gap > 0.0) {
+                            auto& rowmap = n_offset[slave_nodes[k][A]];
+                            for (int B = 0; B < m.nnodes; ++B) {
+                                const int mB = master_nodes[l][B];
+                                auto it = rowmap.find(mB);
+                                if (it == rowmap.end()) {
+                                    it = rowmap.emplace(mB, Eigen::Matrix3d::Zero()).first;
+                                }
+                                for (int c = 0; c < 3; ++c) {
+                                    for (int d = 0; d < 3; ++d) {
+                                        it->second(c, d) +=
+                                            weight * nhat * (-gap) * gm[B](c) * n_ms(d);
+                                    }
+                                }
+                            }
                         }
                     }
                     return true;  // do not count shared master edges twice
@@ -385,6 +442,15 @@ TieWeights assemble_tie_weights(
                     if (std::abs(v) > kWeightEps * diag) {
                         row.masters.push_back(m);
                         row.weights.push_back(v / diag);  // Eq. 22
+                    }
+                }
+            }
+            auto ito = n_offset.find(s);
+            if (ito != n_offset.end()) {
+                for (const auto& [m, M] : ito->second) {  // std::map: sorted
+                    if (M.cwiseAbs().maxCoeff() > kWeightEps * diag) {
+                        row.offset_masters.push_back(m);
+                        row.offset_weights.push_back(M / diag);  // same D_A as Eq. 22
                     }
                 }
             }

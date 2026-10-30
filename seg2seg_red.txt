@@ -1,91 +1,11 @@
 Test Results Summary:
 Total Tests: 42
-Passed: 38
-Failed: 4
-Total Duration: 1260.98s
+Passed: 39
+Failed: 3
+Total Duration: 1074.06s
 
 Detailed Results:
-✓ seg2seg_tie_s20_bend_m2to1_l1 (28.57s)
-   Description: W2 不匹配网格弯曲（收敛第 1 档）：2:1，顶面 u3=2e-3·x 线性位移场。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 1.15926e-10
-     max_abs_error_at: row 144, column 3
-     max_rel_error: 16.3028
-     max_rel_error_at: row 14, column 4
-     mean_abs_error: 1.03365e-11
-     rms_abs_error: 1.9462e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 0.000202213
-     max_abs_error_at: row 220, column 8
-     max_rel_error: 1.21993
-     max_rel_error_at: row 474, column 8
-     mean_abs_error: 2.76578e-06
-     rms_abs_error: 1.87944e-05
-✓ seg2seg_tie_s02_match_merged_tension (28.77s)
-   Description: W1 匹配网格合并节点对照（无 *TIE）：界面节点合并的单块 4×4×4 网格，同拉伸载荷；用于区分单元误差与绑定误差。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_disp.csv):
-     total_numeric_cells: 625
-     mismatched_cells: 0
-     max_abs_error: 4.75981e-11
-     max_abs_error_at: row 106, column 6
-     max_rel_error: 36.4036
-     max_rel_error_at: row 104, column 3
-     mean_abs_error: 5.70851e-12
-     rms_abs_error: 1.42318e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_elements.csv):
-     total_numeric_cells: 2304
-     mismatched_cells: 0
-     max_abs_error: 0.000395729
-     max_abs_error_at: row 328, column 8
-     max_rel_error: 4.94049e-08
-     max_rel_error_at: row 547, column 8
-     mean_abs_error: 7.99459e-06
-     rms_abs_error: 4.67829e-05
-✓ seg2seg_tie_s03_match_shear_x (29.44s)
-   Description: W1 匹配网格 x 向剪切：两侧相同 4×4×2 网格，顶面 u1=1e-3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_disp.csv):
-     total_numeric_cells: 750
-     mismatched_cells: 0
-     max_abs_error: 4.81208e-11
-     max_abs_error_at: row 127, column 6
-     max_rel_error: 6.26988
-     max_rel_error_at: row 89, column 5
-     mean_abs_error: 5.47586e-12
-     rms_abs_error: 1.31537e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_elements.csv):
-     total_numeric_cells: 2304
-     mismatched_cells: 0
-     max_abs_error: 7.9335e-05
-     max_abs_error_at: row 94, column 8
-     max_rel_error: 5.81787e-08
-     max_rel_error_at: row 191, column 8
-     mean_abs_error: 1.34815e-06
-     rms_abs_error: 6.4304e-06
-✓ seg2seg_tie_t01 (32.88s)
-   Description: 面面绑定（*TIE, surface to surface）双单元拉伸（线性静力）：以 abaqus_uel_vuel case_implicit T01 的单元材料为基础，两个 C3D8R 单元面面绑定，Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/T01/T01_seg2seg_disp.csv):
-     total_numeric_cells: 80
-     mismatched_cells: 0
-     max_abs_error: 4.35563e-13
-     max_abs_error_at: row 14, column 5
-     max_rel_error: 1
-     max_rel_error_at: row 2, column 3
-     mean_abs_error: 7.71052e-14
-     rms_abs_error: 1.53196e-13
-   error_stats (baseline: ./contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/T01/T01_seg2seg_elements.csv):
-     total_numeric_cells: 72
-     mismatched_cells: 0
-     max_abs_error: 3.30867e-07
-     max_abs_error_at: row 2, column 8
-     max_rel_error: 1.84211
-     max_rel_error_at: row 5, column 8
-     mean_abs_error: 1.00017e-08
-     rms_abs_error: 5.53587e-08
-✓ seg2seg_tie_t02 (32.99s)
+✓ seg2seg_tie_t02 (26.44s)
    Description: 面面绑定（*TIE, POSITION TOLERANCE=1.0, ADJUST=YES）双单元位移加载（线性静力）：精简自 Abaqus 官方算例库 xtie_solid.inp，仅保留第一对单元的 TIE1 绑定（2 个 C3D8R，slave 面 S6 / master 面 S4），材料与位移载荷保持官方原值，Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
    error_stats (baseline: ./contact_implicit/seg2seg/T02/T02_xtie_solid_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/T02/T02_xtie_solid_disp.csv):
      total_numeric_cells: 80
@@ -105,167 +25,7 @@ Detailed Results:
      max_rel_error_at: row 4, column 8
      mean_abs_error: 9.50989e-11
      rms_abs_error: 3.11732e-10
-✓ seg2seg_tie_s06_m2to1_swap_tension (33.09s)
-   Description: W1 不匹配网格 2:1 主从粗细互换拉伸：主侧 4×4×4 细、从侧 2×2×2 粗；与 s05 分别检查误差，不要求结果相同。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 4.74975e-11
-     max_abs_error_at: row 145, column 5
-     max_rel_error: 51.6154
-     max_rel_error_at: row 109, column 3
-     mean_abs_error: 3.54405e-12
-     rms_abs_error: 8.82417e-12
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 0.000484822
-     max_abs_error_at: row 394, column 8
-     max_rel_error: 5.13698e-08
-     max_rel_error_at: row 706, column 8
-     mean_abs_error: 7.43192e-06
-     rms_abs_error: 4.737e-05
-✓ seg2seg_tie_s08_m5to3_tension (33.04s)
-   Description: W1 不匹配网格 5:3 拉伸：主侧 3×3×3，从侧 5×5×5。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_disp.csv):
-     total_numeric_cells: 1400
-     mismatched_cells: 0
-     max_abs_error: 4.75615e-11
-     max_abs_error_at: row 248, column 6
-     max_rel_error: 1
-     max_rel_error_at: row 2, column 3
-     mean_abs_error: 7.4702e-12
-     rms_abs_error: 1.42382e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_elements.csv):
-     total_numeric_cells: 5472
-     mismatched_cells: 0
-     max_abs_error: 0.000461835
-     max_abs_error_at: row 358, column 8
-     max_rel_error: inf
-     max_rel_error_at: row 385, column 8
-     mean_abs_error: 6.30201e-06
-     rms_abs_error: 4.56758e-05
-✓ seg2seg_tie_s10_m2to1_shear_y (33.38s)
-   Description: W1 不匹配网格 2:1 y 向剪切：主侧 2×2×2，从侧 4×4×4。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 4.90307e-11
-     max_abs_error_at: row 132, column 6
-     max_rel_error: 81.2482
-     max_rel_error_at: row 16, column 3
-     mean_abs_error: 7.07014e-12
-     rms_abs_error: 1.41729e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 8.91336e-05
-     max_abs_error_at: row 40, column 8
-     max_rel_error: 5.16929e-08
-     max_rel_error_at: row 476, column 8
-     mean_abs_error: 9.07837e-07
-     rms_abs_error: 5.07514e-06
-✓ seg2seg_tie_s11_m2to1_swap_shear_x (33.40s)
-   Description: W1 不匹配网格 2:1 主从粗细互换 x 向剪切：主侧 4×4×4 细、从侧 2×2×2 粗。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 4.74975e-11
-     max_abs_error_at: row 145, column 3
-     max_rel_error: inf
-     max_rel_error_at: row 89, column 4
-     mean_abs_error: 2.90023e-12
-     rms_abs_error: 8.35759e-12
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 0.000123045
-     max_abs_error_at: row 124, column 8
-     max_rel_error: 5.74278e-08
-     max_rel_error_at: row 733, column 8
-     mean_abs_error: 1.92047e-06
-     rms_abs_error: 1.05296e-05
-✓ seg2seg_tie_s05_m2to1_tension (33.50s)
-   Description: W1 不匹配网格 2:1 拉伸：主侧（底）2×2×2 粗网格，从侧（顶）4×4×4 细网格。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 4.74975e-11
-     max_abs_error_at: row 129, column 5
-     max_rel_error: 5.96366
-     max_rel_error_at: row 151, column 3
-     mean_abs_error: 7.38635e-12
-     rms_abs_error: 1.44926e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 0.000485994
-     max_abs_error_at: row 166, column 8
-     max_rel_error: 5.18482e-08
-     max_rel_error_at: row 550, column 8
-     mean_abs_error: 7.98063e-06
-     rms_abs_error: 5.14781e-05
-✓ seg2seg_tie_s07_m3to2_tension (34.11s)
-   Description: W1 不匹配网格 3:2 拉伸：主侧 2×2×2，从侧 3×3×3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_disp.csv):
-     total_numeric_cells: 455
-     mismatched_cells: 0
-     max_abs_error: 4.77266e-11
-     max_abs_error_at: row 80, column 6
-     max_rel_error: 4.75145
-     max_rel_error_at: row 27, column 3
-     mean_abs_error: 6.76262e-12
-     rms_abs_error: 1.43506e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_elements.csv):
-     total_numeric_cells: 1260
-     mismatched_cells: 0
-     max_abs_error: 0.000484369
-     max_abs_error_at: row 4, column 8
-     max_rel_error: inf
-     max_rel_error_at: row 73, column 8
-     mean_abs_error: 7.6438e-06
-     rms_abs_error: 5.19563e-05
-✓ seg2seg_tie_s04_match_shear_y (34.09s)
-   Description: W1 匹配网格 y 向剪切：两侧相同 4×4×2 网格，顶面 u2=1e-3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_disp.csv):
-     total_numeric_cells: 750
-     mismatched_cells: 0
-     max_abs_error: 4.81208e-11
-     max_abs_error_at: row 127, column 6
-     max_rel_error: 67.3869
-     max_rel_error_at: row 99, column 3
-     mean_abs_error: 5.47586e-12
-     rms_abs_error: 1.31537e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_elements.csv):
-     total_numeric_cells: 2304
-     mismatched_cells: 0
-     max_abs_error: 7.93351e-05
-     max_abs_error_at: row 4, column 8
-     max_rel_error: 5.81789e-08
-     max_rel_error_at: row 191, column 8
-     mean_abs_error: 1.34815e-06
-     rms_abs_error: 6.4304e-06
-✓ seg2seg_tie_s09_m2to1_shear_x (33.91s)
-   Description: W1 不匹配网格 2:1 x 向剪切：主侧 2×2×2，从侧 4×4×4。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 4.90307e-11
-     max_abs_error_at: row 148, column 6
-     max_rel_error: 16.0577
-     max_rel_error_at: row 121, column 5
-     mean_abs_error: 7.07014e-12
-     rms_abs_error: 1.41729e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 8.91336e-05
-     max_abs_error_at: row 46, column 8
-     max_rel_error: 5.16929e-08
-     max_rel_error_at: row 477, column 8
-     mean_abs_error: 9.07837e-07
-     rms_abs_error: 5.07514e-06
-✓ seg2seg_tie_s01_match_tension (33.90s)
+✓ seg2seg_tie_s01_match_tension (26.68s)
    Description: W1 匹配网格拉伸：两侧相同 4×4×2 网格（top 从侧），顶面 u3=1e-3；与 s02 合并节点对照构成独立物理依据。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
    error_stats (baseline: ./contact_implicit/seg2seg/suite/s01_match_tension/s01_match_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s01_match_tension/s01_match_tension_disp.csv):
      total_numeric_cells: 750
@@ -285,27 +45,247 @@ Detailed Results:
      max_rel_error_at: row 541, column 8
      mean_abs_error: 7.99459e-06
      rms_abs_error: 4.67829e-05
-✓ seg2seg_tie_s23_bend_match (27.15s)
-   Description: W2 匹配网格弯曲：两侧相同 4×4×4 网格，顶面线性位移场。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_disp.csv):
-     total_numeric_cells: 1250
+✓ seg2seg_tie_s02_match_merged_tension (26.71s)
+   Description: W1 匹配网格合并节点对照（无 *TIE）：界面节点合并的单块 4×4×4 网格，同拉伸载荷；用于区分单元误差与绑定误差。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_disp.csv):
+     total_numeric_cells: 625
      mismatched_cells: 0
-     max_abs_error: 1.0837e-10
-     max_abs_error_at: row 238, column 3
-     max_rel_error: 179.759
-     max_rel_error_at: row 29, column 5
-     mean_abs_error: 6.72625e-12
-     rms_abs_error: 1.36003e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_elements.csv):
-     total_numeric_cells: 4608
+     max_abs_error: 4.75981e-11
+     max_abs_error_at: row 106, column 6
+     max_rel_error: 36.4036
+     max_rel_error_at: row 104, column 3
+     mean_abs_error: 5.70851e-12
+     rms_abs_error: 1.42318e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_elements.csv):
+     total_numeric_cells: 2304
      mismatched_cells: 0
-     max_abs_error: 0.000287249
-     max_abs_error_at: row 22, column 8
-     max_rel_error: 5.68486e-08
-     max_rel_error_at: row 1378, column 8
-     mean_abs_error: 2.8582e-06
-     rms_abs_error: 1.92198e-05
-✓ seg2seg_tie_s21_bend_m2to1_l2 (26.81s)
+     max_abs_error: 0.000395729
+     max_abs_error_at: row 328, column 8
+     max_rel_error: 4.94049e-08
+     max_rel_error_at: row 547, column 8
+     mean_abs_error: 7.99459e-06
+     rms_abs_error: 4.67829e-05
+✓ seg2seg_tie_t01 (26.85s)
+   Description: 面面绑定（*TIE, surface to surface）双单元拉伸（线性静力）：以 abaqus_uel_vuel case_implicit T01 的单元材料为基础，两个 C3D8R 单元面面绑定，Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/T01/T01_seg2seg_disp.csv):
+     total_numeric_cells: 80
+     mismatched_cells: 0
+     max_abs_error: 4.35563e-13
+     max_abs_error_at: row 14, column 5
+     max_rel_error: 1
+     max_rel_error_at: row 2, column 3
+     mean_abs_error: 7.71052e-14
+     rms_abs_error: 1.53196e-13
+   error_stats (baseline: ./contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/T01/T01_seg2seg_elements.csv):
+     total_numeric_cells: 72
+     mismatched_cells: 0
+     max_abs_error: 3.30867e-07
+     max_abs_error_at: row 2, column 8
+     max_rel_error: 1.84211
+     max_rel_error_at: row 5, column 8
+     mean_abs_error: 1.00017e-08
+     rms_abs_error: 5.53587e-08
+✓ seg2seg_tie_s03_match_shear_x (25.98s)
+   Description: W1 匹配网格 x 向剪切：两侧相同 4×4×2 网格，顶面 u1=1e-3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_disp.csv):
+     total_numeric_cells: 750
+     mismatched_cells: 0
+     max_abs_error: 4.81208e-11
+     max_abs_error_at: row 127, column 6
+     max_rel_error: 6.26988
+     max_rel_error_at: row 89, column 5
+     mean_abs_error: 5.47586e-12
+     rms_abs_error: 1.31537e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_elements.csv):
+     total_numeric_cells: 2304
+     mismatched_cells: 0
+     max_abs_error: 7.9335e-05
+     max_abs_error_at: row 94, column 8
+     max_rel_error: 5.81787e-08
+     max_rel_error_at: row 191, column 8
+     mean_abs_error: 1.34815e-06
+     rms_abs_error: 6.4304e-06
+✓ seg2seg_tie_s05_m2to1_tension (25.97s)
+   Description: W1 不匹配网格 2:1 拉伸：主侧（底）2×2×2 粗网格，从侧（顶）4×4×4 细网格。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.74975e-11
+     max_abs_error_at: row 129, column 5
+     max_rel_error: 5.96366
+     max_rel_error_at: row 151, column 3
+     mean_abs_error: 7.38635e-12
+     rms_abs_error: 1.44926e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 0.000485994
+     max_abs_error_at: row 166, column 8
+     max_rel_error: 5.18482e-08
+     max_rel_error_at: row 550, column 8
+     mean_abs_error: 7.98063e-06
+     rms_abs_error: 5.14781e-05
+✓ seg2seg_tie_s04_match_shear_y (26.82s)
+   Description: W1 匹配网格 y 向剪切：两侧相同 4×4×2 网格，顶面 u2=1e-3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_disp.csv):
+     total_numeric_cells: 750
+     mismatched_cells: 0
+     max_abs_error: 4.81208e-11
+     max_abs_error_at: row 127, column 6
+     max_rel_error: 67.3869
+     max_rel_error_at: row 99, column 3
+     mean_abs_error: 5.47586e-12
+     rms_abs_error: 1.31537e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_elements.csv):
+     total_numeric_cells: 2304
+     mismatched_cells: 0
+     max_abs_error: 7.93351e-05
+     max_abs_error_at: row 4, column 8
+     max_rel_error: 5.81789e-08
+     max_rel_error_at: row 191, column 8
+     mean_abs_error: 1.34815e-06
+     rms_abs_error: 6.4304e-06
+✓ seg2seg_tie_s06_m2to1_swap_tension (26.84s)
+   Description: W1 不匹配网格 2:1 主从粗细互换拉伸：主侧 4×4×4 细、从侧 2×2×2 粗；与 s05 分别检查误差，不要求结果相同。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.74975e-11
+     max_abs_error_at: row 145, column 5
+     max_rel_error: 51.6154
+     max_rel_error_at: row 109, column 3
+     mean_abs_error: 3.54405e-12
+     rms_abs_error: 8.82417e-12
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 0.000484822
+     max_abs_error_at: row 394, column 8
+     max_rel_error: 5.13698e-08
+     max_rel_error_at: row 706, column 8
+     mean_abs_error: 7.43192e-06
+     rms_abs_error: 4.737e-05
+✓ seg2seg_tie_s07_m3to2_tension (25.30s)
+   Description: W1 不匹配网格 3:2 拉伸：主侧 2×2×2，从侧 3×3×3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_disp.csv):
+     total_numeric_cells: 455
+     mismatched_cells: 0
+     max_abs_error: 4.77266e-11
+     max_abs_error_at: row 80, column 6
+     max_rel_error: 4.75145
+     max_rel_error_at: row 27, column 3
+     mean_abs_error: 6.76262e-12
+     rms_abs_error: 1.43506e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_elements.csv):
+     total_numeric_cells: 1260
+     mismatched_cells: 0
+     max_abs_error: 0.000484369
+     max_abs_error_at: row 4, column 8
+     max_rel_error: inf
+     max_rel_error_at: row 73, column 8
+     mean_abs_error: 7.6438e-06
+     rms_abs_error: 5.19563e-05
+✓ seg2seg_tie_s08_m5to3_tension (25.89s)
+   Description: W1 不匹配网格 5:3 拉伸：主侧 3×3×3，从侧 5×5×5。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_disp.csv):
+     total_numeric_cells: 1400
+     mismatched_cells: 0
+     max_abs_error: 4.75615e-11
+     max_abs_error_at: row 248, column 6
+     max_rel_error: 1
+     max_rel_error_at: row 2, column 3
+     mean_abs_error: 7.4702e-12
+     rms_abs_error: 1.42382e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_elements.csv):
+     total_numeric_cells: 5472
+     mismatched_cells: 0
+     max_abs_error: 0.000461835
+     max_abs_error_at: row 358, column 8
+     max_rel_error: inf
+     max_rel_error_at: row 385, column 8
+     mean_abs_error: 6.30201e-06
+     rms_abs_error: 4.56758e-05
+✓ seg2seg_tie_s09_m2to1_shear_x (25.74s)
+   Description: W1 不匹配网格 2:1 x 向剪切：主侧 2×2×2，从侧 4×4×4。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.90307e-11
+     max_abs_error_at: row 148, column 6
+     max_rel_error: 16.0577
+     max_rel_error_at: row 121, column 5
+     mean_abs_error: 7.07014e-12
+     rms_abs_error: 1.41729e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 8.91336e-05
+     max_abs_error_at: row 46, column 8
+     max_rel_error: 5.16929e-08
+     max_rel_error_at: row 477, column 8
+     mean_abs_error: 9.07837e-07
+     rms_abs_error: 5.07514e-06
+✓ seg2seg_tie_s10_m2to1_shear_y (26.04s)
+   Description: W1 不匹配网格 2:1 y 向剪切：主侧 2×2×2，从侧 4×4×4。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.90307e-11
+     max_abs_error_at: row 132, column 6
+     max_rel_error: 81.2482
+     max_rel_error_at: row 16, column 3
+     mean_abs_error: 7.07014e-12
+     rms_abs_error: 1.41729e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 8.91336e-05
+     max_abs_error_at: row 40, column 8
+     max_rel_error: 5.16929e-08
+     max_rel_error_at: row 476, column 8
+     mean_abs_error: 9.07837e-07
+     rms_abs_error: 5.07514e-06
+✓ seg2seg_tie_s11_m2to1_swap_shear_x (25.27s)
+   Description: W1 不匹配网格 2:1 主从粗细互换 x 向剪切：主侧 4×4×4 细、从侧 2×2×2 粗。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.74975e-11
+     max_abs_error_at: row 145, column 3
+     max_rel_error: inf
+     max_rel_error_at: row 89, column 4
+     mean_abs_error: 2.90023e-12
+     rms_abs_error: 8.35759e-12
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 0.000123045
+     max_abs_error_at: row 124, column 8
+     max_rel_error: 5.74278e-08
+     max_rel_error_at: row 733, column 8
+     mean_abs_error: 1.92047e-06
+     rms_abs_error: 1.05296e-05
+✓ seg2seg_tie_s20_bend_m2to1_l1 (25.66s)
+   Description: W2 不匹配网格弯曲（收敛第 1 档）：2:1，顶面 u3=2e-3·x 线性位移场。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 1.15926e-10
+     max_abs_error_at: row 144, column 3
+     max_rel_error: 16.3028
+     max_rel_error_at: row 14, column 4
+     mean_abs_error: 1.03365e-11
+     rms_abs_error: 1.9462e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 0.000202213
+     max_abs_error_at: row 220, column 8
+     max_rel_error: 1.21993
+     max_rel_error_at: row 474, column 8
+     mean_abs_error: 2.76578e-06
+     rms_abs_error: 1.87944e-05
+✓ seg2seg_tie_s21_bend_m2to1_l2 (26.29s)
    Description: W2 不匹配网格弯曲（收敛第 2 档）：主侧 4×4×4，从侧 8×8×8。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
    error_stats (baseline: ./contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/s21_bend_m2to1_l2_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/s21_bend_m2to1_l2_disp.csv):
      total_numeric_cells: 4270
@@ -325,214 +305,7 @@ Detailed Results:
      max_rel_error_at: row 2915, column 8
      mean_abs_error: 3.34614e-06
      rms_abs_error: 2.72094e-05
-✓ seg2seg_tie_s25_pressure_m2to1 (25.64s)
-   Description: W2 不匹配网格面压力：p=1000（-z）。NovaFEA 暂不支持 *DLOAD，以顶面一致节点力等价施加（A=1 合力 1000）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 3.60276e-12
-     max_abs_error_at: row 143, column 5
-     max_rel_error: 7.56451
-     max_rel_error_at: row 151, column 3
-     mean_abs_error: 6.06164e-13
-     rms_abs_error: 1.09599e-12
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 2.92784e-05
-     max_abs_error_at: row 274, column 8
-     max_rel_error: 5.26142e-08
-     max_rel_error_at: row 840, column 8
-     mean_abs_error: 4.66807e-07
-     rms_abs_error: 3.21468e-06
-✗ seg2seg_tie_s42_perturb_tension (29.54s)
-   Description: W3 网格扰动拉伸：主侧 1.2×1.2 网格（6×6×2），从侧 1.0×1.0（4×4×2），两侧界面内部节点面内扰动 ±4% 单元尺寸（确定性），检查非规则网格稳健性。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   -> Failed at step 3/3:  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
-✓ seg2seg_tie_s26_pressure_match (29.46s)
-   Description: W2 匹配网格面压力：p=1000（-z），一致节点力等价施加。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_disp.csv):
-     total_numeric_cells: 750
-     mismatched_cells: 0
-     max_abs_error: 3.51774e-12
-     max_abs_error_at: row 125, column 5
-     max_rel_error: 8493.31
-     max_rel_error_at: row 104, column 3
-     mean_abs_error: 4.23178e-13
-     rms_abs_error: 8.64503e-13
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_elements.csv):
-     total_numeric_cells: 2304
-     mismatched_cells: 0
-     max_abs_error: 5.45475e-05
-     max_abs_error_at: row 4, column 8
-     max_rel_error: 5.76035e-08
-     max_rel_error_at: row 726, column 8
-     mean_abs_error: 5.51777e-07
-     rms_abs_error: 3.5316e-06
-✓ seg2seg_tie_s27_matratio10_tension (29.66s)
-   Description: W2 弹模比 10 拉伸：从侧 E=2.1e6，主侧 E=2.1e7，2:1 不匹配网格。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 4.7823e-11
-     max_abs_error_at: row 131, column 6
-     max_rel_error: inf
-     max_rel_error_at: row 121, column 3
-     mean_abs_error: 5.66894e-12
-     rms_abs_error: 1.31017e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 5.68081e-05
-     max_abs_error_at: row 298, column 8
-     max_rel_error: 4.87456e-08
-     max_rel_error_at: row 699, column 8
-     mean_abs_error: 9.68185e-07
-     rms_abs_error: 5.66539e-06
-✓ seg2seg_tie_s29_nonzero_bc_tension (29.36s)
-   Description: W2 非零指定位移：底面 u1=2e-4、u2=1e-4 预定位移 + 顶面 u3=1e-3，检查消元时主侧指定位移的载荷变换。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 4.9521e-11
-     max_abs_error_at: row 149, column 6
-     max_rel_error: 1
-     max_rel_error_at: row 2, column 5
-     mean_abs_error: 8.30182e-12
-     rms_abs_error: 1.46046e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 0.000485994
-     max_abs_error_at: row 238, column 8
-     max_rel_error: 5.18482e-08
-     max_rel_error_at: row 508, column 8
-     mean_abs_error: 7.98063e-06
-     rms_abs_error: 5.14781e-05
-✓ seg2seg_tie_s30_slave_force_tension (29.51s)
-   Description: W2 从侧施力：从侧顶面一致节点拉力（+z 合力 21000，σ=21000），检查消元时从侧载荷变换。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 5.54368e-11
-     max_abs_error_at: row 131, column 6
-     max_rel_error: 2.82477
-     max_rel_error_at: row 139, column 4
-     mean_abs_error: 9.14863e-12
-     rms_abs_error: 1.68388e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 0.000849769
-     max_abs_error_at: row 406, column 8
-     max_rel_error: 5.73545e-08
-     max_rel_error_at: row 754, column 8
-     mean_abs_error: 1.08147e-05
-     rms_abs_error: 7.96581e-05
-✗ seg2seg_tie_s41_gap_noadjust_tension (29.57s)
-   Description: W3 初始间隙+ADJUST=NO：法向间隙 0.05，POSITION TOLERANCE=0.5，不移动从节点，检查含间隙约束的施加。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv vs ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_elements.csv):
-      Files are different. Found 10 differences:
-      1. At row 29, column 8: expected '14.046182632446289', got '13.181814710757155'
-      2. At row 35, column 8: expected '-14.046182632446289', got '-13.181814710754118'
-      3. At row 41, column 8: expected '-14.046182632446289', got '-13.181814710756623'
-      4. At row 47, column 8: expected '14.046182632446289', got '13.181814710755363'
-      5. At row 50, column 8: expected '15.770412445068359', got '19.294720756899551'
-      6. At row 51, column 8: expected '15.770412445068359', got '19.29472075690137'
-      7. At row 53, column 8: expected '16.78080940246582', got '17.761942697440471'
-      8. At row 56, column 8: expected '10.292928695678711', got '1.5460340462050226'
-      9. At row 57, column 8: expected '-22.745273590087891', got '-24.458471880395336'
-      10. At row 59, column 8: expected '11.383329391479492', got '12.302550798799325'
-      ... more differences not shown
-      Error Analysis:
-        total_numeric_cells: 2592
-        mismatched_cells: 316
-        max_abs_error: 13.926875033867873
-        max_abs_error_at: row 86, column 8
-        max_rel_error: 3.2637624786614876
-        max_rel_error_at: row 236, column 8
-        mean_abs_error: 0.238856824413007
-        rms_abs_error: 1.1441404702337163
-✓ seg2seg_tie_s24_torsion_m2to1_l2 (26.84s)
-   Description: W2 不匹配网格扭转：主侧 4×4×4，从侧 8×8×8，顶面 u1=-2e-3·y、u2=2e-3·x。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_disp.csv):
-     total_numeric_cells: 4270
-     mismatched_cells: 0
-     max_abs_error: 6.71715e-11
-     max_abs_error_at: row 775, column 6
-     max_rel_error: 1281.39
-     max_rel_error_at: row 831, column 5
-     mean_abs_error: 5.81448e-12
-     rms_abs_error: 1.07909e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_elements.csv):
-     total_numeric_cells: 20736
-     mismatched_cells: 0
-     max_abs_error: 0.000233826
-     max_abs_error_at: row 408, column 8
-     max_rel_error: inf
-     max_rel_error_at: row 59, column 8
-     mean_abs_error: 2.28841e-06
-     rms_abs_error: 1.50877e-05
-✓ seg2seg_tie_s28_matratio1000_tension (31.17s)
-   Description: W2 弹模比 1000 拉伸：从侧 E=2.1e4，主侧 E=2.1e7，2:1 不匹配网格。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 4.74975e-11
-     max_abs_error_at: row 129, column 5
-     max_rel_error: 61.7318
-     max_rel_error_at: row 91, column 3
-     mean_abs_error: 5.46694e-12
-     rms_abs_error: 1.31164e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 9.35818e-07
-     max_abs_error_at: row 106, column 8
-     max_rel_error: 5.54833e-08
-     max_rel_error_at: row 89, column 8
-     mean_abs_error: 1.31589e-08
-     rms_abs_error: 7.96948e-08
-✓ seg2seg_tie_s31_multi_tie (31.21s)
-   Description: W2 多个独立 Tie：同模型两组独立 2:1 双块绑定，A 组拉伸、B 组 x 向剪切，检查数据隔离、漏装配与重复处理。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_disp.csv):
-     total_numeric_cells: 1520
-     mismatched_cells: 0
-     max_abs_error: 4.90307e-11
-     max_abs_error_at: row 286, column 6
-     max_rel_error: 314.576
-     max_rel_error_at: row 176, column 5
-     mean_abs_error: 7.22824e-12
-     rms_abs_error: 1.43336e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_elements.csv):
-     total_numeric_cells: 5184
-     mismatched_cells: 0
-     max_abs_error: 0.000485994
-     max_abs_error_at: row 148, column 8
-     max_rel_error: 5.18482e-08
-     max_rel_error_at: row 994, column 8
-     mean_abs_error: 4.44423e-06
-     rms_abs_error: 3.6577e-05
-✓ seg2seg_tie_s40_gap_adjust_tension (31.03s)
-   Description: W3 初始间隙+ADJUST=YES：法向间隙 0.05，POSITION TOLERANCE=0.5，从节点重定位后拉伸。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 4.74975e-11
-     max_abs_error_at: row 129, column 5
-     max_rel_error: 3.04478
-     max_rel_error_at: row 143, column 4
-     mean_abs_error: 6.64057e-12
-     rms_abs_error: 1.42765e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 0.000429275
-     max_abs_error_at: row 202, column 8
-     max_rel_error: 5.57678e-08
-     max_rel_error_at: row 218, column 8
-     mean_abs_error: 6.09973e-06
-     rms_abs_error: 4.13333e-05
-✓ seg2seg_tie_s22_bend_m2to1_l3 (29.80s)
+✓ seg2seg_tie_s22_bend_m2to1_l3 (27.94s)
    Description: W2 不匹配网格弯曲（收敛第 3 档）：主侧 6×6×6，从侧 12×12×12。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
    error_stats (baseline: ./contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/s22_bend_m2to1_l3_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/s22_bend_m2to1_l3_disp.csv):
      total_numeric_cells: 12700
@@ -552,10 +325,233 @@ Detailed Results:
      max_rel_error_at: row 10046, column 8
      mean_abs_error: 3.3488e-06
      rms_abs_error: 2.67384e-05
-✗ seg2seg_tie_s43_perturb_shear_x (26.74s)
+✓ seg2seg_tie_s23_bend_match (24.96s)
+   Description: W2 匹配网格弯曲：两侧相同 4×4×4 网格，顶面线性位移场。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_disp.csv):
+     total_numeric_cells: 1250
+     mismatched_cells: 0
+     max_abs_error: 1.0837e-10
+     max_abs_error_at: row 238, column 3
+     max_rel_error: 179.759
+     max_rel_error_at: row 29, column 5
+     mean_abs_error: 6.72625e-12
+     rms_abs_error: 1.36003e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_elements.csv):
+     total_numeric_cells: 4608
+     mismatched_cells: 0
+     max_abs_error: 0.000287249
+     max_abs_error_at: row 22, column 8
+     max_rel_error: 5.68486e-08
+     max_rel_error_at: row 1378, column 8
+     mean_abs_error: 2.8582e-06
+     rms_abs_error: 1.92198e-05
+✓ seg2seg_tie_s24_torsion_m2to1_l2 (25.53s)
+   Description: W2 不匹配网格扭转：主侧 4×4×4，从侧 8×8×8，顶面 u1=-2e-3·y、u2=2e-3·x。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_disp.csv):
+     total_numeric_cells: 4270
+     mismatched_cells: 0
+     max_abs_error: 6.71715e-11
+     max_abs_error_at: row 775, column 6
+     max_rel_error: 1281.39
+     max_rel_error_at: row 831, column 5
+     mean_abs_error: 5.81448e-12
+     rms_abs_error: 1.07909e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_elements.csv):
+     total_numeric_cells: 20736
+     mismatched_cells: 0
+     max_abs_error: 0.000233826
+     max_abs_error_at: row 408, column 8
+     max_rel_error: inf
+     max_rel_error_at: row 59, column 8
+     mean_abs_error: 2.28841e-06
+     rms_abs_error: 1.50877e-05
+✓ seg2seg_tie_s25_pressure_m2to1 (25.15s)
+   Description: W2 不匹配网格面压力：p=1000（-z）。NovaFEA 暂不支持 *DLOAD，以顶面一致节点力等价施加（A=1 合力 1000）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 3.60276e-12
+     max_abs_error_at: row 143, column 5
+     max_rel_error: 7.56451
+     max_rel_error_at: row 151, column 3
+     mean_abs_error: 6.06164e-13
+     rms_abs_error: 1.09599e-12
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 2.92784e-05
+     max_abs_error_at: row 274, column 8
+     max_rel_error: 5.26142e-08
+     max_rel_error_at: row 840, column 8
+     mean_abs_error: 4.66807e-07
+     rms_abs_error: 3.21468e-06
+✓ seg2seg_tie_s26_pressure_match (24.78s)
+   Description: W2 匹配网格面压力：p=1000（-z），一致节点力等价施加。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_disp.csv):
+     total_numeric_cells: 750
+     mismatched_cells: 0
+     max_abs_error: 3.51774e-12
+     max_abs_error_at: row 125, column 5
+     max_rel_error: 8493.31
+     max_rel_error_at: row 104, column 3
+     mean_abs_error: 4.23178e-13
+     rms_abs_error: 8.64503e-13
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_elements.csv):
+     total_numeric_cells: 2304
+     mismatched_cells: 0
+     max_abs_error: 5.45475e-05
+     max_abs_error_at: row 4, column 8
+     max_rel_error: 5.76035e-08
+     max_rel_error_at: row 726, column 8
+     mean_abs_error: 5.51777e-07
+     rms_abs_error: 3.5316e-06
+✓ seg2seg_tie_s27_matratio10_tension (25.02s)
+   Description: W2 弹模比 10 拉伸：从侧 E=2.1e6，主侧 E=2.1e7，2:1 不匹配网格。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.7823e-11
+     max_abs_error_at: row 131, column 6
+     max_rel_error: inf
+     max_rel_error_at: row 121, column 3
+     mean_abs_error: 5.66894e-12
+     rms_abs_error: 1.31017e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 5.68081e-05
+     max_abs_error_at: row 298, column 8
+     max_rel_error: 4.87456e-08
+     max_rel_error_at: row 699, column 8
+     mean_abs_error: 9.68185e-07
+     rms_abs_error: 5.66539e-06
+✓ seg2seg_tie_s28_matratio1000_tension (25.48s)
+   Description: W2 弹模比 1000 拉伸：从侧 E=2.1e4，主侧 E=2.1e7，2:1 不匹配网格。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.74975e-11
+     max_abs_error_at: row 129, column 5
+     max_rel_error: 61.7318
+     max_rel_error_at: row 91, column 3
+     mean_abs_error: 5.46694e-12
+     rms_abs_error: 1.31164e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 9.35818e-07
+     max_abs_error_at: row 106, column 8
+     max_rel_error: 5.54833e-08
+     max_rel_error_at: row 89, column 8
+     mean_abs_error: 1.31589e-08
+     rms_abs_error: 7.96948e-08
+✓ seg2seg_tie_s29_nonzero_bc_tension (25.42s)
+   Description: W2 非零指定位移：底面 u1=2e-4、u2=1e-4 预定位移 + 顶面 u3=1e-3，检查消元时主侧指定位移的载荷变换。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.9521e-11
+     max_abs_error_at: row 149, column 6
+     max_rel_error: 1
+     max_rel_error_at: row 2, column 5
+     mean_abs_error: 8.30182e-12
+     rms_abs_error: 1.46046e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 0.000485994
+     max_abs_error_at: row 238, column 8
+     max_rel_error: 5.18482e-08
+     max_rel_error_at: row 508, column 8
+     mean_abs_error: 7.98063e-06
+     rms_abs_error: 5.14781e-05
+✓ seg2seg_tie_s30_slave_force_tension (24.92s)
+   Description: W2 从侧施力：从侧顶面一致节点拉力（+z 合力 21000，σ=21000），检查消元时从侧载荷变换。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 5.54368e-11
+     max_abs_error_at: row 131, column 6
+     max_rel_error: 2.82477
+     max_rel_error_at: row 139, column 4
+     mean_abs_error: 9.14863e-12
+     rms_abs_error: 1.68388e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 0.000849769
+     max_abs_error_at: row 406, column 8
+     max_rel_error: 5.73545e-08
+     max_rel_error_at: row 754, column 8
+     mean_abs_error: 1.08147e-05
+     rms_abs_error: 7.96581e-05
+✓ seg2seg_tie_s31_multi_tie (24.92s)
+   Description: W2 多个独立 Tie：同模型两组独立 2:1 双块绑定，A 组拉伸、B 组 x 向剪切，检查数据隔离、漏装配与重复处理。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_disp.csv):
+     total_numeric_cells: 1520
+     mismatched_cells: 0
+     max_abs_error: 4.90307e-11
+     max_abs_error_at: row 286, column 6
+     max_rel_error: 314.576
+     max_rel_error_at: row 176, column 5
+     mean_abs_error: 7.22824e-12
+     rms_abs_error: 1.43336e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_elements.csv):
+     total_numeric_cells: 5184
+     mismatched_cells: 0
+     max_abs_error: 0.000485994
+     max_abs_error_at: row 148, column 8
+     max_rel_error: 5.18482e-08
+     max_rel_error_at: row 994, column 8
+     mean_abs_error: 4.44423e-06
+     rms_abs_error: 3.6577e-05
+✓ seg2seg_tie_s40_gap_adjust_tension (25.24s)
+   Description: W3 初始间隙+ADJUST=YES：法向间隙 0.05，POSITION TOLERANCE=0.5，从节点重定位后拉伸。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.74975e-11
+     max_abs_error_at: row 129, column 5
+     max_rel_error: 3.04478
+     max_rel_error_at: row 143, column 4
+     mean_abs_error: 6.64057e-12
+     rms_abs_error: 1.42765e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 0.000429275
+     max_abs_error_at: row 202, column 8
+     max_rel_error: 5.57678e-08
+     max_rel_error_at: row 218, column 8
+     mean_abs_error: 6.09973e-06
+     rms_abs_error: 4.13333e-05
+✓ seg2seg_tie_s41_gap_noadjust_tension (25.34s)
+   Description: W3 初始间隙+ADJUST=NO：法向间隙 0.05，POSITION TOLERANCE=0.5，不移动从节点，检查含间隙约束的施加。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.77545e-11
+     max_abs_error_at: row 133, column 6
+     max_rel_error: 504.869
+     max_rel_error_at: row 71, column 3
+     mean_abs_error: 7.46949e-12
+     rms_abs_error: 1.48421e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 0.000478952
+     max_abs_error_at: row 94, column 8
+     max_rel_error: 5.641e-08
+     max_rel_error_at: row 526, column 8
+     mean_abs_error: 8.61161e-06
+     rms_abs_error: 5.53618e-05
+✗ seg2seg_tie_s42_perturb_tension (24.82s)
+   Description: W3 网格扰动拉伸：主侧 1.2×1.2 网格（6×6×2），从侧 1.0×1.0（4×4×2），两侧界面内部节点面内扰动 ±4% 单元尺寸（确定性），检查非规则网格稳健性。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 3/3:  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
+✗ seg2seg_tie_s43_perturb_shear_x (24.97s)
    Description: W3 网格扰动 x 向剪切：同 s42 扰动网格，顶面 u1=1e-3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
    -> Failed at step 3/3:  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
-✓ seg2seg_tie_s44_rot15_tension (26.81s)
+✓ seg2seg_tie_s44_rot15_tension (25.11s)
    Description: W3 面内旋转 15° 拉伸：主侧 1.3×1.3（6×6×2），从侧 1.0×1.0（4×4×2）绕界面中心旋转 15°，两侧界面网格相对斜交，检查多边形裁剪与积分。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
    error_stats (baseline: ./contact_implicit/seg2seg/suite/s44_rot15_tension/s44_rot15_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s44_rot15_tension/s44_rot15_tension_disp.csv):
      total_numeric_cells: 1110
@@ -575,7 +571,7 @@ Detailed Results:
      max_rel_error_at: row 536, column 8
      mean_abs_error: 6.97592e-06
      rms_abs_error: 4.13958e-05
-✓ seg2seg_tie_s45_rot30_tension (26.92s)
+✓ seg2seg_tie_s45_rot30_tension (25.49s)
    Description: W3 面内旋转 30° 拉伸：主侧 1.4×1.4（7×7×2），从侧旋转 30°。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
    error_stats (baseline: ./contact_implicit/seg2seg/suite/s45_rot30_tension/s45_rot30_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s45_rot30_tension/s45_rot30_tension_disp.csv):
      total_numeric_cells: 1335
@@ -595,7 +591,7 @@ Detailed Results:
      max_rel_error_at: row 929, column 8
      mean_abs_error: 6.61987e-06
      rms_abs_error: 3.81197e-05
-✓ seg2seg_tie_s46_tet4_match_tension (25.85s)
+✓ seg2seg_tie_s46_tet4_match_tension (25.26s)
    Description: W3 tet4–tet4 匹配网格拉伸：两侧相同 4×4×2 C3D4 网格、相同三角剖分（剖分 A），检查三角形界面匹配绑定。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
    error_stats (baseline: ./contact_implicit/seg2seg/suite/s46_tet4_match_tension/s46_tet4_match_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s46_tet4_match_tension/s46_tet4_match_tension_disp.csv):
      total_numeric_cells: 750
@@ -615,70 +611,7 @@ Detailed Results:
      max_rel_error_at: row 5, column 8
      mean_abs_error: 7.64981e-06
      rms_abs_error: 4.7278e-05
-✓ seg2seg_tie_s62_rot15_shear_x (28.67s)
-   Description: W4 旋转+剪切：同 s44 旋转 15° 网格，顶面 u1=1e-3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_disp.csv):
-     total_numeric_cells: 1110
-     mismatched_cells: 0
-     max_abs_error: 4.88911e-11
-     max_abs_error_at: row 209, column 6
-     max_rel_error: 4.31441
-     max_rel_error_at: row 161, column 5
-     mean_abs_error: 4.17396e-12
-     rms_abs_error: 1.09413e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_elements.csv):
-     total_numeric_cells: 3744
-     mismatched_cells: 0
-     max_abs_error: 0.000211234
-     max_abs_error_at: row 106, column 8
-     max_rel_error: 5.82028e-08
-     max_rel_error_at: row 541, column 8
-     mean_abs_error: 2.2631e-06
-     rms_abs_error: 1.17521e-05
-✓ seg2seg_tie_s60_mismatch_gap_pressure (29.03s)
-   Description: W4 不匹配+间隙+面压力：2:1 网格，法向间隙 0.05，ADJUST=YES，p=1000（-z，一致节点力等价施加）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 3.44687e-12
-     max_abs_error_at: row 141, column 5
-     max_rel_error: 33.4306
-     max_rel_error_at: row 14, column 4
-     mean_abs_error: 5.59323e-13
-     rms_abs_error: 1.05789e-12
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 2.68842e-05
-     max_abs_error_at: row 322, column 8
-     max_rel_error: 5.55687e-08
-     max_rel_error_at: row 72, column 8
-     mean_abs_error: 4.37004e-07
-     rms_abs_error: 2.93547e-06
-✗ seg2seg_tie_s61_perturb_bend (30.87s)
-   Description: W4 扰动+弯曲：同 s42 扰动网格，顶面 u3=2e-3·x 线性位移场。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   -> Failed at step 3/3:  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
-✓ seg2seg_tie_s63_matratio10_m2to1_bend (28.31s)
-   Description: W4 刚度反差+不匹配+弯曲：从侧 E=2.1e6、主侧 E=2.1e7，2:1 网格，顶面 u3=2e-3·x。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 7.38336e-11
-     max_abs_error_at: row 143, column 6
-     max_rel_error: 73.8915
-     max_rel_error_at: row 36, column 5
-     mean_abs_error: 5.41366e-12
-     rms_abs_error: 1.13669e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_elements.csv):
-     total_numeric_cells: 2592
-     mismatched_cells: 0
-     max_abs_error: 4.81088e-05
-     max_abs_error_at: row 430, column 8
-     max_rel_error: 1.10195
-     max_rel_error_at: row 36, column 8
-     mean_abs_error: 5.31453e-07
-     rms_abs_error: 3.51815e-06
-✓ seg2seg_tie_s47_tet4_match_merged_tension (28.41s)
+✓ seg2seg_tie_s47_tet4_match_merged_tension (24.94s)
    Description: W3 tet4 匹配网格合并节点对照（无 *TIE）：单块 4×4×4 C3D4 网格（剖分 A），同拉伸载荷；区分 tet4 单元误差与绑定误差。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
    error_stats (baseline: ./contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/s47_tet4_match_merged_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/s47_tet4_match_merged_tension_disp.csv):
      total_numeric_cells: 625
@@ -698,7 +631,7 @@ Detailed Results:
      max_rel_error_at: row 5, column 8
      mean_abs_error: 7.64981e-06
      rms_abs_error: 4.7278e-05
-✓ seg2seg_tie_s48_tet4_m2to1_tension (28.18s)
+✓ seg2seg_tie_s48_tet4_m2to1_tension (25.44s)
    Description: W3 tet4–tet4 不匹配网格 2:1 拉伸：主侧 2×2×2（剖分 A），从侧 4×4×4（剖分 B），两侧尺寸与三角剖分均不同。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
    error_stats (baseline: ./contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/s48_tet4_m2to1_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/s48_tet4_m2to1_tension_disp.csv):
      total_numeric_cells: 760
@@ -718,27 +651,7 @@ Detailed Results:
      max_rel_error_at: row 5, column 8
      mean_abs_error: 7.20207e-06
      rms_abs_error: 4.76618e-05
-✓ seg2seg_tie_s51_hex8slave_tet4master_tension (30.58s)
-   Description: W3 hex8 从侧 + tet4 主侧拉伸（s50 反向配置）：主侧 C3D4 2×2×2（剖分 A），从侧 C3D8R 4×4×4。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 4.76067e-11
-     max_abs_error_at: row 130, column 6
-     max_rel_error: 1
-     max_rel_error_at: row 2, column 3
-     mean_abs_error: 7.96939e-12
-     rms_abs_error: 1.52001e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_elements.csv):
-     total_numeric_cells: 4032
-     mismatched_cells: 0
-     max_abs_error: 0.000487479
-     max_abs_error_at: row 622, column 8
-     max_rel_error: 1
-     max_rel_error_at: row 5, column 8
-     mean_abs_error: 8.14822e-06
-     rms_abs_error: 5.06734e-05
-✓ seg2seg_tie_s49_tet4_m2to1_swap_tension (28.64s)
+✓ seg2seg_tie_s49_tet4_m2to1_swap_tension (25.30s)
    Description: W3 tet4–tet4 不匹配网格 2:1 主从互换拉伸：主侧 4×4×4（剖分 A）细、从侧 2×2×2（剖分 B）粗。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
    error_stats (baseline: ./contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension_disp.csv):
      total_numeric_cells: 760
@@ -758,27 +671,7 @@ Detailed Results:
      max_rel_error_at: row 5, column 8
      mean_abs_error: 8.33822e-06
      rms_abs_error: 4.90528e-05
-✓ seg2seg_tie_s50_tet4slave_hex8master_tension (28.94s)
-   Description: W3 tet4 从侧 + hex8 主侧拉伸：主侧 C3D8R 2×2×2，从侧 C3D4 4×4×4（剖分 B），检查三角形–四边形界面耦合。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_disp.csv):
-     total_numeric_cells: 760
-     mismatched_cells: 0
-     max_abs_error: 4.77654e-11
-     max_abs_error_at: row 133, column 6
-     max_rel_error: 1
-     max_rel_error_at: row 2, column 3
-     mean_abs_error: 7.01543e-12
-     rms_abs_error: 1.45452e-11
-   error_stats (baseline: ./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_elements.csv):
-     total_numeric_cells: 14112
-     mismatched_cells: 0
-     max_abs_error: 0.000474648
-     max_abs_error_at: row 1288, column 8
-     max_rel_error: 1.64123e-07
-     max_rel_error_at: row 1791, column 8
-     mean_abs_error: 6.85266e-06
-     rms_abs_error: 4.67121e-05
-✓ seg2seg_tie_s49_1 (31.24s)
+✓ seg2seg_tie_s49_1 (25.16s)
    Description: S49_1：从体面内缩小 0.8 并平移 (0.037, 0.019)，保持完整覆盖及原拉伸工况；Abaqus 全流程（求解+提取）与 NovaFEA 位移、单元场对照。
    error_stats (baseline: ./contact_implicit/seg2seg/suite/s49_1/s49_1_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s49_1/s49_1_disp.csv):
      total_numeric_cells: 760
@@ -798,6 +691,109 @@ Detailed Results:
      max_rel_error_at: row 5, column 8
      mean_abs_error: 6.95074e-06
      rms_abs_error: 4.00961e-05
+✓ seg2seg_tie_s50_tet4slave_hex8master_tension (24.87s)
+   Description: W3 tet4 从侧 + hex8 主侧拉伸：主侧 C3D8R 2×2×2，从侧 C3D4 4×4×4（剖分 B），检查三角形–四边形界面耦合。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.77654e-11
+     max_abs_error_at: row 133, column 6
+     max_rel_error: 1
+     max_rel_error_at: row 2, column 3
+     mean_abs_error: 7.01543e-12
+     rms_abs_error: 1.45452e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_elements.csv):
+     total_numeric_cells: 14112
+     mismatched_cells: 0
+     max_abs_error: 0.000474648
+     max_abs_error_at: row 1288, column 8
+     max_rel_error: 1.64123e-07
+     max_rel_error_at: row 1791, column 8
+     mean_abs_error: 6.85266e-06
+     rms_abs_error: 4.67121e-05
+✓ seg2seg_tie_s51_hex8slave_tet4master_tension (25.40s)
+   Description: W3 hex8 从侧 + tet4 主侧拉伸（s50 反向配置）：主侧 C3D4 2×2×2（剖分 A），从侧 C3D8R 4×4×4。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 4.76067e-11
+     max_abs_error_at: row 130, column 6
+     max_rel_error: 1
+     max_rel_error_at: row 2, column 3
+     mean_abs_error: 7.96939e-12
+     rms_abs_error: 1.52001e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_elements.csv):
+     total_numeric_cells: 4032
+     mismatched_cells: 0
+     max_abs_error: 0.000487479
+     max_abs_error_at: row 622, column 8
+     max_rel_error: 1
+     max_rel_error_at: row 5, column 8
+     mean_abs_error: 8.14822e-06
+     rms_abs_error: 5.06734e-05
+✓ seg2seg_tie_s60_mismatch_gap_pressure (25.53s)
+   Description: W4 不匹配+间隙+面压力：2:1 网格，法向间隙 0.05，ADJUST=YES，p=1000（-z，一致节点力等价施加）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 3.44687e-12
+     max_abs_error_at: row 141, column 5
+     max_rel_error: 33.4306
+     max_rel_error_at: row 14, column 4
+     mean_abs_error: 5.59323e-13
+     rms_abs_error: 1.05789e-12
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 2.68842e-05
+     max_abs_error_at: row 322, column 8
+     max_rel_error: 5.55687e-08
+     max_rel_error_at: row 72, column 8
+     mean_abs_error: 4.37004e-07
+     rms_abs_error: 2.93547e-06
+✗ seg2seg_tie_s61_perturb_bend (25.59s)
+   Description: W4 扰动+弯曲：同 s42 扰动网格，顶面 u3=2e-3·x 线性位移场。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 3/3:  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
+✓ seg2seg_tie_s62_rot15_shear_x (24.56s)
+   Description: W4 旋转+剪切：同 s44 旋转 15° 网格，顶面 u1=1e-3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_disp.csv):
+     total_numeric_cells: 1110
+     mismatched_cells: 0
+     max_abs_error: 4.88911e-11
+     max_abs_error_at: row 209, column 6
+     max_rel_error: 4.31441
+     max_rel_error_at: row 161, column 5
+     mean_abs_error: 4.17396e-12
+     rms_abs_error: 1.09413e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_elements.csv):
+     total_numeric_cells: 3744
+     mismatched_cells: 0
+     max_abs_error: 0.000211234
+     max_abs_error_at: row 106, column 8
+     max_rel_error: 5.82028e-08
+     max_rel_error_at: row 541, column 8
+     mean_abs_error: 2.2631e-06
+     rms_abs_error: 1.17521e-05
+✓ seg2seg_tie_s63_matratio10_m2to1_bend (24.45s)
+   Description: W4 刚度反差+不匹配+弯曲：从侧 E=2.1e6、主侧 E=2.1e7，2:1 网格，顶面 u3=2e-3·x。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_abaqus_disp.csv vs actual: ./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_disp.csv):
+     total_numeric_cells: 760
+     mismatched_cells: 0
+     max_abs_error: 7.38336e-11
+     max_abs_error_at: row 143, column 6
+     max_rel_error: 73.8915
+     max_rel_error_at: row 36, column 5
+     mean_abs_error: 5.41366e-12
+     rms_abs_error: 1.13669e-11
+   error_stats (baseline: ./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_abaqus_elements.csv vs actual: ./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_elements.csv):
+     total_numeric_cells: 2592
+     mismatched_cells: 0
+     max_abs_error: 4.81088e-05
+     max_abs_error_at: row 430, column 8
+     max_rel_error: 1.10195
+     max_rel_error_at: row 36, column 8
+     mean_abs_error: 5.31453e-07
+     rms_abs_error: 3.51815e-06
 
 ==================================================
 NON-PASSED TEST CASES DETAILS:
@@ -831,15 +827,15 @@ Return Code: 1
 Error Message: Failed at step 3/3:  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
 
 Step Results:
-  ✓ Step 1: passed (28.90s)
-  ✓ Step 2: passed (0.29s)
-  ✗ Step 3: failed (0.34s)
+  ✓ Step 1: passed (24.79s)
+  ✓ Step 2: passed (0.02s)
+  ✗ Step 3: failed (0.01s)
      ->  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
 
 Command Output:
 ==============================
-[2026-10-30 14:46:23.973] [info] Logger initialized. Application starting...
-[2026-10-30 14:46:23.973] [info] Log level set to: info
+[2026-10-30 15:32:38.834] [info] Logger initialized. Application starting...
+[2026-10-30 15:32:38.834] [info] Log level set to: info
 
     _   __                 ______  ______      _    
    / | / /___ _   ______ _/ ____/ / ____/___ _/ |   
@@ -852,133 +848,33 @@ Command Output:
   Email:  xiaotongwang98@gmail.com
 ---------------------------------------------------------
 
-[2026-10-30 14:46:23.973] [info] Running in Batch Mode.
-[2026-10-30 14:46:23.973] [info] Processing input file: contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.jsonc
-[2026-10-30 14:46:23.973] [info] Detected JSON format, using JsonParser...
-[2026-10-30 14:46:23.975] [info] Contacts parsed: 1 entity created.
-[2026-10-30 14:46:23.975] [info] Analysis entity set (aid=1).
-[2026-10-30 14:46:23.975] [info] JsonParser finished (full import). Materials: 1, Properties: 2, Nodes: 222, Elements: 104
-[2026-10-30 14:46:23.975] [info] Successfully parsed input file: contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.jsonc
-[2026-10-30 14:46:23.975] [info] Total nodes loaded: 222
-[2026-10-30 14:46:23.975] [info] Total elements loaded: 104
-[2026-10-30 14:46:23.975] [info] Total sets loaded: 8
-[2026-10-30 14:46:23.975] [info] Starting linear static solver...
-[2026-10-30 14:46:23.975] [info] Computing material D matrices...
-[2026-10-30 14:46:23.975] [info]   Material entity 0: computing D matrix...
-[2026-10-30 14:46:23.975] [info] Computed D matrices for 1 material(s).
-[2026-10-30 14:46:23.975] [info] Building DOF map...
-[2026-10-30 14:46:23.975] [info] DofNumberingSystem: Building DOF map...
-[2026-10-30 14:46:23.975] [info] DofNumberingSystem: DOF map built successfully.
-[2026-10-30 14:46:23.975] [info] ContactPreprocessor: TopologyData not found, building topology...
-[2026-10-30 14:46:23.975] [info] TopologySystems: Starting topology extraction...
-[2026-10-30 14:46:23.975] [info] Topology extraction complete. Found 404 unique faces.
-[2026-10-30 14:46:23.975] [error] Tie 1: equal_weight requires parallelogram quadrilateral facets
-[2026-10-30 14:46:23.975] [error] Linear static analysis failed: LinearStatic: mortar tie preprocessing failed; analysis and result export aborted.
+[2026-10-30 15:32:38.834] [info] Running in Batch Mode.
+[2026-10-30 15:32:38.834] [info] Processing input file: contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.jsonc
+[2026-10-30 15:32:38.834] [info] Detected JSON format, using JsonParser...
+[2026-10-30 15:32:38.835] [info] Contacts parsed: 1 entity created.
+[2026-10-30 15:32:38.836] [info] Analysis entity set (aid=1).
+[2026-10-30 15:32:38.836] [info] JsonParser finished (full import). Materials: 1, Properties: 2, Nodes: 222, Elements: 104
+[2026-10-30 15:32:38.836] [info] Successfully parsed input file: contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.jsonc
+[2026-10-30 15:32:38.836] [info] Total nodes loaded: 222
+[2026-10-30 15:32:38.836] [info] Total elements loaded: 104
+[2026-10-30 15:32:38.836] [info] Total sets loaded: 8
+[2026-10-30 15:32:38.836] [info] Starting linear static solver...
+[2026-10-30 15:32:38.836] [info] Computing material D matrices...
+[2026-10-30 15:32:38.836] [info]   Material entity 0: computing D matrix...
+[2026-10-30 15:32:38.836] [info] Computed D matrices for 1 material(s).
+[2026-10-30 15:32:38.836] [info] Building DOF map...
+[2026-10-30 15:32:38.836] [info] DofNumberingSystem: Building DOF map...
+[2026-10-30 15:32:38.836] [info] DofNumberingSystem: DOF map built successfully.
+[2026-10-30 15:32:38.836] [info] ContactPreprocessor: TopologyData not found, building topology...
+[2026-10-30 15:32:38.836] [info] TopologySystems: Starting topology extraction...
+[2026-10-30 15:32:38.836] [info] Topology extraction complete. Found 404 unique faces.
+[2026-10-30 15:32:38.836] [error] Tie 1: equal_weight requires parallelogram quadrilateral facets
+[2026-10-30 15:32:38.836] [error] Linear static analysis failed: LinearStatic: mortar tie preprocessing failed; analysis and result export aborted.
 
 ==============================
-Duration: 29.54s
+Duration: 24.82s
 
-2. Test: seg2seg_tie_s41_gap_noadjust_tension
-----------------------------------------
-Description: W3 初始间隙+ADJUST=NO：法向间隙 0.05，POSITION TOLERANCE=0.5，不移动从节点，检查含间隙约束的施加。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
-Expected: {
-  "compare_files": [
-    {
-      "baseline": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_disp.csv",
-      "actual": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_disp.csv",
-      "type": "csv",
-      "rtol": 0.02,
-      "atol": 1e-08
-    },
-    {
-      "baseline": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_elements.csv",
-      "actual": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv",
-      "type": "csv",
-      "rtol": 0.02,
-      "atol": 0.01
-    }
-  ]
-}
-Failure Kind: file_compare
-Failed Step: 4
-Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.jsonc --output contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.vtk --output-csv contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension
-Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv vs ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_elements.csv):
-Files are different. Found 10 differences:
-1. At row 29, column 8: expected '14.046182632446289', got '13.181814710757155'
-2. At row 35, column 8: expected '-14.046182632446289', got '-13.181814710754118'
-3. At row 41, column 8: expected '-14.046182632446289', got '-13.181814710756623'
-4. At row 47, column 8: expected '14.046182632446289', got '13.181814710755363'
-5. At row 50, column 8: expected '15.770412445068359', got '19.294720756899551'
-6. At row 51, column 8: expected '15.770412445068359', got '19.29472075690137'
-7. At row 53, column 8: expected '16.78080940246582', got '17.761942697440471'
-8. At row 56, column 8: expected '10.292928695678711', got '1.5460340462050226'
-9. At row 57, column 8: expected '-22.745273590087891', got '-24.458471880395336'
-10. At row 59, column 8: expected '11.383329391479492', got '12.302550798799325'
-... more differences not shown
-Error Analysis:
-  total_numeric_cells: 2592
-  mismatched_cells: 316
-  max_abs_error: 13.926875033867873
-  max_abs_error_at: row 86, column 8
-  max_rel_error: 3.2637624786614876
-  max_rel_error_at: row 236, column 8
-  mean_abs_error: 0.238856824413007
-  rms_abs_error: 1.1441404702337163
-
-Compare Failures:
-  - actual: ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv, baseline: ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_elements.csv
-    type: csv
-    total_differences: 10
-    max_rel_error: 0.849796 at row 56, column 8
-    max_abs_error: 8.74689 at row 56, column 8
-    error_stats:
-      total_numeric_cells: 2592
-      mismatched_cells: 316
-      max_abs_error: 13.9269
-      max_abs_error_at: row 86, column 8
-      max_rel_error: 3.26376
-      max_rel_error_at: row 236, column 8
-      mean_abs_error: 0.238857
-      rms_abs_error: 1.14414
-    sample differences:
-      row 29, column 8: expected=14.046182632446289, actual=13.181814710757155
-      row 35, column 8: expected=-14.046182632446289, actual=-13.181814710754118
-      row 41, column 8: expected=-14.046182632446289, actual=-13.181814710756623
-      row 47, column 8: expected=14.046182632446289, actual=13.181814710755363
-      row 50, column 8: expected=15.770412445068359, actual=19.294720756899551
-      ... and 5 more
-
-
-Step Results:
-  ✓ Step 1: passed (28.82s)
-  ✓ Step 2: passed (0.35s)
-  ✓ Step 3: passed (0.40s)
-  ✗ Step case_assertion: failed (0.00s)
-     -> Case-level assertion failed: File comparison failed (./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv vs ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_elements.csv):
-        Files are different. Found 10 differences:
-        1. At row 29, column 8: expected '14.046182632446289', got '13.181814710757155'
-        2. At row 35, column 8: expected '-14.046182632446289', got '-13.181814710754118'
-        3. At row 41, column 8: expected '-14.046182632446289', got '-13.181814710756623'
-        4. At row 47, column 8: expected '14.046182632446289', got '13.181814710755363'
-        5. At row 50, column 8: expected '15.770412445068359', got '19.294720756899551'
-        6. At row 51, column 8: expected '15.770412445068359', got '19.29472075690137'
-        7. At row 53, column 8: expected '16.78080940246582', got '17.761942697440471'
-        8. At row 56, column 8: expected '10.292928695678711', got '1.5460340462050226'
-        9. At row 57, column 8: expected '-22.745273590087891', got '-24.458471880395336'
-        10. At row 59, column 8: expected '11.383329391479492', got '12.302550798799325'
-        ... more differences not shown
-        Error Analysis:
-          total_numeric_cells: 2592
-          mismatched_cells: 316
-          max_abs_error: 13.926875033867873
-          max_abs_error_at: row 86, column 8
-          max_rel_error: 3.2637624786614876
-          max_rel_error_at: row 236, column 8
-          mean_abs_error: 0.238856824413007
-          rms_abs_error: 1.1441404702337163
-Duration: 29.57s
-
-3. Test: seg2seg_tie_s43_perturb_shear_x
+2. Test: seg2seg_tie_s43_perturb_shear_x
 ----------------------------------------
 Description: W3 网格扰动 x 向剪切：同 s42 扰动网格，顶面 u1=1e-3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
 Expected: {
@@ -1006,15 +902,15 @@ Return Code: 1
 Error Message: Failed at step 3/3:  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
 
 Step Results:
-  ✓ Step 1: passed (26.71s)
+  ✓ Step 1: passed (24.94s)
   ✓ Step 2: passed (0.02s)
   ✗ Step 3: failed (0.01s)
      ->  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
 
 Command Output:
 ==============================
-[2026-10-30 14:46:44.221] [info] Logger initialized. Application starting...
-[2026-10-30 14:46:44.221] [info] Log level set to: info
+[2026-10-30 15:32:58.074] [info] Logger initialized. Application starting...
+[2026-10-30 15:32:58.074] [info] Log level set to: info
 
     _   __                 ______  ______      _    
    / | / /___ _   ______ _/ ____/ / ____/___ _/ |   
@@ -1027,33 +923,33 @@ Command Output:
   Email:  xiaotongwang98@gmail.com
 ---------------------------------------------------------
 
-[2026-10-30 14:46:44.221] [info] Running in Batch Mode.
-[2026-10-30 14:46:44.221] [info] Processing input file: contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x.jsonc
-[2026-10-30 14:46:44.221] [info] Detected JSON format, using JsonParser...
-[2026-10-30 14:46:44.223] [info] Contacts parsed: 1 entity created.
-[2026-10-30 14:46:44.223] [info] Analysis entity set (aid=1).
-[2026-10-30 14:46:44.223] [info] JsonParser finished (full import). Materials: 1, Properties: 2, Nodes: 222, Elements: 104
-[2026-10-30 14:46:44.223] [info] Successfully parsed input file: contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x.jsonc
-[2026-10-30 14:46:44.223] [info] Total nodes loaded: 222
-[2026-10-30 14:46:44.223] [info] Total elements loaded: 104
-[2026-10-30 14:46:44.223] [info] Total sets loaded: 8
-[2026-10-30 14:46:44.223] [info] Starting linear static solver...
-[2026-10-30 14:46:44.223] [info] Computing material D matrices...
-[2026-10-30 14:46:44.223] [info]   Material entity 0: computing D matrix...
-[2026-10-30 14:46:44.223] [info] Computed D matrices for 1 material(s).
-[2026-10-30 14:46:44.223] [info] Building DOF map...
-[2026-10-30 14:46:44.223] [info] DofNumberingSystem: Building DOF map...
-[2026-10-30 14:46:44.223] [info] DofNumberingSystem: DOF map built successfully.
-[2026-10-30 14:46:44.223] [info] ContactPreprocessor: TopologyData not found, building topology...
-[2026-10-30 14:46:44.223] [info] TopologySystems: Starting topology extraction...
-[2026-10-30 14:46:44.223] [info] Topology extraction complete. Found 404 unique faces.
-[2026-10-30 14:46:44.223] [error] Tie 1: equal_weight requires parallelogram quadrilateral facets
-[2026-10-30 14:46:44.223] [error] Linear static analysis failed: LinearStatic: mortar tie preprocessing failed; analysis and result export aborted.
+[2026-10-30 15:32:58.074] [info] Running in Batch Mode.
+[2026-10-30 15:32:58.074] [info] Processing input file: contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x.jsonc
+[2026-10-30 15:32:58.074] [info] Detected JSON format, using JsonParser...
+[2026-10-30 15:32:58.076] [info] Contacts parsed: 1 entity created.
+[2026-10-30 15:32:58.076] [info] Analysis entity set (aid=1).
+[2026-10-30 15:32:58.076] [info] JsonParser finished (full import). Materials: 1, Properties: 2, Nodes: 222, Elements: 104
+[2026-10-30 15:32:58.076] [info] Successfully parsed input file: contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x.jsonc
+[2026-10-30 15:32:58.076] [info] Total nodes loaded: 222
+[2026-10-30 15:32:58.076] [info] Total elements loaded: 104
+[2026-10-30 15:32:58.076] [info] Total sets loaded: 8
+[2026-10-30 15:32:58.076] [info] Starting linear static solver...
+[2026-10-30 15:32:58.076] [info] Computing material D matrices...
+[2026-10-30 15:32:58.076] [info]   Material entity 0: computing D matrix...
+[2026-10-30 15:32:58.076] [info] Computed D matrices for 1 material(s).
+[2026-10-30 15:32:58.076] [info] Building DOF map...
+[2026-10-30 15:32:58.076] [info] DofNumberingSystem: Building DOF map...
+[2026-10-30 15:32:58.076] [info] DofNumberingSystem: DOF map built successfully.
+[2026-10-30 15:32:58.076] [info] ContactPreprocessor: TopologyData not found, building topology...
+[2026-10-30 15:32:58.076] [info] TopologySystems: Starting topology extraction...
+[2026-10-30 15:32:58.076] [info] Topology extraction complete. Found 404 unique faces.
+[2026-10-30 15:32:58.077] [error] Tie 1: equal_weight requires parallelogram quadrilateral facets
+[2026-10-30 15:32:58.077] [error] Linear static analysis failed: LinearStatic: mortar tie preprocessing failed; analysis and result export aborted.
 
 ==============================
-Duration: 26.74s
+Duration: 24.97s
 
-4. Test: seg2seg_tie_s61_perturb_bend
+3. Test: seg2seg_tie_s61_perturb_bend
 ----------------------------------------
 Description: W4 扰动+弯曲：同 s42 扰动网格，顶面 u3=2e-3·x 线性位移场。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
 Expected: {
@@ -1081,15 +977,15 @@ Return Code: 1
 Error Message: Failed at step 3/3:  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
 
 Step Results:
-  ✓ Step 1: passed (29.79s)
-  ✓ Step 2: passed (0.62s)
-  ✗ Step 3: failed (0.46s)
+  ✓ Step 1: passed (25.56s)
+  ✓ Step 2: passed (0.02s)
+  ✗ Step 3: failed (0.01s)
      ->  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
 
 Command Output:
 ==============================
-[2026-10-30 14:46:58.084] [info] Logger initialized. Application starting...
-[2026-10-30 14:46:58.084] [info] Log level set to: info
+[2026-10-30 15:33:56.372] [info] Logger initialized. Application starting...
+[2026-10-30 15:33:56.372] [info] Log level set to: info
 
     _   __                 ______  ______      _    
    / | / /___ _   ______ _/ ____/ / ____/___ _/ |   
@@ -1102,29 +998,29 @@ Command Output:
   Email:  xiaotongwang98@gmail.com
 ---------------------------------------------------------
 
-[2026-10-30 14:46:58.084] [info] Running in Batch Mode.
-[2026-10-30 14:46:58.084] [info] Processing input file: contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend.jsonc
-[2026-10-30 14:46:58.084] [info] Detected JSON format, using JsonParser...
-[2026-10-30 14:46:58.085] [info] Contacts parsed: 1 entity created.
-[2026-10-30 14:46:58.086] [info] Analysis entity set (aid=1).
-[2026-10-30 14:46:58.086] [info] JsonParser finished (full import). Materials: 1, Properties: 2, Nodes: 222, Elements: 104
-[2026-10-30 14:46:58.086] [info] Successfully parsed input file: contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend.jsonc
-[2026-10-30 14:46:58.086] [info] Total nodes loaded: 222
-[2026-10-30 14:46:58.086] [info] Total elements loaded: 104
-[2026-10-30 14:46:58.086] [info] Total sets loaded: 33
-[2026-10-30 14:46:58.086] [info] Starting linear static solver...
-[2026-10-30 14:46:58.086] [info] Computing material D matrices...
-[2026-10-30 14:46:58.086] [info]   Material entity 0: computing D matrix...
-[2026-10-30 14:46:58.086] [info] Computed D matrices for 1 material(s).
-[2026-10-30 14:46:58.086] [info] Building DOF map...
-[2026-10-30 14:46:58.086] [info] DofNumberingSystem: Building DOF map...
-[2026-10-30 14:46:58.086] [info] DofNumberingSystem: DOF map built successfully.
-[2026-10-30 14:46:58.086] [info] ContactPreprocessor: TopologyData not found, building topology...
-[2026-10-30 14:46:58.086] [info] TopologySystems: Starting topology extraction...
-[2026-10-30 14:46:58.086] [info] Topology extraction complete. Found 404 unique faces.
-[2026-10-30 14:46:58.086] [error] Tie 1: equal_weight requires parallelogram quadrilateral facets
-[2026-10-30 14:46:58.086] [error] Linear static analysis failed: LinearStatic: mortar tie preprocessing failed; analysis and result export aborted.
+[2026-10-30 15:33:56.372] [info] Running in Batch Mode.
+[2026-10-30 15:33:56.372] [info] Processing input file: contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend.jsonc
+[2026-10-30 15:33:56.372] [info] Detected JSON format, using JsonParser...
+[2026-10-30 15:33:56.373] [info] Contacts parsed: 1 entity created.
+[2026-10-30 15:33:56.373] [info] Analysis entity set (aid=1).
+[2026-10-30 15:33:56.373] [info] JsonParser finished (full import). Materials: 1, Properties: 2, Nodes: 222, Elements: 104
+[2026-10-30 15:33:56.373] [info] Successfully parsed input file: contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend.jsonc
+[2026-10-30 15:33:56.373] [info] Total nodes loaded: 222
+[2026-10-30 15:33:56.373] [info] Total elements loaded: 104
+[2026-10-30 15:33:56.373] [info] Total sets loaded: 33
+[2026-10-30 15:33:56.373] [info] Starting linear static solver...
+[2026-10-30 15:33:56.373] [info] Computing material D matrices...
+[2026-10-30 15:33:56.373] [info]   Material entity 0: computing D matrix...
+[2026-10-30 15:33:56.373] [info] Computed D matrices for 1 material(s).
+[2026-10-30 15:33:56.373] [info] Building DOF map...
+[2026-10-30 15:33:56.373] [info] DofNumberingSystem: Building DOF map...
+[2026-10-30 15:33:56.373] [info] DofNumberingSystem: DOF map built successfully.
+[2026-10-30 15:33:56.373] [info] ContactPreprocessor: TopologyData not found, building topology...
+[2026-10-30 15:33:56.373] [info] TopologySystems: Starting topology extraction...
+[2026-10-30 15:33:56.374] [info] Topology extraction complete. Found 404 unique faces.
+[2026-10-30 15:33:56.374] [error] Tie 1: equal_weight requires parallelogram quadrilateral facets
+[2026-10-30 15:33:56.374] [error] Linear static analysis failed: LinearStatic: mortar tie preprocessing failed; analysis and result export aborted.
 
 ==============================
-Duration: 30.87s
+Duration: 25.59s
 
