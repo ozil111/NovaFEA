@@ -119,6 +119,9 @@ TEST_F(TiePreprocessor, ExplicitHexFaceNumbersOverrideInference) {
         ASSERT_EQ(tie.slave_faces.size(), 1);
         tie.slave_faces[0].second = face;
         tie.position_tolerance = 2.;
+        // This face-numbering test deliberately includes uncovered side faces.
+        // Use overlap explicitly; equal-weight sampling requires full coverage.
+        tie.tie_integration = "overlap";
         ASSERT_TRUE(ContactPreprocessor::build_tie_mortar(r));
         const auto& data = r.ctx().get<TieMortarCollection>().ties.at(0);
         std::set<int> nodes;
@@ -294,7 +297,7 @@ TEST_F(TiePreprocessor, AdjustYesMovesOnlySlaveNodesToMasterPlane) {
     auto& r = c.registry;
     const auto& tie = r.get<Component::ContactTie>(*r.view<Component::ContactTie>().begin());
     EXPECT_TRUE(tie.adjust);
-    EXPECT_EQ(tie.tie_integration, "auto");
+    EXPECT_EQ(tie.tie_integration, "equal_weight");
 
     const std::map<int, Eigen::Vector3d> original = node_positions(r);
     ASSERT_TRUE(ContactPreprocessor::build_tie_mortar(r));
@@ -491,7 +494,7 @@ TEST_F(TiePreprocessor, AdjustSurvivesJsonRoundTrip) {
         const auto& rt = reloaded.registry.get<Component::ContactTie>(
             *reloaded.registry.view<Component::ContactTie>().begin());
         EXPECT_TRUE(rt.adjust);  // exported as true, default true
-        EXPECT_EQ(rt.tie_integration, "auto");
+        EXPECT_EQ(rt.tie_integration, "equal_weight");
     }
     {
         // Explicit false must be honored, and a non-boolean falls back to
@@ -499,14 +502,14 @@ TEST_F(TiePreprocessor, AdjustSurvivesJsonRoundTrip) {
         nlohmann::json j;
         { std::ifstream in(json_path.string()); in >> j; }
         j["contact"][0]["adjust"] = false;
-        j["contact"][0]["integration"] = "triangle28";
+        j["contact"][0]["integration"] = "overlap";
         { std::ofstream out(json_path); out << j; }
         DataContext reloaded;
         ASSERT_TRUE(JsonParser::parse(json_path.string(), reloaded));
         const auto& rt = reloaded.registry.get<Component::ContactTie>(
             *reloaded.registry.view<Component::ContactTie>().begin());
         EXPECT_FALSE(rt.adjust);
-        EXPECT_EQ(rt.tie_integration, "triangle28");
+        EXPECT_EQ(rt.tie_integration, "overlap");
 
         j["contact"][0]["adjust"] = "yes";
         { std::ofstream out(json_path); out << j; }
@@ -516,6 +519,47 @@ TEST_F(TiePreprocessor, AdjustSurvivesJsonRoundTrip) {
             *fallback.registry.view<Component::ContactTie>().begin());
         EXPECT_TRUE(rt2.adjust);
     }
+}
+
+TEST_F(TiePreprocessor, IntegrationHasTwoExplicitMethods) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse(c));
+    const auto path = dir / "integration.json";
+    ASSERT_TRUE(JsonExporter::save(path.string(), c));
+    nlohmann::json j;
+    { std::ifstream in(path); in >> j; }
+    for (const char* method : {"overlap", "equal_weight"}) {
+        j["contact"][0]["integration"] = method;
+        { std::ofstream out(path); out << j; }
+        DataContext reloaded;
+        ASSERT_TRUE(JsonParser::parse(path.string(), reloaded));
+        const auto& tie = reloaded.registry.get<Component::ContactTie>(
+            *reloaded.registry.view<Component::ContactTie>().begin());
+        EXPECT_EQ(tie.tie_integration, method);
+        EXPECT_TRUE(ContactPreprocessor::build_tie_mortar(reloaded.registry));
+    }
+    j["contact"][0].erase("integration");
+    { std::ofstream out(path); out << j; }
+    DataContext defaults;
+    ASSERT_TRUE(JsonParser::parse(path.string(), defaults));
+    EXPECT_EQ(defaults.registry.get<Component::ContactTie>(
+        *defaults.registry.view<Component::ContactTie>().begin()).tie_integration, "overlap");
+    for (const char* removed : {"auto", "triangle28", "quad49"}) {
+        j["contact"][0]["integration"] = removed;
+        { std::ofstream out(path); out << j; }
+        DataContext invalid;
+        EXPECT_FALSE(JsonParser::parse(path.string(), invalid)) << removed;
+    }
+}
+
+TEST_F(TiePreprocessor, EqualWeightDoesNotFallBackForUncoveredSlaveFace) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse(c));
+    auto& tie = c.registry.get<Component::ContactTie>(
+        *c.registry.view<Component::ContactTie>().begin());
+    ASSERT_EQ(tie.tie_integration, "equal_weight");
+    tie.slave_faces[0].second = 3;  // perpendicular to the selected master face
+    EXPECT_FALSE(ContactPreprocessor::build_tie_mortar(c.registry));
 }
 
 } // namespace

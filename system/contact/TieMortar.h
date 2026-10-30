@@ -105,16 +105,12 @@ struct TieWeights {
  *        integration) must not be rejected by the screen. Pass the tie
  *        position tolerance (0 = touching boxes only, exact for zero-gap
  *        interfaces).
- * @param triangle28  sample triangular slave facets with 28 equal-weight
- *        points; requires parallel triangles and complete coverage. Errors
- *        are returned in TieWeights::error.
- * @param quad49  sample parallelogram slave facets with 7x7 equal-weight
- *        points (per direction sqrt(3)/2 * {-1,-2/3,...,1}, weight A/49,
- *        Q4 dual transform and slave-area normalization). Numerical
- *        candidate fitted to the S06 Abaqus interface (native rule not
- *        observed); requires parallel parallelogram facets on both sides
- *        and complete slave coverage. Errors are returned in
- *        TieWeights::error.
+ * @param equal_weight  use 28 equal-weight points on each triangular slave
+ *        facet or 49 on each parallelogram slave facet; master interpolation
+ *        follows its own facet type (T3 or parallelogram Q4). Requires parallel
+ *        planar facets and complete slave coverage. Otherwise return an error,
+ *        without switching integration methods. False uses overlap integration.
+ *        The Q4 rule is numerically identified, not natively observed.
  */
 TieWeights assemble_tie_weights(
     const std::vector<Facet>& slave_facets,
@@ -123,8 +119,7 @@ TieWeights assemble_tie_weights(
     const std::vector<std::array<int, 4>>& master_nodes,
     int n_gauss = 7,
     double screen_tolerance = 0.0,
-    bool triangle28 = false,
-    bool quad49 = false);
+    bool equal_weight = false);
 
 // ---------------------------------------------------------------------------
 // Mesh initialization (Section 3.4, Eq. 26)

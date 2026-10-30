@@ -871,32 +871,9 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
             screen_tol = 0.25 * max_extent;
         }
 
-        const bool triangles = std::all_of(slave_facets.begin(), slave_facets.end(),
-                                          [](const auto& f) { return f.nnodes == 3; }) &&
-            std::all_of(master_facets.begin(), master_facets.end(),
-                        [](const auto& f) { return f.nnodes == 3; });
-        const bool quads = std::all_of(slave_facets.begin(), slave_facets.end(),
-                                       [](const auto& f) { return f.nnodes == 4; }) &&
-            std::all_of(master_facets.begin(), master_facets.end(),
-                        [](const auto& f) { return f.nnodes == 4; });
-        if (tie.tie_integration == "triangle28" && !triangles) {
-            spdlog::error("Tie {}: triangle28 requires triangular facets on both sides", cid.value);
-            return false;
-        }
-        if (tie.tie_integration == "quad49" && !quads) {
-            spdlog::error("Tie {}: quad49 requires quadrilateral facets on both sides", cid.value);
-            return false;
-        }
-        const bool triangle28 = triangles && tie.tie_integration != "overlap";
-        const bool quad49 = quads && tie.tie_integration != "overlap";
         tiemortar::TieWeights w = tiemortar::assemble_tie_weights(
             slave_facets, slave_nodes, master_facets, master_nodes, 7,
-            screen_tol, triangle28, quad49);
-        if (!w.error.empty() && tie.tie_integration == "auto") {
-            spdlog::warn("Tie {}: {}. Falling back to overlap integration.", cid.value, w.error);
-            w = tiemortar::assemble_tie_weights(slave_facets, slave_nodes,
-                                                master_facets, master_nodes, 7, screen_tol);
-        }
+            screen_tol, tie.tie_integration == "equal_weight");
         if (!w.error.empty()) {
             spdlog::error("Tie {}: {}", cid.value, w.error);
             return false;
