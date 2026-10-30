@@ -1,0 +1,136 @@
+Test Results Summary:
+Total Tests: 1
+Passed: 0
+Failed: 1
+Total Duration: 23.59s
+
+Detailed Results:
+✗ seg2seg_tie_s41_gap_noadjust_tension (23.59s)
+   Description: W3 初始间隙+ADJUST=NO：法向间隙 0.05，POSITION TOLERANCE=0.5，不移动从节点，检查含间隙约束的施加。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv vs ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_elements.csv):
+      Files are different. Found 10 differences:
+      1. At row 29, column 8: expected '14.046182632446289', got '13.181814710757155'
+      2. At row 35, column 8: expected '-14.046182632446289', got '-13.181814710754118'
+      3. At row 41, column 8: expected '-14.046182632446289', got '-13.181814710756623'
+      4. At row 47, column 8: expected '14.046182632446289', got '13.181814710755363'
+      5. At row 50, column 8: expected '15.770412445068359', got '19.294720756899551'
+      6. At row 51, column 8: expected '15.770412445068359', got '19.29472075690137'
+      7. At row 53, column 8: expected '16.78080940246582', got '17.761942697440471'
+      8. At row 56, column 8: expected '10.292928695678711', got '1.5460340462050226'
+      9. At row 57, column 8: expected '-22.745273590087891', got '-24.458471880395336'
+      10. At row 59, column 8: expected '11.383329391479492', got '12.302550798799325'
+      ... more differences not shown
+      Error Analysis:
+        total_numeric_cells: 2592
+        mismatched_cells: 316
+        max_abs_error: 13.926875033867873
+        max_abs_error_at: row 86, column 8
+        max_rel_error: 3.2637624786614876
+        max_rel_error_at: row 236, column 8
+        mean_abs_error: 0.238856824413007
+        rms_abs_error: 1.1441404702337163
+
+==================================================
+NON-PASSED TEST CASES DETAILS:
+==================================================
+
+1. Test: seg2seg_tie_s41_gap_noadjust_tension
+----------------------------------------
+Description: W3 初始间隙+ADJUST=NO：法向间隙 0.05，POSITION TOLERANCE=0.5，不移动从节点，检查含间隙约束的施加。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_disp.csv",
+      "actual": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_elements.csv",
+      "actual": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.jsonc --output contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.vtk --output-csv contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv vs ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_elements.csv):
+Files are different. Found 10 differences:
+1. At row 29, column 8: expected '14.046182632446289', got '13.181814710757155'
+2. At row 35, column 8: expected '-14.046182632446289', got '-13.181814710754118'
+3. At row 41, column 8: expected '-14.046182632446289', got '-13.181814710756623'
+4. At row 47, column 8: expected '14.046182632446289', got '13.181814710755363'
+5. At row 50, column 8: expected '15.770412445068359', got '19.294720756899551'
+6. At row 51, column 8: expected '15.770412445068359', got '19.29472075690137'
+7. At row 53, column 8: expected '16.78080940246582', got '17.761942697440471'
+8. At row 56, column 8: expected '10.292928695678711', got '1.5460340462050226'
+9. At row 57, column 8: expected '-22.745273590087891', got '-24.458471880395336'
+10. At row 59, column 8: expected '11.383329391479492', got '12.302550798799325'
+... more differences not shown
+Error Analysis:
+  total_numeric_cells: 2592
+  mismatched_cells: 316
+  max_abs_error: 13.926875033867873
+  max_abs_error_at: row 86, column 8
+  max_rel_error: 3.2637624786614876
+  max_rel_error_at: row 236, column 8
+  mean_abs_error: 0.238856824413007
+  rms_abs_error: 1.1441404702337163
+
+Compare Failures:
+  - actual: ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv, baseline: ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_elements.csv
+    type: csv
+    total_differences: 10
+    max_rel_error: 0.849796 at row 56, column 8
+    max_abs_error: 8.74689 at row 56, column 8
+    error_stats:
+      total_numeric_cells: 2592
+      mismatched_cells: 316
+      max_abs_error: 13.9269
+      max_abs_error_at: row 86, column 8
+      max_rel_error: 3.26376
+      max_rel_error_at: row 236, column 8
+      mean_abs_error: 0.238857
+      rms_abs_error: 1.14414
+    sample differences:
+      row 29, column 8: expected=14.046182632446289, actual=13.181814710757155
+      row 35, column 8: expected=-14.046182632446289, actual=-13.181814710754118
+      row 41, column 8: expected=-14.046182632446289, actual=-13.181814710756623
+      row 47, column 8: expected=14.046182632446289, actual=13.181814710755363
+      row 50, column 8: expected=15.770412445068359, actual=19.294720756899551
+      ... and 5 more
+
+
+Step Results:
+  ✓ Step 1: passed (23.56s)
+  ✓ Step 2: passed (0.01s)
+  ✓ Step 3: passed (0.02s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv vs ./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_abaqus_elements.csv):
+        Files are different. Found 10 differences:
+        1. At row 29, column 8: expected '14.046182632446289', got '13.181814710757155'
+        2. At row 35, column 8: expected '-14.046182632446289', got '-13.181814710754118'
+        3. At row 41, column 8: expected '-14.046182632446289', got '-13.181814710756623'
+        4. At row 47, column 8: expected '14.046182632446289', got '13.181814710755363'
+        5. At row 50, column 8: expected '15.770412445068359', got '19.294720756899551'
+        6. At row 51, column 8: expected '15.770412445068359', got '19.29472075690137'
+        7. At row 53, column 8: expected '16.78080940246582', got '17.761942697440471'
+        8. At row 56, column 8: expected '10.292928695678711', got '1.5460340462050226'
+        9. At row 57, column 8: expected '-22.745273590087891', got '-24.458471880395336'
+        10. At row 59, column 8: expected '11.383329391479492', got '12.302550798799325'
+        ... more differences not shown
+        Error Analysis:
+          total_numeric_cells: 2592
+          mismatched_cells: 316
+          max_abs_error: 13.926875033867873
+          max_abs_error_at: row 86, column 8
+          max_rel_error: 3.2637624786614876
+          max_rel_error_at: row 236, column 8
+          mean_abs_error: 0.238856824413007
+          rms_abs_error: 1.1441404702337163
+Duration: 23.59s
+

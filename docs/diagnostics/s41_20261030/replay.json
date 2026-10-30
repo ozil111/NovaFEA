@@ -1,0 +1,137 @@
+{
+  "block_maxima": [
+    [
+      1.0000000000000002,
+      4.628459074340604e-16,
+      0.10000000000000035
+    ],
+    [
+      1.0026701691146065e-16,
+      0.9999999999999998,
+      0.10000000000000059
+    ],
+    [
+      1.3225722039971721e-30,
+      1.7901184143303524e-30,
+      1.0
+    ]
+  ],
+  "diagonal_vs_quad49": [
+    1.5543122344752192e-15,
+    1.5543122344752192e-15,
+    1.5543122344752192e-15
+  ],
+  "replay": {
+    "quad49_scalar": {
+      "novafea": {
+        "max_u_error": 4.228388472693467e-18,
+        "stress": {
+          "max_abs_error": 1.0732037480920553e-10,
+          "above_tolerance": 0,
+          "failures_by_component": {}
+        }
+      },
+      "abaqus": {
+        "max_u_error": 4.03773864810289e-07,
+        "stress": {
+          "max_abs_error": 13.926875033876058,
+          "above_tolerance": 316,
+          "failures_by_component": {
+            "S12": 68,
+            "S11": 64,
+            "S22": 64,
+            "S13": 60,
+            "S23": 60
+          }
+        }
+      },
+      "abaqus_full_precision": {
+        "max_u_error": 4.037814553883032e-07,
+        "max_stress_error": 13.926873274011996
+      }
+    },
+    "measured_vector": {
+      "novafea": {
+        "max_u_error": 4.037814553888995e-07,
+        "stress": {
+          "max_abs_error": 13.92687327400472,
+          "above_tolerance": 316,
+          "failures_by_component": {
+            "S12": 68,
+            "S11": 64,
+            "S22": 64,
+            "S13": 60,
+            "S23": 60
+          }
+        }
+      },
+      "abaqus": {
+        "max_u_error": 4.749745128457272e-11,
+        "stress": {
+          "max_abs_error": 0.000478952224511886,
+          "above_tolerance": 0,
+          "failures_by_component": {}
+        }
+      },
+      "abaqus_full_precision": {
+        "max_u_error": 2.7376104855258987e-18,
+        "max_stress_error": 6.184563972055912e-11
+      }
+    },
+    "normal_offset_candidate": {
+      "novafea": {
+        "max_u_error": 4.037814553883574e-07,
+        "stress": {
+          "max_abs_error": 13.926873274011996,
+          "above_tolerance": 316,
+          "failures_by_component": {
+            "S12": 68,
+            "S11": 64,
+            "S22": 64,
+            "S13": 60,
+            "S23": 60
+          }
+        }
+      },
+      "abaqus": {
+        "max_u_error": 4.749745128457272e-11,
+        "stress": {
+          "max_abs_error": 0.00047895223542582244,
+          "above_tolerance": 0,
+          "failures_by_component": {}
+        }
+      },
+      "abaqus_full_precision": {
+        "max_u_error": 2.2090619264392153e-18,
+        "max_stress_error": 7.09405867382884e-11
+      }
+    }
+  },
+  "constraint_residual": {
+    "quad49_scalar": {
+      "novafea": 3.903127820947816e-18,
+      "abaqus": 3.32351191900928e-07
+    },
+    "measured_vector": {
+      "novafea": 3.049007107649136e-07,
+      "abaqus": 1.455191533678707e-11
+    },
+    "normal_offset_candidate": {
+      "novafea": 3.049007107648865e-07,
+      "abaqus": 1.45519149031062e-11
+    }
+  },
+  "stress_recovery": {
+    "novafea": {
+      "max_abs_error": 2.7284841053187847e-11,
+      "above_tolerance": 0,
+      "failures_by_component": {}
+    },
+    "abaqus": {
+      "max_abs_error": 0.0068167943882144755,
+      "above_tolerance": 0,
+      "failures_by_component": {}
+    }
+  },
+  "direct_max_u_difference": 4.037738648113732e-07
+}
