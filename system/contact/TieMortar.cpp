@@ -18,6 +18,9 @@
 #include <unordered_set>
 
 #include <Eigen/SparseCholesky>
+// Eigen 3.4.0 的 MetisSupport.h 使用 std::cerr 但未包含 <iostream>，需先补上
+#include <iostream>
+#include <Eigen/MetisSupport>
 #include <Eigen/SparseLU>
 
 namespace tiemortar {
@@ -811,15 +814,27 @@ bool solve_with_tie_elimination(
     Eigen::SparseMatrix<double> Kt;
     Kt = tf.apply_tangent(K);
 
-    // Solve (LDLT with SparseLU fallback, same policy as linearstatic_runner).
+    // Solve (LDLT with METIS ordering + AMD/SparseLU fallbacks, same policy
+    // family as linearstatic_runner). METIS nested dissection cuts fill-in
+    // on 3D meshes (~2x less factorization time than the AMD default).
     Eigen::VectorXd q = Eigen::VectorXd::Zero(nfree);
     bool solved = false;
     if (nfree > 0) {
-        Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt;
+        Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>, Eigen::Lower,
+                             Eigen::MetisOrdering<int>>
+            ldlt;
         ldlt.compute(Kt);
         if (ldlt.info() == Eigen::Success) {
             q = ldlt.solve(rhs);
             solved = (ldlt.info() == Eigen::Success);
+        }
+        if (!solved) {
+            Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt_amd;
+            ldlt_amd.compute(Kt);
+            if (ldlt_amd.info() == Eigen::Success) {
+                q = ldlt_amd.solve(rhs);
+                solved = (ldlt_amd.info() == Eigen::Success);
+            }
         }
         if (!solved) {
             Eigen::SparseLU<Eigen::SparseMatrix<double>> lu;

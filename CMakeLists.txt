@@ -83,6 +83,7 @@ find_package(fmt CONFIG REQUIRED)
 # (Eigen3Config.cmake / EnTTConfig.cmake). Windows filesystems are
 # case-insensitive so a lowercase name works there, but it fails on Linux.
 find_package(Eigen3 CONFIG REQUIRED)
+find_package(metis CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(EnTT CONFIG REQUIRED)
 find_package(tinyxml2 CONFIG REQUIRED)
@@ -147,7 +148,11 @@ target_link_libraries(novafea_core PUBLIC
     nlohmann_json::nlohmann_json
     EnTT::EnTT
     tinyxml2::tinyxml2
+    metis
 )
+
+# Eigen::MetisSupport 依赖 metis 头文件与该宏（tie 消除求解用 METIS 排序）
+target_compile_definitions(novafea_core PUBLIC EIGEN_METIS_SUPPORT)
 
 if(OpenMP_CXX_FOUND)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND WIN32)
