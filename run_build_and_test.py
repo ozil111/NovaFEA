@@ -146,15 +146,21 @@ def run_integration_tests(project_root: str, mode: str, show_time: bool = False,
     python_exe = get_project_venv_python(project_root)
 
     # Map build mode to solver variant: debug-ish modes use Debug, release-ish use Release.
-    if mode in ('release', 'gcc-release', 'msvc-release'):
+    if mode in ('release', 'gcc-release', 'msvc-release', 'rg'):
         solver_mode = 'release'
     else:
         solver_mode = 'debug'
 
-    solver_dir = project_root_path / 'bin'
-    if mode.startswith('msvc'):
-        solver_dir /= 'msvc'
-    solver = solver_dir / solver_mode.capitalize() / ('NovaFEA_app.exe' if os.name == 'nt' else 'NovaFEA_app')
+    exe_name = 'NovaFEA_app.exe' if os.name == 'nt' else 'NovaFEA_app'
+    if mode == 'rg':
+        # RelWithDebInfo 构建产物目录（'relwithdebinfo'.capitalize() 拼不出正确路径，需显式指定）。
+        # 优化 flags 与 release 一致，数值结果相同，回归基线复用 release。
+        solver = project_root_path / 'bin' / 'RelWithDebInfo' / exe_name
+    else:
+        solver_dir = project_root_path / 'bin'
+        if mode.startswith('msvc'):
+            solver_dir /= 'msvc'
+        solver = solver_dir / solver_mode.capitalize() / exe_name
     if suite == 'regression':
         command = [python_exe, '-m', 'symtest.cli', 'run',
                    '--workspace', str(project_root_path / 'test_case'),
@@ -234,7 +240,8 @@ def main():
         '--mode',
         default='debug',
         help="Build mode(s), comma-separated (e.g. --mode debug,release), built sequentially: "
-             "debug/release = Clang (default toolchain); gcc/gcc-release = MinGW GCC",
+             "debug/release = Clang (default toolchain); gcc/gcc-release = MinGW GCC; "
+             "rg = Clang release with debug info (Windows-only, for profiling)",
     )
     parser.add_argument('--utest', action='store_true',
                         help="Run unit tests (GoogleTest) via ctest in the preset build directory")
@@ -244,7 +251,7 @@ def main():
     args = parser.parse_args()
 
     # Split comma-separated modes (e.g. "debug,release") and validate each value.
-    valid_modes = ['debug', 'release', 'gcc', 'gcc-release', 'msvc', 'msvc-release']
+    valid_modes = ['debug', 'release', 'rg', 'gcc', 'gcc-release', 'msvc', 'msvc-release']
     modes = [m.strip() for m in args.mode.split(',') if m.strip()]
     invalid = [m for m in modes if m not in valid_modes]
     if invalid:
@@ -256,6 +263,8 @@ def main():
     # the Windows-only presets are filtered out by their hostSystemName condition)
     def mode_to_preset(mode):
         if platform.system() != 'Windows':
+            if mode == 'rg':
+                parser.error("--mode rg is Windows-only (CodeView/PDB profiling build)")
             return 'linux-release' if mode in ('release', 'gcc-release', 'msvc-release') else 'linux'
         if mode == 'msvc':
             return 'msvc'
@@ -263,6 +272,8 @@ def main():
             return 'msvc_release'
         if mode == 'release':
             return 'release'
+        if mode == 'rg':
+            return 'rg'
         if mode == 'gcc':
             return 'gcc'
         if mode == 'gcc-release':

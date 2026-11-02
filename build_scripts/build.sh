@@ -57,6 +57,12 @@ while [[ $# -gt 0 ]]; do
             BUILD_TYPE="Release"
             shift
             ;;
+        --rg)
+            BUILD_MODE="rg"
+            PRESET_NAME="rg"
+            BUILD_TYPE="RelWithDebInfo"
+            shift
+            ;;
         *)
             echo "Unknown option: $1"
             exit 1
@@ -78,6 +84,12 @@ if [ "$BUILD_MODE" = "gcc" ]; then
     else
         PRESET_NAME="gcc"
     fi
+fi
+
+# --rg is a Windows-only profiling preset (CodeView/PDB via lld)
+if [ "$PRESET_NAME" = "rg" ] && [ "$PLATFORM" != "Windows" ]; then
+    echo "Error: --rg is Windows-only (CodeView/PDB profiling build)."
+    exit 1
 fi
 
 # The default/gcc presets are Windows-only; on other hosts redirect them to the

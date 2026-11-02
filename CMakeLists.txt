@@ -171,6 +171,14 @@ set_target_properties(NovaFEA_app PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )
 
+# 'rg' preset (Clang/MinGW + lld): MinGW 模式的 lld 不会自动命名/生成 PDB，
+# 按目标显式指定，让 VTune 能解析符号（每个可执行文件一个 PDB，避免互相覆盖）
+if(WIN32 AND NOT MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    target_link_options(NovaFEA_app PRIVATE
+        "$<$<CONFIG:RelWithDebInfo>:-Wl,--pdb=$<TARGET_FILE_DIR:NovaFEA_app>/$<TARGET_FILE_BASE_NAME:NovaFEA_app>.pdb>"
+    )
+endif()
+
 # ========== Automatically copy dependent DLLs to output directory ==========
 if(WIN32)
     if(MSVC)
@@ -251,6 +259,13 @@ if(GTest_FOUND)
     add_executable(novafea_tests ${NOVAFEA_TEST_SOURCES})
     target_link_libraries(novafea_tests PRIVATE novafea_core GTest::gtest_main)
     add_test(NAME novafea_tests COMMAND novafea_tests)
+
+    # 同 NovaFEA_app：rg 构建下为 lld 显式指定 PDB
+    if(WIN32 AND NOT MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        target_link_options(novafea_tests PRIVATE
+            "$<$<CONFIG:RelWithDebInfo>:-Wl,--pdb=$<TARGET_FILE_DIR:novafea_tests>/$<TARGET_FILE_BASE_NAME:novafea_tests>.pdb>"
+        )
+    endif()
 
     # Runtime DLLs next to the test executable (same triplet layout as NovaFEA_app).
     if(WIN32)

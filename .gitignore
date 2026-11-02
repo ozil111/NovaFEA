@@ -19,6 +19,7 @@ test_case/test_report.txt
 /case
 *.odb
 *.symtest
+vtune_results/
 !/test_case/.symtest/
 /test_case/.symtest/*
 !/test_case/.symtest/symtest.json

@@ -44,6 +44,11 @@ if /i "%~1"=="--gcc-release" (
     set PRESET_NAME=gcc-release
     set BUILD_TYPE=Release
 )
+if /i "%~1"=="--rg" (
+    set BUILD_MODE=rg
+    set PRESET_NAME=rg
+    set BUILD_TYPE=RelWithDebInfo
+)
 shift
 goto :parse_args
 :end_parse_args

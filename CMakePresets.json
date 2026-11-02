@@ -61,6 +61,35 @@
       }
     },
     {
+      "name": "rg",
+      "displayName": "Release with Debug Info (Clang, for profiling)",
+      "description": "Same optimization flags as 'release' plus CodeView debug info and PDB via lld; for VTune profiling",
+      "binaryDir": "build/rg",
+      "generator": "Ninja",
+      "toolchainFile": "D:/Document/vcpkg/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "CMAKE_C_COMPILER": "D:/Program Files/LLVM/bin/clang.exe",
+        "CMAKE_CXX_COMPILER": "D:/Program Files/LLVM/bin/clang++.exe",
+        "CMAKE_C_COMPILER_TARGET": "x86_64-w64-windows-gnu",
+        "CMAKE_CXX_COMPILER_TARGET": "x86_64-w64-windows-gnu",
+        "VCPKG_OVERLAY_TRIPLETS": "${sourceDir}/vcpkg-triplets",
+        "VCPKG_TARGET_TRIPLET": "x64-mingw-clang-dynamic",
+        "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O3 -DNDEBUG -ffunction-sections -fdata-sections -g -gcodeview -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O3 -flto=thin -DNDEBUG -ffunction-sections -fdata-sections -g -gcodeview -fno-omit-frame-pointer",
+        "CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO": "-flto=thin -Wl,--gc-sections -fuse-ld=lld"
+      },
+      "architecture": {
+        "value": "x64",
+        "strategy": "external"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Windows"
+      }
+    },
+    {
       "name": "gcc",
       "displayName": "GCC (Debug, MinGW)",
       "description": "Debug build using MinGW-w64 GCC (non-default)",
@@ -202,6 +231,12 @@
       "displayName": "Build Release (Clang)",
       "description": "Build the Clang 'release' configuration",
       "configurePreset": "release"
+    },
+    {
+      "name": "build-rg",
+      "displayName": "Build Release with Debug Info (Clang)",
+      "description": "Build the Clang 'rg' configuration (profiling)",
+      "configurePreset": "rg"
     },
     {
       "name": "build-gcc",
