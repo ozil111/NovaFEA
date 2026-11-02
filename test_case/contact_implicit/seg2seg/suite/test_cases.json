@@ -1,0 +1,3124 @@
+{
+  "test_cases": [
+    {
+      "name": "seg2seg_tie_s01_match_tension",
+      "description": "W1 匹配网格拉伸：两侧相同 4×4×2 网格（top 从侧），顶面 u3=1e-3；与 s02 合并节点对照构成独立物理依据。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w1"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s01_match_tension/s01_match_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s01_match_tension/s01_match_tension.vtk",
+          "contact_implicit/seg2seg/suite/s01_match_tension/s01_match_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s01_match_tension/s01_match_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s01_match_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s01_match_tension/s01_match_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s01_match_tension/s01_match_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s01_match_tension/s01_match_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s01_match_tension/s01_match_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s01_match_tension/s01_match_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s01_match_tension/s01_match_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s01_match_tension/s01_match_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s02_match_merged_tension",
+      "description": "W1 匹配网格合并节点对照（无 *TIE）：界面节点合并的单块 4×4×4 网格，同拉伸载荷；用于区分单元误差与绑定误差。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w1"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension.vtk",
+          "contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s02_match_merged_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s02_match_merged_tension/s02_match_merged_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s02_match_merged_tension/s02_match_merged_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s02_match_merged_tension/s02_match_merged_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s03_match_shear_x",
+      "description": "W1 匹配网格 x 向剪切：两侧相同 4×4×2 网格，顶面 u1=1e-3。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w1"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x.jsonc",
+          "contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x.vtk",
+          "contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_disp.csv",
+          "contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s03_match_shear_x/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s03_match_shear_x/s03_match_shear_x_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s03_match_shear_x/s03_match_shear_x_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s03_match_shear_x/s03_match_shear_x_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s04_match_shear_y",
+      "description": "W1 匹配网格 y 向剪切：两侧相同 4×4×2 网格，顶面 u2=1e-3。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w1"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y.jsonc",
+          "contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y.vtk",
+          "contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_disp.csv",
+          "contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s04_match_shear_y/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s04_match_shear_y/s04_match_shear_y_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s04_match_shear_y/s04_match_shear_y_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s04_match_shear_y/s04_match_shear_y_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s05_m2to1_tension",
+      "description": "W1 不匹配网格 2:1 拉伸：主侧（底）2×2×2 粗网格，从侧（顶）4×4×4 细网格。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w1"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension.vtk",
+          "contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s05_m2to1_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s05_m2to1_tension/s05_m2to1_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s05_m2to1_tension/s05_m2to1_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s05_m2to1_tension/s05_m2to1_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s06_m2to1_swap_tension",
+      "description": "W1 不匹配网格 2:1 主从粗细互换拉伸：主侧 4×4×4 细、从侧 2×2×2 粗；与 s05 分别检查误差，不要求结果相同。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w1"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension.vtk",
+          "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s06_m2to1_swap_tension/s06_m2to1_swap_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension/s06_m2to1_swap_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s06_m2to1_swap_tension/s06_m2to1_swap_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s07_m3to2_tension",
+      "description": "W1 不匹配网格 3:2 拉伸：主侧 2×2×2，从侧 3×3×3。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w1"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension.vtk",
+          "contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s07_m3to2_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s07_m3to2_tension/s07_m3to2_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s07_m3to2_tension/s07_m3to2_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s07_m3to2_tension/s07_m3to2_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s08_m5to3_tension",
+      "description": "W1 不匹配网格 5:3 拉伸：主侧 3×3×3，从侧 5×5×5。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w1"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension.vtk",
+          "contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s08_m5to3_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s08_m5to3_tension/s08_m5to3_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s08_m5to3_tension/s08_m5to3_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s08_m5to3_tension/s08_m5to3_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s09_m2to1_shear_x",
+      "description": "W1 不匹配网格 2:1 x 向剪切：主侧 2×2×2，从侧 4×4×4。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w1"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x.jsonc",
+          "contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x.vtk",
+          "contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_disp.csv",
+          "contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s09_m2to1_shear_x/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s09_m2to1_shear_x/s09_m2to1_shear_x_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s09_m2to1_shear_x/s09_m2to1_shear_x_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s09_m2to1_shear_x/s09_m2to1_shear_x_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s10_m2to1_shear_y",
+      "description": "W1 不匹配网格 2:1 y 向剪切：主侧 2×2×2，从侧 4×4×4。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w1"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y.jsonc",
+          "contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y.vtk",
+          "contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_disp.csv",
+          "contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s10_m2to1_shear_y/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s10_m2to1_shear_y/s10_m2to1_shear_y_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s10_m2to1_shear_y/s10_m2to1_shear_y_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s10_m2to1_shear_y/s10_m2to1_shear_y_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s11_m2to1_swap_shear_x",
+      "description": "W1 不匹配网格 2:1 主从粗细互换 x 向剪切：主侧 4×4×4 细、从侧 2×2×2 粗。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w1"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x.jsonc",
+          "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x.vtk",
+          "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_disp.csv",
+          "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s20_bend_m2to1_l1",
+      "description": "W2 不匹配网格弯曲（收敛第 1 档）：2:1，顶面 u3=2e-3·x 线性位移场。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1.jsonc",
+          "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1.vtk",
+          "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_disp.csv",
+          "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s20_bend_m2to1_l1/s20_bend_m2to1_l1_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1/s20_bend_m2to1_l1_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s20_bend_m2to1_l1/s20_bend_m2to1_l1_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s21_bend_m2to1_l2",
+      "description": "W2 不匹配网格弯曲（收敛第 2 档）：主侧 4×4×4，从侧 8×8×8。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/s21_bend_m2to1_l2.jsonc",
+          "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/s21_bend_m2to1_l2.vtk",
+          "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/s21_bend_m2to1_l2_disp.csv",
+          "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/s21_bend_m2to1_l2_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/s21_bend_m2to1_l2.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/s21_bend_m2to1_l2.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/s21_bend_m2to1_l2"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/s21_bend_m2to1_l2_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s21_bend_m2to1_l2/s21_bend_m2to1_l2_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2/s21_bend_m2to1_l2_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s21_bend_m2to1_l2/s21_bend_m2to1_l2_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s22_bend_m2to1_l3",
+      "description": "W2 不匹配网格弯曲（收敛第 3 档）：主侧 6×6×6，从侧 12×12×12。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/s22_bend_m2to1_l3.jsonc",
+          "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/s22_bend_m2to1_l3.vtk",
+          "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/s22_bend_m2to1_l3_disp.csv",
+          "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/s22_bend_m2to1_l3_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/s22_bend_m2to1_l3.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/s22_bend_m2to1_l3.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/s22_bend_m2to1_l3"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/s22_bend_m2to1_l3_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s22_bend_m2to1_l3/s22_bend_m2to1_l3_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3/s22_bend_m2to1_l3_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s22_bend_m2to1_l3/s22_bend_m2to1_l3_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s23_bend_match",
+      "description": "W2 匹配网格弯曲：两侧相同 4×4×4 网格，顶面线性位移场。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match.jsonc",
+          "contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match.vtk",
+          "contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_disp.csv",
+          "contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s23_bend_match/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s23_bend_match/s23_bend_match_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s23_bend_match/s23_bend_match_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s23_bend_match/s23_bend_match_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s24_torsion_m2to1_l2",
+      "description": "W2 不匹配网格扭转：主侧 4×4×4，从侧 8×8×8，顶面 u1=-2e-3·y、u2=2e-3·x。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2.jsonc",
+          "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2.vtk",
+          "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_disp.csv",
+          "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s25_pressure_m2to1",
+      "description": "W2 不匹配网格面压力：p=1000（-z）。NovaFEA 暂不支持 *DLOAD，以顶面一致节点力等价施加（A=1 合力 1000）。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1.jsonc",
+          "contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1.vtk",
+          "contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_disp.csv",
+          "contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s25_pressure_m2to1/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s25_pressure_m2to1/s25_pressure_m2to1_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s25_pressure_m2to1/s25_pressure_m2to1_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s25_pressure_m2to1/s25_pressure_m2to1_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s26_pressure_match",
+      "description": "W2 匹配网格面压力：p=1000（-z），一致节点力等价施加。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match.jsonc",
+          "contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match.vtk",
+          "contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_disp.csv",
+          "contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s26_pressure_match/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s26_pressure_match/s26_pressure_match_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s26_pressure_match/s26_pressure_match_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s26_pressure_match/s26_pressure_match_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s27_matratio10_tension",
+      "description": "W2 弹模比 10 拉伸：从侧 E=2.1e6，主侧 E=2.1e7，2:1 不匹配网格。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension.vtk",
+          "contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s27_matratio10_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s27_matratio10_tension/s27_matratio10_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s27_matratio10_tension/s27_matratio10_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s27_matratio10_tension/s27_matratio10_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s28_matratio1000_tension",
+      "description": "W2 弹模比 1000 拉伸：从侧 E=2.1e4，主侧 E=2.1e7，2:1 不匹配网格。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension.vtk",
+          "contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s28_matratio1000_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s28_matratio1000_tension/s28_matratio1000_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s28_matratio1000_tension/s28_matratio1000_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s28_matratio1000_tension/s28_matratio1000_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s29_nonzero_bc_tension",
+      "description": "W2 非零指定位移：底面 u1=2e-4、u2=1e-4 预定位移 + 顶面 u3=1e-3，检查消元时主侧指定位移的载荷变换。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension.vtk",
+          "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s29_nonzero_bc_tension/s29_nonzero_bc_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension/s29_nonzero_bc_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s29_nonzero_bc_tension/s29_nonzero_bc_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s30_slave_force_tension",
+      "description": "W2 从侧施力：从侧顶面一致节点拉力（+z 合力 21000，σ=21000），检查消元时从侧载荷变换。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension.vtk",
+          "contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s30_slave_force_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s30_slave_force_tension/s30_slave_force_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s30_slave_force_tension/s30_slave_force_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s31_multi_tie",
+      "description": "W2 多个独立 Tie：同模型两组独立 2:1 双块绑定，A 组拉伸、B 组 x 向剪切，检查数据隔离、漏装配与重复处理。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie.jsonc",
+          "contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie.vtk",
+          "contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_disp.csv",
+          "contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s31_multi_tie/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s31_multi_tie/s31_multi_tie_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s31_multi_tie/s31_multi_tie_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s31_multi_tie/s31_multi_tie_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s40_gap_adjust_tension",
+      "description": "W3 初始间隙+ADJUST=YES：法向间隙 0.05，POSITION TOLERANCE=0.5，从节点重定位后拉伸。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension.vtk",
+          "contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s40_gap_adjust_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s40_gap_adjust_tension/s40_gap_adjust_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s40_gap_adjust_tension/s40_gap_adjust_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s40_gap_adjust_tension/s40_gap_adjust_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s41_gap_noadjust_tension",
+      "description": "W3 初始间隙+ADJUST=NO：法向间隙 0.05，POSITION TOLERANCE=0.5，不移动从节点，检查含间隙约束的施加。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.vtk",
+          "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s41_gap_noadjust_tension/s41_gap_noadjust_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s41_gap_noadjust_tension/s41_gap_noadjust_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s42_perturb_tension",
+      "description": "W3 网格扰动拉伸：主侧 1.2×1.2 网格（6×6×2），从侧 1.0×1.0（4×4×2），两侧界面内部节点面内扰动 ±4% 单元尺寸（确定性），检查非规则网格稳健性。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.vtk",
+          "contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s42_perturb_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s42_perturb_tension/s42_perturb_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s42_perturb_tension/s42_perturb_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s43_perturb_shear_x",
+      "description": "W3 网格扰动 x 向剪切：同 s42 扰动网格，顶面 u1=1e-3。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x.jsonc",
+          "contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x.vtk",
+          "contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x_disp.csv",
+          "contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s43_perturb_shear_x/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s43_perturb_shear_x/s43_perturb_shear_x_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s43_perturb_shear_x/s43_perturb_shear_x_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s43_perturb_shear_x/s43_perturb_shear_x_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s44_rot15_tension",
+      "description": "W3 面内旋转 15° 拉伸：主侧 1.3×1.3（6×6×2），从侧 1.0×1.0（4×4×2）绕界面中心旋转 15°，两侧界面网格相对斜交，检查多边形裁剪与积分。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s44_rot15_tension/s44_rot15_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s44_rot15_tension/s44_rot15_tension.vtk",
+          "contact_implicit/seg2seg/suite/s44_rot15_tension/s44_rot15_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s44_rot15_tension/s44_rot15_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s44_rot15_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s44_rot15_tension/s44_rot15_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s44_rot15_tension/s44_rot15_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s44_rot15_tension/s44_rot15_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s44_rot15_tension/s44_rot15_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s44_rot15_tension/s44_rot15_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s44_rot15_tension/s44_rot15_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s44_rot15_tension/s44_rot15_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s45_rot30_tension",
+      "description": "W3 面内旋转 30° 拉伸：主侧 1.4×1.4（7×7×2），从侧旋转 30°。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s45_rot30_tension/s45_rot30_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s45_rot30_tension/s45_rot30_tension.vtk",
+          "contact_implicit/seg2seg/suite/s45_rot30_tension/s45_rot30_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s45_rot30_tension/s45_rot30_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s45_rot30_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s45_rot30_tension/s45_rot30_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s45_rot30_tension/s45_rot30_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s45_rot30_tension/s45_rot30_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s45_rot30_tension/s45_rot30_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s45_rot30_tension/s45_rot30_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s45_rot30_tension/s45_rot30_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s45_rot30_tension/s45_rot30_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s46_tet4_match_tension",
+      "description": "W3 tet4–tet4 匹配网格拉伸：两侧相同 4×4×2 C3D4 网格、相同三角剖分（剖分 A），检查三角形界面匹配绑定。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s46_tet4_match_tension/s46_tet4_match_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s46_tet4_match_tension/s46_tet4_match_tension.vtk",
+          "contact_implicit/seg2seg/suite/s46_tet4_match_tension/s46_tet4_match_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s46_tet4_match_tension/s46_tet4_match_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s46_tet4_match_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s46_tet4_match_tension/s46_tet4_match_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s46_tet4_match_tension/s46_tet4_match_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s46_tet4_match_tension/s46_tet4_match_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s46_tet4_match_tension/s46_tet4_match_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s46_tet4_match_tension/s46_tet4_match_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s46_tet4_match_tension/s46_tet4_match_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s46_tet4_match_tension/s46_tet4_match_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s47_tet4_match_merged_tension",
+      "description": "W3 tet4 匹配网格合并节点对照（无 *TIE）：单块 4×4×4 C3D4 网格（剖分 A），同拉伸载荷；区分 tet4 单元误差与绑定误差。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/s47_tet4_match_merged_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/s47_tet4_match_merged_tension.vtk",
+          "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/s47_tet4_match_merged_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/s47_tet4_match_merged_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/s47_tet4_match_merged_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/s47_tet4_match_merged_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/s47_tet4_match_merged_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/s47_tet4_match_merged_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s47_tet4_match_merged_tension/s47_tet4_match_merged_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension/s47_tet4_match_merged_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s47_tet4_match_merged_tension/s47_tet4_match_merged_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s48_tet4_m2to1_tension",
+      "description": "W3 tet4–tet4 不匹配网格 2:1 拉伸：主侧 2×2×2（剖分 A），从侧 4×4×4（剖分 B），两侧尺寸与三角剖分均不同。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/s48_tet4_m2to1_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/s48_tet4_m2to1_tension.vtk",
+          "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/s48_tet4_m2to1_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/s48_tet4_m2to1_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/s48_tet4_m2to1_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/s48_tet4_m2to1_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/s48_tet4_m2to1_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/s48_tet4_m2to1_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s48_tet4_m2to1_tension/s48_tet4_m2to1_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension/s48_tet4_m2to1_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s48_tet4_m2to1_tension/s48_tet4_m2to1_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s49_tet4_m2to1_swap_tension",
+      "description": "W3 tet4–tet4 不匹配网格 2:1 主从互换拉伸：主侧 4×4×4（剖分 A）细、从侧 2×2×2（剖分 B）粗。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension.vtk",
+          "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s49_1",
+      "description": "W3 tet4–tet4 不匹配网格 2:1 主从互换变体：主侧 4×4×4（剖分 A）细、从侧 2×2×2（剖分 B）粗，从体面内缩小 0.8 并平移 (0.037, 0.019)，保持完整覆盖及原拉伸工况。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s49_1/s49_1.jsonc",
+          "contact_implicit/seg2seg/suite/s49_1/s49_1.vtk",
+          "contact_implicit/seg2seg/suite/s49_1/s49_1_disp.csv",
+          "contact_implicit/seg2seg/suite/s49_1/s49_1_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s49_1/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s49_1/s49_1.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s49_1/s49_1.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s49_1/s49_1"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s49_1/s49_1_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s49_1/s49_1_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s49_1/s49_1_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s49_1/s49_1_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s50_tet4slave_hex8master_tension",
+      "description": "W3 tet4 从侧 + hex8 主侧拉伸：主侧 C3D8R 2×2×2，从侧 C3D4 4×4×4（剖分 B），检查三角形–四边形界面耦合。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension.vtk",
+          "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s51_hex8slave_tet4master_tension",
+      "description": "W3 hex8 从侧 + tet4 主侧拉伸（s50 反向配置）：主侧 C3D4 2×2×2（剖分 A），从侧 C3D8R 4×4×4。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension.jsonc",
+          "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension.vtk",
+          "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_disp.csv",
+          "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s60_mismatch_gap_pressure",
+      "description": "W4 不匹配+间隙+面压力：2:1 网格，法向间隙 0.05，ADJUST=YES，p=1000（-z，一致节点力等价施加）。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure.jsonc",
+          "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure.vtk",
+          "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_disp.csv",
+          "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s61_perturb_bend",
+      "description": "W4 扰动+弯曲：同 s42 扰动网格，顶面 u3=2e-3·x 线性位移场。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend.jsonc",
+          "contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend.vtk",
+          "contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend_disp.csv",
+          "contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s61_perturb_bend/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s61_perturb_bend/s61_perturb_bend_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s61_perturb_bend/s61_perturb_bend_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s61_perturb_bend/s61_perturb_bend_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s62_rot15_shear_x",
+      "description": "W4 旋转+剪切：同 s44 旋转 15° 网格，顶面 u1=1e-3。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x.jsonc",
+          "contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x.vtk",
+          "contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_disp.csv",
+          "contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s62_rot15_shear_x/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s62_rot15_shear_x/s62_rot15_shear_x_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s62_rot15_shear_x/s62_rot15_shear_x_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s62_rot15_shear_x/s62_rot15_shear_x_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s63_matratio10_m2to1_bend",
+      "description": "W4 刚度反差+不匹配+弯曲：从侧 E=2.1e6、主侧 E=2.1e7，2:1 网格，顶面 u3=2e-3·x。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend.jsonc",
+          "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend.vtk",
+          "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_disp.csv",
+          "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    }
+  ]
+}

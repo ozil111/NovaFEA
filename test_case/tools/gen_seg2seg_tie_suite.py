@@ -10,13 +10,14 @@
     contact_implicit/seg2seg/suite/<case>/<case>.inp
     contact_implicit/seg2seg/suite/<case>/import_export.nova
     contact_implicit/seg2seg/suite/validation_cases.json
+    contact_implicit/seg2seg/suite/test_cases.json
 
 模型范围（对齐 Obsidian 面面绑定开发.md「大规模测试」第一批）:
     三维小变形线弹性、平面界面、从侧完整覆盖。载荷为确定性位移场或等价节点力
     （NovaFEA 暂不支持 *DLOAD，面压力以一致节点力施加）。所有用例确定性生成：
     同一用例表永远产生字节级相同的文件。
 
-四波推进（约 39 用例）:
+四波推进（40 用例）:
     w1 基准: 匹配/不匹配网格拉伸与双向剪切, 含合并节点对照与主从互换
     w2 传力: 弯曲（三档网格收敛）、扭转、面压力、刚度反差、非零指定位移、
              从侧施力、多独立 Tie
@@ -536,8 +537,68 @@ def render_case_json(case):
     }
 
 
+def render_regression_json(case):
+    """回归条目（同 element/tet4 模式）：.nova 管线再生 jsonc + 求解，
+    与冻结的 NovaFEA 基线（baselines/novafea/）数值回归。用例名必须与
+    validation 条目一致——validate_solver.py 的 promote() 按名字对应。"""
+    name = case["name"]
+    stem = f"{SUITE_REL}/{name}/{name}"
+    case_name = f"seg2seg_tie_{name}"
+    return {
+        "name": case_name,
+        "description": case["desc"] + " 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出"
+                     "（位移/单元 CSV）作数值回归；模型与验收标准同"
+                     " contact_implicit/seg2seg/suite/validation_cases.json。",
+        "tags": ["seg2seg", "tie", "implicit", "linear-static", "regression",
+                 "suite", case["wave"]],
+        "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+        "execution": {
+            "outputs": [f"{stem}.jsonc", f"{stem}.vtk",
+                        f"{stem}_disp.csv", f"{stem}_elements.csv"],
+            "steps": [
+                {
+                    "command": "{solver}",
+                    "args": ["-s", f"{SUITE_REL}/{name}/import_export.nova"],
+                    "timeout": 300,
+                    "expected": {"return_code": 0,
+                                 "output_contains": ["Application finished successfully"]},
+                },
+                {
+                    "command": "{solver}",
+                    "args": ["-i", f"{stem}.jsonc", "--output", f"{stem}.vtk",
+                             "--output-csv", stem],
+                    "timeout": 900,
+                    "expected": {
+                        "return_code": 0,
+                        "output_contains": ["Application finished successfully"],
+                        "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z",
+                    },
+                },
+            ],
+        },
+        "expected": {
+            "compare_files": [
+                {
+                    "actual": f"{stem}_disp.csv",
+                    "baseline": f"baselines/novafea/{case_name}/{name}_disp.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+                {
+                    "actual": f"{stem}_elements.csv",
+                    "baseline": f"baselines/novafea/{case_name}/{name}_elements.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+            ],
+        },
+    }
+
+
 # ---------------------------------------------------------------------------
-# 用例表（39 个）
+# 用例表（40 个）
 # ---------------------------------------------------------------------------
 def D(nx, ny, nz, **kw):
     spec = dict(div=(nx, ny, nz))
@@ -691,6 +752,13 @@ CASES = [
       "从侧 2×2×2（剖分 B）粗。",
       D(4, 4, 4, etype="tet", split="A"),
       D(2, 2, 2, etype="tet", split="B"), "tension", U_LOAD),
+    C("s49_1", "w3",
+      "W3 tet4–tet4 不匹配网格 2:1 主从互换变体：主侧 4×4×4（剖分 A）细、"
+      "从侧 2×2×2（剖分 B）粗，从体面内缩小 0.8 并平移 (0.037, 0.019)，"
+      "保持完整覆盖及原拉伸工况。",
+      D(4, 4, 4, etype="tet", split="A"),
+      D(2, 2, 2, etype="tet", split="B", Lx=0.8, Ly=0.8,
+        offset=(0.037, 0.019)), "tension", U_LOAD),
     C("s50_tet4slave_hex8master_tension", "w3",
       "W3 tet4 从侧 + hex8 主侧拉伸：主侧 C3D8R 2×2×2，从侧 C3D4 4×4×4"
       "（剖分 B），检查三角形–四边形界面耦合。",
@@ -732,7 +800,8 @@ def generate_case(case):
     inp = render_inp(case, model, info)
     nova = render_nova(case["name"])
     entry = render_case_json(case)
-    return inp, nova, entry
+    regression = render_regression_json(case)
+    return inp, nova, entry, regression
 
 
 def main(argv=None):
@@ -748,10 +817,12 @@ def main(argv=None):
         suite_dir.mkdir(parents=True, exist_ok=True)
 
     entries = []
+    regression_entries = []
     drift = []
     for case in CASES:
-        inp, nova, entry = generate_case(case)
+        inp, nova, entry, regression = generate_case(case)
         entries.append(entry)
+        regression_entries.append(regression)
         case_dir = suite_dir / case["name"]
         targets = {
             case_dir / f"{case['name']}.inp": inp,
@@ -765,13 +836,22 @@ def main(argv=None):
                 case_dir.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8", newline="\n")
 
-    config_text = json.dumps({"test_cases": entries}, ensure_ascii=False,
-                             indent=2) + "\n"
-    config_path = suite_dir / "validation_cases.json"
+    configs = {
+        "validation_cases.json": entries,
+        "test_cases.json": regression_entries,
+    }
+    for filename, payload in configs.items():
+        config_text = json.dumps({"test_cases": payload}, ensure_ascii=False,
+                                 indent=2) + "\n"
+        config_path = suite_dir / filename
+        if args.check:
+            if not config_path.is_file() or \
+                    config_path.read_text(encoding="utf-8") != config_text:
+                drift.append(config_path.relative_to(args.root).as_posix())
+        else:
+            config_path.write_text(config_text, encoding="utf-8", newline="\n")
+
     if args.check:
-        if not config_path.is_file() or \
-                config_path.read_text(encoding="utf-8") != config_text:
-            drift.append(config_path.relative_to(args.root).as_posix())
         if drift:
             print("以下文件与用例表再生结果不一致:")
             for rel in drift:
@@ -779,9 +859,8 @@ def main(argv=None):
             return 1
         print(f"check 通过: {len(CASES)} 个用例与配置一致")
         return 0
-    config_path.write_text(config_text, encoding="utf-8", newline="\n")
     print(f"生成 {len(CASES)} 个用例 -> {suite_dir}")
-    print(f"配置 -> {config_path}")
+    print(f"配置 -> {', '.join(configs)}")
     return 0
 
 

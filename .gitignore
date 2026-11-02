@@ -77,3 +77,7 @@ test_case/contact_implicit/seg2seg/T02/T02_xtie_solid*
 /test_case/element/tet4/*/*.jsonc
 /test_case/element/tet4/*/*.vtk
 /test_case/element/tet4/*/*.csv
+
+# contact_implicit/seg2seg/suite: jsonc/vtk 由 .nova 管线再生, csv 已由上方 contact* 规则忽略, 回归基准在 baselines/novafea/ 追踪
+/test_case/contact_implicit/seg2seg/suite/*/*.jsonc
+/test_case/contact_implicit/seg2seg/suite/*/*.vtk

@@ -172,6 +172,13 @@
     },
     {
       "tags": [
+        "tie",
+        "suite"
+      ],
+      "import": "contact_implicit/seg2seg/suite/test_cases.json"
+    },
+    {
+      "tags": [
         "contact",
         "mortar",
         "implicit"
