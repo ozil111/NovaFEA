@@ -54,12 +54,12 @@
       "validation_record": "docs/validation/20261022T054525897309Z.json"
     },
     "baselines/novafea/c3d8r_im_t07/T07_im_disp.csv": {
-      "sha256": "cec7cfc5108e4005669a56cd25cc6c86514c94dfcd0fea9082455f9747284aad",
-      "validation_record": "docs/validation/20261022T054525897309Z.json"
+      "sha256": "890842c096fd0df63b4da87e4c7fc3024b433faac361acf33b6290a0e2ac9341",
+      "validation_record": "docs/validation/20261102T024021604947Z.json"
     },
     "baselines/novafea/c3d8r_im_t07/T07_im_elements.csv": {
-      "sha256": "edde81881271c356705d0ab2a7e64d4e8fdc46b153f54dbab1d54ee141038b8b",
-      "validation_record": "docs/validation/20261022T054525897309Z.json"
+      "sha256": "c57617ba1c8d4ef61de47f3bb51e8f26cff8eee2fbffe9abe717e373b2eb25c4",
+      "validation_record": "docs/validation/20261102T024021604947Z.json"
     },
     "baselines/novafea/c3d8r_lg_t07/T07_LG_disp.csv": {
       "sha256": "d25423d870a2c229d17a2a5fa78617745f79244f7384e5d52437c7a2d27d0d9a",
@@ -190,12 +190,12 @@
       "validation_record": "docs/validation/20261022T054525897309Z.json"
     },
     "baselines/novafea/c3d8r_im_t08d_dload_warp/T08d_dload_warp_disp.csv": {
-      "sha256": "6f251980e772ceec076a7e81dfe3400180927b5ec31426ab0c1cb6262ff7bfe0",
-      "validation_record": "docs/validation/20261022T054525897309Z.json"
+      "sha256": "d20e053ca8b491d7a5e8459a9512edbb72a46d476e562109e2a39cd244ca9793",
+      "validation_record": "docs/validation/20261102T024021604947Z.json"
     },
     "baselines/novafea/c3d8r_im_t08d_dload_warp/T08d_dload_warp_elements.csv": {
-      "sha256": "b96b9cde93704f84b6e720c26c45c564ecb7ee58cce22d14ed4399e249d0da94",
-      "validation_record": "docs/validation/20261022T054525897309Z.json"
+      "sha256": "f1a8222bd02291c8a9383370153d4431ac7a6db07c82dafc604d9134279623c5",
+      "validation_record": "docs/validation/20261102T024021604947Z.json"
     },
     "baselines/novafea/c3d8r_hyper_t01c_neohooke/T01c_neohooke_disp.csv": {
       "sha256": "e2df0eb2617cdd32583ef58e763c53b5d5f2d144ea46b847794d923239264482",

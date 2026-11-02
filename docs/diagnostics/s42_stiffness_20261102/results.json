@@ -1,0 +1,122 @@
+{
+  "max_volume_vs_centre": 3.469446951953614e-17,
+  "variants": {
+    "current": {
+      "max_vs_abaqus": 6886.490961289033,
+      "relative_vs_abaqus": 0.00020754356812043286,
+      "max_vs_export": 9.313225746154785e-09,
+      "max_u_error": 9.875487609552246e-09,
+      "max_stress_error": 0.5461315747625122,
+      "remaining_three": [
+        {
+          "element": 16,
+          "S12": -2.1736383109383115,
+          "abaqus": -2.2253668350299862,
+          "delta": 0.05172852409167472
+        },
+        {
+          "element": 83,
+          "S12": -2.44081832789898,
+          "abaqus": -2.5129757235682013,
+          "delta": 0.07215739566922119
+        },
+        {
+          "element": 87,
+          "S12": -0.9162385070021064,
+          "abaqus": -0.9524384183401948,
+          "delta": 0.03619991133808842
+        }
+      ]
+    },
+    "centre": {
+      "max_vs_abaqus": 1.1175870895385742e-08,
+      "relative_vs_abaqus": 4.375066037809244e-16,
+      "max_vs_export": 6886.490961290896,
+      "max_u_error": 2.019326546254252e-18,
+      "max_stress_error": 4.18367562815547e-11,
+      "remaining_three": [
+        {
+          "element": 16,
+          "S12": -2.225366835029641,
+          "abaqus": -2.2253668350299862,
+          "delta": 3.4505731605349865e-13
+        },
+        {
+          "element": 83,
+          "S12": -2.5129757235697907,
+          "abaqus": -2.5129757235682013,
+          "delta": 1.5893952820533741e-12
+        },
+        {
+          "element": 87,
+          "S12": -0.9524384183416927,
+          "abaqus": -0.9524384183401948,
+          "delta": 1.4979129048242612e-12
+        }
+      ]
+    },
+    "inverse": {
+      "max_vs_abaqus": 184836.3013828341,
+      "relative_vs_abaqus": 0.011614482265658446,
+      "max_vs_export": 187043.30384182185,
+      "max_u_error": 1.3957681017773006e-06,
+      "max_stress_error": 57.06079762376186,
+      "remaining_three": [
+        {
+          "element": 16,
+          "S12": -18.198769866084085,
+          "abaqus": -2.2253668350299862,
+          "delta": 15.973403031054099
+        },
+        {
+          "element": 83,
+          "S12": -5.387163177715342,
+          "abaqus": -2.5129757235682013,
+          "delta": 2.874187454147141
+        },
+        {
+          "element": 87,
+          "S12": 7.908037473840451,
+          "abaqus": -0.9524384183401948,
+          "delta": 8.860475892180645
+        }
+      ]
+    },
+    "volume": {
+      "max_vs_abaqus": 6886.490961289033,
+      "relative_vs_abaqus": 0.000207543568120417,
+      "max_vs_export": 9.313225746154785e-09,
+      "max_u_error": 9.875487609592904e-09,
+      "max_stress_error": 0.5461315747661502,
+      "remaining_three": [
+        {
+          "element": 16,
+          "S12": -2.1736383109379194,
+          "abaqus": -2.2253668350299862,
+          "delta": 0.05172852409206685
+        },
+        {
+          "element": 83,
+          "S12": -2.440818327900995,
+          "abaqus": -2.5129757235682013,
+          "delta": 0.07215739566720636
+        },
+        {
+          "element": 87,
+          "S12": -0.9162385070034242,
+          "abaqus": -0.9524384183401948,
+          "delta": 0.036199911336770585
+        }
+      ]
+    }
+  },
+  "inputs": {
+    "abaqus-research\\local\\experiments\\s42-controlled-20261030\\mesh.json": "fefb102555c5502ff2ae03cf20ef681c6c92b5a06b47d07ac93641c30443659c",
+    "abaqus-research\\local\\experiments\\s42-controlled-20261030\\stiffness_STIF1.mtx": "e78a3371e8a1f872b9f9aa0194c15cc4f07c72ae1bc8d8a63095fd3e5d0d0926",
+    "abaqus-research\\local\\experiments\\s42-controlled-20261030\\original_u.json": "064f69e7da4b3a58a79cb47f5523de70f7bcbfb71e7e48987a24fb1cb4fe5637",
+    "abaqus-research\\local\\experiments\\s42-controlled-20261030\\original_s.json": "13e6eaf02d6d245277fb3548e5362a6f9e102c6102764a545791e7326c723ec3",
+    "NovaFea\\docs\\diagnostics\\s42_20261030\\novafea_stiffness.bin": "6fb962c3f522c3378c56f8fc9970c4058ee97bfbd9ea5a78f853ef6812dc9803",
+    "NovaFea\\docs\\diagnostics\\s42_20261030\\measured_weights.npz": "d183aad1175594b805eb347c71a3087ceef49c8deda99a4388574e1e7d50c270",
+    "NovaFea\\system\\element\\c3d8r\\C3D8RStiffnessMatrix.cpp": "82a0e76acdd163363393408178566561d1f5d45c198123008baac81458b801a7"
+  }
+}
