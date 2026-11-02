@@ -14,7 +14,6 @@ test_case/test_benchmark_report.txt
 test_case/test_report.txt
 .venv
 /.codebuddy/agents
-/.codebuddy
 /extern/fea_codegen/hex8r_gen
 /case
 *.odb
