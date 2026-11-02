@@ -87,7 +87,7 @@ struct TieWeightRow {
     /// for the overlap branch (no coupling is assembled there).
     std::vector<int> offset_masters;        ///< coupling master nodes, sorted ascending
     std::vector<Eigen::Matrix3d> offset_weights;  ///< [c][d] coefficient, parallel to offset_masters
-    double diag_mass = 0.0;            ///< D_AA = int N_A dGamma (overlap-assembled)
+    double diag_mass = 0.0;            ///< D_AA = int N_A dGamma (overlap-assembled; sample-accumulated node area in the equal-weight branch)
     double offdiag_mass = 0.0;         ///< sum |dual n1 off-diagonals| (coverage diagnostic)
 };
 
@@ -119,11 +119,14 @@ struct TieWeights {
  *        position tolerance (0 = touching boxes only, exact for zero-gap
  *        interfaces).
  * @param equal_weight  use 28 equal-weight points on each triangular slave
- *        facet or 49 on each parallelogram slave facet; master interpolation
- *        follows its own facet type (T3 or parallelogram Q4). Requires parallel
- *        planar facets and complete slave coverage. Otherwise return an error,
- *        without switching integration methods. False uses overlap integration.
- *        The Q4 rule is numerically identified, not natively observed.
+ *        facet or 49 on each planar quad slave facet with bilinear-Jacobian
+ *        point weights 4|J(q)|/49 (constant A/49 for parallelograms); master
+ *        interpolation follows its own facet type (T3, parallelogram Q4, or
+ *        general planar Q4 by Newton inversion of its own bilinear map).
+ *        Requires parallel planar facets and complete slave coverage.
+ *        Otherwise return an error, without switching integration methods.
+ *        False uses overlap integration. The Q4 rule is numerically
+ *        identified, not natively observed.
  */
 TieWeights assemble_tie_weights(
     const std::vector<Facet>& slave_facets,

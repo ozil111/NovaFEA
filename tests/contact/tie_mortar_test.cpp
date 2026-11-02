@@ -34,6 +34,7 @@
 #include "contact/TieMortar.h"
 #include "s49_triangle28_fixture.h"
 #include "s06_quad49_fixture.h"
+#include "s42_general_quad_fixture.h"
 #include "s51_equal_weight_fixture.h"
 #include "s41_gap_fixture.h"
 #include "components/mesh_components.h"
@@ -789,6 +790,54 @@ TEST(TieWeights, Quad49MatchesIndependentlyMeasuredS06) {
     }
 }
 
+// General planar Q4 interface (s42): 7x7 sampling with bilinear-Jacobian
+// point weights and Newton inversion of the master's own bilinear map must
+// reproduce the natively measured 25x49 mapping (geometric reconstruction
+// error 5.55e-15, abaqus-research/evidence/2026-11-02-s42-native).
+TEST(TieWeights, Quad49GeneralQuadMatchesIndependentlyMeasuredS42) {
+    const auto nodes = s42fixture::nodes();
+    const auto sf = s42fixture::slave_faces();
+    const auto mf = s42fixture::master_faces();
+    auto facets = [&](const auto& faces) {
+        std::vector<Facet> result;
+        for (const auto& conn : faces) {
+            Facet f;
+            f.nnodes = kQuad;
+            for (int i = 0; i < 4; ++i) f.x[static_cast<size_t>(i)] = nodes.at(conn[static_cast<size_t>(i)]);
+            result.push_back(f);
+        }
+        return result;
+    };
+    const auto w = tiemortar::assemble_tie_weights(facets(sf), sf, facets(mf), mf,
+                                                  7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), s42fixture::slave_ids.size());
+    for (const auto& row : w.rows) {
+        const auto si = std::find(s42fixture::slave_ids.begin(), s42fixture::slave_ids.end(), row.slave);
+        ASSERT_NE(si, s42fixture::slave_ids.end());
+        const auto index = static_cast<size_t>(si - s42fixture::slave_ids.begin());
+        std::map<int, double> actual;
+        for (size_t j = 0; j < row.masters.size(); ++j) actual[row.masters[j]] = row.weights[j];
+        for (size_t j = 0; j < s42fixture::master_ids.size(); ++j)
+            EXPECT_NEAR(actual[s42fixture::master_ids[j]], s42fixture::weights[index][j], 1e-12)
+                << "slave=" << row.slave << " master=" << s42fixture::master_ids[j];
+    }
+    // A traversal change cannot count shared-edge samples twice.
+    auto reversed = mf;
+    std::reverse(reversed.begin(), reversed.end());
+    const auto reordered = tiemortar::assemble_tie_weights(facets(sf), sf, facets(reversed),
+                                                          reversed, 7, 0.0, true);
+    ASSERT_TRUE(reordered.error.empty()) << reordered.error;
+    ASSERT_EQ(reordered.rows.size(), w.rows.size());
+    for (size_t i = 0; i < w.rows.size(); ++i) {
+        EXPECT_EQ(reordered.rows[i].slave, w.rows[i].slave);
+        EXPECT_EQ(reordered.rows[i].masters, w.rows[i].masters);
+        ASSERT_EQ(reordered.rows[i].weights.size(), w.rows[i].weights.size());
+        for (size_t j = 0; j < w.rows[i].weights.size(); ++j)
+            EXPECT_NEAR(reordered.rows[i].weights[j], w.rows[i].weights[j], 1e-12);
+    }
+}
+
 TEST(TieWeights, EqualWeightMixedMatchesIndependentlyMeasuredS51) {
     const auto nodes = s51fixture::nodes();
     const auto sf = s51fixture::slave_faces();
@@ -967,13 +1016,22 @@ TEST(TieWeights, EqualWeightSelectsRulePerSlaveFacetWithMixedMastersAndGap) {
     }
 }
 
-TEST(TieWeights, Quad49RejectsNonParallelogramFacets) {
+// A general planar quad master (corner moved off parallelogram) that fully
+// covers the slave facet is now supported: Newton inversion of the master's
+// own bilinear map, complete rows, unit row sums (s42 rule).
+TEST(TieWeights, Quad49AcceptsNonParallelogramMaster) {
     Facet s = rect_facet(0, 0, 1, 1, 0);
     Facet m = rect_facet(0, 0, 1, 1, 0);
     m.x[2] = Vec3(1.1, 1.0, 0.0);  // corner moved: not a parallelogram
     const auto w = tiemortar::assemble_tie_weights({s}, {{0,1,2,3}},
                                                    {m}, {{4,5,6,7}}, 7, 0.0, true);
-    EXPECT_FALSE(w.error.empty());
+    ASSERT_TRUE(w.error.empty());
+    ASSERT_EQ(w.rows.size(), 4u);
+    for (const auto& row : w.rows) {
+        double sum = 0.0;
+        for (double wi : row.weights) sum += wi;
+        EXPECT_NEAR(sum, 1.0, 1e-12);
+    }
 }
 
 // ===========================================================================
