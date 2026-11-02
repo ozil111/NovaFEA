@@ -1,0 +1,53 @@
+[2026-10-30 15:41:48.902] [info] Logger initialized. Application starting...
+[2026-10-30 15:41:48.902] [info] Log level set to: info
+
+    _   __                 ______  ______      _    
+   / | / /___ _   ______ _/ ____/ / ____/___ _/ |   
+  /  |/ / __ \ | / / __ `/ /_    / __/ / __ `/ /    
+ / /|  / /_/ / |/ / /_/ / __/   / /___/ /_/ / /     
+/_/ |_/\____/|___/\__,_/_/    /_____/\__,_/_/      
+
+  NovaFEA Version: 0.0.1
+  Author: xiaotong wang
+  Email:  xiaotongwang98@gmail.com
+---------------------------------------------------------
+
+[2026-10-30 15:41:48.902] [info] Running in Batch Mode.
+[2026-10-30 15:41:48.902] [info] Processing input file: F:\workspace\NovaFea\docs\diagnostics\s42_20261030\overlap.jsonc
+[2026-10-30 15:41:48.902] [info] Detected JSON format, using JsonParser...
+[2026-10-30 15:41:48.911] [info] Contacts parsed: 1 entity created.
+[2026-10-30 15:41:48.912] [info] Analysis entity set (aid=1).
+[2026-10-30 15:41:48.912] [info] JsonParser finished (full import). Materials: 1, Properties: 2, Nodes: 222, Elements: 104
+[2026-10-30 15:41:48.912] [info] Successfully parsed input file: F:\workspace\NovaFea\docs\diagnostics\s42_20261030\overlap.jsonc
+[2026-10-30 15:41:48.912] [info] Total nodes loaded: 222
+[2026-10-30 15:41:48.912] [info] Total elements loaded: 104
+[2026-10-30 15:41:48.912] [info] Total sets loaded: 8
+[2026-10-30 15:41:48.912] [info] Starting linear static solver...
+[2026-10-30 15:41:48.912] [info] Computing material D matrices...
+[2026-10-30 15:41:48.912] [info]   Material entity 0: computing D matrix...
+[2026-10-30 15:41:48.912] [info] Computed D matrices for 1 material(s).
+[2026-10-30 15:41:48.912] [info] Building DOF map...
+[2026-10-30 15:41:48.912] [info] DofNumberingSystem: Building DOF map...
+[2026-10-30 15:41:48.912] [info] DofNumberingSystem: DOF map built successfully.
+[2026-10-30 15:41:48.912] [info] ContactPreprocessor: TopologyData not found, building topology...
+[2026-10-30 15:41:48.912] [info] TopologySystems: Starting topology extraction...
+[2026-10-30 15:41:48.912] [info] Topology extraction complete. Found 404 unique faces.
+[2026-10-30 15:41:48.913] [info] Tie 1: mortar tie materialized: 25 tied / 0 untied slave node(s), off-diagonal ratio 3.7e-07
+[2026-10-30 15:41:48.913] [info] Applying loads (t=1)...
+[2026-10-30 15:41:48.913] [info] Assembling global stiffness matrix...
+[2026-10-30 15:41:48.913] [info] AssemblySystem: Starting stiffness matrix assembly...
+[2026-10-30 15:41:48.913] [info] AssemblySystem: Using DofMap with 666 total DOFs
+[2026-10-30 15:41:48.913] [info] AssemblySystem: Processed 104 elements, skipped 0
+[2026-10-30 15:41:48.913] [info] AssemblySystem: Collected 59904 triplets
+[2026-10-30 15:41:48.914] [info] AssemblySystem: Global stiffness matrix assembled: 666x666 with 33390 non-zeros
+[2026-10-30 15:41:48.914] [info] TopologySystems: Finding continuous bodies...
+[2026-10-30 15:41:48.914] [info] Found 2 continuous body/bodies.
+[2026-10-30 15:41:48.914] [info] Collecting SPC constraints...
+[2026-10-30 15:41:48.914] [info] LinearStatic: applying 75 mortar tie constraint row(s) by DOF elimination.
+[2026-10-30 15:41:48.934] [info] Writing displacements back to registry...
+[2026-10-30 15:41:48.934] [info] Linear static solver completed.
+[2026-10-30 15:41:48.934] [info] Exporting CSV results with prefix: F:\workspace\NovaFea\docs\diagnostics\s42_20261030\overlap
+[2026-10-30 15:41:48.935] [info] CsvExporter: wrote F:\workspace\NovaFea\docs\diagnostics\s42_20261030\overlap_disp.csv (222 nodes)
+[2026-10-30 15:41:48.937] [info] CsvExporter: wrote F:\workspace\NovaFea\docs\diagnostics\s42_20261030\overlap_elements.csv
+[2026-10-30 15:41:48.937] [info] Successfully exported CSV results.
+[2026-10-30 15:41:48.937] [info] Application finished successfully.

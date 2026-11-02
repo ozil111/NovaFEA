@@ -869,8 +869,10 @@ void process_surface(const AbaqusBlock& block, ParseCtx& ctx) {
 }
 
 /// *TIE: retain the exact element/face selection, rather than replacing a
-/// named surface with every exterior face of its ELSET. ADJUST is not yet
-/// implemented; the current mortar scope assumes zero initial gap.
+/// named surface with every exterior face of its ELSET. ADJUST=YES (the
+/// Abaqus default) lets the mortar path relocate tied slave nodes to the
+/// master surface (Puso 2004 Eq. 26) before any geometry-dependent
+/// computation; the penalty N2S path ignores the flag (initial_offset form).
 void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
     if (block.data_lines.empty()) {
         spdlog::warn("*TIE without a data line, skipping");
@@ -932,6 +934,7 @@ void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
 
     Component::ContactTie tie;
     tie.mortar_elimination = mortar;
+    tie.tie_integration = "equal_weight";
     tie.slave_eleset = resolve_surface(slave_surface, "secondary", tie.slave_faces);
     tie.master_eleset = resolve_surface(master_surface, "main", tie.master_faces);
     if (tie.slave_eleset == entt::null || tie.master_eleset == entt::null ||
@@ -955,12 +958,22 @@ void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
                          ptit->second);
         }
     }
+    auto ait = block.params.find("ADJUST");
+    if (ait != block.params.end()) {
+        const std::string adjust = to_upper(trim_copy(ait->second));
+        if (adjust == "NO") {
+            tie.adjust = false;
+        } else if (adjust != "YES" && !adjust.empty()) {
+            spdlog::warn("*TIE: invalid ADJUST '{}'; using YES.", ait->second);
+        }
+    }
     entt::entity e = ctx.registry.create();
     ctx.registry.emplace<Component::ContactID>(e, ctx.contact_id_counter++);
     ctx.registry.emplace<Component::ContactTie>(e, tie);
-    spdlog::debug("  TIE: secondary='{}' main='{}' method={} position_tolerance={}",
+    spdlog::debug("  TIE: secondary='{}' main='{}' method={} position_tolerance={} adjust={}",
                   slave_surface, master_surface,
-                  mortar ? "mortar" : "penalty", tie.position_tolerance);
+                  mortar ? "mortar" : "penalty", tie.position_tolerance,
+                  tie.adjust ? "YES" : "NO");
 }
 
 /// *BOUNDARY 数据行处理: set(或节点号), dof_start, dof_end(可选), value(可选)。

@@ -108,8 +108,16 @@
       "import": "implicit_c3d8r_hyper/validation_cases.json"
     },
     {
+      "tags": ["tet4", "element"],
+      "import": "element/tet4/validation_cases.json"
+    },
+    {
       "tags":["tie"],
       "import":"contact_implicit/seg2seg/validation_cases.json"
+    },
+    {
+      "tags":["tie", "suite"],
+      "import":"contact_implicit/seg2seg/suite/validation_cases.json"
     }
   ]
 }

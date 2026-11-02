@@ -1,0 +1,1678 @@
+{
+  "test_cases": [
+    {
+      "name": "element_tet4_t01_fx",
+      "description": "T01 单单元节点力 fx：单位四面体底面三节点全固定，顶点节点 4 施加+x 向节点力 1000；检验刚度求解与自由位移。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t01"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t01_fx/t01_fx.jsonc",
+          "element/tet4/t01_fx/t01_fx.vtk",
+          "element/tet4/t01_fx/t01_fx_disp.csv",
+          "element/tet4/t01_fx/t01_fx_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t01_fx/t01_fx.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t01_fx/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t01_fx/t01_fx.jsonc",
+              "--output",
+              "element/tet4/t01_fx/t01_fx.vtk",
+              "--output-csv",
+              "element/tet4/t01_fx/t01_fx"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t01_fx/t01_fx_abaqus_disp.csv",
+            "actual": "./element/tet4/t01_fx/t01_fx_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t01_fx/t01_fx_abaqus_elements.csv",
+            "actual": "./element/tet4/t01_fx/t01_fx_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t01_fy",
+      "description": "T01 单单元节点力 fy：单位四面体底面三节点全固定，顶点节点 4 施加+y 向节点力 1000。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t01"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t01_fy/t01_fy.jsonc",
+          "element/tet4/t01_fy/t01_fy.vtk",
+          "element/tet4/t01_fy/t01_fy_disp.csv",
+          "element/tet4/t01_fy/t01_fy_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t01_fy/t01_fy.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t01_fy/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t01_fy/t01_fy.jsonc",
+              "--output",
+              "element/tet4/t01_fy/t01_fy.vtk",
+              "--output-csv",
+              "element/tet4/t01_fy/t01_fy"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t01_fy/t01_fy_abaqus_disp.csv",
+            "actual": "./element/tet4/t01_fy/t01_fy_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t01_fy/t01_fy_abaqus_elements.csv",
+            "actual": "./element/tet4/t01_fy/t01_fy_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t01_fz",
+      "description": "T01 单单元节点力 fz：单位四面体底面三节点全固定，顶点节点 4 施加+z 向节点力 1000。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t01"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t01_fz/t01_fz.jsonc",
+          "element/tet4/t01_fz/t01_fz.vtk",
+          "element/tet4/t01_fz/t01_fz_disp.csv",
+          "element/tet4/t01_fz/t01_fz_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t01_fz/t01_fz.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t01_fz/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t01_fz/t01_fz.jsonc",
+              "--output",
+              "element/tet4/t01_fz/t01_fz.vtk",
+              "--output-csv",
+              "element/tet4/t01_fz/t01_fz"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t01_fz/t01_fz_abaqus_disp.csv",
+            "actual": "./element/tet4/t01_fz/t01_fz_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t01_fz/t01_fz_abaqus_elements.csv",
+            "actual": "./element/tet4/t01_fz/t01_fz_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t02_e11",
+      "description": "T02 单单元常应变 e11：单位四面体四节点施加线性位移场 u=1e-3·x（全约束）；检验应变恢复与材料矩阵。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t02_e11/t02_e11.jsonc",
+          "element/tet4/t02_e11/t02_e11.vtk",
+          "element/tet4/t02_e11/t02_e11_disp.csv",
+          "element/tet4/t02_e11/t02_e11_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t02_e11/t02_e11.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t02_e11/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t02_e11/t02_e11.jsonc",
+              "--output",
+              "element/tet4/t02_e11/t02_e11.vtk",
+              "--output-csv",
+              "element/tet4/t02_e11/t02_e11"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t02_e11/t02_e11_abaqus_disp.csv",
+            "actual": "./element/tet4/t02_e11/t02_e11_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t02_e11/t02_e11_abaqus_elements.csv",
+            "actual": "./element/tet4/t02_e11/t02_e11_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t02_e22",
+      "description": "T02 单单元常应变 e22：线性位移场 v=1e-3·y（全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t02_e22/t02_e22.jsonc",
+          "element/tet4/t02_e22/t02_e22.vtk",
+          "element/tet4/t02_e22/t02_e22_disp.csv",
+          "element/tet4/t02_e22/t02_e22_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t02_e22/t02_e22.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t02_e22/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t02_e22/t02_e22.jsonc",
+              "--output",
+              "element/tet4/t02_e22/t02_e22.vtk",
+              "--output-csv",
+              "element/tet4/t02_e22/t02_e22"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t02_e22/t02_e22_abaqus_disp.csv",
+            "actual": "./element/tet4/t02_e22/t02_e22_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t02_e22/t02_e22_abaqus_elements.csv",
+            "actual": "./element/tet4/t02_e22/t02_e22_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t02_e33",
+      "description": "T02 单单元常应变 e33：线性位移场 w=1e-3·z（全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t02_e33/t02_e33.jsonc",
+          "element/tet4/t02_e33/t02_e33.vtk",
+          "element/tet4/t02_e33/t02_e33_disp.csv",
+          "element/tet4/t02_e33/t02_e33_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t02_e33/t02_e33.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t02_e33/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t02_e33/t02_e33.jsonc",
+              "--output",
+              "element/tet4/t02_e33/t02_e33.vtk",
+              "--output-csv",
+              "element/tet4/t02_e33/t02_e33"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t02_e33/t02_e33_abaqus_disp.csv",
+            "actual": "./element/tet4/t02_e33/t02_e33_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t02_e33/t02_e33_abaqus_elements.csv",
+            "actual": "./element/tet4/t02_e33/t02_e33_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t02_e12",
+      "description": "T02 单单元常应变 e12：线性位移场 u=5e-4·y、v=5e-4·x（γxy=1e-3，全约束）；检验剪应变系数与输出顺序。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t02_e12/t02_e12.jsonc",
+          "element/tet4/t02_e12/t02_e12.vtk",
+          "element/tet4/t02_e12/t02_e12_disp.csv",
+          "element/tet4/t02_e12/t02_e12_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t02_e12/t02_e12.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t02_e12/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t02_e12/t02_e12.jsonc",
+              "--output",
+              "element/tet4/t02_e12/t02_e12.vtk",
+              "--output-csv",
+              "element/tet4/t02_e12/t02_e12"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t02_e12/t02_e12_abaqus_disp.csv",
+            "actual": "./element/tet4/t02_e12/t02_e12_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t02_e12/t02_e12_abaqus_elements.csv",
+            "actual": "./element/tet4/t02_e12/t02_e12_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t02_e13",
+      "description": "T02 单单元常应变 e13：线性位移场 u=5e-4·z、w=5e-4·x（γxz=1e-3，全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t02_e13/t02_e13.jsonc",
+          "element/tet4/t02_e13/t02_e13.vtk",
+          "element/tet4/t02_e13/t02_e13_disp.csv",
+          "element/tet4/t02_e13/t02_e13_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t02_e13/t02_e13.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t02_e13/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t02_e13/t02_e13.jsonc",
+              "--output",
+              "element/tet4/t02_e13/t02_e13.vtk",
+              "--output-csv",
+              "element/tet4/t02_e13/t02_e13"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t02_e13/t02_e13_abaqus_disp.csv",
+            "actual": "./element/tet4/t02_e13/t02_e13_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t02_e13/t02_e13_abaqus_elements.csv",
+            "actual": "./element/tet4/t02_e13/t02_e13_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t02_e23",
+      "description": "T02 单单元常应变 e23：线性位移场 v=5e-4·z、w=5e-4·y（γyz=1e-3，全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t02_e23/t02_e23.jsonc",
+          "element/tet4/t02_e23/t02_e23.vtk",
+          "element/tet4/t02_e23/t02_e23_disp.csv",
+          "element/tet4/t02_e23/t02_e23_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t02_e23/t02_e23.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t02_e23/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t02_e23/t02_e23.jsonc",
+              "--output",
+              "element/tet4/t02_e23/t02_e23.vtk",
+              "--output-csv",
+              "element/tet4/t02_e23/t02_e23"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t02_e23/t02_e23_abaqus_disp.csv",
+            "actual": "./element/tet4/t02_e23/t02_e23_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t02_e23/t02_e23_abaqus_elements.csv",
+            "actual": "./element/tet4/t02_e23/t02_e23_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t03_tension",
+      "description": "T03 多单元 patch test 拉伸：2×2×2 Kuhn 剖分立方体（48 个 C3D4，仅中心节点自由），边界节点施加线性位移场 w=1e-3·z；检验多单元装配、内部节点位移与常应力场。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "validation",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t03_tension/t03_tension.jsonc",
+          "element/tet4/t03_tension/t03_tension.vtk",
+          "element/tet4/t03_tension/t03_tension_disp.csv",
+          "element/tet4/t03_tension/t03_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t03_tension/t03_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t03_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t03_tension/t03_tension.jsonc",
+              "--output",
+              "element/tet4/t03_tension/t03_tension.vtk",
+              "--output-csv",
+              "element/tet4/t03_tension/t03_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t03_tension/t03_tension_abaqus_disp.csv",
+            "actual": "./element/tet4/t03_tension/t03_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t03_tension/t03_tension_abaqus_elements.csv",
+            "actual": "./element/tet4/t03_tension/t03_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t03_shear_xy",
+      "description": "T03 多单元 patch test xy 剪切：同网格边界施加 u=5e-4·y、v=5e-4·x（γxy=1e-3）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "validation",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t03_shear_xy/t03_shear_xy.jsonc",
+          "element/tet4/t03_shear_xy/t03_shear_xy.vtk",
+          "element/tet4/t03_shear_xy/t03_shear_xy_disp.csv",
+          "element/tet4/t03_shear_xy/t03_shear_xy_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t03_shear_xy/t03_shear_xy.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t03_shear_xy/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t03_shear_xy/t03_shear_xy.jsonc",
+              "--output",
+              "element/tet4/t03_shear_xy/t03_shear_xy.vtk",
+              "--output-csv",
+              "element/tet4/t03_shear_xy/t03_shear_xy"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t03_shear_xy/t03_shear_xy_abaqus_disp.csv",
+            "actual": "./element/tet4/t03_shear_xy/t03_shear_xy_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t03_shear_xy/t03_shear_xy_abaqus_elements.csv",
+            "actual": "./element/tet4/t03_shear_xy/t03_shear_xy_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t03_shear_xz",
+      "description": "T03 多单元 patch test xz 剪切：同网格边界施加 u=5e-4·z、w=5e-4·x（γxz=1e-3）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "validation",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t03_shear_xz/t03_shear_xz.jsonc",
+          "element/tet4/t03_shear_xz/t03_shear_xz.vtk",
+          "element/tet4/t03_shear_xz/t03_shear_xz_disp.csv",
+          "element/tet4/t03_shear_xz/t03_shear_xz_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t03_shear_xz/t03_shear_xz.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t03_shear_xz/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t03_shear_xz/t03_shear_xz.jsonc",
+              "--output",
+              "element/tet4/t03_shear_xz/t03_shear_xz.vtk",
+              "--output-csv",
+              "element/tet4/t03_shear_xz/t03_shear_xz"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t03_shear_xz/t03_shear_xz_abaqus_disp.csv",
+            "actual": "./element/tet4/t03_shear_xz/t03_shear_xz_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t03_shear_xz/t03_shear_xz_abaqus_elements.csv",
+            "actual": "./element/tet4/t03_shear_xz/t03_shear_xz_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t04_oblique",
+      "description": "T04 非规则几何 斜四面体：适度畸变四面体底面三节点全固定，顶点施加+z 向节点力 1000；检验 Jacobian 与坐标变换。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t04"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t04_oblique/t04_oblique.jsonc",
+          "element/tet4/t04_oblique/t04_oblique.vtk",
+          "element/tet4/t04_oblique/t04_oblique_disp.csv",
+          "element/tet4/t04_oblique/t04_oblique_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t04_oblique/t04_oblique.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t04_oblique/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t04_oblique/t04_oblique.jsonc",
+              "--output",
+              "element/tet4/t04_oblique/t04_oblique.vtk",
+              "--output-csv",
+              "element/tet4/t04_oblique/t04_oblique"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t04_oblique/t04_oblique_abaqus_disp.csv",
+            "actual": "./element/tet4/t04_oblique/t04_oblique_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t04_oblique/t04_oblique_abaqus_elements.csv",
+            "actual": "./element/tet4/t04_oblique/t04_oblique_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t04_rotated",
+      "description": "T04 非规则几何 整体旋转：同 t04_oblique 四面体绕原点刚体旋转（先绕 z 轴 30° 再绕 x 轴 20°），载荷向量同步旋转；结果应与 t04_oblique 经坐标变换一致。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t04"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t04_rotated/t04_rotated.jsonc",
+          "element/tet4/t04_rotated/t04_rotated.vtk",
+          "element/tet4/t04_rotated/t04_rotated_disp.csv",
+          "element/tet4/t04_rotated/t04_rotated_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t04_rotated/t04_rotated.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t04_rotated/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t04_rotated/t04_rotated.jsonc",
+              "--output",
+              "element/tet4/t04_rotated/t04_rotated.vtk",
+              "--output-csv",
+              "element/tet4/t04_rotated/t04_rotated"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t04_rotated/t04_rotated_abaqus_disp.csv",
+            "actual": "./element/tet4/t04_rotated/t04_rotated_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t04_rotated/t04_rotated_abaqus_elements.csv",
+            "actual": "./element/tet4/t04_rotated/t04_rotated_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t04_permuted",
+      "description": "T04 非规则几何 节点重排：同 t04_oblique 几何与边界，单元连接顺序取循环偶置换 (2,3,1,4)；结果按节点编号应与 t04_oblique 完全一致。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "t04"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t04_permuted/t04_permuted.jsonc",
+          "element/tet4/t04_permuted/t04_permuted.vtk",
+          "element/tet4/t04_permuted/t04_permuted_disp.csv",
+          "element/tet4/t04_permuted/t04_permuted_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t04_permuted/t04_permuted.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t04_permuted/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t04_permuted/t04_permuted.jsonc",
+              "--output",
+              "element/tet4/t04_permuted/t04_permuted.vtk",
+              "--output-csv",
+              "element/tet4/t04_permuted/t04_permuted"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t04_permuted/t04_permuted_abaqus_disp.csv",
+            "actual": "./element/tet4/t04_permuted/t04_permuted_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t04_permuted/t04_permuted_abaqus_elements.csv",
+            "actual": "./element/tet4/t04_permuted/t04_permuted_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t05_tension",
+      "description": "T05 绑定网格无 Tie 对照 拉伸：复用 s47 同款 4×4×4 剖分 A 合并节点块体（125 节点 384 单元），底面全固定、顶面 u3=1e-3；在后续绑定测试使用的真实网格上排除单元误差。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "validation",
+        "t05"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t05_tension/t05_tension.jsonc",
+          "element/tet4/t05_tension/t05_tension.vtk",
+          "element/tet4/t05_tension/t05_tension_disp.csv",
+          "element/tet4/t05_tension/t05_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t05_tension/t05_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t05_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t05_tension/t05_tension.jsonc",
+              "--output",
+              "element/tet4/t05_tension/t05_tension.vtk",
+              "--output-csv",
+              "element/tet4/t05_tension/t05_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t05_tension/t05_tension_abaqus_disp.csv",
+            "actual": "./element/tet4/t05_tension/t05_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t05_tension/t05_tension_abaqus_elements.csv",
+            "actual": "./element/tet4/t05_tension/t05_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t05_shear_x",
+      "description": "T05 绑定网格无 Tie 对照 x 向剪切：同 t05_tension 网格，顶面 u1=1e-3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "validation",
+        "t05"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t05_shear_x/t05_shear_x.jsonc",
+          "element/tet4/t05_shear_x/t05_shear_x.vtk",
+          "element/tet4/t05_shear_x/t05_shear_x_disp.csv",
+          "element/tet4/t05_shear_x/t05_shear_x_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t05_shear_x/t05_shear_x.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t05_shear_x/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t05_shear_x/t05_shear_x.jsonc",
+              "--output",
+              "element/tet4/t05_shear_x/t05_shear_x.vtk",
+              "--output-csv",
+              "element/tet4/t05_shear_x/t05_shear_x"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t05_shear_x/t05_shear_x_abaqus_disp.csv",
+            "actual": "./element/tet4/t05_shear_x/t05_shear_x_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t05_shear_x/t05_shear_x_abaqus_elements.csv",
+            "actual": "./element/tet4/t05_shear_x/t05_shear_x_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet4_t05_shear_y",
+      "description": "T05 绑定网格无 Tie 对照 y 向剪切：同 t05_tension 网格，顶面 u2=1e-3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "tet4",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "validation",
+        "t05"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/tet4/t05_shear_y/t05_shear_y.jsonc",
+          "element/tet4/t05_shear_y/t05_shear_y.vtk",
+          "element/tet4/t05_shear_y/t05_shear_y_disp.csv",
+          "element/tet4/t05_shear_y/t05_shear_y_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/tet4/t05_shear_y/t05_shear_y.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/tet4/t05_shear_y/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/tet4/t05_shear_y/t05_shear_y.jsonc",
+              "--output",
+              "element/tet4/t05_shear_y/t05_shear_y.vtk",
+              "--output-csv",
+              "element/tet4/t05_shear_y/t05_shear_y"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/tet4/t05_shear_y/t05_shear_y_abaqus_disp.csv",
+            "actual": "./element/tet4/t05_shear_y/t05_shear_y_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/tet4/t05_shear_y/t05_shear_y_abaqus_elements.csv",
+            "actual": "./element/tet4/t05_shear_y/t05_shear_y_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    }
+  ]
+}

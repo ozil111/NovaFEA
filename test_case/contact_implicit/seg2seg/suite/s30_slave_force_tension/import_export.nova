@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension.inp
+info
+save contact_implicit/seg2seg/suite/s30_slave_force_tension/s30_slave_force_tension.jsonc

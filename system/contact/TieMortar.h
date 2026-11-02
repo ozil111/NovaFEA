@@ -15,21 +15,27 @@
 // unit-testable (tests/contact/tie_mortar_test.cpp).
 //
 // Scope (first phase, see docs/s2s_tie_basis/README.md):
-//   - 3D linear-elastic solids, four-node (quad) planar interface facets
-//   - flat interface, zero initial gap, complete slave-side coverage,
-//     non-matching meshes allowed
+//   - 3D linear-elastic solids, planar triangular or quad interface facets
+//   - flat interface, complete slave-side coverage, non-matching meshes
+//     allowed; an initial normal gap is closed by slave-node relocation
+//     (Section 3.4, Eq. 26 with alpha = 1)
 //   - §2.2 overlap clipping/integration is REUSED from mortar::MortarGeometry
 //     (same segment-pair integration as the Puso & Laursen contact kernel)
 //   - §3.2 dual basis per non-mortar facet (Eqs. 18-20)
 //   - §3.3 weight generation (Eqs. 21-22) and DOF elimination (Eqs. 23-25)
+//   - §3.4 alpha=1 branch only: tied slave nodes are moved to the
+//     mortar-weighted master position (Eq. 26) as a reference-geometry
+//     change before any geometry-dependent computation
 //
-// NOT in scope: curved interfaces / initial-gap adjustment (§2.4-2.5, §3.4),
-// Hermite smoothing (§4), cross-point constant multipliers (§3.1) and
-// chained ties (slave of one tie mastered by another tie's slave).
+// NOT in scope: the alpha < 1 scale-back and 'shift' correction of
+// Section 3.4 (Eqs. 27-29), curved interfaces, Hermite smoothing (§4),
+// cross-point constant multipliers (§3.1) and chained ties (slave of one
+// tie mastered by another tie's slave).
 
 #pragma once
 
 #include <array>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -68,7 +74,20 @@ struct TieWeightRow {
     int slave = -1;                    ///< slave (non-mortar) node id
     std::vector<int> masters;          ///< M(A), sorted ascending
     std::vector<double> weights;       ///< W_AB, parallel to masters
-    double diag_mass = 0.0;            ///< D_AA = int N_A dGamma (overlap-assembled)
+    /// Retained-gap normal-rotation coupling (s41 numeric identification,
+    /// docs/diagnostics/s41_20261030/): with an initial normal gap kept by
+    /// ADJUST=NO, a master-surface rotation moves the retained gap vector
+    /// with the surface normal and the slave gains a tangential displacement:
+    ///   u_A,c = sum_B W_AB u_B,c + sum_i offset_weights[i](c,d) u_{B_i,d}
+    /// with the equal-weight-sampling candidate (same slave points, dual
+    /// basis and D_A normalization as W):
+    ///   offset_weights[i] = -g * P_A,B_i,  P_AB = D_A^-1 sum_q w_q N_hat_A
+    ///                       * grad_parallel N_B (outer) n_{m->s}
+    /// where g is the local master->slave plane gap. Empty for zero gap and
+    /// for the overlap branch (no coupling is assembled there).
+    std::vector<int> offset_masters;        ///< coupling master nodes, sorted ascending
+    std::vector<Eigen::Matrix3d> offset_weights;  ///< [c][d] coefficient, parallel to offset_masters
+    double diag_mass = 0.0;            ///< D_AA = int N_A dGamma (overlap-assembled; sample-accumulated node area in the equal-weight branch)
     double offdiag_mass = 0.0;         ///< sum |dual n1 off-diagonals| (coverage diagnostic)
 };
 
@@ -76,6 +95,7 @@ struct TieWeights {
     std::vector<TieWeightRow> rows;    ///< tied slave nodes (facet iteration order)
     std::vector<int> untied;           ///< slave nodes with no (or degenerate) coverage
     std::vector<size_t> degenerate_facets;  ///< slave facets whose dual basis failed
+    std::string error;                  ///< sampling branch unsupported or incomplete
 };
 
 /**
@@ -98,6 +118,15 @@ struct TieWeights {
  *        integration) must not be rejected by the screen. Pass the tie
  *        position tolerance (0 = touching boxes only, exact for zero-gap
  *        interfaces).
+ * @param equal_weight  use 28 equal-weight points on each triangular slave
+ *        facet or 49 on each planar quad slave facet with bilinear-Jacobian
+ *        point weights 4|J(q)|/49 (constant A/49 for parallelograms); master
+ *        interpolation follows its own facet type (T3, parallelogram Q4, or
+ *        general planar Q4 by Newton inversion of its own bilinear map).
+ *        Requires parallel planar facets and complete slave coverage.
+ *        Otherwise return an error, without switching integration methods.
+ *        False uses overlap integration. The Q4 rule is numerically
+ *        identified, not natively observed.
  */
 TieWeights assemble_tie_weights(
     const std::vector<Facet>& slave_facets,
@@ -105,7 +134,40 @@ TieWeights assemble_tie_weights(
     const std::vector<Facet>& master_facets,
     const std::vector<std::array<int, 4>>& master_nodes,
     int n_gauss = 7,
-    double screen_tolerance = 0.0);
+    double screen_tolerance = 0.0,
+    bool equal_weight = false);
+
+// ---------------------------------------------------------------------------
+// Mesh initialization (Section 3.4, Eq. 26)
+// ---------------------------------------------------------------------------
+
+/** Diagnostics of an Eq. 26 relocation pass. */
+struct RelocationStats {
+    size_t relocated = 0;    ///< slave nodes moved
+    double max_move = 0.0;   ///< max |Delta X| = |X' - X| over slave nodes
+};
+
+/**
+ * @brief Relocate tied slave nodes onto the master surface (Eq. 26, alpha=1)
+ * @details Reference-geometry initialization: for every weight row of the
+ *            X'_A = sum_B W_AB X_B                      (Eq. 26, alpha = 1)
+ *          in the shared integer id space of assemble_tie_weights, so the
+ *          adjusted coordinates satisfy the (homogeneous) mortar constraint
+ *          with the SAME fixed weights that are used later for the DOF
+ *          elimination. positions[slave] is overwritten in place; master
+ *          and non-interface nodes are untouched; untied slaves keep their
+ *          coordinates. This is a mesh change, not a solved displacement:
+ *          strain/stiffness must be derived from the adjusted coordinates.
+ * @param w  weights assembled from the ORIGINAL (pre-move) geometry
+ * @param positions  node coordinates indexed by the shared id space,
+ *        modified in place
+ * @param stats  per-call diagnostics
+ * @return false (positions unmodified) on an empty master row or an
+ *         out-of-range id — caller error
+ */
+bool relocate_slave_nodes(const TieWeights& w,
+                          std::vector<mortar::Vec3>& positions,
+                          RelocationStats& stats);
 
 // ---------------------------------------------------------------------------
 // DOF elimination (Section 3.3, Eqs. 22-25)

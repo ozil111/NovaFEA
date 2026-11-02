@@ -45,8 +45,12 @@ namespace {
 
     // 是否使用多点雅可比路径（对应 FORTRAN USE_MULTIPOINT_JACOBIAN）
     // 多点路径使用 2×2×2 高斯点处的雅可比矩阵进行物理空间投影，
-    // 对于翘曲/畸变单元可捕获雅可比在单元内部的变化
-    static constexpr bool USE_MULTIPOINT_JACOBIAN = true;
+    // 对于翘曲/畸变单元可捕获雅可比在单元内部的变化。
+    // S42 畸变网格诊断（docs/diagnostics/s42_stiffness_20261102/）表明
+    // Abaqus 在此使用中心雅可比映射：仅切换该映射后整体刚度与 Abaqus
+    // 双精度结果吻合到浮点精度。与大变形（C3D8RLGConstants.h）及超弹
+    // 内核的默认值保持一致，故关闭多点路径。
+    static constexpr bool USE_MULTIPOINT_JACOBIAN = false;
 }
 
 // -------------------------------------------------------------------

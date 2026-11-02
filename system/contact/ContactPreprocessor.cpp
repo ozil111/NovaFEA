@@ -351,6 +351,54 @@ Eigen::Vector3d node_pos(entt::registry& registry, entt::entity node) {
     return {p.x, p.y, p.z};
 }
 
+// Check candidate reference geometry before committing an ADJUST move. Use
+// relative, normalized coordinates to keep the sign check independent of units
+// and of the model's distance from the origin.
+bool valid_tie_element_geometry(std::vector<Eigen::Vector3d> x) {
+    if (x.size() != 4 && x.size() != 8) {
+        return false;
+    }
+    const Eigen::Vector3d origin = x.front();
+    double scale = 0.0;
+    for (auto& p : x) {
+        p -= origin;
+        if (!p.allFinite()) return false;
+        scale = std::max(scale, p.norm());
+    }
+    if (!(scale > 0.0) || !std::isfinite(scale)) return false;
+    for (auto& p : x) p /= scale;
+    auto positive = [](const Eigen::Matrix3d& jac) {
+        const double det = jac.determinant();
+        return std::isfinite(det) && det > 0.0;
+    };
+    if (x.size() == 4) {
+        Eigen::Matrix3d jac;
+        for (int j = 0; j < 3; ++j) jac.col(j) = x[j + 1] - x[0];
+        return positive(jac);
+    }
+    constexpr int signs[8][3] = {
+        {-1,-1,-1}, {1,-1,-1}, {1,1,-1}, {-1,1,-1},
+        {-1,-1,1}, {1,-1,1}, {1,1,1}, {-1,1,1}};
+    auto check_at = [&](double r, double s, double t) {
+        Eigen::Matrix3d jac = Eigen::Matrix3d::Zero();
+        for (size_t a = 0; a < 8; ++a) {
+            const auto& q = signs[a];
+            jac.col(0) += x[a] * (q[0] * (1 + q[1]*s) * (1 + q[2]*t) / 8.0);
+            jac.col(1) += x[a] * (q[1] * (1 + q[0]*r) * (1 + q[2]*t) / 8.0);
+            jac.col(2) += x[a] * (q[2] * (1 + q[0]*r) * (1 + q[1]*s) / 8.0);
+        }
+        return positive(jac);
+    };
+    if (!check_at(0, 0, 0)) return false;
+    // A positive center alone misses local inversion in a distorted hex.
+    const double g = 1.0 / std::sqrt(3.0);
+    for (const auto& q : signs) {
+        if (!check_at(q[0]*g, q[1]*g, q[2]*g) ||
+            !check_at(q[0], q[1], q[2])) return false;
+    }
+    return true;
+}
+
 // Use the material side of the surface for orientation inference, even when
 // the other surface is an explicit zero-gap face lying on the same plane.
 Eigen::Vector3d tie_body_centroid(entt::registry& registry,
@@ -823,9 +871,13 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
             screen_tol = 0.25 * max_extent;
         }
 
-        const tiemortar::TieWeights w = tiemortar::assemble_tie_weights(
+        tiemortar::TieWeights w = tiemortar::assemble_tie_weights(
             slave_facets, slave_nodes, master_facets, master_nodes, 7,
-            screen_tol);
+            screen_tol, tie.tie_integration == "equal_weight");
+        if (!w.error.empty()) {
+            spdlog::error("Tie {}: {}", cid.value, w.error);
+            return false;
+        }
 
         for (size_t k : w.degenerate_facets) {
             spdlog::warn("Tie {}: slave facet {} is degenerate (dual basis "
@@ -851,6 +903,19 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
                     id_to_entity[static_cast<size_t>(row.masters[i])]);
                 r.weights.push_back(row.weights[i]);
             }
+            // Retained-gap coupling only exists while the gap is kept: with
+            // ADJUST the Eq. 26 relocation (alpha=1) puts each slave node
+            // exactly at sum W_AB X_B (zero retained gap), so the coupling
+            // is identically zero and is not carried over.
+            if (!tie.adjust) {
+                r.offset_master_nodes.reserve(row.offset_masters.size());
+                r.offset_weights.reserve(row.offset_weights.size());
+                for (size_t i = 0; i < row.offset_masters.size(); ++i) {
+                    r.offset_master_nodes.push_back(
+                        id_to_entity[static_cast<size_t>(row.offset_masters[i])]);
+                    r.offset_weights.push_back(row.offset_weights[i]);
+                }
+            }
             data.rows.push_back(std::move(r));
             if (row.diag_mass > 0.0) {
                 data.max_offdiag_mass_ratio =
@@ -864,6 +929,131 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
                          "eliminated constraints are an approximation outside "
                          "the flat/complete-coverage scope.",
                          cid.value, data.max_offdiag_mass_ratio);
+        }
+
+        // Mesh initialization (Puso 2004 Eq. 26, alpha=1): with ADJUST the
+        // tied slave nodes move to the mortar-weighted master position so
+        // the adjusted reference geometry satisfies the same fixed weights
+        // used by the elimination. Side effect on Component::Position —
+        // callers must run this before anything geometry-dependent.
+        if (tie.adjust) {
+            // Original coordinates of every node attached to the slave-side
+            // exterior-face parent elements (for the 80% edge diagnostic).
+            std::unordered_set<entt::entity> slave_parents;
+            for (const TieFace& face : slave_faces) {
+                slave_parents.insert(face.parent_element);
+            }
+            std::unordered_map<entt::entity, Eigen::Vector3d> x0;
+            for (entt::entity element : slave_parents) {
+                for (entt::entity node :
+                     registry.get<Component::Connectivity>(element).nodes) {
+                    x0.emplace(node, node_pos(registry, node));
+                }
+            }
+
+            std::vector<mortar::Vec3> positions(id_to_entity.size());
+            for (size_t i = 0; i < id_to_entity.size(); ++i) {
+                positions[i] = node_pos(registry, id_to_entity[i]);
+            }
+            tiemortar::RelocationStats stats;
+            if (!tiemortar::relocate_slave_nodes(w, positions, stats)) {
+                spdlog::error("Tie {}: slave-node relocation failed "
+                              "(invalid weight rows).", cid.value);
+                return false;
+            }
+            std::unordered_map<entt::entity, Eigen::Vector3d> proposed;
+            for (const auto& row : w.rows) {
+                proposed.emplace(id_to_entity[static_cast<size_t>(row.slave)],
+                                 positions[static_cast<size_t>(row.slave)]);
+            }
+            // Every incident solid can change, including elements which do
+            // not own a selected tie face. Do not write any coordinates until
+            // the complete candidate move has passed validation.
+            for (auto [element, conn] : registry.view<Component::Connectivity>().each()) {
+                if (std::none_of(conn.nodes.begin(), conn.nodes.end(),
+                                 [&](entt::entity n) { return proposed.count(n) != 0; })) {
+                    continue;
+                }
+                std::vector<Eigen::Vector3d> candidate;
+                candidate.reserve(conn.nodes.size());
+                for (entt::entity node : conn.nodes) {
+                    const auto it = proposed.find(node);
+                    candidate.push_back(it != proposed.end() ? it->second : node_pos(registry, node));
+                }
+                if (!valid_tie_element_geometry(std::move(candidate))) {
+                    const auto* uid = registry.try_get<Component::ElementUid>(element);
+                    spdlog::error("Tie {}: ADJUST rejected: element {} would have "
+                                  "invalid reference geometry (non-positive/non-finite "
+                                  "Jacobian or unsupported topology); alpha<1/shift "
+                                  "correction is not implemented.",
+                                  cid.value, uid ? uid->value : -1);
+                    return false;
+                }
+            }
+            for (const auto& row : w.rows) {
+                const mortar::Vec3& X = positions[static_cast<size_t>(row.slave)];
+                auto& p = registry.get<Component::Position>(
+                    id_to_entity[static_cast<size_t>(row.slave)]);
+                p.x = X.x();
+                p.y = X.y();
+                p.z = X.z();
+            }
+            data.adjust_applied = true;
+            data.max_adjust_move = stats.max_move;
+
+            // 80% edge-change heuristic from the paper's alpha rule: with
+            // alpha=1 a move that alters an attached element edge by more
+            // than 80% of its length signals mesh distortion (possible
+            // element inversion). Diagnostic warning only; the scale-back +
+            // 'shift' branch (Eqs. 27-29) stays out of scope.
+            double worst_ratio = 0.0;
+            entt::entity worst_node = entt::null;
+            for (entt::entity element : slave_parents) {
+                const auto& conn =
+                    registry.get<Component::Connectivity>(element).nodes;
+                auto check_edge = [&](entt::entity a, entt::entity b) {
+                    const auto ia = x0.find(a);
+                    const auto ib = x0.find(b);
+                    if (ia == x0.end() || ib == x0.end()) {
+                        return;
+                    }
+                    const double L0 = (ia->second - ib->second).norm();
+                    if (L0 <= 0.0) {
+                        return;
+                    }
+                    const double ratio = std::abs(
+                        (node_pos(registry, a) - node_pos(registry, b)).norm() - L0) / L0;
+                    if (ratio > worst_ratio) {
+                        worst_ratio = ratio;
+                        worst_node = a;
+                    }
+                };
+                if (conn.size() == 8) {  // hex edges (bottom/top ring + posts)
+                    for (size_t i = 0; i < 4; ++i) {
+                        check_edge(conn[i], conn[(i + 1) % 4]);
+                        check_edge(conn[4 + i], conn[4 + (i + 1) % 4]);
+                        check_edge(conn[i], conn[4 + i]);
+                    }
+                } else if (conn.size() == 4) {  // tet4 edges
+                    for (size_t i = 0; i < 4; ++i) {
+                        for (size_t j = i + 1; j < 4; ++j) {
+                            check_edge(conn[i], conn[j]);
+                        }
+                    }
+                }
+            }
+            if (worst_ratio > 0.8 && worst_node != entt::null) {
+                spdlog::warn("Tie {}: ADJUST moves slave node {} far enough to "
+                             "change an attached element edge by {:.0f}% of "
+                             "its length; likely mesh distortion (the alpha<1 "
+                             "shift correction is not implemented).",
+                             cid.value,
+                             registry.get<Component::NodeUid>(worst_node).value,
+                             100.0 * worst_ratio);
+            }
+            spdlog::info("Tie {}: ADJUST relocated {} slave node(s), "
+                         "max move {:.3g}.",
+                         cid.value, stats.relocated, stats.max_move);
         }
 
         spdlog::info("Tie {}: mortar tie materialized: {} tied / {} untied "

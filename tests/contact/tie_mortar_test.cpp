@@ -32,6 +32,11 @@
 
 #include "contact/MortarGeometry.h"
 #include "contact/TieMortar.h"
+#include "s49_triangle28_fixture.h"
+#include "s06_quad49_fixture.h"
+#include "s42_general_quad_fixture.h"
+#include "s51_equal_weight_fixture.h"
+#include "s41_gap_fixture.h"
 #include "components/mesh_components.h"
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
 
@@ -686,6 +691,349 @@ TEST(TieWeights, SmallMatchedInterfaceRemainsTied) {
     }
 }
 
+TEST(TieWeights, Triangle28MatchesIndependentlyMeasuredS49) {
+    const auto nodes = s49fixture::nodes();
+    const auto sf = s49fixture::slave_faces();
+    const auto mf = s49fixture::master_faces();
+    auto facets = [&](const auto& faces) {
+        std::vector<Facet> result;
+        for (const auto& conn : faces) {
+            Facet f;
+            f.nnodes = 3;
+            for (int i = 0; i < 3; ++i) f.x[i] = nodes.at(conn[i]);
+            result.push_back(f);
+        }
+        return result;
+    };
+    const auto w = tiemortar::assemble_tie_weights(facets(sf), sf, facets(mf), mf,
+                                                   7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), s49fixture::slave_ids.size());
+    for (const auto& row : w.rows) {
+        const auto si = std::find(s49fixture::slave_ids.begin(), s49fixture::slave_ids.end(), row.slave);
+        ASSERT_NE(si, s49fixture::slave_ids.end());
+        const auto index = static_cast<size_t>(si - s49fixture::slave_ids.begin());
+        std::map<int, double> actual;
+        for (size_t j = 0; j < row.masters.size(); ++j) actual[row.masters[j]] = row.weights[j];
+        for (size_t j = 0; j < s49fixture::master_ids.size(); ++j)
+            EXPECT_NEAR(actual[s49fixture::master_ids[j]], s49fixture::weights[index][j], 1e-12)
+                << "slave=" << row.slave << " master=" << s49fixture::master_ids[j];
+    }
+    // A traversal change cannot count shared-edge samples twice.
+    auto reversed = mf;
+    std::reverse(reversed.begin(), reversed.end());
+    const auto reordered = tiemortar::assemble_tie_weights(facets(sf), sf, facets(reversed),
+                                                           reversed, 7, 0.0, true);
+    ASSERT_TRUE(reordered.error.empty()) << reordered.error;
+    ASSERT_EQ(reordered.rows.size(), w.rows.size());
+    for (size_t i = 0; i < w.rows.size(); ++i) {
+        EXPECT_EQ(reordered.rows[i].slave, w.rows[i].slave);
+        EXPECT_EQ(reordered.rows[i].masters, w.rows[i].masters);
+        ASSERT_EQ(reordered.rows[i].weights.size(), w.rows[i].weights.size());
+        for (size_t j = 0; j < w.rows[i].weights.size(); ++j)
+            EXPECT_NEAR(reordered.rows[i].weights[j], w.rows[i].weights[j], 1e-12);
+    }
+}
+
+TEST(TieWeights, Triangle28RejectsPartialCoverage) {
+    Facet s;
+    s.nnodes = 3;
+    s.x[0] = Vec3(0,0,0); s.x[1] = Vec3(1,0,0); s.x[2] = Vec3(0,1,0);
+    Facet m = s;
+    m.x[1] *= 0.8;
+    const auto w = tiemortar::assemble_tie_weights({s}, {{0,1,2,-1}},
+                                                   {m}, {{3,4,5,-1}}, 7, 0.0, true);
+    EXPECT_FALSE(w.error.empty());
+}
+
+TEST(TieWeights, Quad49MatchesIndependentlyMeasuredS06) {
+    const auto nodes = s06fixture::nodes();
+    const auto sf = s06fixture::slave_faces();
+    const auto mf = s06fixture::master_faces();
+    auto facets = [&](const auto& faces) {
+        std::vector<Facet> result;
+        for (const auto& conn : faces) {
+            Facet f;
+            f.nnodes = kQuad;
+            for (int i = 0; i < 4; ++i) f.x[static_cast<size_t>(i)] = nodes.at(conn[static_cast<size_t>(i)]);
+            result.push_back(f);
+        }
+        return result;
+    };
+    const auto w = tiemortar::assemble_tie_weights(facets(sf), sf, facets(mf), mf,
+                                                  7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), s06fixture::slave_ids.size());
+    for (const auto& row : w.rows) {
+        const auto si = std::find(s06fixture::slave_ids.begin(), s06fixture::slave_ids.end(), row.slave);
+        ASSERT_NE(si, s06fixture::slave_ids.end());
+        const auto index = static_cast<size_t>(si - s06fixture::slave_ids.begin());
+        std::map<int, double> actual;
+        for (size_t j = 0; j < row.masters.size(); ++j) actual[row.masters[j]] = row.weights[j];
+        for (size_t j = 0; j < s06fixture::master_ids.size(); ++j)
+            EXPECT_NEAR(actual[s06fixture::master_ids[j]], s06fixture::weights[index][j], 1e-12)
+                << "slave=" << row.slave << " master=" << s06fixture::master_ids[j];
+    }
+    // A traversal change cannot count shared-edge samples twice.
+    auto reversed = mf;
+    std::reverse(reversed.begin(), reversed.end());
+    const auto reordered = tiemortar::assemble_tie_weights(facets(sf), sf, facets(reversed),
+                                                          reversed, 7, 0.0, true);
+    ASSERT_TRUE(reordered.error.empty()) << reordered.error;
+    ASSERT_EQ(reordered.rows.size(), w.rows.size());
+    for (size_t i = 0; i < w.rows.size(); ++i) {
+        EXPECT_EQ(reordered.rows[i].slave, w.rows[i].slave);
+        EXPECT_EQ(reordered.rows[i].masters, w.rows[i].masters);
+        ASSERT_EQ(reordered.rows[i].weights.size(), w.rows[i].weights.size());
+        for (size_t j = 0; j < w.rows[i].weights.size(); ++j)
+            EXPECT_NEAR(reordered.rows[i].weights[j], w.rows[i].weights[j], 1e-12);
+    }
+}
+
+// General planar Q4 interface (s42): 7x7 sampling with bilinear-Jacobian
+// point weights and Newton inversion of the master's own bilinear map must
+// reproduce the natively measured 25x49 mapping (geometric reconstruction
+// error 5.55e-15, abaqus-research/evidence/2026-11-02-s42-native).
+TEST(TieWeights, Quad49GeneralQuadMatchesIndependentlyMeasuredS42) {
+    const auto nodes = s42fixture::nodes();
+    const auto sf = s42fixture::slave_faces();
+    const auto mf = s42fixture::master_faces();
+    auto facets = [&](const auto& faces) {
+        std::vector<Facet> result;
+        for (const auto& conn : faces) {
+            Facet f;
+            f.nnodes = kQuad;
+            for (int i = 0; i < 4; ++i) f.x[static_cast<size_t>(i)] = nodes.at(conn[static_cast<size_t>(i)]);
+            result.push_back(f);
+        }
+        return result;
+    };
+    const auto w = tiemortar::assemble_tie_weights(facets(sf), sf, facets(mf), mf,
+                                                  7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), s42fixture::slave_ids.size());
+    for (const auto& row : w.rows) {
+        const auto si = std::find(s42fixture::slave_ids.begin(), s42fixture::slave_ids.end(), row.slave);
+        ASSERT_NE(si, s42fixture::slave_ids.end());
+        const auto index = static_cast<size_t>(si - s42fixture::slave_ids.begin());
+        std::map<int, double> actual;
+        for (size_t j = 0; j < row.masters.size(); ++j) actual[row.masters[j]] = row.weights[j];
+        for (size_t j = 0; j < s42fixture::master_ids.size(); ++j)
+            EXPECT_NEAR(actual[s42fixture::master_ids[j]], s42fixture::weights[index][j], 1e-12)
+                << "slave=" << row.slave << " master=" << s42fixture::master_ids[j];
+    }
+    // A traversal change cannot count shared-edge samples twice.
+    auto reversed = mf;
+    std::reverse(reversed.begin(), reversed.end());
+    const auto reordered = tiemortar::assemble_tie_weights(facets(sf), sf, facets(reversed),
+                                                          reversed, 7, 0.0, true);
+    ASSERT_TRUE(reordered.error.empty()) << reordered.error;
+    ASSERT_EQ(reordered.rows.size(), w.rows.size());
+    for (size_t i = 0; i < w.rows.size(); ++i) {
+        EXPECT_EQ(reordered.rows[i].slave, w.rows[i].slave);
+        EXPECT_EQ(reordered.rows[i].masters, w.rows[i].masters);
+        ASSERT_EQ(reordered.rows[i].weights.size(), w.rows[i].weights.size());
+        for (size_t j = 0; j < w.rows[i].weights.size(); ++j)
+            EXPECT_NEAR(reordered.rows[i].weights[j], w.rows[i].weights[j], 1e-12);
+    }
+}
+
+TEST(TieWeights, EqualWeightMixedMatchesIndependentlyMeasuredS51) {
+    const auto nodes = s51fixture::nodes();
+    const auto sf = s51fixture::slave_faces();
+    const auto mf = s51fixture::master_faces();
+    auto facets = [&](const auto& faces) {
+        std::vector<Facet> result;
+        for (const auto& conn : faces) {
+            Facet f;
+            f.nnodes = conn[3] == -1 ? 3 : 4;
+            for (int i = 0; i < f.nnodes; ++i) f.x[static_cast<size_t>(i)] = nodes.at(conn[static_cast<size_t>(i)]);
+            result.push_back(f);
+        }
+        return result;
+    };
+    const auto w = tiemortar::assemble_tie_weights(facets(sf), sf, facets(mf), mf,
+                                                  7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), s51fixture::slave_ids.size());
+    for (const auto& row : w.rows) {
+        const auto si = std::find(s51fixture::slave_ids.begin(), s51fixture::slave_ids.end(), row.slave);
+        ASSERT_NE(si, s51fixture::slave_ids.end());
+        const auto index = static_cast<size_t>(si - s51fixture::slave_ids.begin());
+        std::map<int, double> actual;
+        for (size_t j = 0; j < row.masters.size(); ++j) actual[row.masters[j]] = row.weights[j];
+        for (size_t j = 0; j < s51fixture::master_ids.size(); ++j)
+            EXPECT_NEAR(actual[s51fixture::master_ids[j]], s51fixture::weights[index][j], 1e-12)
+                << "slave=" << row.slave << " master=" << s51fixture::master_ids[j];
+    }
+    // A traversal change cannot count shared-edge samples twice.
+    auto reversed = mf;
+    std::reverse(reversed.begin(), reversed.end());
+    const auto reordered = tiemortar::assemble_tie_weights(facets(sf), sf, facets(reversed),
+                                                          reversed, 7, 0.0, true);
+    ASSERT_TRUE(reordered.error.empty()) << reordered.error;
+    ASSERT_EQ(reordered.rows.size(), w.rows.size());
+    for (size_t i = 0; i < w.rows.size(); ++i) {
+        EXPECT_EQ(reordered.rows[i].slave, w.rows[i].slave);
+        EXPECT_EQ(reordered.rows[i].masters, w.rows[i].masters);
+        ASSERT_EQ(reordered.rows[i].weights.size(), w.rows[i].weights.size());
+        for (size_t j = 0; j < w.rows[i].weights.size(); ++j)
+            EXPECT_NEAR(reordered.rows[i].weights[j], w.rows[i].weights[j], 1e-12);
+    }
+}
+
+TEST(TieWeights, Quad49GapCouplingMatchesIndependentlyMeasuredS41) {
+    const auto nodes = s41fixture::nodes();
+    const auto sf = s41fixture::slave_faces();
+    const auto mf = s41fixture::master_faces();
+    auto facets = [&](const auto& faces) {
+        std::vector<Facet> result;
+        for (const auto& conn : faces) {
+            Facet f;
+            f.nnodes = kQuad;
+            for (int i = 0; i < 4; ++i) f.x[static_cast<size_t>(i)] = nodes.at(conn[static_cast<size_t>(i)]);
+            result.push_back(f);
+        }
+        return result;
+    };
+    // Screen tolerance >= the retained gap, as the preprocessor passes the
+    // tie position tolerance.
+    const auto w = tiemortar::assemble_tie_weights(facets(sf), sf, facets(mf), mf,
+                                                  7, 0.5, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), s41fixture::slave_ids.size());
+    for (const auto& row : w.rows) {
+        const auto si = std::find(s41fixture::slave_ids.begin(), s41fixture::slave_ids.end(), row.slave);
+        ASSERT_NE(si, s41fixture::slave_ids.end());
+        const auto a = static_cast<size_t>(si - s41fixture::slave_ids.begin());
+        auto master_index = [&](int node) {
+            const auto bi = std::find(s41fixture::master_ids.begin(), s41fixture::master_ids.end(), node);
+            EXPECT_NE(bi, s41fixture::master_ids.end());
+            return static_cast<size_t>(bi - s41fixture::master_ids.begin());
+        };
+        // Combined coefficient of u_{B,d} in the constraint for u_{A,c}:
+        // same-component W plus the retained-gap coupling matrix.
+        double coef[3][9][3] = {};
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            const size_t b = master_index(row.masters[j]);
+            for (int c = 0; c < 3; ++c) coef[c][b][c] += row.weights[j];
+        }
+        for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+            const size_t b = master_index(row.offset_masters[j]);
+            for (int c = 0; c < 3; ++c)
+                for (int d = 0; d < 3; ++d)
+                    coef[c][b][d] += row.offset_weights[j](c, d);
+        }
+        for (int c = 0; c < 3; ++c)
+            for (size_t b = 0; b < s41fixture::master_ids.size(); ++b)
+                for (int d = 0; d < 3; ++d)
+                    EXPECT_NEAR(coef[c][b][d], s41fixture::coeffs[a][c][b][d], 1e-12)
+                        << "slave=" << row.slave << " c=" << c
+                        << " master=" << s41fixture::master_ids[b] << " d=" << d;
+    }
+}
+
+TEST(TieWeights, RetainedGapFollowsMasterNormalRotation) {
+    // A master surface tilted by u3 = s*x drags the retained gap vector with
+    // the surface normal: the slave gains the tangential displacement
+    // u1 = -s*g while u3 = s*x interpolates as usual.
+    const double g = 0.05;
+    const double s = 1e-3;
+    const Facet sl = rect_facet(0, 0, 1, 1, g);
+    const Facet m = rect_facet(0, 0, 1, 1, 0);
+    const auto w = tiemortar::assemble_tie_weights({sl}, {{0,1,2,3}},
+                                                   {m}, {{4,5,6,7}}, 7, 1.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 4);
+    const std::vector<Vec3> slave_xyz = {sl.x[0], sl.x[1], sl.x[2], sl.x[3]};
+    const std::vector<Vec3> master_xyz = {m.x[0], m.x[1], m.x[2], m.x[3]};
+    for (const auto& row : w.rows) {
+        Vec3 u = Vec3::Zero();
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            const Vec3& xm = master_xyz[static_cast<size_t>(row.masters[j] - 4)];
+            u += row.weights[j] * Vec3(0.0, 0.0, s * xm.x());
+        }
+        for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+            const Vec3& xm = master_xyz[static_cast<size_t>(row.offset_masters[j] - 4)];
+            u += row.offset_weights[j] * Vec3(0.0, 0.0, s * xm.x());
+        }
+        const Vec3& xs = slave_xyz[static_cast<size_t>(row.slave)];
+        EXPECT_NEAR(u.x(), -s * g, 1e-12) << "slave=" << row.slave;
+        EXPECT_NEAR(u.y(), 0.0, 1e-12) << "slave=" << row.slave;
+        EXPECT_NEAR(u.z(), s * xs.x(), 1e-12) << "slave=" << row.slave;
+    }
+}
+
+TEST(TieWeights, ZeroGapInterfaceHasNoNormalRotationCoupling) {
+    const Facet s = rect_facet(0, 0, 1, 1, 0);
+    const Facet m = rect_facet(0, 0, 1, 1, 0);
+    const auto w = tiemortar::assemble_tie_weights({s}, {{0,1,2,3}},
+                                                   {m}, {{4,5,6,7}}, 7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    for (const auto& row : w.rows) {
+        EXPECT_TRUE(row.offset_masters.empty());
+        EXPECT_TRUE(row.offset_weights.empty());
+    }
+}
+
+TEST(TieWeights, Quad49RejectsPartialCoverage) {
+    const Facet s = rect_facet(0, 0, 1, 1, 0);
+    const Facet m = rect_facet(0, 0, 0.8, 1, 0);
+    const auto w = tiemortar::assemble_tie_weights({s}, {{0,1,2,3}},
+                                                   {m}, {{4,5,6,7}}, 7, 0.0, true);
+    EXPECT_FALSE(w.error.empty());
+}
+
+TEST(TieWeights, EqualWeightSelectsRulePerSlaveFacetWithMixedMastersAndGap) {
+    Facet tri;
+    tri.nnodes = 3;
+    tri.x[0] = Vec3(0,0,.05); tri.x[1] = Vec3(1,0,.05); tri.x[2] = Vec3(0,1,.05);
+    const Facet quad = rect_facet(2,0,3,1,.05);
+    const Facet master_quad = rect_facet(0,0,1,1,0);
+    Facet m1, m2;
+    m1.nnodes = m2.nnodes = 3;
+    m1.x[0] = Vec3(2,0,0); m1.x[1] = Vec3(3,0,0); m1.x[2] = Vec3(3,1,0);
+    m2.x[0] = Vec3(2,0,0); m2.x[1] = Vec3(3,1,0); m2.x[2] = Vec3(2,1,0);
+    const auto w = tiemortar::assemble_tie_weights(
+        {tri,quad}, {{0,1,2,-1},{3,4,5,6}},
+        {master_quad,m1,m2}, {{7,8,9,10},{11,12,13,-1},{11,13,14,-1}}, 7,.1,true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 7);
+    const std::vector<Vec3> xyz = {
+        tri.x[0],tri.x[1],tri.x[2],quad.x[0],quad.x[1],quad.x[2],quad.x[3],
+        master_quad.x[0],master_quad.x[1],master_quad.x[2],master_quad.x[3],
+        m1.x[0],m1.x[1],m1.x[2],m2.x[2]};
+    for (const auto& row : w.rows) {
+        double sum = 0.0;
+        Vec3 mapped = Vec3::Zero();
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            sum += row.weights[j];
+            mapped += row.weights[j] * xyz[row.masters[j]];
+        }
+        EXPECT_NEAR(sum, 1.0, 1e-12);
+        EXPECT_NEAR(mapped.x(), xyz[row.slave].x(), 1e-12);
+        EXPECT_NEAR(mapped.y(), xyz[row.slave].y(), 1e-12);
+    }
+}
+
+// A general planar quad master (corner moved off parallelogram) that fully
+// covers the slave facet is now supported: Newton inversion of the master's
+// own bilinear map, complete rows, unit row sums (s42 rule).
+TEST(TieWeights, Quad49AcceptsNonParallelogramMaster) {
+    Facet s = rect_facet(0, 0, 1, 1, 0);
+    Facet m = rect_facet(0, 0, 1, 1, 0);
+    m.x[2] = Vec3(1.1, 1.0, 0.0);  // corner moved: not a parallelogram
+    const auto w = tiemortar::assemble_tie_weights({s}, {{0,1,2,3}},
+                                                   {m}, {{4,5,6,7}}, 7, 0.0, true);
+    ASSERT_TRUE(w.error.empty());
+    ASSERT_EQ(w.rows.size(), 4u);
+    for (const auto& row : w.rows) {
+        double sum = 0.0;
+        for (double wi : row.weights) sum += wi;
+        EXPECT_NEAR(sum, 1.0, 1e-12);
+    }
+}
+
 // ===========================================================================
 // 2. Weight assembly
 // ===========================================================================
@@ -805,6 +1153,153 @@ TEST(TieWeights, PartialCoverageFlagsOffDiagonalMass) {
         max_offdiag = std::max(max_offdiag, row.offdiag_mass);
     }
     EXPECT_GT(max_offdiag, 1e-3);
+}
+
+// ===========================================================================
+// 2.5 Mesh initialization: slave-node relocation (Section 3.4, Eq. 26)
+// ===========================================================================
+
+namespace {
+
+// Shared id-space position array for the refined-slave setup: slaves 0..5
+// (at z=gap), master 10..13 (at z=0), one non-interface node 6.
+struct RelocationSetup {
+    std::vector<Facet> slave_facets;
+    std::vector<std::array<int, 4>> slave_nodes;
+    std::vector<Facet> master_facets;
+    std::vector<std::array<int, 4>> master_nodes;
+    std::vector<Vec3> slave_pos;
+    std::vector<Vec3> master_pos;
+    std::vector<Vec3> positions;
+};
+
+RelocationSetup make_relocation_setup(double gap) {
+    RelocationSetup s;
+    s.slave_facets = {
+        rect_facet(0.0, 0.0, 0.5, 1.0, gap), rect_facet(0.5, 0.0, 1.0, 1.0, gap)};
+    s.slave_nodes = {{0, 1, 4, 3}, {1, 2, 5, 4}};
+    s.slave_pos = {Vec3(0, 0, gap), Vec3(0.5, 0, gap), Vec3(1, 0, gap),
+                   Vec3(0, 1, gap), Vec3(0.5, 1, gap), Vec3(1, 1, gap)};
+    s.master_facets = {rect_facet(0.0, 0.0, 1.0, 1.0, 0.0)};
+    s.master_nodes = {{10, 11, 12, 13}};
+    s.master_pos = {Vec3(0, 0, 0), Vec3(1, 0, 0), Vec3(1, 1, 0), Vec3(0, 1, 0)};
+    s.positions.assign(14, Vec3::Zero());
+    for (int i = 0; i < 6; ++i) {
+        s.positions[static_cast<size_t>(i)] = s.slave_pos[static_cast<size_t>(i)];
+    }
+    s.positions[6] = Vec3(7, 7, 7);  // non-interface node must stay untouched
+    for (int i = 0; i < 4; ++i) {
+        s.positions[static_cast<size_t>(10 + i)] = s.master_pos[static_cast<size_t>(i)];
+    }
+    return s;
+}
+
+}  // namespace
+
+TEST(TieRelocation, FlatNormalGapMatchesIndependentReference) {
+    // 公式验收: flat mismatched interface with a known normal gap. The
+    // relocation must follow Eq. 26 with the SAME assembled weights, so the
+    // adjusted coordinates land exactly on the master plane (x/y preserved
+    // by linear reproduction) and satisfy X' - W X = 0.
+    const double gap = 0.1;
+    RelocationSetup s = make_relocation_setup(gap);
+    const TieWeights w = tiemortar::assemble_tie_weights(
+        s.slave_facets, s.slave_nodes, s.master_facets, s.master_nodes, 7, 0.5);
+    ASSERT_EQ(w.rows.size(), 6u);
+    ASSERT_EQ(w.untied.size(), 0u);
+
+    // Weights independent of the relocation: the master is projected onto
+    // the slave plane during pair integration, so they equal the zero-gap
+    // reference weights.
+    const auto ref = reference_weights(
+        s.slave_facets, s.slave_nodes,
+        RectDomain{0.0, 0.0, 1.0, 1.0, 0.0}, {10, 11, 12, 13});
+
+    tiemortar::RelocationStats stats;
+    ASSERT_TRUE(tiemortar::relocate_slave_nodes(w, s.positions, stats));
+    EXPECT_EQ(stats.relocated, 6u);
+    EXPECT_NEAR(stats.max_move, gap, 1e-12);
+
+    for (const auto& row : w.rows) {
+        // Same-W constraint residual: X'_A - sum_B W_AB X_B = 0.
+        Vec3 interp = Vec3::Zero();
+        for (size_t i = 0; i < row.masters.size(); ++i) {
+            interp += row.weights[i] * s.positions[static_cast<size_t>(row.masters[i])];
+        }
+        EXPECT_LT((s.positions[static_cast<size_t>(row.slave)] - interp).norm(), 1e-12)
+            << "slave " << row.slave;
+
+        // Weights cross-checked against the independent reference.
+        for (size_t i = 0; i < row.masters.size(); ++i) {
+            EXPECT_NEAR(row.weights[i], ref.at(row.slave).at(row.masters[i]), 1e-9)
+                << "slave " << row.slave << " master " << row.masters[i];
+        }
+
+        // Adjusted coordinates: gap closed, in-plane position preserved.
+        const Vec3& X = s.positions[static_cast<size_t>(row.slave)];
+        EXPECT_NEAR(X.x(), s.slave_pos[static_cast<size_t>(row.slave)].x(), 1e-9);
+        EXPECT_NEAR(X.y(), s.slave_pos[static_cast<size_t>(row.slave)].y(), 1e-9);
+        EXPECT_NEAR(X.z(), 0.0, 1e-12);
+    }
+
+    // Masters and non-interface nodes stay unchanged.
+    for (int i = 0; i < 4; ++i) {
+        EXPECT_LT((s.positions[static_cast<size_t>(10 + i)] -
+                   s.master_pos[static_cast<size_t>(i)]).norm(), 1e-15);
+    }
+    EXPECT_LT((s.positions[6] - Vec3(7, 7, 7)).norm(), 1e-15);
+}
+
+TEST(TieRelocation, ZeroGapProducesNoMovement) {
+    RelocationSetup s = make_relocation_setup(0.0);
+    const TieWeights w = tiemortar::assemble_tie_weights(
+        s.slave_facets, s.slave_nodes, s.master_facets, s.master_nodes, 7);
+    ASSERT_EQ(w.rows.size(), 6u);
+
+    const std::vector<Vec3> original = s.positions;
+    tiemortar::RelocationStats stats;
+    ASSERT_TRUE(tiemortar::relocate_slave_nodes(w, s.positions, stats));
+    EXPECT_EQ(stats.relocated, 6u);
+    EXPECT_LT(stats.max_move, 1e-14);
+    for (size_t i = 0; i < original.size(); ++i) {
+        EXPECT_LT((s.positions[i] - original[i]).norm(), 1e-14) << i;
+    }
+}
+
+TEST(TieRelocation, InvalidRowsLeavePositionsUnmodified) {
+    std::vector<Vec3> positions = {Vec3(1, 2, 3), Vec3(4, 5, 6)};
+    const std::vector<Vec3> original = positions;
+    tiemortar::RelocationStats stats;
+
+    {
+        TieWeights w;
+        tiemortar::TieWeightRow row;
+        row.slave = 0;
+        w.rows.push_back(row);  // empty master row
+        EXPECT_FALSE(tiemortar::relocate_slave_nodes(w, positions, stats));
+    }
+    {
+        TieWeights w;
+        tiemortar::TieWeightRow a;
+        a.slave = 0;
+        a.masters = {1};
+        a.weights = {1.0};
+        tiemortar::TieWeightRow b = a;  // duplicate slave
+        w.rows = {a, b};
+        EXPECT_FALSE(tiemortar::relocate_slave_nodes(w, positions, stats));
+    }
+    {
+        TieWeights w;
+        tiemortar::TieWeightRow a;
+        a.slave = 0;
+        a.masters = {5};  // out-of-range master id
+        a.weights = {1.0};
+        w.rows = {a};
+        EXPECT_FALSE(tiemortar::relocate_slave_nodes(w, positions, stats));
+    }
+    for (size_t i = 0; i < original.size(); ++i) {
+        EXPECT_LT((positions[i] - original[i]).norm(), 1e-15) << i;
+    }
 }
 
 // ===========================================================================

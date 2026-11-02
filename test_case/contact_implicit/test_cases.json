@@ -700,21 +700,8 @@
       "tags": ["contact", "seg2seg", "tie", "implicit", "linear-static", "regression"],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": ["contact_implicit/seg2seg/T01/T01_seg2seg.jsonc", "contact_implicit/seg2seg/T01/T01_seg2seg.vtk", "contact_implicit/seg2seg/T01/T01_seg2seg_disp.csv", "contact_implicit/seg2seg/T01/T01_seg2seg_elements.csv"],
+        "outputs": ["contact_implicit/seg2seg/T01/T01_seg2seg.vtk", "contact_implicit/seg2seg/T01/T01_seg2seg_disp.csv", "contact_implicit/seg2seg/T01/T01_seg2seg_elements.csv"],
         "steps": [
-          {
-            "command": "{solver}",
-            "args": [
-              "-s",
-              "contact_implicit/seg2seg/T01/import_export.nova"
-            ],
-            "timeout": 120,
-            "expected": {
-              "output_contains": [
-                "Application finished successfully"
-              ]
-            }
-          },
           {
             "command": "{solver}",
             "args": [
@@ -748,6 +735,54 @@
           {
             "actual": "contact_implicit/seg2seg/T01/T01_seg2seg_elements.csv",
             "baseline": "baselines/novafea/seg2seg_tie_t01/T01_seg2seg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_t02",
+      "description": "面面绑定（*TIE, POSITION TOLERANCE=1.0, ADJUST=YES，法向初始间隙 0.1，§3.4 从节点重定位）双单元位移加载（线性静力）回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 contact_implicit/seg2seg/validation_cases.json。",
+      "tags": ["contact", "seg2seg", "tie", "implicit", "linear-static", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+      "execution": {
+        "outputs": ["contact_implicit/seg2seg/T02/T02_xtie_solid.vtk", "contact_implicit/seg2seg/T02/T02_xtie_solid_disp.csv", "contact_implicit/seg2seg/T02/T02_xtie_solid_elements.csv"],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/T02/T02_xtie_solid.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/T02/T02_xtie_solid.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/T02/T02_xtie_solid"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "contact_implicit/seg2seg/T02/T02_xtie_solid_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_t02/T02_xtie_solid_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "contact_implicit/seg2seg/T02/T02_xtie_solid_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_t02/T02_xtie_solid_elements.csv",
             "type": "csv",
             "rtol": 1e-05,
             "atol": 1e-08

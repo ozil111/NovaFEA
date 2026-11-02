@@ -1030,6 +1030,26 @@ void JsonParser::parse_contacts(
                                  "using 'penalty'.", ctid);
                 }
             }
+            if (contact.contains("integration")) {
+                if (!contact["integration"].is_string()) {
+                    throw std::runtime_error("Tie integration must be a string");
+                }
+                tie.tie_integration = contact["integration"].get<std::string>();
+                if (tie.tie_integration != "overlap" && tie.tie_integration != "equal_weight") {
+                    throw std::runtime_error("Unknown tie integration: " + tie.tie_integration);
+                }
+            }
+            // adjust: slave-node relocation (Puso 2004 Eq. 26, Abaqus *TIE
+            // ADJUST). Default true (the Abaqus default); consumed by the
+            // mortar path only.
+            if (contact.contains("adjust")) {
+                if (contact["adjust"].is_boolean()) {
+                    tie.adjust = contact["adjust"].get<bool>();
+                } else {
+                    spdlog::warn("Contact {} has non-boolean adjust; "
+                                 "using YES.", ctid);
+                }
+            }
 
             entt::entity e = registry.create();
             registry.emplace<Component::ContactID>(e, ctid);

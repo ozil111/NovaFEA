@@ -361,18 +361,26 @@ bool compute_tet4_stress_strain(
         return false;
     }
 
-    // Gather current-configuration coordinates (consistent with the internal
-    // force computation, which builds B from current coordinates).
+    // Small-strain gradients use the reference configuration. Solvers
+    // preserve InitialPosition before updating Position for output.
     double x[4], y[4], z[4];
     for (int i = 0; i < 4; ++i) {
         const entt::entity node = conn.nodes[static_cast<size_t>(i)];
-        if (!registry.all_of<Component::Position>(node)) {
-            return false;
+        if (registry.all_of<Component::InitialPosition>(node)) {
+            const auto& p = registry.get<Component::InitialPosition>(node);
+            x[i] = p.x0;
+            y[i] = p.y0;
+            z[i] = p.z0;
+        } else {
+            // Before solver initialization, Position is the input geometry.
+            if (!registry.all_of<Component::Position>(node)) {
+                return false;
+            }
+            const auto& p = registry.get<Component::Position>(node);
+            x[i] = p.x;
+            y[i] = p.y;
+            z[i] = p.z;
         }
-        const auto& p = registry.get<Component::Position>(node);
-        x[i] = p.x;
-        y[i] = p.y;
-        z[i] = p.z;
     }
 
     // 6V = a . (b x c) with edges a/b/c from node 0 (positive for a

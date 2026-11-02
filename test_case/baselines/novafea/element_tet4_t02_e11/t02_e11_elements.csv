@@ -1,0 +1,13 @@
+variable,component,location,instance,element_label,node_label,integration_point,value
+S,S11,element,PART-1-1,1,,1,28269.23076923077
+S,S22,element,PART-1-1,1,,1,12115.384615384615
+S,S33,element,PART-1-1,1,,1,12115.384615384615
+S,S12,element,PART-1-1,1,,1,0
+S,S13,element,PART-1-1,1,,1,0
+S,S23,element,PART-1-1,1,,1,0
+E,E11,element,PART-1-1,1,,1,0.001
+E,E22,element,PART-1-1,1,,1,0
+E,E33,element,PART-1-1,1,,1,0
+E,E12,element,PART-1-1,1,,1,0
+E,E13,element,PART-1-1,1,,1,0
+E,E23,element,PART-1-1,1,,1,0

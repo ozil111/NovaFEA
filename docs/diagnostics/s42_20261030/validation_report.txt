@@ -1,0 +1,90 @@
+Test Results Summary:
+Total Tests: 1
+Passed: 0
+Failed: 1
+Total Duration: 23.51s
+
+Detailed Results:
+✗ seg2seg_tie_s42_perturb_tension (23.51s)
+   Description: W3 网格扰动拉伸：主侧 1.2×1.2 网格（6×6×2），从侧 1.0×1.0（4×4×2），两侧界面内部节点面内扰动 ±4% 单元尺寸（确定性），检查非规则网格稳健性。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 3/3:  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
+
+==================================================
+NON-PASSED TEST CASES DETAILS:
+==================================================
+
+1. Test: seg2seg_tie_s42_perturb_tension
+----------------------------------------
+Description: W3 网格扰动拉伸：主侧 1.2×1.2 网格（6×6×2），从侧 1.0×1.0（4×4×2），两侧界面内部节点面内扰动 ±4% 单元尺寸（确定性），检查非规则网格稳健性。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension_abaqus_disp.csv",
+      "actual": "./contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension_abaqus_elements.csv",
+      "actual": "./contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: return_code
+Failed Step: 3
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s contact_implicit/seg2seg/suite/s42_perturb_tension/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.jsonc --output contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.vtk --output-csv contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension
+Return Code: 1
+Error Message: Failed at step 3/3:  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
+
+Step Results:
+  ✓ Step 1: passed (23.48s)
+  ✓ Step 2: passed (0.02s)
+  ✗ Step 3: failed (0.01s)
+     ->  Expected return code: 0, got: 1;  Expected to contain: Application finished successfully
+
+Command Output:
+==============================
+[2026-10-30 15:39:49.897] [info] Logger initialized. Application starting...
+[2026-10-30 15:39:49.898] [info] Log level set to: info
+
+    _   __                 ______  ______      _    
+   / | / /___ _   ______ _/ ____/ / ____/___ _/ |   
+  /  |/ / __ \ | / / __ `/ /_    / __/ / __ `/ /    
+ / /|  / /_/ / |/ / /_/ / __/   / /___/ /_/ / /     
+/_/ |_/\____/|___/\__,_/_/    /_____/\__,_/_/      
+
+  NovaFEA Version: 0.0.1
+  Author: xiaotong wang
+  Email:  xiaotongwang98@gmail.com
+---------------------------------------------------------
+
+[2026-10-30 15:39:49.898] [info] Running in Batch Mode.
+[2026-10-30 15:39:49.898] [info] Processing input file: contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.jsonc
+[2026-10-30 15:39:49.898] [info] Detected JSON format, using JsonParser...
+[2026-10-30 15:39:49.899] [info] Contacts parsed: 1 entity created.
+[2026-10-30 15:39:49.899] [info] Analysis entity set (aid=1).
+[2026-10-30 15:39:49.899] [info] JsonParser finished (full import). Materials: 1, Properties: 2, Nodes: 222, Elements: 104
+[2026-10-30 15:39:49.899] [info] Successfully parsed input file: contact_implicit/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.jsonc
+[2026-10-30 15:39:49.899] [info] Total nodes loaded: 222
+[2026-10-30 15:39:49.899] [info] Total elements loaded: 104
+[2026-10-30 15:39:49.899] [info] Total sets loaded: 8
+[2026-10-30 15:39:49.899] [info] Starting linear static solver...
+[2026-10-30 15:39:49.899] [info] Computing material D matrices...
+[2026-10-30 15:39:49.899] [info]   Material entity 0: computing D matrix...
+[2026-10-30 15:39:49.899] [info] Computed D matrices for 1 material(s).
+[2026-10-30 15:39:49.899] [info] Building DOF map...
+[2026-10-30 15:39:49.899] [info] DofNumberingSystem: Building DOF map...
+[2026-10-30 15:39:49.899] [info] DofNumberingSystem: DOF map built successfully.
+[2026-10-30 15:39:49.899] [info] ContactPreprocessor: TopologyData not found, building topology...
+[2026-10-30 15:39:49.899] [info] TopologySystems: Starting topology extraction...
+[2026-10-30 15:39:49.899] [info] Topology extraction complete. Found 404 unique faces.
+[2026-10-30 15:39:49.900] [error] Tie 1: equal_weight requires parallelogram quadrilateral facets
+[2026-10-30 15:39:49.900] [error] Linear static analysis failed: LinearStatic: mortar tie preprocessing failed; analysis and result export aborted.
+
+==============================
+Duration: 23.51s
+

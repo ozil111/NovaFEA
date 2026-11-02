@@ -145,6 +145,13 @@
     },
     {
       "tags": [
+        "tet4",
+        "element"
+      ],
+      "import": "element/tet4/test_cases.json"
+    },
+    {
+      "tags": [
         "core-regression"
       ],
       "import": "core_regressions/test_cases.json"
@@ -162,6 +169,13 @@
         "implicit"
       ],
       "import": "contact_implicit/test_cases.json"
+    },
+    {
+      "tags": [
+        "tie",
+        "suite"
+      ],
+      "import": "contact_implicit/seg2seg/suite/test_cases.json"
     },
     {
       "tags": [
