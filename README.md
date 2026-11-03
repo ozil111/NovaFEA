@@ -4,28 +4,15 @@
 
 **NovaFEA** 是一个实验性的工业有限元软件的开源替代项目。包括隐式结构求解器和显式结构求解器。
 
-> 注：Simdroid 模型检查/修改工具（模型导入、Part 连接图、部件删除、连接保持缩减、蓝图回写导出、TUI 交互）已拆分至独立的 **simdroid-tool** 仓库，两仓库仅通过文件协作。
-
 ## 核心特性
 
 - **高性能hex8r_EAS单元**：参考Puso, Michael A.. “A highly efficient enhanced assumed strain physically stabilized hexahedral element.” International Journal for Numerical Methods in Engineering 49 (2000): 1029-1064.构建了工业级的单点积分六面体单元
+- **面面绑定约束（S2S mesh tying）**：基于 dual mortar 方法（Puso & Laursen 2004, IJNME 59(3)）实现面面绑定的权重生成与自由度消元，支持不匹配网格、ADJUST 节点重定位与 Abaqus `*TIE` 导入。
 - **验证与回归分离**：开发时使用 Abaqus 校核；日常与 CI 使用已冻结的 NovaFEA 输出回归。[测试流程](docs/testing.md) · [验证记录](docs/validation/README.md)
 
 ## 安装与构建
 
 项目使用 `vcpkg`管理 C++ 依赖，并提供了一套脚本来简化环境配置。
-
-### 0. 获取子模块
-
-```bash
-git submodule update --init --recursive
-```
-
-后续更新子模块到各自分支最新提交：
-
-```bash
-git submodule update --remote --recursive
-```
 
 ### 1. 依赖管理 (Vcpkg)
 
@@ -71,7 +58,7 @@ python run_build_and_test.py --build --itest
 基于 `symtest-cli`，默认回归无需安装 Abaqus；开发阶段保留显式选择的 Abaqus 验证。
 
 ```powershell
-python -m pip install "symtest-cli==1.5.2" "numpy<2.5"
+python -m pip install "symtest-cli==1.5.5" "numpy<2.5"
 # 日常 / CI：当前 NovaFEA 与冻结的 NovaFEA 结果比较
 symtest run --workspace test_case
 # 开发：重新运行 Abaqus 校核（提取脚本位于 extern/extractODB 子模块，
