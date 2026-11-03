@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import element/c3d8/t07_dload_warp/t07_dload_warp.inp
+info
+save element/c3d8/t07_dload_warp/t07_dload_warp.jsonc

@@ -1,0 +1,81 @@
+*HEADING
+EC38SFS2: PRESSURE AND HYDROSTATIC PRESSURE FOR 3-D SOLIDS  [C3D8]
+** Abaqus 官方单元检查算例，自 docs/reference_abaqus/ec38sfs2.inp 注册迁移。
+** 单元 2x2x1，六面均布压力 P=1000（静水压）叠加自平衡节点力，检验面压力
+** 方向/面编号与合力（官方 deck 注释中的 SOFM/SOMM 解析结果保留在下方）。
+** 适配说明（模型物理不变，仅适配 NovaFEA 解析器已知限制）：
+**   1. *ELEMENT 内联 ELSET= 参数解析器不注册 -> 增加显式 *ELSET 块
+**   2. *DLOAD 的 P1..P6 逐面压力改为 *DSLOAD + 逐面单元面 SURFACE
+**      （解析器仅支持 *DSLOAD 面压力；P1..P6 与 S1..S6 一一对应）
+**   3. 删除 *integrated output section / *SECTION PRINT / *NODE PRINT /
+**      *EL PRINT / *RESTART 等输出请求（与求解无关），增加 ODB 字段输出
+**   4. 官方 *surface side1485（单元标签直接引用面）由 SF1..SF6 取代
+*NODE
+ 1, 0.0, 0.0, 0.0
+ 2, 2.0, 0.0, 0.0
+ 3, 2.0, 2.0, 0.0
+ 4, 0.0, 2.0, 0.0
+ 5, 0.0, 0.0, 1.0
+ 6, 2.0, 0.0, 1.0
+ 7, 2.0, 2.0, 1.0
+ 8, 0.0, 2.0, 1.0
+*ELEMENT,TYPE=C3D8, ELSET=EALL
+ 1, 1,2,3,4,5,6,7,8
+*ELSET, ELSET=EALL
+ 1
+*surface, name=SF1
+EALL,S1
+*surface, name=SF2
+EALL,S2
+*surface, name=SF3
+EALL,S3
+*surface, name=SF4
+EALL,S4
+*surface, name=SF5
+EALL,S5
+*surface, name=SF6
+EALL,S6
+*SOLID SECTION,MATERIAL=A1, ELSET=EALL
+*MATERIAL,NAME=A1
+*ELASTIC,TYPE=ISOTROPIC
+ 30.0E6,0.3
+*BOUNDARY
+ 1,1,3
+ 2,2
+ 4,3
+ 5,1
+*STEP
+*STATIC
+*DSLOAD
+ SF1, P, 1000.0
+ SF2, P, 1000.0
+ SF3, P, 1000.0
+ SF4, P, 1000.0
+ SF5, P, 1000.0
+ SF6, P, 1000.0
+*CLOAD
+ 2,1,  1500.00
+ 3,1,   500.00
+ 3,2,   500.00
+ 3,3, -1000.00
+ 4,1,   500.00
+ 4,2,  1500.00
+ 5,2,  -500.00
+ 5,3,  1000.00
+ 6,1,  -500.00
+ 6,2, -1500.00
+ 7,1, -1500.00
+ 7,2, -1500.00
+ 7,3, -1000.00
+ 8,1, -1500.00
+ 8,2,  -500.00
+*output,field,variable=preselect
+*output,history,var=preselect
+**analytical results
+**SOFM        SOF1        SOF2        SOF3
+**3464.       2000.       2000.       2000.
+**SOMM        SOM1        SOM2        SOM3
+**2828.       0.0         2000.      -2000.
+**SOAREA      SOCF1       SOCF2       SOCF3
+**2.000      0.6667      0.6667      0.1667
+*END STEP
