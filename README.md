@@ -6,8 +6,15 @@
 
 ## 核心特性
 
-- **高性能hex8r_EAS单元**：参考Puso, Michael A.. “A highly efficient enhanced assumed strain physically stabilized hexahedral element.” International Journal for Numerical Methods in Engineering 49 (2000): 1029-1064.构建了工业级的单点积分六面体单元
-- **面面绑定约束（S2S mesh tying）**：基于 dual mortar 方法（Puso & Laursen 2004, IJNME 59(3)）实现面面绑定的权重生成与自由度消元，支持不匹配网格、ADJUST 节点重定位与 Abaqus `*TIE` 导入。
+当前支持的求解功能：
+
+- **单元**：C3D8R 八节点六面体（单点缩减积分，几何非线性路径采用 Puso, Michael A.. “A highly efficient enhanced assumed strain physically stabilized hexahedral element.” International Journal for Numerical Methods in Engineering 49 (2000): 1029-1064 的 EAS 稳定化；行为对标 Abaqus C3D8R）；Tet4 四节点四面体
+- **材料**：各向同性线弹性；减缩多项式（Yeoh）超弹性
+- **分析类型**：线性静力；隐式几何非线性静力（Newton-Raphson + cutback）；显式动力学（中心差分 + 集中质量）
+- **接触**：penalty 节点对面通用接触（含库仑摩擦、增广拉格朗日法向）；Puso & Laursen mortar 面对面接触
+- **绑定约束**：面面绑定（mesh tying），支持 penalty 与 dual mortar（Puso & Laursen 2004）自由度消元两种方法；mortar 方法支持不匹配网格与从节点 ADJUST 重定位，行为对标 Abaqus `*TIE`（SURFACE TO SURFACE）
+- **载荷与边界**：节点集中力、面压（`*DSLOAD`）、SPC 位移约束、幅值曲线
+- **输入输出**：Abaqus INP 解析/导出、JSON/JSONC 原生格式双向、VTK 与 Abaqus 兼容 CSV 结果输出
 - **验证与回归分离**：开发时使用 Abaqus 校核；日常与 CI 使用已冻结的 NovaFEA 输出回归。[测试流程](docs/testing.md) · [验证记录](docs/validation/README.md)
 
 ## 安装与构建
