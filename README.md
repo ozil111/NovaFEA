@@ -2,7 +2,7 @@
 
 [![License](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
-**NovaFEA** 是一个实验性的工业有限元软件的开源替代项目。包括隐式结构求解器和显式结构求解器。
+**NovaFEA** 是一个工业有限元软件的开源替代项目。包括隐式结构求解器和显式结构求解器。
 
 ## 核心特性
 
