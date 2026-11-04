@@ -1,0 +1,91 @@
+**
+** ABAQUS Input Deck - Exported by NovaFEA AbaqusExporter
+**
+*HEADING
+NovaFEA exported model
+**
+*NODE
+         1,      0.00000,      0.00000,      0.00000
+         2,      1.00000,      0.00000,      0.00000
+         3,      1.00000,      1.00000,      0.00000
+         4,      0.00000,      1.00000,      0.00000
+         5,      0.00000,      0.00000,      1.00000
+         6,      1.00000,      0.00000,      1.00000
+         7,      1.00000,      1.00000,      1.00000
+         8,      0.00000,      1.00000,      1.00000
+*ELEMENT, TYPE=C3D8R
+         1,         1,         2,         3,         4,         5,         6,         7,         8
+*ELSET, ELSET=ELSET_PROP_1
+         1
+*SOLID SECTION, ELSET=ELSET_PROP_1, MATERIAL=Material-1
+,
+*NSET, NSET=_label_8
+         8
+*NSET, NSET=_label_7
+         7
+*NSET, NSET=_label_4
+         4
+*NSET, NSET=_label_3
+         3
+*NSET, NSET=_label_1
+         1
+*NSET, NSET=_label_2
+         2
+*NSET, NSET=_label_5
+         5
+*NSET, NSET=NLOAD
+         3,
+         4,
+         7,
+         8
+*NSET, NSET=NFIX
+         1,
+         2,
+         5,
+         6
+*MATERIAL, NAME=Material-1
+*DENSITY
+0.00000,0.0
+*ELASTIC, TYPE=ISOTROPIC
+2.10000e+07,0.300000,0.0
+*STEP, NLGEOM=NO
+*DYNAMIC, EXPLICIT
+1.00000,1.00000
+*NSET, NSET=BCSET_1
+         6,
+         5,
+         2,
+         1
+*BOUNDARY
+BCSET_1,2, ,0.00000
+*NSET, NSET=BCSET_2
+         5
+*BOUNDARY
+BCSET_2,1, ,0.00000
+*NSET, NSET=BCSET_3
+         2
+*BOUNDARY
+BCSET_3,3, ,0.00000
+*NSET, NSET=BCSET_4
+         1
+*BOUNDARY
+BCSET_4,1, ,0.00000
+*NSET, NSET=LDSET_1
+         3
+*CLOAD
+LDSET_1,2,25.0000
+*NSET, NSET=LDSET_2
+         4
+*CLOAD
+LDSET_2,2,25.0000
+*NSET, NSET=LDSET_3
+         7
+*CLOAD
+LDSET_3,2,25.0000
+*NSET, NSET=LDSET_4
+         8
+*CLOAD
+LDSET_4,2,25.0000
+*OUTPUT, FIELD, VARIABLE=PRESELECT
+*OUTPUT, HISTORY, VARIABLE=PRESELECT
+*END STEP

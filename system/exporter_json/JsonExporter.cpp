@@ -70,8 +70,27 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
     auto part_view = registry.view<Component::MaterialBinding>();
     for (auto e : part_view) {
         const auto& binding = registry.get<Component::MaterialBinding>(e);
-        if (registry.valid(binding.section) && registry.valid(binding.material) && registry.all_of<Component::MaterialID>(binding.material)) {
-            prop_to_mid[binding.section] = registry.get<Component::MaterialID>(binding.material).value;
+        if (!registry.valid(binding.section) || !registry.valid(binding.material) || !registry.all_of<Component::MaterialID>(binding.material)) {
+            continue;
+        }
+        const int mid = registry.get<Component::MaterialID>(binding.material).value;
+        prop_to_mid[binding.section] = mid;
+        // A *SOLID SECTION whose ELSET mixes element formulations is split
+        // into one property per subtype; every property referenced by the
+        // elements of this part's set shares the same material.
+        if (!registry.all_of<Component::Part>(e)) continue;
+        const auto& part = registry.get<Component::Part>(e);
+        if (part.element_set == entt::null ||
+            !registry.all_of<Component::ElementSetMembers>(part.element_set)) {
+            continue;
+        }
+        const auto& members = registry.get<Component::ElementSetMembers>(part.element_set).members;
+        for (auto elem : members) {
+            if (!registry.all_of<Component::PropertyRef>(elem)) continue;
+            const auto& ref = registry.get<Component::PropertyRef>(elem);
+            if (registry.valid(ref.property_entity)) {
+                prop_to_mid[ref.property_entity] = mid;
+            }
         }
     }
 

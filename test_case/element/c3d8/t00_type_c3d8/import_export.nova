@@ -1,0 +1,5 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import element/c3d8/t00_type_c3d8/t00_type_c3d8.inp
+info
+save element/c3d8/t00_type_c3d8/t00_type_c3d8.jsonc
+export_abaqus element/c3d8/t00_type_c3d8/t00_type_c3d8_export.inp

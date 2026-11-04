@@ -51,6 +51,19 @@ std::string id_to_abaqus_type(int type_id) {
     }
 }
 
+// Hexa8 (type 308) 子类型判定：IntegrationPoints > 1 为 C3D8（全积分），
+// 否则 C3D8R（缩减积分）。element -> PropertyRef -> SolidProperty -> IntegrationPoints。
+bool hexa8_is_full_integration(const entt::registry& registry, entt::entity element_entity) {
+    if (!registry.all_of<Component::PropertyRef>(element_entity))
+        return false;
+    const entt::entity property_entity = registry.get<Component::PropertyRef>(element_entity).property_entity;
+    if (property_entity == entt::null || !registry.valid(property_entity))
+        return false;
+    if (!registry.all_of<Component::SolidProperty, Component::IntegrationPoints>(property_entity))
+        return false;
+    return registry.get<Component::IntegrationPoints>(property_entity).value > 1;
+}
+
 // NovaFEA dof string -> Abaqus dof integer
 int dof_string_to_int(const std::string& dof) {
     if (dof == "x")  return 1;
@@ -221,16 +234,22 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
     // *ELEMENT
     // -----------------------------------------------------------------------
     {
-        // Group elements by type to emit one *ELEMENT block per type
-        std::map<int, std::vector<entt::entity>> by_type;
+        // Group elements by type to emit one *ELEMENT block per type.
+        // Hexa8 (308) is split by integration points so the exported deck
+        // round-trips the element subtype: full integration -> C3D8,
+        // reduced integration -> C3D8R.
+        std::map<std::pair<int, bool>, std::vector<entt::entity>> by_type;
         auto view = registry.view<const Component::ElementUid, const Component::ElementType>();
         for (auto e : view) {
             int tid = view.get<const Component::ElementType>(e).type_id;
-            by_type[tid].push_back(e);
+            bool full = (tid == 308) && hexa8_is_full_integration(registry, e);
+            by_type[{tid, full}].push_back(e);
         }
 
-        for (const auto& [tid, entities] : by_type) {
-            std::string type_str = id_to_abaqus_type(tid);
+        for (const auto& [key, entities] : by_type) {
+            const int tid = key.first;
+            const bool full = key.second;
+            std::string type_str = (tid == 308 && full) ? "C3D8" : id_to_abaqus_type(tid);
             out << "*ELEMENT, TYPE=" << type_str << "\n";
 
             // Sort by element ID

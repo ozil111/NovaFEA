@@ -2,30 +2,24 @@
 
 [![License](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 
-**NovaFEA** 是一个实验性的工业有限元软件的开源替代项目。包括隐式结构求解器和显式结构求解器。
-
-> 注：Simdroid 模型检查/修改工具（模型导入、Part 连接图、部件删除、连接保持缩减、蓝图回写导出、TUI 交互）已拆分至独立的 **simdroid-tool** 仓库，两仓库仅通过文件协作。
+**NovaFEA** 是一个工业有限元软件的开源替代项目。包括隐式结构求解器和显式结构求解器。
 
 ## 核心特性
 
-- **高性能hex8r_EAS单元**：参考Puso, Michael A.. “A highly efficient enhanced assumed strain physically stabilized hexahedral element.” International Journal for Numerical Methods in Engineering 49 (2000): 1029-1064.构建了工业级的单点积分六面体单元
+当前支持的求解功能：
+
+- **单元**：C3D8R 八节点六面体（单点缩减积分，几何非线性路径采用 Puso, Michael A.. “A highly efficient enhanced assumed strain physically stabilized hexahedral element.” International Journal for Numerical Methods in Engineering 49 (2000): 1029-1064 的 EAS 稳定化；行为对标 Abaqus C3D8R）；Tet4 四节点四面体
+- **材料**：各向同性线弹性；减缩多项式（Yeoh）超弹性
+- **分析类型**：线性静力；隐式几何非线性静力（Newton-Raphson + cutback）；显式动力学（中心差分 + 集中质量）
+- **接触**：penalty 节点对面通用接触（含库仑摩擦、增广拉格朗日法向）；Puso & Laursen mortar 面对面接触
+- **绑定约束**：面面绑定（mesh tying），支持 penalty 与 dual mortar（Puso & Laursen 2004）自由度消元两种方法；mortar 方法支持不匹配网格与从节点 ADJUST 重定位，行为对标 Abaqus `*TIE`（SURFACE TO SURFACE）
+- **载荷与边界**：节点集中力、面压（`*DSLOAD`）、SPC 位移约束、幅值曲线
+- **输入输出**：Abaqus INP 解析/导出、JSON/JSONC 原生格式双向、VTK 与 Abaqus 兼容 CSV 结果输出
 - **验证与回归分离**：开发时使用 Abaqus 校核；日常与 CI 使用已冻结的 NovaFEA 输出回归。[测试流程](docs/testing.md) · [验证记录](docs/validation/README.md)
 
 ## 安装与构建
 
 项目使用 `vcpkg`管理 C++ 依赖，并提供了一套脚本来简化环境配置。
-
-### 0. 获取子模块
-
-```bash
-git submodule update --init --recursive
-```
-
-后续更新子模块到各自分支最新提交：
-
-```bash
-git submodule update --remote --recursive
-```
 
 ### 1. 依赖管理 (Vcpkg)
 
@@ -71,7 +65,7 @@ python run_build_and_test.py --build --itest
 基于 `symtest-cli`，默认回归无需安装 Abaqus；开发阶段保留显式选择的 Abaqus 验证。
 
 ```powershell
-python -m pip install "symtest-cli==1.5.2" "numpy<2.5"
+python -m pip install "symtest-cli==1.5.5" "numpy<2.5"
 # 日常 / CI：当前 NovaFEA 与冻结的 NovaFEA 结果比较
 symtest run --workspace test_case
 # 开发：重新运行 Abaqus 校核（提取脚本位于 extern/extractODB 子模块，

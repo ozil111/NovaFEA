@@ -8,14 +8,33 @@
  */
 #include "AssemblySystem.h"
 #include "../element/c3d8r/C3D8RStiffnessMatrix.h"
+#include "../element/c3d8/C3D8StiffnessMatrix.h"
 #include "../element/tet4/Tet4StiffnessMatrix.h"
 #include "../../data_center/DofMap.h"
 #include "../../data_center/TopologyData.h"
 #include "../../data_center/components/mesh_components.h"
 #include "../../data_center/components/material_components.h"
+#include "../../data_center/components/property_components.h"
 #include <spdlog/spdlog.h>
 #include <cmath>
 #include <cstring>
+
+namespace {
+// 单元的积分点数（element -> PropertyRef -> SolidProperty -> IntegrationPoints）。
+// Hexa8 (type 308) 以此区分 C3D8R（缩减积分，npts==1）与 C3D8（全积分，npts>1，
+// Abaqus 源为 8 个积分点，Simdroid 源为每方向 2 个）；缺省回退缩减积分。
+int element_integration_points(const entt::registry& registry, entt::entity element_entity) {
+    if (!registry.all_of<Component::PropertyRef>(element_entity))
+        return 1;
+    const auto& property_ref = registry.get<Component::PropertyRef>(element_entity);
+    const entt::entity property_entity = property_ref.property_entity;
+    if (property_entity == entt::null || !registry.valid(property_entity))
+        return 1;
+    if (!registry.all_of<Component::SolidProperty, Component::IntegrationPoints>(property_entity))
+        return 1;
+    return registry.get<Component::IntegrationPoints>(property_entity).value;
+}
+} // namespace
 
 // -------------------------------------------------------------------
 // **Dispatcher: dispatch stiffness computation by element type**
@@ -75,7 +94,16 @@ bool AssemblySystem::compute_element_stiffness_dispatcher(
     Eigen::Map<Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(const_cast<double*>(material_matrix.D));
 
     switch (type_id) {
-        case 308: {  // Hexa8 (C3D8R)
+        case 308: {  // Hexa8: C3D8R (reduced) / C3D8 (full), by IntegrationPoints
+            if (element_integration_points(registry, element_entity) > 1) {
+                // C3D8 full integration (2×2×2 Gauss). Invalid geometry
+                // (degenerate / negative Jacobian) must abort the analysis
+                // with an error naming the element (t09): let the exception
+                // propagate — main() converts it to exit code 1.
+                compute_c3d8_stiffness_matrix(registry, element_entity, D, Ke_raw);
+                element_dofs = 24;
+                return true;
+            }
             try {
                 // Call the raw-buffer C3D8R kernel directly: everything stays
                 // on the stack, no heap allocation and no element-wise copy.

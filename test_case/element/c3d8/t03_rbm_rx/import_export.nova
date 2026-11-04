@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import element/c3d8/t03_rbm_rx/t03_rbm_rx.inp
+info
+save element/c3d8/t03_rbm_rx/t03_rbm_rx.jsonc

@@ -44,7 +44,7 @@ symtest run --error-analysis-all
 
 `test_case/.symtest/symtest.json` 保存默认配置：回归配置、4 个并行 worker、历史目录和文本 / HTML / JUnit 报告路径。命令行参数优先于项目默认值。验证入口的默认值（验证配置、并行、误差分析、验证报告路径）保存在 `test_case/.symtest/validation.json`，通过 `--defaults` 显式选用，替代默认的 `symtest.json`（见下文）。每个用例通过原生 `variables` 提供默认 Release 求解器 `../bin/Release/NovaFEA_app`（Windows 自动查找 `.exe`）和 `python`；需要改变解释器时用 `--var python=<绝对路径>`。运行前应激活项目环境，保证 Python 及其 console scripts 位于 PATH。
 
-CI 的 push/PR 工作流直接使用 `symtest run --workspace test_case`，既不调用 Abaqus，也不依赖 `extern/vuel` 或 `NOVAFEA_SKIP_ABAQUS`。当前回归套件包括核心行为检查、C3D8R、超弹性、隐式绑定和接触验收。
+CI 的 push/PR 工作流直接使用 `symtest run --workspace test_case`，既不调用 Abaqus，也不依赖 `extern/vuel` 或 `NOVAFEA_SKIP_ABAQUS`。当前回归套件包括核心行为检查、C3D8R、C3D8（含官方算例）、超弹性、隐式绑定和接触验收。
 
 日常回归直接在 `test_case/` 运行。每个用例在 `execution.outputs` 中声明生成文件，symtest 在执行前及重试前清理旧产物；`--resume` 使用框架对已完成步骤产物的信任规则。冻结基准从 `test_case/baselines/novafea/` 读取。旧的 `test_case/test.py` 与 `prepare_case.py` 已移除。
 

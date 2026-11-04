@@ -112,6 +112,14 @@
       "import": "element/tet4/validation_cases.json"
     },
     {
+      "tags": ["c3d8", "element"],
+      "import": "element/c3d8/validation_cases.json"
+    },
+    {
+      "tags": ["c3d8", "official"],
+      "import": "element/c3d8/official/validation_cases.json"
+    },
+    {
       "tags":["tie"],
       "import":"contact_implicit/seg2seg/validation_cases.json"
     },
