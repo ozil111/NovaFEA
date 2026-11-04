@@ -152,6 +152,21 @@
     },
     {
       "tags": [
+        "c3d8",
+        "element"
+      ],
+      "import": "element/c3d8/test_cases.json"
+    },
+    {
+      "tags": [
+        "c3d8",
+        "element",
+        "official"
+      ],
+      "import": "element/c3d8/official/test_cases.json"
+    },
+    {
+      "tags": [
         "core-regression"
       ],
       "import": "core_regressions/test_cases.json"
