@@ -56,9 +56,15 @@ constexpr double kGpZeta[8] = {-kGauss, -kGauss, -kGauss, -kGauss,
                                 kGauss,  kGauss,  kGauss,  kGauss};
 // 权重恒为 1（参数域 [-1,1]³ 上 2 点高斯求积），积分号含于 detJ
 
-// detJ 非正 / 过小的判定阈值。退化单元（节点重合）detJ 精确为 0，
-// 负连接顺序 detJ < 0；阈值同时兜底数值噪声。
-constexpr double kMinDetJ = 1.0e-14;
+// detJ 奇异性判定（几何相对准则）：
+//   - 非有限 / 非正 detJ：负连接顺序 detJ < 0，节点重合 detJ ≡ 0；
+//   - 相对奇异性：detJ < kMinRelDetJ · ‖J₀‖·‖J₁‖·‖J₂‖（Hadamard 上界）。
+//     列范数乘积与 detJ 同量纲（长度³）且同随整体缩放变化，比值为
+//     无量纲、对坐标单位换算不变：正交六面体（任意尺寸 / 长宽比）比值
+//     为 1，Jacobian 列向量近共线（近退化）时趋于 0。
+//     旧绝对阈值（detJ < 1e-14）会把边长 ~1e-5 的正常小单元误判为退化
+//     ——detJ 具有长度³量纲，仅换算模型单位即可翻转判定结果。
+constexpr double kMinRelDetJ = 1.0e-12;
 
 // -------------------------------------------------------------------
 // 形函数导数 ∂N_A/∂ξ, ∂N_A/∂η, ∂N_A/∂ζ（8 个节点）
@@ -105,8 +111,14 @@ bool gradients_at_point(
     }
 
     detJ = J.determinant();
-    if (!std::isfinite(detJ) || detJ < kMinDetJ) {
-        return false;  // 非正 / 退化 Jacobian，由调用者报错
+    if (!std::isfinite(detJ) || detJ <= 0.0) {
+        return false;  // 非有限 / 非正 Jacobian，由调用者报错
+    }
+    // 相对奇异性兜底数值噪声：detJ 相对 Hadamard 上界（列范数乘积）过小。
+    // 注：hadamard = 0 时必有 detJ = 0，已被上面的非正检查拦截。
+    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
+    if (detJ < kMinRelDetJ * hadamard) {
+        return false;  // 近奇异 Jacobian（相对意义下），由调用者报错
     }
 
     // 物理梯度 g = J^{-T} q（q 为参数梯度）
