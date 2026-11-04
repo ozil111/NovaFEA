@@ -13,7 +13,7 @@ NovaFEA exported model
          6,      1.00000,      0.00000,      1.00000
          7,      1.00000,      1.00000,      1.00000
          8,      0.00000,      1.00000,      1.00000
-*ELEMENT, TYPE=C3D8R
+*ELEMENT, TYPE=C3D8
          1,         1,         2,         3,         4,         5,         6,         7,         8
 *ELSET, ELSET=ELSET_PROP_1
          1

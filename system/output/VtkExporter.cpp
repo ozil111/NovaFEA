@@ -10,14 +10,17 @@
 #include "components/mesh_components.h"
 #include "components/analysis_component.h"
 #include "components/material_components.h"
+#include "components/property_components.h"
 #include "TopologyData.h"
 #include "element/tet4/Tet4StiffnessMatrix.h"
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
+#include "element/c3d8/C3D8StiffnessMatrix.h"
 #include "components/element_state_components.h"
 #include "element/stress_utils.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <sstream>
+#include <string>
 #include <unordered_map>
 #include <vector>
 #include <algorithm>
@@ -104,6 +107,12 @@ struct ElementCellData {
     bool valid = false;
     Eigen::Vector<double, 6> stress; // Voigt: xx, yy, zz, xy, yz, xz
     Eigen::Vector<double, 6> strain;
+    // C3D8 (full integration): per-integration-point field in Abaqus IP order.
+    // n_ip > 1 marks full-integration hexes; stress/strain above then hold the
+    // arithmetic mean over the 8 Gauss points (cell-averaged field).
+    int n_ip = 1;
+    Eigen::Matrix<double, 8, 6> stress_ip;
+    Eigen::Matrix<double, 8, 6> strain_ip;
 };
 
 // Internal Voigt index -> Abaqus component name (S13 = xz, S23 = yz)
@@ -116,10 +125,25 @@ const char* strain_comp_name(int c) {
     return names[c];
 }
 
+// Hexa8 (type 308) 单元积分点数：>1 为 C3D8 全积分（8 个积分点），1 为 C3D8R。
+int element_integration_points(const entt::registry& registry, entt::entity element_entity) {
+    if (!registry.all_of<Component::PropertyRef>(element_entity))
+        return 1;
+    const entt::entity property_entity = registry.get<Component::PropertyRef>(element_entity).property_entity;
+    if (property_entity == entt::null || !registry.valid(property_entity))
+        return 1;
+    if (!registry.all_of<Component::SolidProperty, Component::IntegrationPoints>(property_entity))
+        return 1;
+    return registry.get<Component::IntegrationPoints>(property_entity).value;
+}
+
 // Compute stress/strain for all cells in the same iteration order the cells
-// are written. Supported: Tet4 (304) and Hex8R (308).
-//   - Hex8R (308) with a committed C3D8LGState (NLGEOM path): output the
+// are written. Supported: Tet4 (304) and Hex8 (308).
+//   - Hex8 (308) with a committed C3D8LGState (NLGEOM path): output the
 //     committed Cauchy stress / log strain (UEL svars 7:12 / 1:6 semantics).
+//   - Hex8 (308) full integration (C3D8, IntegrationPoints > 1): per-IP
+//     field at the 8 Gauss points; the single-value arrays hold the
+//     Gauss-point mean.
 //   - Hex8R (308) small-strain fallback: B-bar uniform-strain recovery
 //     (volume-averaged gradients, uel_implicit.for stress recovery).
 //   - Tet4 (304): constant-strain recovery from current-configuration B.
@@ -164,9 +188,21 @@ std::vector<ElementCellData> compute_element_cell_data(
                     const auto& mat = registry.get<Component::LinearElasticMatrix>(mat_entity);
                     if (mat.is_initialized) {
                         Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(mat.D);
-                        cd.valid = is_tet4
-                            ? compute_tet4_stress_strain(registry, cell_entity, D, cd.stress, cd.strain)
-                            : compute_c3d8r_stress_strain(registry, cell_entity, D, cd.stress, cd.strain);
+                        if (is_hex8r && element_integration_points(registry, cell_entity) > 1) {
+                            // C3D8 full integration: per-IP field + mean
+                            double evol = 0.0;
+                            if (compute_c3d8_stress_strain_ip(registry, cell_entity, D,
+                                                              cd.stress_ip, cd.strain_ip, evol)) {
+                                cd.n_ip = 8;
+                                cd.stress = cd.stress_ip.colwise().mean().transpose();
+                                cd.strain = cd.strain_ip.colwise().mean().transpose();
+                                cd.valid = true;
+                            }
+                        } else {
+                            cd.valid = is_tet4
+                                ? compute_tet4_stress_strain(registry, cell_entity, D, cd.stress, cd.strain)
+                                : compute_c3d8r_stress_strain(registry, cell_entity, D, cd.stress, cd.strain);
+                        }
                     }
                 }
             }
@@ -177,6 +213,37 @@ std::vector<ElementCellData> compute_element_cell_data(
 }
 
 // --- CellData writers (shared by legacy and XML exporters) -------------------
+
+// True if any cell carries per-integration-point data (C3D8 full integration).
+bool has_ip_data(const std::vector<ElementCellData>& cell_data) {
+    for (const auto& cd : cell_data)
+        if (cd.valid && cd.n_ip > 1)
+            return true;
+    return false;
+}
+
+// Value of component c at integration point ip (0-based) for a full-integration
+// cell; cells without per-IP data fall back to their single (averaged) value so
+// the arrays stay defined for every cell in mixed meshes.
+double ip_value_or_single(const ElementCellData& cd,
+                          const Eigen::Matrix<double, 8, 6>& ip_field,
+                          int ip, int c, double single_value) {
+    if (cd.valid && cd.n_ip > 1)
+        return ip_field(ip, c);
+    return cd.valid ? single_value : 0.0;
+}
+
+// Von Mises at integration point ip (0-based) for a full-integration cell;
+// fallback to the cell value otherwise.
+double ip_von_mises_or_single(const ElementCellData& cd, int ip) {
+    if (!cd.valid)
+        return 0.0;
+    if (cd.n_ip > 1) {
+        Eigen::Vector<double, 6> s = cd.stress_ip.row(ip).transpose();
+        return compute_von_mises(s);
+    }
+    return compute_von_mises(cd.stress);
+}
 
 // Legacy: one SCALARS block per component. count must equal the CELLS count
 // already written; cell_data is padded with zeros if shorter.
@@ -206,6 +273,38 @@ void write_legacy_cell_data(std::ostream& out, size_t count,
             out << "LOOKUP_TABLE default\n";
             for (const auto& cd : cell_data)
                 out << (cd.valid ? cd.strain[c] : 0.0) << '\n';
+        }
+    }
+    // Per-integration-point arrays for full-integration hexes (C3D8).
+    // Cells without 8 IPs repeat their single (averaged) value.
+    if (has_ip_data(cell_data)) {
+        if (req.stress) {
+            for (int ip = 0; ip < 8; ++ip) {
+                for (int c = 0; c < 6; ++c) {
+                    out << "SCALARS " << stress_comp_name(c) << "_IP" << (ip + 1) << " float 1\n";
+                    out << "LOOKUP_TABLE default\n";
+                    for (const auto& cd : cell_data)
+                        out << ip_value_or_single(cd, cd.stress_ip, ip, c, cd.stress[c]) << '\n';
+                }
+            }
+        }
+        if (req.vonmises) {
+            for (int ip = 0; ip < 8; ++ip) {
+                out << "SCALARS VonMises_IP" << (ip + 1) << " float 1\n";
+                out << "LOOKUP_TABLE default\n";
+                for (const auto& cd : cell_data)
+                    out << ip_von_mises_or_single(cd, ip) << '\n';
+            }
+        }
+        if (req.strain) {
+            for (int ip = 0; ip < 8; ++ip) {
+                for (int c = 0; c < 6; ++c) {
+                    out << "SCALARS " << strain_comp_name(c) << "_IP" << (ip + 1) << " float 1\n";
+                    out << "LOOKUP_TABLE default\n";
+                    for (const auto& cd : cell_data)
+                        out << ip_value_or_single(cd, cd.strain_ip, ip, c, cd.strain[c]) << '\n';
+                }
+            }
         }
     }
 }
@@ -245,6 +344,44 @@ void write_xml_cell_data(std::ostream& out, std::vector<ElementCellData> cell_da
             for (const auto& cd : cell_data)
                 vals.push_back(cd.valid ? cd.strain[c] : 0.0);
             write_array(strain_comp_name(c), vals);
+        }
+    }
+    // Per-integration-point arrays for full-integration hexes (C3D8).
+    // Cells without 8 IPs repeat their single (averaged) value.
+    if (has_ip_data(cell_data)) {
+        if (req.stress) {
+            for (int ip = 0; ip < 8; ++ip) {
+                for (int c = 0; c < 6; ++c) {
+                    std::vector<double> vals;
+                    vals.reserve(cell_data.size());
+                    for (const auto& cd : cell_data)
+                        vals.push_back(ip_value_or_single(cd, cd.stress_ip, ip, c, cd.stress[c]));
+                    std::string name = std::string(stress_comp_name(c)) + "_IP" + std::to_string(ip + 1);
+                    write_array(name.c_str(), vals);
+                }
+            }
+        }
+        if (req.vonmises) {
+            for (int ip = 0; ip < 8; ++ip) {
+                std::vector<double> vals;
+                vals.reserve(cell_data.size());
+                for (const auto& cd : cell_data)
+                    vals.push_back(ip_von_mises_or_single(cd, ip));
+                std::string name = "VonMises_IP" + std::to_string(ip + 1);
+                write_array(name.c_str(), vals);
+            }
+        }
+        if (req.strain) {
+            for (int ip = 0; ip < 8; ++ip) {
+                for (int c = 0; c < 6; ++c) {
+                    std::vector<double> vals;
+                    vals.reserve(cell_data.size());
+                    for (const auto& cd : cell_data)
+                        vals.push_back(ip_value_or_single(cd, cd.strain_ip, ip, c, cd.strain[c]));
+                    std::string name = std::string(strain_comp_name(c)) + "_IP" + std::to_string(ip + 1);
+                    write_array(name.c_str(), vals);
+                }
+            }
         }
     }
     out << "      </CellData>\n";

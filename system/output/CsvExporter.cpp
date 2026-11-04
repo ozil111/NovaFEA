@@ -9,9 +9,11 @@
 #include "DataContext.h"
 #include "components/mesh_components.h"
 #include "components/material_components.h"
+#include "components/property_components.h"
 #include "components/element_state_components.h"
 #include "contact/ContactSystem.h"
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
+#include "element/c3d8/C3D8StiffnessMatrix.h"
 #include "element/tet4/Tet4StiffnessMatrix.h"
 #include "TopologyData.h"
 #include <spdlog/spdlog.h>
@@ -32,6 +34,18 @@ static const char* g_stress_comps[6] = {"S11","S22","S33","S12","S13","S23"};
 static const char* g_strain_comps[6] = {"E11","E22","E33","E12","E13","E23"};
 
 static constexpr const char* INSTANCE_NAME = "PART-1-1";
+
+/** Hexa8 (type 308) 单元积分点数：>1 为 C3D8 全积分（8 个积分点），1 为 C3D8R。 */
+int element_integration_points(const entt::registry& registry, entt::entity element_entity) {
+    if (!registry.all_of<Component::PropertyRef>(element_entity))
+        return 1;
+    const entt::entity property_entity = registry.get<Component::PropertyRef>(element_entity).property_entity;
+    if (property_entity == entt::null || !registry.valid(property_entity))
+        return 1;
+    if (!registry.all_of<Component::SolidProperty, Component::IntegrationPoints>(property_entity))
+        return 1;
+    return registry.get<Component::IntegrationPoints>(property_entity).value;
+}
 
 } // namespace
 
@@ -104,15 +118,22 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         std::sort(sorted_elems.begin(), sorted_elems.end(),
                   [](const auto& a, const auto& b) { return std::get<0>(a) < std::get<0>(b); });
 
-        // First pass: compute stress/strain for all C3D8R elements
+        // First pass: compute stress/strain for all elements
         // Output matches Abaqus ODB extraction order:
-        //   All S components (element-major), then all E components (element-major)
+        //   All S components (element-major -> IP-major -> component-minor),
+        //   then all E components (no EVOL rows in the small-strain extract)
         // LG (NLGEOM) elements carry a C3D8LGState history component: output
         //   S (Cauchy), LE (log strain) and EVOL from the committed state
         //   instead of the small-strain recomputation.
+        // C3D8 (full integration, IntegrationPoints > 1) elements carry the
+        //   per-integration-point field: 8 IPs per element (96 data rows for
+        //   a single element, matching the Abaqus extract).
         struct ElemData {
             int eid = 0; Eigen::Vector<double, 6> stress; Eigen::Vector<double, 6> strain;
             double evol = 0.0; bool valid = false; bool is_lg = false;
+            int n_ip = 1;
+            Eigen::Matrix<double, 8, 6> stress_ip;  // row = IP (Abaqus order), col = internal Voigt
+            Eigen::Matrix<double, 8, 6> strain_ip;
         };
         std::vector<ElemData> elem_data;
 
@@ -148,21 +169,32 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
 
             Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(mat.D);
 
-            if (type_id == 308)
+            if (type_id == 308 && element_integration_points(registry, entity) > 1) {
+                // C3D8 全积分：8 个积分点 + EVOL
+                ed.n_ip = 8;
+                ed.valid = compute_c3d8_stress_strain_ip(registry, entity, D,
+                                                         ed.stress_ip, ed.strain_ip, ed.evol);
+            } else if (type_id == 308) {
                 ed.valid = compute_c3d8r_stress_strain(registry, entity, D, ed.stress, ed.strain);
-            else // 304 Tet4 (constant strain, single integration point at centroid)
+            } else {
+                // 304 Tet4 (constant strain, single integration point at centroid)
                 ed.valid = compute_tet4_stress_strain(registry, entity, D, ed.stress, ed.strain);
+            }
             elem_data.push_back(ed);
         }
 
-        // Second pass: output in Abaqus order (all S element-major, then all E element-major)
-        // Stress: all 6 components for elem1, then elem2, ...
+        // Second pass: output in Abaqus order (all S element-major/IP-major,
+        // then all E, then LE/EVOL). Stress: all 6 components for elem1 IP1..n,
+        // then elem2, ...
         for (const auto& ed : elem_data) {
             if (!ed.valid) continue;
-            for (int c = 0; c < 6; ++c) {
-                int idx = g_abaqus_order[c];
-                out << "S," << g_stress_comps[c] << ",element," << INSTANCE_NAME
-                    << ',' << ed.eid << ",,1," << ed.stress[idx] << '\n';
+            for (int ip = 0; ip < ed.n_ip; ++ip) {
+                for (int c = 0; c < 6; ++c) {
+                    int idx = g_abaqus_order[c];
+                    double v = (ed.n_ip > 1) ? ed.stress_ip(ip, idx) : ed.stress[idx];
+                    out << "S," << g_stress_comps[c] << ",element," << INSTANCE_NAME
+                        << ',' << ed.eid << ",," << (ip + 1) << ',' << v << '\n';
+                }
             }
         }
         // Strain output is per-element: LG (NLGEOM) elements carry LE (log
@@ -173,10 +205,13 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         static const char* g_le_comps[6] = {"LE11","LE22","LE33","LE12","LE13","LE23"};
         for (const auto& ed : elem_data) {
             if (!ed.valid || ed.is_lg) continue;
-            for (int c = 0; c < 6; ++c) {
-                int idx = g_abaqus_order[c];
-                out << "E," << g_strain_comps[c] << ",element," << INSTANCE_NAME
-                    << ',' << ed.eid << ",,1," << ed.strain[idx] << '\n';
+            for (int ip = 0; ip < ed.n_ip; ++ip) {
+                for (int c = 0; c < 6; ++c) {
+                    int idx = g_abaqus_order[c];
+                    double v = (ed.n_ip > 1) ? ed.strain_ip(ip, idx) : ed.strain[idx];
+                    out << "E," << g_strain_comps[c] << ",element," << INSTANCE_NAME
+                        << ',' << ed.eid << ",," << (ip + 1) << ',' << v << '\n';
+                }
             }
         }
         for (const auto& ed : elem_data) {
@@ -189,6 +224,8 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         }
         for (const auto& ed : elem_data) {
             if (!ed.valid || !ed.is_lg) continue;
+            // EVOL 仅 LG (NLGEOM) 元素输出（对应 Abaqus 提取格式）；
+            // 小应变 C3D8/C3D8R/Tet4 提取器不产出 EVOL 行。
             // EVOL 行无 integration_point (Abaqus 提取格式: 空列)
             out << "EVOL,value,element," << INSTANCE_NAME
                 << ',' << ed.eid << ",,," << ed.evol << '\n';

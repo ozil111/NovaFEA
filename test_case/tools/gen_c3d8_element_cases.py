@@ -97,12 +97,16 @@ T07_FACES = (
     ("s6", "S6", (2, 3, 7, 6)),   # 加载 x=0 面，固定 x=1 面
 )
 
-# T09 负 Jacobian：连接顺序整体反转
-NEG_J_CONN = (8, 7, 6, 5, 4, 3, 2, 1)
+# T09 负 Jacobian：交换每个参数面内的 η 节点对（2↔4、6↔8）。
+# 映射变为 x=(1+η)/2, y=(1+ξ)/2, z=(1+ζ)/2，J 的 ξ-η 块为
+# [[0,1/2],[1/2,0]]，手性翻转，所有积分点 detJ=-1/8<0。
+# 注：整体反转 (8,7,...,1) 是刚体旋转重排（detJ=+1/8），几何合法，不能用于本用例。
+NEG_J_CONN = (1, 4, 3, 2, 5, 8, 7, 6)
 
-# T09 退化单元：节点 2 与 1、节点 3 与 4 重合（六面体退化为楔形体）
+# T09 退化单元：ξ 方向整体坍缩（节点 2 与 1、3 与 4、6 与 5、7 与 8 重合，
+# 所有 x≡0），六面体退化为 y-z 平面内的四边形，零体积，所有积分点 detJ≡0。
 DEGENERATE = ((0.0, 0.0, 0.0), (0.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 1.0, 0.0),
-              (0.0, 0.0, 1.0), (1.0, 0.0, 1.0), (1.0, 1.0, 1.0), (0.0, 1.0, 1.0))
+              (0.0, 0.0, 1.0), (0.0, 0.0, 1.0), (0.0, 1.0, 1.0), (0.0, 1.0, 1.0))
 
 
 # ---------------------------------------------------------------------------
@@ -341,18 +345,19 @@ CASES = [
 
     # ---------------- T09 非法几何（预期求解器显式失败） ----------------
     S("t09_degenerate", "t09",
-      "T09 非法几何 退化单元：节点 2 与 1、节点 3 与 4 重合（六面体退化为楔"
-      "形体）；求解器必须显式失败（返回码 1）并报告单元编号，不允许成功退出"
-      "或输出 NaN。当前实现静默求解 → 红灯。",
+      "T09 非法几何 退化单元：节点 2 与 1、3 与 4、6 与 5、7 与 8 重合（ξ 方向整"
+      "体坍缩，六面体退化为 y-z 平面内四边形，零体积）；求解器必须显式失败（返回"
+      "码 1）并报告单元编号，不允许成功退出或输出 NaN。",
       DEGENERATE,
       nsets=[("NFIX", [1, 2, 3, 4]), ("NLOAD", [5, 6, 7, 8])],
       bnd=["NFIX,1,3,0.0"],
       cload=node_cload([(n, 3, 10.0) for n in (5, 6, 7, 8)]),
       expect_failure=True, skip_detj=True),
     S("t09_neg_jacobian", "t09",
-      "T09 非法几何 负 Jacobian：规则立方体但单元连接顺序整体反转"
-      "（8,7,6,5,4,3,2,1），所有积分点 detJ<0；求解器必须显式失败（返回码 1）"
-      "并报告单元编号。当前实现不检查 → 红灯。",
+      "T09 非法几何 负 Jacobian：规则立方体但连接顺序交换每个参数面内的 η 节点对"
+      "（1,4,3,2,5,8,7,6），映射手性翻转，所有积分点 detJ<0；求解器必须显式失败"
+      "（返回码 1）并报告单元编号。注：整体反转 (8,7,...,1) 为刚体旋转重排"
+      "（detJ>0），几何合法，不能构造负 Jacobian。",
       CUBE, conn=NEG_J_CONN,
       nsets=[("NFIX", [1, 2, 3, 4]), ("NLOAD", [5, 6, 7, 8])],
       bnd=["NFIX,1,3,0.0"],
@@ -608,14 +613,23 @@ def derive_export_baselines(args, suite_dir):
             raise SystemExit(f"错误: 求解器导出失败 ({name}): {ret.stdout}\n{ret.stderr}")
         export = suite_dir / name / f"{name}_export.inp"
         text = export.read_text(encoding="utf-8")
-        marker = "*ELEMENT, TYPE=C3D8R"
+        marker_r = "*ELEMENT, TYPE=C3D8R"
+        marker = "*ELEMENT, TYPE=C3D8"
         if fix_type:
-            if text.count(marker) != 1:
+            # 求解器按 IntegrationPoints 直接导出 C3D8；仅当仍导出
+            # C3D8R 时走旧替换路径（marker 是 marker_r 的前缀，先数 R）。
+            n_r = text.count(marker_r)
+            if n_r == 0:
+                if text.count(marker) != 1:
+                    raise SystemExit(
+                        f"错误: {name} 导出应恰含 1 处 {marker}, 实际 {text.count(marker)}")
+            elif n_r == 1:
+                text = text.replace(marker_r, marker)
+            else:
                 raise SystemExit(
-                    f"错误: {name} 导出应恰含 1 处 {marker}, 实际 {text.count(marker)}")
-            text = text.replace(marker, "*ELEMENT, TYPE=C3D8")
-        elif text.count(marker) < 1:
-            raise SystemExit(f"错误: {name} 导出未包含 {marker}")
+                    f"错误: {name} 导出应恰含 1 处 {marker_r}, 实际 {n_r}")
+        elif text.count(marker_r) < 1:
+            raise SystemExit(f"错误: {name} 导出未包含 {marker_r}")
         target = suite_dir / name / f"{name}_expected_export.inp"
         target.write_text(text, encoding="utf-8", newline="\n")
         print(f"导出基线 -> {target}")
