@@ -669,56 +669,47 @@ void process_solid_section(const AbaqusBlock& block, ParseCtx& ctx) {
     }
     entt::entity elset_e = esit->second;
 
-    // Determine element type from the first element in the ELSET
-    std::string elem_type_str = "C3D8";
+    // Group the ELSET members by element subtype. One *SOLID SECTION may
+    // cover an ELSET mixing element formulations (e.g. C3D8 + C3D8R), while
+    // NovaFEA dispatches the Hexa8 formulation per element from
+    // IntegrationPoints on the referenced property. Deriving the whole
+    // section from the first member would silently change the integration
+    // scheme of the other members, so one property is created per distinct
+    // subtype and every element references the property matching its own
+    // *ELEMENT TYPE. Homogeneous sections get exactly one property and
+    // keep the previous single-property structure.
+    std::vector<entt::entity> members;
     if (ctx.registry.all_of<Component::ElementSetMembers>(elset_e)) {
-        auto& em = ctx.registry.get<Component::ElementSetMembers>(elset_e);
-        if (!em.members.empty()) {
-            auto tit = ctx.element_abaqus_type.find(em.members[0]);
+        members = ctx.registry.get<Component::ElementSetMembers>(elset_e).members;
+    }
+
+    // Subtype key: (integration points, default hourglass control). Keys
+    // are kept in first-appearance order so the primary property preserves
+    // the former "first member" semantics.
+    using SubtypeKey = std::pair<int, std::string>;
+    std::map<SubtypeKey, std::vector<entt::entity>> subtype_groups;
+    std::vector<SubtypeKey> subtype_order;
+    if (members.empty()) {
+        // Empty ELSET: keep the legacy single property with C3D8 defaults.
+        subtype_order.push_back(Component::abaqus_solid_element_lookup("C3D8"));
+    } else {
+        for (auto elem : members) {
+            std::string elem_type_str = "C3D8";
+            auto tit = ctx.element_abaqus_type.find(elem);
             if (tit != ctx.element_abaqus_type.end()) {
                 elem_type_str = tit->second;
             }
+            SubtypeKey key = Component::abaqus_solid_element_lookup(elem_type_str);
+            if (subtype_groups.find(key) == subtype_groups.end()) {
+                subtype_order.push_back(key);
+            }
+            subtype_groups[key].push_back(elem);
         }
     }
-
-    // Create property entity
-    auto prop_e = ctx.registry.create();
-    ctx.registry.emplace<Component::PropertyID>(prop_e, ctx.property_id_counter++);
-    ctx.registry.emplace<Component::SolidProperty>(prop_e, 1);  // typeid 1 = 固体单元属性
-
-    // Look up default integration points and hourglass control from element type
-    auto [npts, hg] = Component::abaqus_solid_element_lookup(elem_type_str);
-    ctx.registry.emplace<Component::IntegrationPoints>(prop_e, npts);
-
-    // Apply SECTION CONTROLS if referenced
-    auto cit = block.params.find("CONTROLS");
-    if (cit != block.params.end()) {
-        std::string controls_name = cit->second;
-        auto scit = ctx.section_controls.find(controls_name);
-        if (scit != ctx.section_controls.end()) {
-            const auto& scd = scit->second;
-            if (!scd.hourglass.empty()) hg = scd.hourglass;
-            ctx.registry.emplace<Component::HourglassControl>(prop_e, hg);
-
-            Component::HourglassScaleFactors hsf;
-            hsf.display_scale      = scd.display_scale;
-            hsf.rot_scale          = scd.rot_scale;
-            hsf.zero_display_scale = scd.zero_display_scale;
-            hsf.linear_visc_scale  = scd.linear_visc_scale;
-            hsf.quad_visc_scale    = scd.quad_visc_scale;
-            ctx.registry.emplace<Component::HourglassScaleFactors>(prop_e, hsf);
-
-            if (scd.distortion_control) {
-                ctx.registry.emplace<Component::DistortionControl>(prop_e);
-            }
-            ctx.registry.emplace<Component::ElementDeletion>(prop_e, scd.element_deletion);
-            ctx.registry.emplace<Component::ElementConversion>(prop_e, scd.element_conversion);
-        } else {
-            spdlog::warn("SOLID SECTION references unknown SECTION CONTROLS '{}'", controls_name);
-            ctx.registry.emplace<Component::HourglassControl>(prop_e, hg);
-        }
-    } else {
-        ctx.registry.emplace<Component::HourglassControl>(prop_e, hg);
+    if (subtype_order.size() > 1) {
+        spdlog::warn("SOLID SECTION '{}': ELSET mixes element formulations, "
+                     "creating {} section properties (one per subtype)",
+                     elset_name, subtype_order.size());
     }
 
     // Resolve material (may not exist yet at single-pass; handled by multi-pass)
@@ -733,7 +724,64 @@ void process_solid_section(const AbaqusBlock& block, ParseCtx& ctx) {
         }
     }
 
-    // Create Part binding element-set + material + section
+    // Create one property per subtype. The first (primary) property backs
+    // the Part / MaterialBinding exactly as before; elements reach their
+    // own subtype through PropertyRef.
+    entt::entity primary_prop_e = entt::null;
+    for (const auto& key : subtype_order) {
+        auto [npts, hg] = key;
+
+        // Create property entity
+        auto prop_e = ctx.registry.create();
+        ctx.registry.emplace<Component::PropertyID>(prop_e, ctx.property_id_counter++);
+        ctx.registry.emplace<Component::SolidProperty>(prop_e, 1);  // typeid 1 = 固体单元属性
+        ctx.registry.emplace<Component::IntegrationPoints>(prop_e, npts);
+
+        // Apply SECTION CONTROLS if referenced
+        auto cit = block.params.find("CONTROLS");
+        if (cit != block.params.end()) {
+            std::string controls_name = cit->second;
+            auto scit = ctx.section_controls.find(controls_name);
+            if (scit != ctx.section_controls.end()) {
+                const auto& scd = scit->second;
+                if (!scd.hourglass.empty()) hg = scd.hourglass;
+                ctx.registry.emplace<Component::HourglassControl>(prop_e, hg);
+
+                Component::HourglassScaleFactors hsf;
+                hsf.display_scale      = scd.display_scale;
+                hsf.rot_scale          = scd.rot_scale;
+                hsf.zero_display_scale = scd.zero_display_scale;
+                hsf.linear_visc_scale  = scd.linear_visc_scale;
+                hsf.quad_visc_scale    = scd.quad_visc_scale;
+                ctx.registry.emplace<Component::HourglassScaleFactors>(prop_e, hsf);
+
+                if (scd.distortion_control) {
+                    ctx.registry.emplace<Component::DistortionControl>(prop_e);
+                }
+                ctx.registry.emplace<Component::ElementDeletion>(prop_e, scd.element_deletion);
+                ctx.registry.emplace<Component::ElementConversion>(prop_e, scd.element_conversion);
+            } else {
+                spdlog::warn("SOLID SECTION references unknown SECTION CONTROLS '{}'", controls_name);
+                ctx.registry.emplace<Component::HourglassControl>(prop_e, hg);
+            }
+        } else {
+            ctx.registry.emplace<Component::HourglassControl>(prop_e, hg);
+        }
+
+        // Attach PropertyRef to every element of this subtype
+        auto git = subtype_groups.find(key);
+        if (git != subtype_groups.end()) {
+            for (auto elem : git->second) {
+                ctx.registry.emplace_or_replace<Component::PropertyRef>(elem, prop_e);
+            }
+        }
+
+        if (primary_prop_e == entt::null) {
+            primary_prop_e = prop_e;
+        }
+    }
+
+    // Create Part binding element-set + material + section (primary property)
     auto part_e = ctx.registry.create();
     Component::Part part;
     part.name        = elset_name;
@@ -741,16 +789,8 @@ void process_solid_section(const AbaqusBlock& block, ParseCtx& ctx) {
     ctx.registry.emplace<Component::Part>(part_e, std::move(part));
     Component::MaterialBinding binding;
     binding.material = mat_e;
-    binding.section  = prop_e;
+    binding.section  = primary_prop_e;
     ctx.registry.emplace<Component::MaterialBinding>(part_e, std::move(binding));
-
-    // Attach PropertyRef to every element in the elset
-    if (ctx.registry.all_of<Component::ElementSetMembers>(elset_e)) {
-        auto& em = ctx.registry.get<Component::ElementSetMembers>(elset_e);
-        for (auto elem : em.members) {
-            ctx.registry.emplace_or_replace<Component::PropertyRef>(elem, prop_e);
-        }
-    }
 }
 
 void process_amplitude(const AbaqusBlock& block, ParseCtx& ctx) {
