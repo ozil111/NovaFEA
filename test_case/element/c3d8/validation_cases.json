@@ -87,9 +87,13 @@
           {
             "baseline": "./element/c3d8/t00_type_c3d8/t00_type_c3d8_abaqus_elements.csv",
             "actual": "./element/c3d8/t00_type_c3d8/t00_type_c3d8_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           },
           {
             "baseline": "./element/c3d8/t00_type_c3d8/t00_type_c3d8_expected_export.inp",
@@ -187,9 +191,13 @@
           {
             "baseline": "./element/c3d8/t00_type_c3d8r/t00_type_c3d8r_abaqus_elements.csv",
             "actual": "./element/c3d8/t00_type_c3d8r/t00_type_c3d8r_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           },
           {
             "baseline": "./element/c3d8/t00_type_c3d8r/t00_type_c3d8r_expected_export.inp",
@@ -285,9 +293,13 @@
           {
             "baseline": "./element/c3d8/t01_uniaxial/t01_uniaxial_abaqus_elements.csv",
             "actual": "./element/c3d8/t01_uniaxial/t01_uniaxial_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -378,9 +390,13 @@
           {
             "baseline": "./element/c3d8/t02_e11/t02_e11_abaqus_elements.csv",
             "actual": "./element/c3d8/t02_e11/t02_e11_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -471,9 +487,13 @@
           {
             "baseline": "./element/c3d8/t02_e22/t02_e22_abaqus_elements.csv",
             "actual": "./element/c3d8/t02_e22/t02_e22_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -564,9 +584,13 @@
           {
             "baseline": "./element/c3d8/t02_e33/t02_e33_abaqus_elements.csv",
             "actual": "./element/c3d8/t02_e33/t02_e33_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -657,9 +681,13 @@
           {
             "baseline": "./element/c3d8/t02_e12/t02_e12_abaqus_elements.csv",
             "actual": "./element/c3d8/t02_e12/t02_e12_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -750,9 +778,13 @@
           {
             "baseline": "./element/c3d8/t02_e13/t02_e13_abaqus_elements.csv",
             "actual": "./element/c3d8/t02_e13/t02_e13_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -843,9 +875,13 @@
           {
             "baseline": "./element/c3d8/t02_e23/t02_e23_abaqus_elements.csv",
             "actual": "./element/c3d8/t02_e23/t02_e23_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -936,7 +972,7 @@
           {
             "baseline": "./element/c3d8/t03_rbm_tx/t03_rbm_tx_abaqus_elements.csv",
             "actual": "./element/c3d8/t03_rbm_tx/t03_rbm_tx_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
             "atol": 1e-10
           }
@@ -1029,7 +1065,7 @@
           {
             "baseline": "./element/c3d8/t03_rbm_ty/t03_rbm_ty_abaqus_elements.csv",
             "actual": "./element/c3d8/t03_rbm_ty/t03_rbm_ty_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
             "atol": 1e-10
           }
@@ -1122,7 +1158,7 @@
           {
             "baseline": "./element/c3d8/t03_rbm_tz/t03_rbm_tz_abaqus_elements.csv",
             "actual": "./element/c3d8/t03_rbm_tz/t03_rbm_tz_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
             "atol": 1e-10
           }
@@ -1215,7 +1251,7 @@
           {
             "baseline": "./element/c3d8/t03_rbm_rx/t03_rbm_rx_abaqus_elements.csv",
             "actual": "./element/c3d8/t03_rbm_rx/t03_rbm_rx_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
             "atol": 1e-10
           }
@@ -1308,7 +1344,7 @@
           {
             "baseline": "./element/c3d8/t03_rbm_ry/t03_rbm_ry_abaqus_elements.csv",
             "actual": "./element/c3d8/t03_rbm_ry/t03_rbm_ry_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
             "atol": 1e-10
           }
@@ -1401,7 +1437,7 @@
           {
             "baseline": "./element/c3d8/t03_rbm_rz/t03_rbm_rz_abaqus_elements.csv",
             "actual": "./element/c3d8/t03_rbm_rz/t03_rbm_rz_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
             "atol": 1e-10
           }
@@ -1494,9 +1530,13 @@
           {
             "baseline": "./element/c3d8/t04_nonuniform/t04_nonuniform_abaqus_elements.csv",
             "actual": "./element/c3d8/t04_nonuniform/t04_nonuniform_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -1587,9 +1627,13 @@
           {
             "baseline": "./element/c3d8/t05_e11_skew/t05_e11_skew_abaqus_elements.csv",
             "actual": "./element/c3d8/t05_e11_skew/t05_e11_skew_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -1680,9 +1724,13 @@
           {
             "baseline": "./element/c3d8/t05_e11_warp/t05_e11_warp_abaqus_elements.csv",
             "actual": "./element/c3d8/t05_e11_warp/t05_e11_warp_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -1773,9 +1821,13 @@
           {
             "baseline": "./element/c3d8/t05_nonuniform_skew/t05_nonuniform_skew_abaqus_elements.csv",
             "actual": "./element/c3d8/t05_nonuniform_skew/t05_nonuniform_skew_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -1866,9 +1918,13 @@
           {
             "baseline": "./element/c3d8/t05_nonuniform_warp/t05_nonuniform_warp_abaqus_elements.csv",
             "actual": "./element/c3d8/t05_nonuniform_warp/t05_nonuniform_warp_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -1959,9 +2015,13 @@
           {
             "baseline": "./element/c3d8/t06_patch/t06_patch_abaqus_elements.csv",
             "actual": "./element/c3d8/t06_patch/t06_patch_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -2052,9 +2112,13 @@
           {
             "baseline": "./element/c3d8/t07_dload_s1/t07_dload_s1_abaqus_elements.csv",
             "actual": "./element/c3d8/t07_dload_s1/t07_dload_s1_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -2145,9 +2209,13 @@
           {
             "baseline": "./element/c3d8/t07_dload_s2/t07_dload_s2_abaqus_elements.csv",
             "actual": "./element/c3d8/t07_dload_s2/t07_dload_s2_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -2238,9 +2306,13 @@
           {
             "baseline": "./element/c3d8/t07_dload_s3/t07_dload_s3_abaqus_elements.csv",
             "actual": "./element/c3d8/t07_dload_s3/t07_dload_s3_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -2331,9 +2403,13 @@
           {
             "baseline": "./element/c3d8/t07_dload_s4/t07_dload_s4_abaqus_elements.csv",
             "actual": "./element/c3d8/t07_dload_s4/t07_dload_s4_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -2424,9 +2500,13 @@
           {
             "baseline": "./element/c3d8/t07_dload_s5/t07_dload_s5_abaqus_elements.csv",
             "actual": "./element/c3d8/t07_dload_s5/t07_dload_s5_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -2517,9 +2597,13 @@
           {
             "baseline": "./element/c3d8/t07_dload_s6/t07_dload_s6_abaqus_elements.csv",
             "actual": "./element/c3d8/t07_dload_s6/t07_dload_s6_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -2610,9 +2694,13 @@
           {
             "baseline": "./element/c3d8/t07_dload_warp/t07_dload_warp_abaqus_elements.csv",
             "actual": "./element/c3d8/t07_dload_warp/t07_dload_warp_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -2703,9 +2791,13 @@
           {
             "baseline": "./element/c3d8/t08_bend_l2/t08_bend_l2_abaqus_elements.csv",
             "actual": "./element/c3d8/t08_bend_l2/t08_bend_l2_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -2796,9 +2888,13 @@
           {
             "baseline": "./element/c3d8/t08_bend_l4/t08_bend_l4_abaqus_elements.csv",
             "actual": "./element/c3d8/t08_bend_l4/t08_bend_l4_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -2889,9 +2985,13 @@
           {
             "baseline": "./element/c3d8/t08_bend_l8/t08_bend_l8_abaqus_elements.csv",
             "actual": "./element/c3d8/t08_bend_l8/t08_bend_l8_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }

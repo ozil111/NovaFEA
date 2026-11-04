@@ -69,9 +69,13 @@
           {
             "baseline": "./element/c3d8/official/ec38sfs2/ec38sfs2_abaqus_elements.csv",
             "actual": "./element/c3d8/official/ec38sfs2/ec38sfs2_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
@@ -145,9 +149,13 @@
           {
             "baseline": "./element/c3d8/official/ec38sfp2/ec38sfp2_abaqus_elements.csv",
             "actual": "./element/c3d8/official/ec38sfp2/ec38sfp2_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 0.02,
-            "atol": 0.01
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
           }
         ]
       }
