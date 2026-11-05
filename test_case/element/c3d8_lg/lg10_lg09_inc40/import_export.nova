@@ -1,0 +1,4 @@
+# NovaFEA preprocessing pipeline: Abaqus inp -> NovaFEA jsonc
+import element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40.inp
+info
+save element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40.jsonc

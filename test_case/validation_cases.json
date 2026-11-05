@@ -124,6 +124,10 @@
       "import": "element/c3d8/official/validation_cases.json"
     },
     {
+      "tags": ["c3d8", "element", "nlgeom"],
+      "import": "element/c3d8_lg/validation_cases.json"
+    },
+    {
       "tags":["tie"],
       "import":"contact_implicit/seg2seg/validation_cases.json"
     },
