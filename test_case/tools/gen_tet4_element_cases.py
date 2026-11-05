@@ -22,7 +22,7 @@
     导出 -> NovaFEA 求解 -> disp/elements CSV 对比）。TDD 红灯阶段：目标是
     三步管线跑通到 CSV 对比，红/绿结果本身作为 tet4 单元开发的输入。
 
-五组用例（18 个）:
+五组用例（18 个线性 + 18 个 NLGEOM 变体，共 36 个）:
     T01 单单元节点力: 单位四面体底面三节点全固定，顶点分别施加 x/y/z 节点力
     T02 单单元常应变: 四节点施加线性位移场，6 个应变分量子例（全约束）
     T03 多单元 patch: 2×2×2 Kuhn 剖分立方体（48 个 C3D4，仅中心节点自由），
@@ -30,6 +30,12 @@
     T04 非规则几何: 斜四面体、整体旋转（载荷向量同步旋转）、合法节点偶置换
     T05 绑定网格无 Tie 对照: 复用 s47 同款 4×4×4 剖分 A 合并节点块体
                               （125 节点 384 单元），拉伸 + 两个方向剪切
+
+NLGEOM 变体（*_lg，对应 Obsidian novafea20261105_tet4大变形.md）:
+    与线性用例同模型同载荷，*STEP 改为 NLGEOM=YES（jsonc 的 nlgeom 由
+    AbaqusParser 解析 INP 自动写入），仅注册到 validation_cases.json 作
+    tet4 几何非线性开发的红灯阶段；tags 含 tet4LG 可用 --tag tet4LG 单独
+    运行，待通过 Abaqus 验证后另行晋升回归（test_cases.json 不注册）。
 
 网格构建与 INP 渲染约定复用 gen_seg2seg_tie_suite.py（Kuhn 剖分、显式
 *ELSET 块——NovaFEA 解析器不注册 *ELEMENT 的 ELSET= 参数）。所有用例
@@ -276,10 +282,27 @@ CASES = [
 
 
 # ---------------------------------------------------------------------------
+# NLGEOM 变体（*_lg）
+# ---------------------------------------------------------------------------
+def _lg_variant(case):
+    """NLGEOM 大变形变体：同原用例模型与载荷，*STEP 改为 NLGEOM=YES。"""
+    out = dict(case)
+    out["name"] = case["name"] + "_lg"
+    out["desc"] = (f"LG(NLGEOM) 变体：同 {case['name']} 模型与载荷，"
+                   "*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。")
+    out["nlgeom"] = True
+    return out
+
+
+ALL_CASES = CASES + [_lg_variant(case) for case in CASES]
+
+
+# ---------------------------------------------------------------------------
 # INP 渲染
 # ---------------------------------------------------------------------------
-def _common_tail(bnd, cload):
-    L = ["*STEP, NAME = Step-1, NLGEOM = NO", "*STATIC", "1.0,1.0"]
+def _common_tail(bnd, cload, nlgeom=False):
+    nlgeom_flag = "YES" if nlgeom else "NO"
+    L = [f"*STEP, NAME = Step-1, NLGEOM = {nlgeom_flag}", "*STATIC", "1.0,1.0"]
     L.append("*BOUNDARY")
     L += bnd
     if cload:
@@ -313,7 +336,7 @@ def render_single_inp(case):
     for name, ids in case["nsets"]:
         L += _nset_block(name, list(ids))
     L += _material_section()
-    L += _common_tail(case["bnd"], case["cload"])
+    L += _common_tail(case["bnd"], case["cload"], case.get("nlgeom", False))
     return "\n".join(L) + "\n"
 
 
@@ -364,7 +387,7 @@ def render_block_inp(case):
         bnd = ["NFIX,1,3,0.0", T05_LOAD_BND[case["load"]]]
 
     L += _material_section()
-    L += _common_tail(bnd, cload)
+    L += _common_tail(bnd, cload, case.get("nlgeom", False))
     return "\n".join(L) + "\n"
 
 
@@ -381,9 +404,12 @@ def render_nova(name):
 def render_case_json(case):
     name = case["name"]
     stem = f"{SUITE_REL}/{name}/{name}"
-    tags = ["tet4", "element", "implicit", "linear-static",
+    tags = ["tet4", "element", "implicit",
+            "nonlinear-static" if case.get("nlgeom") else "linear-static",
             "single-element" if case["kind"] == "single" else "multi-element",
             "validation", case["group"]]
+    if case.get("nlgeom"):
+        tags.append("tet4LG")
     return {
         "name": f"element_tet4_{name}",
         "description": case["desc"] + " Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
@@ -515,8 +541,8 @@ def generate_case(case):
         inp = render_single_inp(case)
     else:
         inp = render_block_inp(case)
-    return (inp, render_nova(case["name"]),
-            render_case_json(case), render_regression_case(case))
+    return (inp, render_nova(case["name"]), render_case_json(case),
+            None if case.get("nlgeom") else render_regression_case(case))
 
 
 def main(argv=None):
@@ -534,10 +560,11 @@ def main(argv=None):
     entries = []
     regression_entries = []
     drift = []
-    for case in CASES:
+    for case in ALL_CASES:
         inp, nova, entry, regression = generate_case(case)
         entries.append(entry)
-        regression_entries.append(regression)
+        if regression is not None:
+            regression_entries.append(regression)
         case_dir = suite_dir / case["name"]
         targets = {
             case_dir / f"{case['name']}.inp": inp,
@@ -571,9 +598,9 @@ def main(argv=None):
             for rel in drift:
                 print(f"  {rel}")
             return 1
-        print(f"check 通过: {len(CASES)} 个用例与配置一致")
+        print(f"check 通过: {len(ALL_CASES)} 个用例与配置一致")
         return 0
-    print(f"生成 {len(CASES)} 个用例 -> {suite_dir}")
+    print(f"生成 {len(ALL_CASES)} 个用例 -> {suite_dir}")
     for fname in configs:
         print(f"配置 -> {suite_dir / fname}")
     return 0
