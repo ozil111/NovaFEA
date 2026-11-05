@@ -1,0 +1,2033 @@
+Test Results Summary:
+Total Tests: 18
+Passed: 0
+Failed: 18
+Total Duration: 663.69s
+
+Detailed Results:
+✗ element_tet4_t02_e11_lg (34.50s)
+   Description: LG(NLGEOM) 变体：同 t02_e11 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e11_lg/t02_e11_lg_elements.csv vs ./element/tet4/t02_e11_lg/t02_e11_lg_abaqus_elements.csv):
+      Files are different. Found 1 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 0
+        max_abs_error: 56.54523437071475
+        max_abs_error_at: row 2, column 8
+        max_rel_error: 1.0
+        max_rel_error_at: row 5, column 8
+        mean_abs_error: 1.5708618764524591
+        rms_abs_error: 9.424205753182624
+✗ element_tet4_t02_e33_lg (35.69s)
+   Description: LG(NLGEOM) 变体：同 t02_e33 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e33_lg/t02_e33_lg_elements.csv vs ./element/tet4/t02_e33_lg/t02_e33_lg_abaqus_elements.csv):
+      Files are different. Found 1 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 0
+        max_abs_error: 56.54523437071475
+        max_abs_error_at: row 4, column 8
+        max_rel_error: 1.0
+        max_rel_error_at: row 5, column 8
+        mean_abs_error: 1.5708618764524591
+        rms_abs_error: 9.424205753182624
+✗ element_tet4_t02_e12_lg (37.78s)
+   Description: LG(NLGEOM) 变体：同 t02_e12 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e12_lg/t02_e12_lg_elements.csv vs ./element/tet4/t02_e12_lg/t02_e12_lg_abaqus_elements.csv):
+      Files are different. Found 4 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      3. At row 3, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      4. At row 4, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 3
+        max_abs_error: 18.173081650451806
+        max_abs_error_at: row 2, column 8
+        max_rel_error: 3.600000805680803
+        max_rel_error_at: row 2, column 8
+        mean_abs_error: 1.178143891564918
+        rms_abs_error: 4.4008127975949956
+✗ element_tet4_t01_fz_lg (39.27s)
+   Description: LG(NLGEOM) 变体：同 t01_fz 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t01_fz_lg/t01_fz_lg_elements.csv vs ./element/tet4/t01_fz_lg/t01_fz_lg_abaqus_elements.csv):
+      Files are different. Found 1 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 0
+        max_abs_error: 1.910053030474046
+        max_abs_error_at: row 4, column 8
+        max_rel_error: 1.0
+        max_rel_error_at: row 5, column 8
+        mean_abs_error: 0.06821198407693553
+        rms_abs_error: 0.32477045142127775
+✗ element_tet4_t01_fy_lg (38.58s)
+   Description: LG(NLGEOM) 变体：同 t01_fy 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t01_fy_lg/t01_fy_lg_disp.csv vs ./element/tet4/t01_fy_lg/t01_fy_lg_abaqus_disp.csv):
+      Files are different. Found 1 differences:
+      1. At row 5, column 5: expected '1.4285713968921142e-33', got '-2.7591840545683132e-07'
+      Error Analysis:
+        total_numeric_cells: 20
+        mismatched_cells: 1
+        max_abs_error: 2.759184054568313e-07
+        max_abs_error_at: row 5, column 5
+        max_rel_error: 1.9314288810282593e+26
+        max_rel_error_at: row 5, column 5
+        mean_abs_error: 1.3798482372587253e-08
+        rms_abs_error: 6.169723161793509e-08; File comparison failed (./element/tet4/t01_fy_lg/t01_fy_lg_elements.csv vs ./element/tet4/t01_fy_lg/t01_fy_lg_abaqus_elements.csv):
+      Files are different. Found 2 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      2. At row 3, column 8: expected '-2.3046922635653716e-26', got '8.9142881732293517'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 1
+        max_abs_error: 8.914288173229352
+        max_abs_error_at: row 3, column 8
+        max_rel_error: 3.867886534855156e+26
+        max_rel_error_at: row 3, column 8
+        mean_abs_error: 0.24762944110567112
+        rms_abs_error: 1.4857146968279071
+✗ element_tet4_t02_e13_lg (39.76s)
+   Description: LG(NLGEOM) 变体：同 t02_e13 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e13_lg/t02_e13_lg_elements.csv vs ./element/tet4/t02_e13_lg/t02_e13_lg_abaqus_elements.csv):
+      Files are different. Found 4 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      3. At row 3, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+      4. At row 4, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 3
+        max_abs_error: 18.173081650451806
+        max_abs_error_at: row 2, column 8
+        max_rel_error: 3.600000805680803
+        max_rel_error_at: row 2, column 8
+        mean_abs_error: 1.178143891564918
+        rms_abs_error: 4.4008127975949956
+✗ element_tet4_t03_tension_lg (40.48s)
+   Description: LG(NLGEOM) 变体：同 t03_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t03_tension_lg/t03_tension_lg_elements.csv vs ./element/tet4/t03_tension_lg/t03_tension_lg_abaqus_elements.csv):
+      Files are different. Found 1 differences:
+      1. At row count: expected '577 rows', got '625 rows'
+      Error Analysis:
+        total_numeric_cells: 1728
+        mismatched_cells: 0
+        max_abs_error: 56.54523437700482
+        max_abs_error_at: row 178, column 8
+        max_rel_error: inf
+        max_rel_error_at: row 270, column 8
+        mean_abs_error: 1.5708618764818303
+        rms_abs_error: 9.424205753269993
+✗ element_tet4_t03_shear_xy_lg (40.58s)
+   Description: LG(NLGEOM) 变体：同 t03_shear_xy 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_elements.csv vs ./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_abaqus_elements.csv):
+      Files are different. Found 10 differences:
+      1. At row count: expected '577 rows', got '625 rows'
+      2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      3. At row 3, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      4. At row 4, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+      5. At row 8, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      6. At row 9, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      7. At row 10, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+      8. At row 14, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      9. At row 15, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      10. At row 16, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+      ... more differences not shown
+      Error Analysis:
+        total_numeric_cells: 1728
+        mismatched_cells: 144
+        max_abs_error: 18.173081650451806
+        max_abs_error_at: row 2, column 8
+        max_rel_error: 3.600000805680803
+        max_rel_error_at: row 2, column 8
+        mean_abs_error: 1.1781438915649174
+        rms_abs_error: 4.400812797595007
+✗ element_tet4_t04_oblique_lg (40.70s)
+   Description: LG(NLGEOM) 变体：同 t04_oblique 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t04_oblique_lg/t04_oblique_lg_elements.csv vs ./element/tet4/t04_oblique_lg/t04_oblique_lg_abaqus_elements.csv):
+      Files are different. Found 1 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 0
+        max_abs_error: 1.985310970196224
+        max_abs_error_at: row 4, column 8
+        max_rel_error: 0.500182941339874
+        max_rel_error_at: row 12, column 8
+        mean_abs_error: 0.07794583432729768
+        rms_abs_error: 0.33870957622359066
+✗ element_tet4_t01_fx_lg (41.20s)
+   Description: LG(NLGEOM) 变体：同 t01_fx 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t01_fx_lg/t01_fx_lg_disp.csv vs ./element/tet4/t01_fx_lg/t01_fx_lg_abaqus_disp.csv):
+      Files are different. Found 1 differences:
+      1. At row 5, column 5: expected '1.4285713968921142e-33', got '-2.7591840545683132e-07'
+      Error Analysis:
+        total_numeric_cells: 20
+        mismatched_cells: 1
+        max_abs_error: 2.759184054568313e-07
+        max_abs_error_at: row 5, column 5
+        max_rel_error: 1.9314288810282593e+26
+        max_rel_error_at: row 5, column 5
+        mean_abs_error: 1.3798482372587253e-08
+        rms_abs_error: 6.169723161793509e-08; File comparison failed (./element/tet4/t01_fx_lg/t01_fx_lg_elements.csv vs ./element/tet4/t01_fx_lg/t01_fx_lg_abaqus_elements.csv):
+      Files are different. Found 2 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      2. At row 2, column 8: expected '-2.3046922635653716e-26', got '8.9142881732293517'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 1
+        max_abs_error: 8.914288173229352
+        max_abs_error_at: row 2, column 8
+        max_rel_error: 3.867886534855156e+26
+        max_rel_error_at: row 2, column 8
+        mean_abs_error: 0.24762944110567112
+        rms_abs_error: 1.4857146968279071
+✗ element_tet4_t02_e22_lg (41.72s)
+   Description: LG(NLGEOM) 变体：同 t02_e22 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e22_lg/t02_e22_lg_elements.csv vs ./element/tet4/t02_e22_lg/t02_e22_lg_abaqus_elements.csv):
+      Files are different. Found 1 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 0
+        max_abs_error: 56.54523437071475
+        max_abs_error_at: row 3, column 8
+        max_rel_error: 1.0
+        max_rel_error_at: row 5, column 8
+        mean_abs_error: 1.5708618764524591
+        rms_abs_error: 9.424205753182624
+✗ element_tet4_t02_e23_lg (41.04s)
+   Description: LG(NLGEOM) 变体：同 t02_e23 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e23_lg/t02_e23_lg_elements.csv vs ./element/tet4/t02_e23_lg/t02_e23_lg_abaqus_elements.csv):
+      Files are different. Found 4 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      2. At row 2, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+      3. At row 3, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      4. At row 4, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 3
+        max_abs_error: 18.173081650451806
+        max_abs_error_at: row 3, column 8
+        max_rel_error: 3.600000805680803
+        max_rel_error_at: row 3, column 8
+        mean_abs_error: 1.178143891564918
+        rms_abs_error: 4.4008127975949956
+✗ element_tet4_t04_rotated_lg (41.12s)
+   Description: LG(NLGEOM) 变体：同 t04_rotated 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t04_rotated_lg/t04_rotated_lg_elements.csv vs ./element/tet4/t04_rotated_lg/t04_rotated_lg_abaqus_elements.csv):
+      Files are different. Found 1 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 0
+        max_abs_error: 1.838087745314624
+        max_abs_error_at: row 4, column 8
+        max_rel_error: 0.5002085600837727
+        max_rel_error_at: row 12, column 8
+        mean_abs_error: 0.08019653690152148
+        rms_abs_error: 0.325712418887108
+✗ element_tet4_t03_shear_xz_lg (41.41s)
+   Description: LG(NLGEOM) 变体：同 t03_shear_xz 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_elements.csv vs ./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_abaqus_elements.csv):
+      Files are different. Found 10 differences:
+      1. At row count: expected '577 rows', got '625 rows'
+      2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543974759'
+      3. At row 3, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+      4. At row 4, column 8: expected '-5.0480771064758301', got '13.125004543975571'
+      5. At row 8, column 8: expected '-5.0480771064758301', got '13.125004543974759'
+      6. At row 9, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+      7. At row 10, column 8: expected '-5.0480771064758301', got '13.125004543975571'
+      8. At row 14, column 8: expected '-5.0480771064758301', got '13.125004543976058'
+      9. At row 15, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+      10. At row 16, column 8: expected '-5.0480771064758301', got '13.125004543976218'
+      ... more differences not shown
+      Error Analysis:
+        total_numeric_cells: 1728
+        mismatched_cells: 144
+        max_abs_error: 18.173081650453106
+        max_abs_error_at: row 152, column 8
+        max_rel_error: inf
+        max_rel_error_at: row 269, column 8
+        mean_abs_error: 1.1781438915725686
+        rms_abs_error: 4.400812797595005
+✗ element_tet4_t05_tension_lg (27.48s)
+   Description: LG(NLGEOM) 变体：同 t05_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t05_tension_lg/t05_tension_lg_elements.csv vs ./element/tet4/t05_tension_lg/t05_tension_lg_abaqus_elements.csv):
+      Files are different. Found 10 differences:
+      1. At row count: expected '4609 rows', got '4993 rows'
+      2. At row 5, column 8: expected '-3.6113967500100367e-27', got '0.1094806156587322'
+      3. At row 11, column 8: expected '3.8610704561405092e-27', got '0.1094806156587322'
+      4. At row 20, column 8: expected '11.669828414916992', got '12.695107487702883'
+      5. At row 27, column 8: expected '11.669828414916992', got '12.695107487703714'
+      6. At row 41, column 8: expected '-3.7977851685399224e-27', got '0.017199297517619366'
+      7. At row 47, column 8: expected '-3.6547105292733168e-27', got '0.017199297517619366'
+      8. At row 53, column 8: expected '2.1551098823547363', got '2.226118653757216'
+      9. At row 77, column 8: expected '-4.102524293268337e-27', got '-0.073019138963683242'
+      10. At row 83, column 8: expected '-3.6850550962910932e-27', got '-0.073019138963683242'
+      ... more differences not shown
+      Error Analysis:
+        total_numeric_cells: 13824
+        mismatched_cells: 96
+        max_abs_error: 18.12111572501999
+        max_abs_error_at: row 28, column 8
+        max_rel_error: 5.361811604196428e+27
+        max_rel_error_at: row 515, column 8
+        mean_abs_error: 0.42853057557045704
+        rms_abs_error: 2.3342500192780493
+✗ element_tet4_t04_permuted_lg (28.29s)
+   Description: LG(NLGEOM) 变体：同 t04_permuted 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t04_permuted_lg/t04_permuted_lg_elements.csv vs ./element/tet4/t04_permuted_lg/t04_permuted_lg_abaqus_elements.csv):
+      Files are different. Found 1 differences:
+      1. At row count: expected '13 rows', got '14 rows'
+      Error Analysis:
+        total_numeric_cells: 36
+        mismatched_cells: 0
+        max_abs_error: 1.985310970196224
+        max_abs_error_at: row 4, column 8
+        max_rel_error: 0.5001829413398733
+        max_rel_error_at: row 12, column 8
+        mean_abs_error: 0.07794583432729561
+        rms_abs_error: 0.33870957622358977
+✗ element_tet4_t05_shear_x_lg (27.44s)
+   Description: LG(NLGEOM) 变体：同 t05_shear_x 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t05_shear_x_lg/t05_shear_x_lg_disp.csv vs ./element/tet4/t05_shear_x_lg/t05_shear_x_lg_abaqus_disp.csv):
+      Files are different. Found 3 differences:
+      1. At row 44, column 5: expected '1.0929175005003344e-06', got '1.0659387658064731e-06'
+      2. At row 64, column 5: expected '9.6918142844515387e-07', got '9.2402068783466779e-07'
+      3. At row 109, column 5: expected '-2.3300112843571696e-06', got '-2.3805418314319027e-06'
+      Error Analysis:
+        total_numeric_cells: 625
+        mismatched_cells: 3
+        max_abs_error: 5.619707851794813e-08
+        max_abs_error_at: row 124, column 5
+        max_rel_error: 1.0
+        max_rel_error_at: row 2, column 3
+        mean_abs_error: 8.45941352464596e-09
+        rms_abs_error: 1.6140635656117083e-08; File comparison failed (./element/tet4/t05_shear_x_lg/t05_shear_x_lg_elements.csv vs ./element/tet4/t05_shear_x_lg/t05_shear_x_lg_abaqus_elements.csv):
+      Files are different. Found 10 differences:
+      1. At row count: expected '4609 rows', got '4993 rows'
+      2. At row 41, column 8: expected '-1.6097150697886927e-27', got '-0.029486100480969196'
+      3. At row 47, column 8: expected '-1.902099257627366e-27', got '-0.029486100480969196'
+      4. At row 77, column 8: expected '-9.2457406246118608e-28', got '-0.071953153641149487'
+      5. At row 83, column 8: expected '-8.443580210159883e-28', got '-0.071953153641149487'
+      6. At row 113, column 8: expected '7.3438212488413006e-27', got '-0.1133046200690542'
+      7. At row 119, column 8: expected '-3.4710570757092068e-28', got '-0.1133046200690542'
+      8. At row 149, column 8: expected '1.1383472547961896e-28', got '-0.03822330245684348'
+      9. At row 155, column 8: expected '1.8804741458398083e-28', got '-0.03822330245684348'
+      10. At row 185, column 8: expected '-9.1321877950907894e-28', got '-0.028397796746720515'
+      ... more differences not shown
+      Error Analysis:
+        total_numeric_cells: 13824
+        mismatched_cells: 58
+        max_abs_error: 5.360947176865011
+        max_abs_error_at: row 142, column 8
+        max_rel_error: 5.6883141256892664e+26
+        max_rel_error_at: row 293, column 8
+        mean_abs_error: 0.05127395647570788
+        rms_abs_error: 0.24282403672767464
+✗ element_tet4_t05_shear_y_lg (26.67s)
+   Description: LG(NLGEOM) 变体：同 t05_shear_y 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+   -> Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t05_shear_y_lg/t05_shear_y_lg_disp.csv vs ./element/tet4/t05_shear_y_lg/t05_shear_y_lg_abaqus_disp.csv):
+      Files are different. Found 3 differences:
+      1. At row 40, column 5: expected '1.0929175005003344e-06', got '1.0659387611937123e-06'
+      2. At row 64, column 5: expected '9.6918142844515387e-07', got '9.2402068781337624e-07'
+      3. At row 113, column 5: expected '-2.3300112843571696e-06', got '-2.3805418209564895e-06'
+      Error Analysis:
+        total_numeric_cells: 625
+        mismatched_cells: 3
+        max_abs_error: 5.619709738176489e-08
+        max_abs_error_at: row 116, column 5
+        max_rel_error: 1.0
+        max_rel_error_at: row 2, column 3
+        mean_abs_error: 8.459416430946751e-09
+        rms_abs_error: 1.614063543280917e-08; File comparison failed (./element/tet4/t05_shear_y_lg/t05_shear_y_lg_elements.csv vs ./element/tet4/t05_shear_y_lg/t05_shear_y_lg_abaqus_elements.csv):
+      Files are different. Found 10 differences:
+      1. At row count: expected '4609 rows', got '4993 rows'
+      2. At row 41, column 8: expected '-7.3347857485072079e-28', got '-0.038223302373593428'
+      3. At row 47, column 8: expected '-7.4039540780124172e-28', got '-0.038223302373593428'
+      4. At row 77, column 8: expected '-6.7396767660689547e-28', got '-0.086401860587720328'
+      5. At row 83, column 8: expected '-7.324381393465142e-28', got '-0.086401860587720328'
+      6. At row 113, column 8: expected '-2.1065290175042935e-27', got '-0.13774144950948394'
+      7. At row 119, column 8: expected '-1.4959781213649379e-28', got '-0.13774144950948394'
+      8. At row 149, column 8: expected '-4.8193631343261059e-29', got '-0.02948610039706713'
+      9. At row 155, column 8: expected '-1.688694279023605e-27', got '-0.02948610039706713'
+      10. At row 185, column 8: expected '2.1693807301261501e-28', got '-0.028397796664815698'
+      ... more differences not shown
+      Error Analysis:
+        total_numeric_cells: 13824
+        mismatched_cells: 58
+        max_abs_error: 5.360947922403284
+        max_abs_error_at: row 448, column 8
+        max_rel_error: 4.403153021547114e+27
+        max_rel_error_at: row 293, column 8
+        mean_abs_error: 0.051273954542011946
+        rms_abs_error: 0.24282403601871497
+
+==================================================
+NON-PASSED TEST CASES DETAILS:
+==================================================
+
+1. Test: element_tet4_t02_e11_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t02_e11 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t02_e11_lg/t02_e11_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t02_e11_lg/t02_e11_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t02_e11_lg/t02_e11_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t02_e11_lg/t02_e11_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t02_e11_lg/t02_e11_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t02_e11_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t02_e11_lg/t02_e11_lg.jsonc --output element/tet4/t02_e11_lg/t02_e11_lg.vtk --output-csv element/tet4/t02_e11_lg/t02_e11_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e11_lg/t02_e11_lg_elements.csv vs ./element/tet4/t02_e11_lg/t02_e11_lg_abaqus_elements.csv):
+Files are different. Found 1 differences:
+1. At row count: expected '13 rows', got '14 rows'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 0
+  max_abs_error: 56.54523437071475
+  max_abs_error_at: row 2, column 8
+  max_rel_error: 1.0
+  max_rel_error_at: row 5, column 8
+  mean_abs_error: 1.5708618764524591
+  rms_abs_error: 9.424205753182624
+
+Compare Failures:
+  - actual: ./element/tet4/t02_e11_lg/t02_e11_lg_elements.csv, baseline: ./element/tet4/t02_e11_lg/t02_e11_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 1
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 0
+      max_abs_error: 56.5452
+      max_abs_error_at: row 2, column 8
+      max_rel_error: 1
+      max_rel_error_at: row 5, column 8
+      mean_abs_error: 1.57086
+      rms_abs_error: 9.42421
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+
+
+Step Results:
+  ✓ Step 1: passed (34.27s)
+  ✓ Step 2: passed (0.19s)
+  ✓ Step 3: passed (0.04s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t02_e11_lg/t02_e11_lg_elements.csv vs ./element/tet4/t02_e11_lg/t02_e11_lg_abaqus_elements.csv):
+        Files are different. Found 1 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 0
+          max_abs_error: 56.54523437071475
+          max_abs_error_at: row 2, column 8
+          max_rel_error: 1.0
+          max_rel_error_at: row 5, column 8
+          mean_abs_error: 1.5708618764524591
+          rms_abs_error: 9.424205753182624
+Duration: 34.50s
+
+2. Test: element_tet4_t02_e33_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t02_e33 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t02_e33_lg/t02_e33_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t02_e33_lg/t02_e33_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t02_e33_lg/t02_e33_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t02_e33_lg/t02_e33_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t02_e33_lg/t02_e33_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t02_e33_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t02_e33_lg/t02_e33_lg.jsonc --output element/tet4/t02_e33_lg/t02_e33_lg.vtk --output-csv element/tet4/t02_e33_lg/t02_e33_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e33_lg/t02_e33_lg_elements.csv vs ./element/tet4/t02_e33_lg/t02_e33_lg_abaqus_elements.csv):
+Files are different. Found 1 differences:
+1. At row count: expected '13 rows', got '14 rows'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 0
+  max_abs_error: 56.54523437071475
+  max_abs_error_at: row 4, column 8
+  max_rel_error: 1.0
+  max_rel_error_at: row 5, column 8
+  mean_abs_error: 1.5708618764524591
+  rms_abs_error: 9.424205753182624
+
+Compare Failures:
+  - actual: ./element/tet4/t02_e33_lg/t02_e33_lg_elements.csv, baseline: ./element/tet4/t02_e33_lg/t02_e33_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 1
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 0
+      max_abs_error: 56.5452
+      max_abs_error_at: row 4, column 8
+      max_rel_error: 1
+      max_rel_error_at: row 5, column 8
+      mean_abs_error: 1.57086
+      rms_abs_error: 9.42421
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+
+
+Step Results:
+  ✓ Step 1: passed (35.57s)
+  ✓ Step 2: passed (0.08s)
+  ✓ Step 3: passed (0.04s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t02_e33_lg/t02_e33_lg_elements.csv vs ./element/tet4/t02_e33_lg/t02_e33_lg_abaqus_elements.csv):
+        Files are different. Found 1 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 0
+          max_abs_error: 56.54523437071475
+          max_abs_error_at: row 4, column 8
+          max_rel_error: 1.0
+          max_rel_error_at: row 5, column 8
+          mean_abs_error: 1.5708618764524591
+          rms_abs_error: 9.424205753182624
+Duration: 35.69s
+
+3. Test: element_tet4_t02_e12_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t02_e12 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t02_e12_lg/t02_e12_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t02_e12_lg/t02_e12_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t02_e12_lg/t02_e12_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t02_e12_lg/t02_e12_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t02_e12_lg/t02_e12_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t02_e12_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t02_e12_lg/t02_e12_lg.jsonc --output element/tet4/t02_e12_lg/t02_e12_lg.vtk --output-csv element/tet4/t02_e12_lg/t02_e12_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e12_lg/t02_e12_lg_elements.csv vs ./element/tet4/t02_e12_lg/t02_e12_lg_abaqus_elements.csv):
+Files are different. Found 4 differences:
+1. At row count: expected '13 rows', got '14 rows'
+2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+3. At row 3, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+4. At row 4, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 3
+  max_abs_error: 18.173081650451806
+  max_abs_error_at: row 2, column 8
+  max_rel_error: 3.600000805680803
+  max_rel_error_at: row 2, column 8
+  mean_abs_error: 1.178143891564918
+  rms_abs_error: 4.4008127975949956
+
+Compare Failures:
+  - actual: ./element/tet4/t02_e12_lg/t02_e12_lg_elements.csv, baseline: ./element/tet4/t02_e12_lg/t02_e12_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 4
+    max_rel_error: 3.6 at row 2, column 8
+    max_abs_error: 18.1731 at row 2, column 8
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 3
+      max_abs_error: 18.1731
+      max_abs_error_at: row 2, column 8
+      max_rel_error: 3.6
+      max_rel_error_at: row 2, column 8
+      mean_abs_error: 1.17814
+      rms_abs_error: 4.40081
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+      row 2, column 8: expected=-5.0480771064758301, actual=13.125004543975976
+      row 3, column 8: expected=-5.0480771064758301, actual=13.125004543975976
+      row 4, column 8: expected=-3.028846263885498, actual=3.0288469114812471
+
+
+Step Results:
+  ✓ Step 1: passed (37.75s)
+  ✓ Step 2: passed (0.01s)
+  ✓ Step 3: passed (0.01s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t02_e12_lg/t02_e12_lg_elements.csv vs ./element/tet4/t02_e12_lg/t02_e12_lg_abaqus_elements.csv):
+        Files are different. Found 4 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        3. At row 3, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        4. At row 4, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 3
+          max_abs_error: 18.173081650451806
+          max_abs_error_at: row 2, column 8
+          max_rel_error: 3.600000805680803
+          max_rel_error_at: row 2, column 8
+          mean_abs_error: 1.178143891564918
+          rms_abs_error: 4.4008127975949956
+Duration: 37.78s
+
+4. Test: element_tet4_t01_fz_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t01_fz 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t01_fz_lg/t01_fz_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t01_fz_lg/t01_fz_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t01_fz_lg/t01_fz_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t01_fz_lg/t01_fz_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t01_fz_lg/t01_fz_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t01_fz_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t01_fz_lg/t01_fz_lg.jsonc --output element/tet4/t01_fz_lg/t01_fz_lg.vtk --output-csv element/tet4/t01_fz_lg/t01_fz_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t01_fz_lg/t01_fz_lg_elements.csv vs ./element/tet4/t01_fz_lg/t01_fz_lg_abaqus_elements.csv):
+Files are different. Found 1 differences:
+1. At row count: expected '13 rows', got '14 rows'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 0
+  max_abs_error: 1.910053030474046
+  max_abs_error_at: row 4, column 8
+  max_rel_error: 1.0
+  max_rel_error_at: row 5, column 8
+  mean_abs_error: 0.06821198407693553
+  rms_abs_error: 0.32477045142127775
+
+Compare Failures:
+  - actual: ./element/tet4/t01_fz_lg/t01_fz_lg_elements.csv, baseline: ./element/tet4/t01_fz_lg/t01_fz_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 1
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 0
+      max_abs_error: 1.91005
+      max_abs_error_at: row 4, column 8
+      max_rel_error: 1
+      max_rel_error_at: row 5, column 8
+      mean_abs_error: 0.068212
+      rms_abs_error: 0.32477
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+
+
+Step Results:
+  ✓ Step 1: passed (39.24s)
+  ✓ Step 2: passed (0.01s)
+  ✓ Step 3: passed (0.02s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t01_fz_lg/t01_fz_lg_elements.csv vs ./element/tet4/t01_fz_lg/t01_fz_lg_abaqus_elements.csv):
+        Files are different. Found 1 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 0
+          max_abs_error: 1.910053030474046
+          max_abs_error_at: row 4, column 8
+          max_rel_error: 1.0
+          max_rel_error_at: row 5, column 8
+          mean_abs_error: 0.06821198407693553
+          rms_abs_error: 0.32477045142127775
+Duration: 39.27s
+
+5. Test: element_tet4_t01_fy_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t01_fy 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t01_fy_lg/t01_fy_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t01_fy_lg/t01_fy_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t01_fy_lg/t01_fy_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t01_fy_lg/t01_fy_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t01_fy_lg/t01_fy_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t01_fy_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t01_fy_lg/t01_fy_lg.jsonc --output element/tet4/t01_fy_lg/t01_fy_lg.vtk --output-csv element/tet4/t01_fy_lg/t01_fy_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t01_fy_lg/t01_fy_lg_disp.csv vs ./element/tet4/t01_fy_lg/t01_fy_lg_abaqus_disp.csv):
+Files are different. Found 1 differences:
+1. At row 5, column 5: expected '1.4285713968921142e-33', got '-2.7591840545683132e-07'
+Error Analysis:
+  total_numeric_cells: 20
+  mismatched_cells: 1
+  max_abs_error: 2.759184054568313e-07
+  max_abs_error_at: row 5, column 5
+  max_rel_error: 1.9314288810282593e+26
+  max_rel_error_at: row 5, column 5
+  mean_abs_error: 1.3798482372587253e-08
+  rms_abs_error: 6.169723161793509e-08; File comparison failed (./element/tet4/t01_fy_lg/t01_fy_lg_elements.csv vs ./element/tet4/t01_fy_lg/t01_fy_lg_abaqus_elements.csv):
+Files are different. Found 2 differences:
+1. At row count: expected '13 rows', got '14 rows'
+2. At row 3, column 8: expected '-2.3046922635653716e-26', got '8.9142881732293517'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 1
+  max_abs_error: 8.914288173229352
+  max_abs_error_at: row 3, column 8
+  max_rel_error: 3.867886534855156e+26
+  max_rel_error_at: row 3, column 8
+  mean_abs_error: 0.24762944110567112
+  rms_abs_error: 1.4857146968279071
+
+Compare Failures:
+  - actual: ./element/tet4/t01_fy_lg/t01_fy_lg_disp.csv, baseline: ./element/tet4/t01_fy_lg/t01_fy_lg_abaqus_disp.csv
+    type: csv
+    total_differences: 1
+    max_rel_error: 1.93143e+26 at row 5, column 5
+    max_abs_error: 2.75918e-07 at row 5, column 5
+    error_stats:
+      total_numeric_cells: 20
+      mismatched_cells: 1
+      max_abs_error: 2.75918e-07
+      max_abs_error_at: row 5, column 5
+      max_rel_error: 1.93143e+26
+      max_rel_error_at: row 5, column 5
+      mean_abs_error: 1.37985e-08
+      rms_abs_error: 6.16972e-08
+    sample differences:
+      row 5, column 5: expected=1.4285713968921142e-33, actual=-2.7591840545683132e-07
+
+  - actual: ./element/tet4/t01_fy_lg/t01_fy_lg_elements.csv, baseline: ./element/tet4/t01_fy_lg/t01_fy_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 2
+    max_rel_error: 3.86789e+26 at row 3, column 8
+    max_abs_error: 8.91429 at row 3, column 8
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 1
+      max_abs_error: 8.91429
+      max_abs_error_at: row 3, column 8
+      max_rel_error: 3.86789e+26
+      max_rel_error_at: row 3, column 8
+      mean_abs_error: 0.247629
+      rms_abs_error: 1.48571
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+      row 3, column 8: expected=-2.3046922635653716e-26, actual=8.9142881732293517
+
+
+Step Results:
+  ✓ Step 1: passed (38.55s)
+  ✓ Step 2: passed (0.01s)
+  ✓ Step 3: passed (0.02s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t01_fy_lg/t01_fy_lg_disp.csv vs ./element/tet4/t01_fy_lg/t01_fy_lg_abaqus_disp.csv):
+        Files are different. Found 1 differences:
+        1. At row 5, column 5: expected '1.4285713968921142e-33', got '-2.7591840545683132e-07'
+        Error Analysis:
+          total_numeric_cells: 20
+          mismatched_cells: 1
+          max_abs_error: 2.759184054568313e-07
+          max_abs_error_at: row 5, column 5
+          max_rel_error: 1.9314288810282593e+26
+          max_rel_error_at: row 5, column 5
+          mean_abs_error: 1.3798482372587253e-08
+          rms_abs_error: 6.169723161793509e-08; File comparison failed (./element/tet4/t01_fy_lg/t01_fy_lg_elements.csv vs ./element/tet4/t01_fy_lg/t01_fy_lg_abaqus_elements.csv):
+        Files are different. Found 2 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        2. At row 3, column 8: expected '-2.3046922635653716e-26', got '8.9142881732293517'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 1
+          max_abs_error: 8.914288173229352
+          max_abs_error_at: row 3, column 8
+          max_rel_error: 3.867886534855156e+26
+          max_rel_error_at: row 3, column 8
+          mean_abs_error: 0.24762944110567112
+          rms_abs_error: 1.4857146968279071
+Duration: 38.58s
+
+6. Test: element_tet4_t02_e13_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t02_e13 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t02_e13_lg/t02_e13_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t02_e13_lg/t02_e13_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t02_e13_lg/t02_e13_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t02_e13_lg/t02_e13_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t02_e13_lg/t02_e13_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t02_e13_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t02_e13_lg/t02_e13_lg.jsonc --output element/tet4/t02_e13_lg/t02_e13_lg.vtk --output-csv element/tet4/t02_e13_lg/t02_e13_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e13_lg/t02_e13_lg_elements.csv vs ./element/tet4/t02_e13_lg/t02_e13_lg_abaqus_elements.csv):
+Files are different. Found 4 differences:
+1. At row count: expected '13 rows', got '14 rows'
+2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+3. At row 3, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+4. At row 4, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 3
+  max_abs_error: 18.173081650451806
+  max_abs_error_at: row 2, column 8
+  max_rel_error: 3.600000805680803
+  max_rel_error_at: row 2, column 8
+  mean_abs_error: 1.178143891564918
+  rms_abs_error: 4.4008127975949956
+
+Compare Failures:
+  - actual: ./element/tet4/t02_e13_lg/t02_e13_lg_elements.csv, baseline: ./element/tet4/t02_e13_lg/t02_e13_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 4
+    max_rel_error: 3.6 at row 2, column 8
+    max_abs_error: 18.1731 at row 2, column 8
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 3
+      max_abs_error: 18.1731
+      max_abs_error_at: row 2, column 8
+      max_rel_error: 3.6
+      max_rel_error_at: row 2, column 8
+      mean_abs_error: 1.17814
+      rms_abs_error: 4.40081
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+      row 2, column 8: expected=-5.0480771064758301, actual=13.125004543975976
+      row 3, column 8: expected=-3.028846263885498, actual=3.0288469114812471
+      row 4, column 8: expected=-5.0480771064758301, actual=13.125004543975976
+
+
+Step Results:
+  ✓ Step 1: passed (39.72s)
+  ✓ Step 2: passed (0.02s)
+  ✓ Step 3: passed (0.02s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t02_e13_lg/t02_e13_lg_elements.csv vs ./element/tet4/t02_e13_lg/t02_e13_lg_abaqus_elements.csv):
+        Files are different. Found 4 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        3. At row 3, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+        4. At row 4, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 3
+          max_abs_error: 18.173081650451806
+          max_abs_error_at: row 2, column 8
+          max_rel_error: 3.600000805680803
+          max_rel_error_at: row 2, column 8
+          mean_abs_error: 1.178143891564918
+          rms_abs_error: 4.4008127975949956
+Duration: 39.76s
+
+7. Test: element_tet4_t03_tension_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t03_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t03_tension_lg/t03_tension_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t03_tension_lg/t03_tension_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t03_tension_lg/t03_tension_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t03_tension_lg/t03_tension_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t03_tension_lg/t03_tension_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t03_tension_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t03_tension_lg/t03_tension_lg.jsonc --output element/tet4/t03_tension_lg/t03_tension_lg.vtk --output-csv element/tet4/t03_tension_lg/t03_tension_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t03_tension_lg/t03_tension_lg_elements.csv vs ./element/tet4/t03_tension_lg/t03_tension_lg_abaqus_elements.csv):
+Files are different. Found 1 differences:
+1. At row count: expected '577 rows', got '625 rows'
+Error Analysis:
+  total_numeric_cells: 1728
+  mismatched_cells: 0
+  max_abs_error: 56.54523437700482
+  max_abs_error_at: row 178, column 8
+  max_rel_error: inf
+  max_rel_error_at: row 270, column 8
+  mean_abs_error: 1.5708618764818303
+  rms_abs_error: 9.424205753269993
+
+Compare Failures:
+  - actual: ./element/tet4/t03_tension_lg/t03_tension_lg_elements.csv, baseline: ./element/tet4/t03_tension_lg/t03_tension_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 1
+    error_stats:
+      total_numeric_cells: 1728
+      mismatched_cells: 0
+      max_abs_error: 56.5452
+      max_abs_error_at: row 178, column 8
+      max_rel_error: inf
+      max_rel_error_at: row 270, column 8
+      mean_abs_error: 1.57086
+      rms_abs_error: 9.42421
+    sample differences:
+      row count: expected=577 rows, actual=625 rows
+
+
+Step Results:
+  ✓ Step 1: passed (40.44s)
+  ✓ Step 2: passed (0.02s)
+  ✓ Step 3: passed (0.02s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t03_tension_lg/t03_tension_lg_elements.csv vs ./element/tet4/t03_tension_lg/t03_tension_lg_abaqus_elements.csv):
+        Files are different. Found 1 differences:
+        1. At row count: expected '577 rows', got '625 rows'
+        Error Analysis:
+          total_numeric_cells: 1728
+          mismatched_cells: 0
+          max_abs_error: 56.54523437700482
+          max_abs_error_at: row 178, column 8
+          max_rel_error: inf
+          max_rel_error_at: row 270, column 8
+          mean_abs_error: 1.5708618764818303
+          rms_abs_error: 9.424205753269993
+Duration: 40.48s
+
+8. Test: element_tet4_t03_shear_xy_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t03_shear_xy 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t03_shear_xy_lg/t03_shear_xy_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t03_shear_xy_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t03_shear_xy_lg/t03_shear_xy_lg.jsonc --output element/tet4/t03_shear_xy_lg/t03_shear_xy_lg.vtk --output-csv element/tet4/t03_shear_xy_lg/t03_shear_xy_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_elements.csv vs ./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_abaqus_elements.csv):
+Files are different. Found 10 differences:
+1. At row count: expected '577 rows', got '625 rows'
+2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+3. At row 3, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+4. At row 4, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+5. At row 8, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+6. At row 9, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+7. At row 10, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+8. At row 14, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+9. At row 15, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+10. At row 16, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+... more differences not shown
+Error Analysis:
+  total_numeric_cells: 1728
+  mismatched_cells: 144
+  max_abs_error: 18.173081650451806
+  max_abs_error_at: row 2, column 8
+  max_rel_error: 3.600000805680803
+  max_rel_error_at: row 2, column 8
+  mean_abs_error: 1.1781438915649174
+  rms_abs_error: 4.400812797595007
+
+Compare Failures:
+  - actual: ./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_elements.csv, baseline: ./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 10
+    max_rel_error: 3.6 at row 2, column 8
+    max_abs_error: 18.1731 at row 2, column 8
+    error_stats:
+      total_numeric_cells: 1728
+      mismatched_cells: 144
+      max_abs_error: 18.1731
+      max_abs_error_at: row 2, column 8
+      max_rel_error: 3.6
+      max_rel_error_at: row 2, column 8
+      mean_abs_error: 1.17814
+      rms_abs_error: 4.40081
+    sample differences:
+      row count: expected=577 rows, actual=625 rows
+      row 2, column 8: expected=-5.0480771064758301, actual=13.125004543975976
+      row 3, column 8: expected=-5.0480771064758301, actual=13.125004543975976
+      row 4, column 8: expected=-3.028846263885498, actual=3.0288469114812471
+      row 8, column 8: expected=-5.0480771064758301, actual=13.125004543975976
+      ... and 5 more
+
+
+Step Results:
+  ✓ Step 1: passed (40.55s)
+  ✓ Step 2: passed (0.02s)
+  ✓ Step 3: passed (0.02s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_elements.csv vs ./element/tet4/t03_shear_xy_lg/t03_shear_xy_lg_abaqus_elements.csv):
+        Files are different. Found 10 differences:
+        1. At row count: expected '577 rows', got '625 rows'
+        2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        3. At row 3, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        4. At row 4, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+        5. At row 8, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        6. At row 9, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        7. At row 10, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+        8. At row 14, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        9. At row 15, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        10. At row 16, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+        ... more differences not shown
+        Error Analysis:
+          total_numeric_cells: 1728
+          mismatched_cells: 144
+          max_abs_error: 18.173081650451806
+          max_abs_error_at: row 2, column 8
+          max_rel_error: 3.600000805680803
+          max_rel_error_at: row 2, column 8
+          mean_abs_error: 1.1781438915649174
+          rms_abs_error: 4.400812797595007
+Duration: 40.58s
+
+9. Test: element_tet4_t04_oblique_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t04_oblique 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t04_oblique_lg/t04_oblique_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t04_oblique_lg/t04_oblique_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t04_oblique_lg/t04_oblique_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t04_oblique_lg/t04_oblique_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t04_oblique_lg/t04_oblique_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t04_oblique_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t04_oblique_lg/t04_oblique_lg.jsonc --output element/tet4/t04_oblique_lg/t04_oblique_lg.vtk --output-csv element/tet4/t04_oblique_lg/t04_oblique_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t04_oblique_lg/t04_oblique_lg_elements.csv vs ./element/tet4/t04_oblique_lg/t04_oblique_lg_abaqus_elements.csv):
+Files are different. Found 1 differences:
+1. At row count: expected '13 rows', got '14 rows'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 0
+  max_abs_error: 1.985310970196224
+  max_abs_error_at: row 4, column 8
+  max_rel_error: 0.500182941339874
+  max_rel_error_at: row 12, column 8
+  mean_abs_error: 0.07794583432729768
+  rms_abs_error: 0.33870957622359066
+
+Compare Failures:
+  - actual: ./element/tet4/t04_oblique_lg/t04_oblique_lg_elements.csv, baseline: ./element/tet4/t04_oblique_lg/t04_oblique_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 1
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 0
+      max_abs_error: 1.98531
+      max_abs_error_at: row 4, column 8
+      max_rel_error: 0.500183
+      max_rel_error_at: row 12, column 8
+      mean_abs_error: 0.0779458
+      rms_abs_error: 0.33871
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+
+
+Step Results:
+  ✓ Step 1: passed (40.67s)
+  ✓ Step 2: passed (0.02s)
+  ✓ Step 3: passed (0.01s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t04_oblique_lg/t04_oblique_lg_elements.csv vs ./element/tet4/t04_oblique_lg/t04_oblique_lg_abaqus_elements.csv):
+        Files are different. Found 1 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 0
+          max_abs_error: 1.985310970196224
+          max_abs_error_at: row 4, column 8
+          max_rel_error: 0.500182941339874
+          max_rel_error_at: row 12, column 8
+          mean_abs_error: 0.07794583432729768
+          rms_abs_error: 0.33870957622359066
+Duration: 40.70s
+
+10. Test: element_tet4_t01_fx_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t01_fx 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t01_fx_lg/t01_fx_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t01_fx_lg/t01_fx_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t01_fx_lg/t01_fx_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t01_fx_lg/t01_fx_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t01_fx_lg/t01_fx_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t01_fx_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t01_fx_lg/t01_fx_lg.jsonc --output element/tet4/t01_fx_lg/t01_fx_lg.vtk --output-csv element/tet4/t01_fx_lg/t01_fx_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t01_fx_lg/t01_fx_lg_disp.csv vs ./element/tet4/t01_fx_lg/t01_fx_lg_abaqus_disp.csv):
+Files are different. Found 1 differences:
+1. At row 5, column 5: expected '1.4285713968921142e-33', got '-2.7591840545683132e-07'
+Error Analysis:
+  total_numeric_cells: 20
+  mismatched_cells: 1
+  max_abs_error: 2.759184054568313e-07
+  max_abs_error_at: row 5, column 5
+  max_rel_error: 1.9314288810282593e+26
+  max_rel_error_at: row 5, column 5
+  mean_abs_error: 1.3798482372587253e-08
+  rms_abs_error: 6.169723161793509e-08; File comparison failed (./element/tet4/t01_fx_lg/t01_fx_lg_elements.csv vs ./element/tet4/t01_fx_lg/t01_fx_lg_abaqus_elements.csv):
+Files are different. Found 2 differences:
+1. At row count: expected '13 rows', got '14 rows'
+2. At row 2, column 8: expected '-2.3046922635653716e-26', got '8.9142881732293517'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 1
+  max_abs_error: 8.914288173229352
+  max_abs_error_at: row 2, column 8
+  max_rel_error: 3.867886534855156e+26
+  max_rel_error_at: row 2, column 8
+  mean_abs_error: 0.24762944110567112
+  rms_abs_error: 1.4857146968279071
+
+Compare Failures:
+  - actual: ./element/tet4/t01_fx_lg/t01_fx_lg_disp.csv, baseline: ./element/tet4/t01_fx_lg/t01_fx_lg_abaqus_disp.csv
+    type: csv
+    total_differences: 1
+    max_rel_error: 1.93143e+26 at row 5, column 5
+    max_abs_error: 2.75918e-07 at row 5, column 5
+    error_stats:
+      total_numeric_cells: 20
+      mismatched_cells: 1
+      max_abs_error: 2.75918e-07
+      max_abs_error_at: row 5, column 5
+      max_rel_error: 1.93143e+26
+      max_rel_error_at: row 5, column 5
+      mean_abs_error: 1.37985e-08
+      rms_abs_error: 6.16972e-08
+    sample differences:
+      row 5, column 5: expected=1.4285713968921142e-33, actual=-2.7591840545683132e-07
+
+  - actual: ./element/tet4/t01_fx_lg/t01_fx_lg_elements.csv, baseline: ./element/tet4/t01_fx_lg/t01_fx_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 2
+    max_rel_error: 3.86789e+26 at row 2, column 8
+    max_abs_error: 8.91429 at row 2, column 8
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 1
+      max_abs_error: 8.91429
+      max_abs_error_at: row 2, column 8
+      max_rel_error: 3.86789e+26
+      max_rel_error_at: row 2, column 8
+      mean_abs_error: 0.247629
+      rms_abs_error: 1.48571
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+      row 2, column 8: expected=-2.3046922635653716e-26, actual=8.9142881732293517
+
+
+Step Results:
+  ✓ Step 1: passed (41.16s)
+  ✓ Step 2: passed (0.02s)
+  ✓ Step 3: passed (0.02s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t01_fx_lg/t01_fx_lg_disp.csv vs ./element/tet4/t01_fx_lg/t01_fx_lg_abaqus_disp.csv):
+        Files are different. Found 1 differences:
+        1. At row 5, column 5: expected '1.4285713968921142e-33', got '-2.7591840545683132e-07'
+        Error Analysis:
+          total_numeric_cells: 20
+          mismatched_cells: 1
+          max_abs_error: 2.759184054568313e-07
+          max_abs_error_at: row 5, column 5
+          max_rel_error: 1.9314288810282593e+26
+          max_rel_error_at: row 5, column 5
+          mean_abs_error: 1.3798482372587253e-08
+          rms_abs_error: 6.169723161793509e-08; File comparison failed (./element/tet4/t01_fx_lg/t01_fx_lg_elements.csv vs ./element/tet4/t01_fx_lg/t01_fx_lg_abaqus_elements.csv):
+        Files are different. Found 2 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        2. At row 2, column 8: expected '-2.3046922635653716e-26', got '8.9142881732293517'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 1
+          max_abs_error: 8.914288173229352
+          max_abs_error_at: row 2, column 8
+          max_rel_error: 3.867886534855156e+26
+          max_rel_error_at: row 2, column 8
+          mean_abs_error: 0.24762944110567112
+          rms_abs_error: 1.4857146968279071
+Duration: 41.20s
+
+11. Test: element_tet4_t02_e22_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t02_e22 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t02_e22_lg/t02_e22_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t02_e22_lg/t02_e22_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t02_e22_lg/t02_e22_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t02_e22_lg/t02_e22_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t02_e22_lg/t02_e22_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t02_e22_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t02_e22_lg/t02_e22_lg.jsonc --output element/tet4/t02_e22_lg/t02_e22_lg.vtk --output-csv element/tet4/t02_e22_lg/t02_e22_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e22_lg/t02_e22_lg_elements.csv vs ./element/tet4/t02_e22_lg/t02_e22_lg_abaqus_elements.csv):
+Files are different. Found 1 differences:
+1. At row count: expected '13 rows', got '14 rows'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 0
+  max_abs_error: 56.54523437071475
+  max_abs_error_at: row 3, column 8
+  max_rel_error: 1.0
+  max_rel_error_at: row 5, column 8
+  mean_abs_error: 1.5708618764524591
+  rms_abs_error: 9.424205753182624
+
+Compare Failures:
+  - actual: ./element/tet4/t02_e22_lg/t02_e22_lg_elements.csv, baseline: ./element/tet4/t02_e22_lg/t02_e22_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 1
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 0
+      max_abs_error: 56.5452
+      max_abs_error_at: row 3, column 8
+      max_rel_error: 1
+      max_rel_error_at: row 5, column 8
+      mean_abs_error: 1.57086
+      rms_abs_error: 9.42421
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+
+
+Step Results:
+  ✓ Step 1: passed (41.69s)
+  ✓ Step 2: passed (0.01s)
+  ✓ Step 3: passed (0.01s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t02_e22_lg/t02_e22_lg_elements.csv vs ./element/tet4/t02_e22_lg/t02_e22_lg_abaqus_elements.csv):
+        Files are different. Found 1 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 0
+          max_abs_error: 56.54523437071475
+          max_abs_error_at: row 3, column 8
+          max_rel_error: 1.0
+          max_rel_error_at: row 5, column 8
+          mean_abs_error: 1.5708618764524591
+          rms_abs_error: 9.424205753182624
+Duration: 41.72s
+
+12. Test: element_tet4_t02_e23_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t02_e23 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t02_e23_lg/t02_e23_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t02_e23_lg/t02_e23_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t02_e23_lg/t02_e23_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t02_e23_lg/t02_e23_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t02_e23_lg/t02_e23_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t02_e23_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t02_e23_lg/t02_e23_lg.jsonc --output element/tet4/t02_e23_lg/t02_e23_lg.vtk --output-csv element/tet4/t02_e23_lg/t02_e23_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t02_e23_lg/t02_e23_lg_elements.csv vs ./element/tet4/t02_e23_lg/t02_e23_lg_abaqus_elements.csv):
+Files are different. Found 4 differences:
+1. At row count: expected '13 rows', got '14 rows'
+2. At row 2, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+3. At row 3, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+4. At row 4, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 3
+  max_abs_error: 18.173081650451806
+  max_abs_error_at: row 3, column 8
+  max_rel_error: 3.600000805680803
+  max_rel_error_at: row 3, column 8
+  mean_abs_error: 1.178143891564918
+  rms_abs_error: 4.4008127975949956
+
+Compare Failures:
+  - actual: ./element/tet4/t02_e23_lg/t02_e23_lg_elements.csv, baseline: ./element/tet4/t02_e23_lg/t02_e23_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 4
+    max_rel_error: 3.6 at row 3, column 8
+    max_abs_error: 18.1731 at row 3, column 8
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 3
+      max_abs_error: 18.1731
+      max_abs_error_at: row 3, column 8
+      max_rel_error: 3.6
+      max_rel_error_at: row 3, column 8
+      mean_abs_error: 1.17814
+      rms_abs_error: 4.40081
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+      row 2, column 8: expected=-3.028846263885498, actual=3.0288469114812471
+      row 3, column 8: expected=-5.0480771064758301, actual=13.125004543975976
+      row 4, column 8: expected=-5.0480771064758301, actual=13.125004543975976
+
+
+Step Results:
+  ✓ Step 1: passed (41.02s)
+  ✓ Step 2: passed (0.01s)
+  ✓ Step 3: passed (0.01s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t02_e23_lg/t02_e23_lg_elements.csv vs ./element/tet4/t02_e23_lg/t02_e23_lg_abaqus_elements.csv):
+        Files are different. Found 4 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        2. At row 2, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+        3. At row 3, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        4. At row 4, column 8: expected '-5.0480771064758301', got '13.125004543975976'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 3
+          max_abs_error: 18.173081650451806
+          max_abs_error_at: row 3, column 8
+          max_rel_error: 3.600000805680803
+          max_rel_error_at: row 3, column 8
+          mean_abs_error: 1.178143891564918
+          rms_abs_error: 4.4008127975949956
+Duration: 41.04s
+
+13. Test: element_tet4_t04_rotated_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t04_rotated 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t04_rotated_lg/t04_rotated_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t04_rotated_lg/t04_rotated_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t04_rotated_lg/t04_rotated_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t04_rotated_lg/t04_rotated_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t04_rotated_lg/t04_rotated_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t04_rotated_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t04_rotated_lg/t04_rotated_lg.jsonc --output element/tet4/t04_rotated_lg/t04_rotated_lg.vtk --output-csv element/tet4/t04_rotated_lg/t04_rotated_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t04_rotated_lg/t04_rotated_lg_elements.csv vs ./element/tet4/t04_rotated_lg/t04_rotated_lg_abaqus_elements.csv):
+Files are different. Found 1 differences:
+1. At row count: expected '13 rows', got '14 rows'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 0
+  max_abs_error: 1.838087745314624
+  max_abs_error_at: row 4, column 8
+  max_rel_error: 0.5002085600837727
+  max_rel_error_at: row 12, column 8
+  mean_abs_error: 0.08019653690152148
+  rms_abs_error: 0.325712418887108
+
+Compare Failures:
+  - actual: ./element/tet4/t04_rotated_lg/t04_rotated_lg_elements.csv, baseline: ./element/tet4/t04_rotated_lg/t04_rotated_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 1
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 0
+      max_abs_error: 1.83809
+      max_abs_error_at: row 4, column 8
+      max_rel_error: 0.500209
+      max_rel_error_at: row 12, column 8
+      mean_abs_error: 0.0801965
+      rms_abs_error: 0.325712
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+
+
+Step Results:
+  ✓ Step 1: passed (41.08s)
+  ✓ Step 2: passed (0.02s)
+  ✓ Step 3: passed (0.01s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t04_rotated_lg/t04_rotated_lg_elements.csv vs ./element/tet4/t04_rotated_lg/t04_rotated_lg_abaqus_elements.csv):
+        Files are different. Found 1 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 0
+          max_abs_error: 1.838087745314624
+          max_abs_error_at: row 4, column 8
+          max_rel_error: 0.5002085600837727
+          max_rel_error_at: row 12, column 8
+          mean_abs_error: 0.08019653690152148
+          rms_abs_error: 0.325712418887108
+Duration: 41.12s
+
+14. Test: element_tet4_t03_shear_xz_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t03_shear_xz 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t03_shear_xz_lg/t03_shear_xz_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t03_shear_xz_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t03_shear_xz_lg/t03_shear_xz_lg.jsonc --output element/tet4/t03_shear_xz_lg/t03_shear_xz_lg.vtk --output-csv element/tet4/t03_shear_xz_lg/t03_shear_xz_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_elements.csv vs ./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_abaqus_elements.csv):
+Files are different. Found 10 differences:
+1. At row count: expected '577 rows', got '625 rows'
+2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543974759'
+3. At row 3, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+4. At row 4, column 8: expected '-5.0480771064758301', got '13.125004543975571'
+5. At row 8, column 8: expected '-5.0480771064758301', got '13.125004543974759'
+6. At row 9, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+7. At row 10, column 8: expected '-5.0480771064758301', got '13.125004543975571'
+8. At row 14, column 8: expected '-5.0480771064758301', got '13.125004543976058'
+9. At row 15, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+10. At row 16, column 8: expected '-5.0480771064758301', got '13.125004543976218'
+... more differences not shown
+Error Analysis:
+  total_numeric_cells: 1728
+  mismatched_cells: 144
+  max_abs_error: 18.173081650453106
+  max_abs_error_at: row 152, column 8
+  max_rel_error: inf
+  max_rel_error_at: row 269, column 8
+  mean_abs_error: 1.1781438915725686
+  rms_abs_error: 4.400812797595005
+
+Compare Failures:
+  - actual: ./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_elements.csv, baseline: ./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 10
+    max_rel_error: 3.6 at row 16, column 8
+    max_abs_error: 18.1731 at row 16, column 8
+    error_stats:
+      total_numeric_cells: 1728
+      mismatched_cells: 144
+      max_abs_error: 18.1731
+      max_abs_error_at: row 152, column 8
+      max_rel_error: inf
+      max_rel_error_at: row 269, column 8
+      mean_abs_error: 1.17814
+      rms_abs_error: 4.40081
+    sample differences:
+      row count: expected=577 rows, actual=625 rows
+      row 2, column 8: expected=-5.0480771064758301, actual=13.125004543974759
+      row 3, column 8: expected=-3.028846263885498, actual=3.0288469114812471
+      row 4, column 8: expected=-5.0480771064758301, actual=13.125004543975571
+      row 8, column 8: expected=-5.0480771064758301, actual=13.125004543974759
+      ... and 5 more
+
+
+Step Results:
+  ✓ Step 1: passed (41.38s)
+  ✓ Step 2: passed (0.01s)
+  ✓ Step 3: passed (0.02s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_elements.csv vs ./element/tet4/t03_shear_xz_lg/t03_shear_xz_lg_abaqus_elements.csv):
+        Files are different. Found 10 differences:
+        1. At row count: expected '577 rows', got '625 rows'
+        2. At row 2, column 8: expected '-5.0480771064758301', got '13.125004543974759'
+        3. At row 3, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+        4. At row 4, column 8: expected '-5.0480771064758301', got '13.125004543975571'
+        5. At row 8, column 8: expected '-5.0480771064758301', got '13.125004543974759'
+        6. At row 9, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+        7. At row 10, column 8: expected '-5.0480771064758301', got '13.125004543975571'
+        8. At row 14, column 8: expected '-5.0480771064758301', got '13.125004543976058'
+        9. At row 15, column 8: expected '-3.028846263885498', got '3.0288469114812471'
+        10. At row 16, column 8: expected '-5.0480771064758301', got '13.125004543976218'
+        ... more differences not shown
+        Error Analysis:
+          total_numeric_cells: 1728
+          mismatched_cells: 144
+          max_abs_error: 18.173081650453106
+          max_abs_error_at: row 152, column 8
+          max_rel_error: inf
+          max_rel_error_at: row 269, column 8
+          mean_abs_error: 1.1781438915725686
+          rms_abs_error: 4.400812797595005
+Duration: 41.41s
+
+15. Test: element_tet4_t05_tension_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t05_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t05_tension_lg/t05_tension_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t05_tension_lg/t05_tension_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t05_tension_lg/t05_tension_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t05_tension_lg/t05_tension_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t05_tension_lg/t05_tension_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t05_tension_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t05_tension_lg/t05_tension_lg.jsonc --output element/tet4/t05_tension_lg/t05_tension_lg.vtk --output-csv element/tet4/t05_tension_lg/t05_tension_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t05_tension_lg/t05_tension_lg_elements.csv vs ./element/tet4/t05_tension_lg/t05_tension_lg_abaqus_elements.csv):
+Files are different. Found 10 differences:
+1. At row count: expected '4609 rows', got '4993 rows'
+2. At row 5, column 8: expected '-3.6113967500100367e-27', got '0.1094806156587322'
+3. At row 11, column 8: expected '3.8610704561405092e-27', got '0.1094806156587322'
+4. At row 20, column 8: expected '11.669828414916992', got '12.695107487702883'
+5. At row 27, column 8: expected '11.669828414916992', got '12.695107487703714'
+6. At row 41, column 8: expected '-3.7977851685399224e-27', got '0.017199297517619366'
+7. At row 47, column 8: expected '-3.6547105292733168e-27', got '0.017199297517619366'
+8. At row 53, column 8: expected '2.1551098823547363', got '2.226118653757216'
+9. At row 77, column 8: expected '-4.102524293268337e-27', got '-0.073019138963683242'
+10. At row 83, column 8: expected '-3.6850550962910932e-27', got '-0.073019138963683242'
+... more differences not shown
+Error Analysis:
+  total_numeric_cells: 13824
+  mismatched_cells: 96
+  max_abs_error: 18.12111572501999
+  max_abs_error_at: row 28, column 8
+  max_rel_error: 5.361811604196428e+27
+  max_rel_error_at: row 515, column 8
+  mean_abs_error: 0.42853057557045704
+  rms_abs_error: 2.3342500192780493
+
+Compare Failures:
+  - actual: ./element/tet4/t05_tension_lg/t05_tension_lg_elements.csv, baseline: ./element/tet4/t05_tension_lg/t05_tension_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 10
+    max_rel_error: 3.03153e+25 at row 5, column 8
+    max_abs_error: 1.02528 at row 27, column 8
+    error_stats:
+      total_numeric_cells: 13824
+      mismatched_cells: 96
+      max_abs_error: 18.1211
+      max_abs_error_at: row 28, column 8
+      max_rel_error: 5.36181e+27
+      max_rel_error_at: row 515, column 8
+      mean_abs_error: 0.428531
+      rms_abs_error: 2.33425
+    sample differences:
+      row count: expected=4609 rows, actual=4993 rows
+      row 5, column 8: expected=-3.6113967500100367e-27, actual=0.1094806156587322
+      row 11, column 8: expected=3.8610704561405092e-27, actual=0.1094806156587322
+      row 20, column 8: expected=11.669828414916992, actual=12.695107487702883
+      row 27, column 8: expected=11.669828414916992, actual=12.695107487703714
+      ... and 5 more
+
+
+Step Results:
+  ✓ Step 1: passed (27.41s)
+  ✓ Step 2: passed (0.02s)
+  ✓ Step 3: passed (0.06s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t05_tension_lg/t05_tension_lg_elements.csv vs ./element/tet4/t05_tension_lg/t05_tension_lg_abaqus_elements.csv):
+        Files are different. Found 10 differences:
+        1. At row count: expected '4609 rows', got '4993 rows'
+        2. At row 5, column 8: expected '-3.6113967500100367e-27', got '0.1094806156587322'
+        3. At row 11, column 8: expected '3.8610704561405092e-27', got '0.1094806156587322'
+        4. At row 20, column 8: expected '11.669828414916992', got '12.695107487702883'
+        5. At row 27, column 8: expected '11.669828414916992', got '12.695107487703714'
+        6. At row 41, column 8: expected '-3.7977851685399224e-27', got '0.017199297517619366'
+        7. At row 47, column 8: expected '-3.6547105292733168e-27', got '0.017199297517619366'
+        8. At row 53, column 8: expected '2.1551098823547363', got '2.226118653757216'
+        9. At row 77, column 8: expected '-4.102524293268337e-27', got '-0.073019138963683242'
+        10. At row 83, column 8: expected '-3.6850550962910932e-27', got '-0.073019138963683242'
+        ... more differences not shown
+        Error Analysis:
+          total_numeric_cells: 13824
+          mismatched_cells: 96
+          max_abs_error: 18.12111572501999
+          max_abs_error_at: row 28, column 8
+          max_rel_error: 5.361811604196428e+27
+          max_rel_error_at: row 515, column 8
+          mean_abs_error: 0.42853057557045704
+          rms_abs_error: 2.3342500192780493
+Duration: 27.48s
+
+16. Test: element_tet4_t04_permuted_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t04_permuted 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t04_permuted_lg/t04_permuted_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t04_permuted_lg/t04_permuted_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t04_permuted_lg/t04_permuted_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t04_permuted_lg/t04_permuted_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t04_permuted_lg/t04_permuted_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t04_permuted_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t04_permuted_lg/t04_permuted_lg.jsonc --output element/tet4/t04_permuted_lg/t04_permuted_lg.vtk --output-csv element/tet4/t04_permuted_lg/t04_permuted_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t04_permuted_lg/t04_permuted_lg_elements.csv vs ./element/tet4/t04_permuted_lg/t04_permuted_lg_abaqus_elements.csv):
+Files are different. Found 1 differences:
+1. At row count: expected '13 rows', got '14 rows'
+Error Analysis:
+  total_numeric_cells: 36
+  mismatched_cells: 0
+  max_abs_error: 1.985310970196224
+  max_abs_error_at: row 4, column 8
+  max_rel_error: 0.5001829413398733
+  max_rel_error_at: row 12, column 8
+  mean_abs_error: 0.07794583432729561
+  rms_abs_error: 0.33870957622358977
+
+Compare Failures:
+  - actual: ./element/tet4/t04_permuted_lg/t04_permuted_lg_elements.csv, baseline: ./element/tet4/t04_permuted_lg/t04_permuted_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 1
+    error_stats:
+      total_numeric_cells: 36
+      mismatched_cells: 0
+      max_abs_error: 1.98531
+      max_abs_error_at: row 4, column 8
+      max_rel_error: 0.500183
+      max_rel_error_at: row 12, column 8
+      mean_abs_error: 0.0779458
+      rms_abs_error: 0.33871
+    sample differences:
+      row count: expected=13 rows, actual=14 rows
+
+
+Step Results:
+  ✓ Step 1: passed (28.26s)
+  ✓ Step 2: passed (0.01s)
+  ✓ Step 3: passed (0.01s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t04_permuted_lg/t04_permuted_lg_elements.csv vs ./element/tet4/t04_permuted_lg/t04_permuted_lg_abaqus_elements.csv):
+        Files are different. Found 1 differences:
+        1. At row count: expected '13 rows', got '14 rows'
+        Error Analysis:
+          total_numeric_cells: 36
+          mismatched_cells: 0
+          max_abs_error: 1.985310970196224
+          max_abs_error_at: row 4, column 8
+          max_rel_error: 0.5001829413398733
+          max_rel_error_at: row 12, column 8
+          mean_abs_error: 0.07794583432729561
+          rms_abs_error: 0.33870957622358977
+Duration: 28.29s
+
+17. Test: element_tet4_t05_shear_x_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t05_shear_x 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t05_shear_x_lg/t05_shear_x_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t05_shear_x_lg/t05_shear_x_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t05_shear_x_lg/t05_shear_x_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t05_shear_x_lg/t05_shear_x_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t05_shear_x_lg/t05_shear_x_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t05_shear_x_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t05_shear_x_lg/t05_shear_x_lg.jsonc --output element/tet4/t05_shear_x_lg/t05_shear_x_lg.vtk --output-csv element/tet4/t05_shear_x_lg/t05_shear_x_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t05_shear_x_lg/t05_shear_x_lg_disp.csv vs ./element/tet4/t05_shear_x_lg/t05_shear_x_lg_abaqus_disp.csv):
+Files are different. Found 3 differences:
+1. At row 44, column 5: expected '1.0929175005003344e-06', got '1.0659387658064731e-06'
+2. At row 64, column 5: expected '9.6918142844515387e-07', got '9.2402068783466779e-07'
+3. At row 109, column 5: expected '-2.3300112843571696e-06', got '-2.3805418314319027e-06'
+Error Analysis:
+  total_numeric_cells: 625
+  mismatched_cells: 3
+  max_abs_error: 5.619707851794813e-08
+  max_abs_error_at: row 124, column 5
+  max_rel_error: 1.0
+  max_rel_error_at: row 2, column 3
+  mean_abs_error: 8.45941352464596e-09
+  rms_abs_error: 1.6140635656117083e-08; File comparison failed (./element/tet4/t05_shear_x_lg/t05_shear_x_lg_elements.csv vs ./element/tet4/t05_shear_x_lg/t05_shear_x_lg_abaqus_elements.csv):
+Files are different. Found 10 differences:
+1. At row count: expected '4609 rows', got '4993 rows'
+2. At row 41, column 8: expected '-1.6097150697886927e-27', got '-0.029486100480969196'
+3. At row 47, column 8: expected '-1.902099257627366e-27', got '-0.029486100480969196'
+4. At row 77, column 8: expected '-9.2457406246118608e-28', got '-0.071953153641149487'
+5. At row 83, column 8: expected '-8.443580210159883e-28', got '-0.071953153641149487'
+6. At row 113, column 8: expected '7.3438212488413006e-27', got '-0.1133046200690542'
+7. At row 119, column 8: expected '-3.4710570757092068e-28', got '-0.1133046200690542'
+8. At row 149, column 8: expected '1.1383472547961896e-28', got '-0.03822330245684348'
+9. At row 155, column 8: expected '1.8804741458398083e-28', got '-0.03822330245684348'
+10. At row 185, column 8: expected '-9.1321877950907894e-28', got '-0.028397796746720515'
+... more differences not shown
+Error Analysis:
+  total_numeric_cells: 13824
+  mismatched_cells: 58
+  max_abs_error: 5.360947176865011
+  max_abs_error_at: row 142, column 8
+  max_rel_error: 5.6883141256892664e+26
+  max_rel_error_at: row 293, column 8
+  mean_abs_error: 0.05127395647570788
+  rms_abs_error: 0.24282403672767464
+
+Compare Failures:
+  - actual: ./element/tet4/t05_shear_x_lg/t05_shear_x_lg_disp.csv, baseline: ./element/tet4/t05_shear_x_lg/t05_shear_x_lg_abaqus_disp.csv
+    type: csv
+    total_differences: 3
+    max_rel_error: 0.0465968 at row 64, column 5
+    max_abs_error: 5.05305e-08 at row 109, column 5
+    error_stats:
+      total_numeric_cells: 625
+      mismatched_cells: 3
+      max_abs_error: 5.61971e-08
+      max_abs_error_at: row 124, column 5
+      max_rel_error: 1
+      max_rel_error_at: row 2, column 3
+      mean_abs_error: 8.45941e-09
+      rms_abs_error: 1.61406e-08
+    sample differences:
+      row 44, column 5: expected=1.0929175005003344e-06, actual=1.0659387658064731e-06
+      row 64, column 5: expected=9.6918142844515387e-07, actual=9.2402068783466779e-07
+      row 109, column 5: expected=-2.3300112843571696e-06, actual=-2.3805418314319027e-06
+
+  - actual: ./element/tet4/t05_shear_x_lg/t05_shear_x_lg_elements.csv, baseline: ./element/tet4/t05_shear_x_lg/t05_shear_x_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 10
+    max_rel_error: 3.35779e+26 at row 149, column 8
+    max_abs_error: 0.113305 at row 113, column 8
+    error_stats:
+      total_numeric_cells: 13824
+      mismatched_cells: 58
+      max_abs_error: 5.36095
+      max_abs_error_at: row 142, column 8
+      max_rel_error: 5.68831e+26
+      max_rel_error_at: row 293, column 8
+      mean_abs_error: 0.051274
+      rms_abs_error: 0.242824
+    sample differences:
+      row count: expected=4609 rows, actual=4993 rows
+      row 41, column 8: expected=-1.6097150697886927e-27, actual=-0.029486100480969196
+      row 47, column 8: expected=-1.902099257627366e-27, actual=-0.029486100480969196
+      row 77, column 8: expected=-9.2457406246118608e-28, actual=-0.071953153641149487
+      row 83, column 8: expected=-8.443580210159883e-28, actual=-0.071953153641149487
+      ... and 5 more
+
+
+Step Results:
+  ✓ Step 1: passed (27.36s)
+  ✓ Step 2: passed (0.02s)
+  ✓ Step 3: passed (0.05s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t05_shear_x_lg/t05_shear_x_lg_disp.csv vs ./element/tet4/t05_shear_x_lg/t05_shear_x_lg_abaqus_disp.csv):
+        Files are different. Found 3 differences:
+        1. At row 44, column 5: expected '1.0929175005003344e-06', got '1.0659387658064731e-06'
+        2. At row 64, column 5: expected '9.6918142844515387e-07', got '9.2402068783466779e-07'
+        3. At row 109, column 5: expected '-2.3300112843571696e-06', got '-2.3805418314319027e-06'
+        Error Analysis:
+          total_numeric_cells: 625
+          mismatched_cells: 3
+          max_abs_error: 5.619707851794813e-08
+          max_abs_error_at: row 124, column 5
+          max_rel_error: 1.0
+          max_rel_error_at: row 2, column 3
+          mean_abs_error: 8.45941352464596e-09
+          rms_abs_error: 1.6140635656117083e-08; File comparison failed (./element/tet4/t05_shear_x_lg/t05_shear_x_lg_elements.csv vs ./element/tet4/t05_shear_x_lg/t05_shear_x_lg_abaqus_elements.csv):
+        Files are different. Found 10 differences:
+        1. At row count: expected '4609 rows', got '4993 rows'
+        2. At row 41, column 8: expected '-1.6097150697886927e-27', got '-0.029486100480969196'
+        3. At row 47, column 8: expected '-1.902099257627366e-27', got '-0.029486100480969196'
+        4. At row 77, column 8: expected '-9.2457406246118608e-28', got '-0.071953153641149487'
+        5. At row 83, column 8: expected '-8.443580210159883e-28', got '-0.071953153641149487'
+        6. At row 113, column 8: expected '7.3438212488413006e-27', got '-0.1133046200690542'
+        7. At row 119, column 8: expected '-3.4710570757092068e-28', got '-0.1133046200690542'
+        8. At row 149, column 8: expected '1.1383472547961896e-28', got '-0.03822330245684348'
+        9. At row 155, column 8: expected '1.8804741458398083e-28', got '-0.03822330245684348'
+        10. At row 185, column 8: expected '-9.1321877950907894e-28', got '-0.028397796746720515'
+        ... more differences not shown
+        Error Analysis:
+          total_numeric_cells: 13824
+          mismatched_cells: 58
+          max_abs_error: 5.360947176865011
+          max_abs_error_at: row 142, column 8
+          max_rel_error: 5.6883141256892664e+26
+          max_rel_error_at: row 293, column 8
+          mean_abs_error: 0.05127395647570788
+          rms_abs_error: 0.24282403672767464
+Duration: 27.44s
+
+18. Test: element_tet4_t05_shear_y_lg
+----------------------------------------
+Description: LG(NLGEOM) 变体：同 t05_shear_y 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet4 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。
+Expected: {
+  "compare_files": [
+    {
+      "baseline": "./element/tet4/t05_shear_y_lg/t05_shear_y_lg_abaqus_disp.csv",
+      "actual": "./element/tet4/t05_shear_y_lg/t05_shear_y_lg_disp.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 1e-08
+    },
+    {
+      "baseline": "./element/tet4/t05_shear_y_lg/t05_shear_y_lg_abaqus_elements.csv",
+      "actual": "./element/tet4/t05_shear_y_lg/t05_shear_y_lg_elements.csv",
+      "type": "csv",
+      "rtol": 0.02,
+      "atol": 0.01
+    }
+  ]
+}
+Failure Kind: file_compare
+Failed Step: 4
+Command: F:\workspace\NovaFea\.venv\Scripts\python.exe tools/run_abaqus_benchmark.py element/tet4/t05_shear_y_lg/t05_shear_y_lg.inp --extractor-dir F:\workspace\NovaFea\extern\extractODB -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -s element/tet4/t05_shear_y_lg/import_export.nova -> F:\workspace\NovaFea\bin\Release\NovaFEA_app.exe -i element/tet4/t05_shear_y_lg/t05_shear_y_lg.jsonc --output element/tet4/t05_shear_y_lg/t05_shear_y_lg.vtk --output-csv element/tet4/t05_shear_y_lg/t05_shear_y_lg
+Error Message: Failed at step 4/4: Case-level assertion failed: File comparison failed (./element/tet4/t05_shear_y_lg/t05_shear_y_lg_disp.csv vs ./element/tet4/t05_shear_y_lg/t05_shear_y_lg_abaqus_disp.csv):
+Files are different. Found 3 differences:
+1. At row 40, column 5: expected '1.0929175005003344e-06', got '1.0659387611937123e-06'
+2. At row 64, column 5: expected '9.6918142844515387e-07', got '9.2402068781337624e-07'
+3. At row 113, column 5: expected '-2.3300112843571696e-06', got '-2.3805418209564895e-06'
+Error Analysis:
+  total_numeric_cells: 625
+  mismatched_cells: 3
+  max_abs_error: 5.619709738176489e-08
+  max_abs_error_at: row 116, column 5
+  max_rel_error: 1.0
+  max_rel_error_at: row 2, column 3
+  mean_abs_error: 8.459416430946751e-09
+  rms_abs_error: 1.614063543280917e-08; File comparison failed (./element/tet4/t05_shear_y_lg/t05_shear_y_lg_elements.csv vs ./element/tet4/t05_shear_y_lg/t05_shear_y_lg_abaqus_elements.csv):
+Files are different. Found 10 differences:
+1. At row count: expected '4609 rows', got '4993 rows'
+2. At row 41, column 8: expected '-7.3347857485072079e-28', got '-0.038223302373593428'
+3. At row 47, column 8: expected '-7.4039540780124172e-28', got '-0.038223302373593428'
+4. At row 77, column 8: expected '-6.7396767660689547e-28', got '-0.086401860587720328'
+5. At row 83, column 8: expected '-7.324381393465142e-28', got '-0.086401860587720328'
+6. At row 113, column 8: expected '-2.1065290175042935e-27', got '-0.13774144950948394'
+7. At row 119, column 8: expected '-1.4959781213649379e-28', got '-0.13774144950948394'
+8. At row 149, column 8: expected '-4.8193631343261059e-29', got '-0.02948610039706713'
+9. At row 155, column 8: expected '-1.688694279023605e-27', got '-0.02948610039706713'
+10. At row 185, column 8: expected '2.1693807301261501e-28', got '-0.028397796664815698'
+... more differences not shown
+Error Analysis:
+  total_numeric_cells: 13824
+  mismatched_cells: 58
+  max_abs_error: 5.360947922403284
+  max_abs_error_at: row 448, column 8
+  max_rel_error: 4.403153021547114e+27
+  max_rel_error_at: row 293, column 8
+  mean_abs_error: 0.051273954542011946
+  rms_abs_error: 0.24282403601871497
+
+Compare Failures:
+  - actual: ./element/tet4/t05_shear_y_lg/t05_shear_y_lg_disp.csv, baseline: ./element/tet4/t05_shear_y_lg/t05_shear_y_lg_abaqus_disp.csv
+    type: csv
+    total_differences: 3
+    max_rel_error: 0.0465968 at row 64, column 5
+    max_abs_error: 5.05305e-08 at row 113, column 5
+    error_stats:
+      total_numeric_cells: 625
+      mismatched_cells: 3
+      max_abs_error: 5.61971e-08
+      max_abs_error_at: row 116, column 5
+      max_rel_error: 1
+      max_rel_error_at: row 2, column 3
+      mean_abs_error: 8.45942e-09
+      rms_abs_error: 1.61406e-08
+    sample differences:
+      row 40, column 5: expected=1.0929175005003344e-06, actual=1.0659387611937123e-06
+      row 64, column 5: expected=9.6918142844515387e-07, actual=9.2402068781337624e-07
+      row 113, column 5: expected=-2.3300112843571696e-06, actual=-2.3805418209564895e-06
+
+  - actual: ./element/tet4/t05_shear_y_lg/t05_shear_y_lg_elements.csv, baseline: ./element/tet4/t05_shear_y_lg/t05_shear_y_lg_abaqus_elements.csv
+    type: csv
+    total_differences: 10
+    max_rel_error: 9.20745e+26 at row 119, column 8
+    max_abs_error: 0.137741 at row 113, column 8
+    error_stats:
+      total_numeric_cells: 13824
+      mismatched_cells: 58
+      max_abs_error: 5.36095
+      max_abs_error_at: row 448, column 8
+      max_rel_error: 4.40315e+27
+      max_rel_error_at: row 293, column 8
+      mean_abs_error: 0.051274
+      rms_abs_error: 0.242824
+    sample differences:
+      row count: expected=4609 rows, actual=4993 rows
+      row 41, column 8: expected=-7.3347857485072079e-28, actual=-0.038223302373593428
+      row 47, column 8: expected=-7.4039540780124172e-28, actual=-0.038223302373593428
+      row 77, column 8: expected=-6.7396767660689547e-28, actual=-0.086401860587720328
+      row 83, column 8: expected=-7.324381393465142e-28, actual=-0.086401860587720328
+      ... and 5 more
+
+
+Step Results:
+  ✓ Step 1: passed (26.57s)
+  ✓ Step 2: passed (0.07s)
+  ✓ Step 3: passed (0.03s)
+  ✗ Step case_assertion: failed (0.00s)
+     -> Case-level assertion failed: File comparison failed (./element/tet4/t05_shear_y_lg/t05_shear_y_lg_disp.csv vs ./element/tet4/t05_shear_y_lg/t05_shear_y_lg_abaqus_disp.csv):
+        Files are different. Found 3 differences:
+        1. At row 40, column 5: expected '1.0929175005003344e-06', got '1.0659387611937123e-06'
+        2. At row 64, column 5: expected '9.6918142844515387e-07', got '9.2402068781337624e-07'
+        3. At row 113, column 5: expected '-2.3300112843571696e-06', got '-2.3805418209564895e-06'
+        Error Analysis:
+          total_numeric_cells: 625
+          mismatched_cells: 3
+          max_abs_error: 5.619709738176489e-08
+          max_abs_error_at: row 116, column 5
+          max_rel_error: 1.0
+          max_rel_error_at: row 2, column 3
+          mean_abs_error: 8.459416430946751e-09
+          rms_abs_error: 1.614063543280917e-08; File comparison failed (./element/tet4/t05_shear_y_lg/t05_shear_y_lg_elements.csv vs ./element/tet4/t05_shear_y_lg/t05_shear_y_lg_abaqus_elements.csv):
+        Files are different. Found 10 differences:
+        1. At row count: expected '4609 rows', got '4993 rows'
+        2. At row 41, column 8: expected '-7.3347857485072079e-28', got '-0.038223302373593428'
+        3. At row 47, column 8: expected '-7.4039540780124172e-28', got '-0.038223302373593428'
+        4. At row 77, column 8: expected '-6.7396767660689547e-28', got '-0.086401860587720328'
+        5. At row 83, column 8: expected '-7.324381393465142e-28', got '-0.086401860587720328'
+        6. At row 113, column 8: expected '-2.1065290175042935e-27', got '-0.13774144950948394'
+        7. At row 119, column 8: expected '-1.4959781213649379e-28', got '-0.13774144950948394'
+        8. At row 149, column 8: expected '-4.8193631343261059e-29', got '-0.02948610039706713'
+        9. At row 155, column 8: expected '-1.688694279023605e-27', got '-0.02948610039706713'
+        10. At row 185, column 8: expected '2.1693807301261501e-28', got '-0.028397796664815698'
+        ... more differences not shown
+        Error Analysis:
+          total_numeric_cells: 13824
+          mismatched_cells: 58
+          max_abs_error: 5.360947922403284
+          max_abs_error_at: row 448, column 8
+          max_rel_error: 4.403153021547114e+27
+          max_rel_error_at: row 293, column 8
+          mean_abs_error: 0.051273954542011946
+          rms_abs_error: 0.24282403601871497
+Duration: 26.67s
+
