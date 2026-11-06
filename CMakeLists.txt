@@ -88,6 +88,15 @@ find_package(nlohmann_json CONFIG REQUIRED)
 find_package(EnTT CONFIG REQUIRED)
 find_package(tinyxml2 CONFIG REQUIRED)
 
+# MKL Pardiso (可选): SparseLU 的加速后端, 找不到 MKL 时回退 Eigen::SparseLU。
+# MKL_ROOT 指向包含 MKLConfig.cmake 的前缀 (本机用 NovaFEA-perf/.venv 里 pip 的 mkl-devel)。
+# Eigen 3.4 SparseMatrix 的 StorageIndex=int, 必须 LP64 接口;
+# NovaFea 自身链接 GNU OpenMP(libgomp), MKL 线程层需用 gnu_thread 避免与 intel 的 iomp5 混用。
+set(MKL_INTERFACE lp64)
+set(MKL_THREADING gnu_thread)
+set(MKL_LINK dynamic)
+find_package(MKL CONFIG QUIET PATHS "$ENV{MKL_ROOT}")
+
 # OpenMP (nonlinearstatic 单元级并行; 可选, 找不到时源码自动退回串行)
 find_package(OpenMP QUIET)
 
@@ -154,6 +163,13 @@ target_link_libraries(novafea_core PUBLIC
 # Eigen::MetisSupport 依赖 metis 头文件与该宏（tie 消除求解用 METIS 排序）
 target_compile_definitions(novafea_core PUBLIC EIGEN_METIS_SUPPORT)
 
+if(MKL_FOUND)
+    target_link_libraries(novafea_core PUBLIC MKL::MKL)
+    # PardisoSupport 分支由该宏启用 (nonlinearstatic solve_reduced)
+    target_compile_definitions(novafea_core PUBLIC NOVA_PARDISO)
+    message(STATUS "MKL Pardiso enabled: ${MKL_VERSION}")
+endif()
+
 if(OpenMP_CXX_FOUND)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND WIN32)
         # Clang (windows-gnu 目标) 不会自动链接 OpenMP 运行库:
@@ -175,6 +191,14 @@ target_link_libraries(NovaFEA_app PRIVATE novafea_core)
 set_target_properties(NovaFEA_app PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )
+
+if(MKL_FOUND)
+    # 运行时直接指向 MKL 动态库目录, 不依赖 LD_LIBRARY_PATH (pip 布局: <prefix>/lib)
+    set_property(TARGET NovaFEA_app APPEND PROPERTY
+        BUILD_RPATH "${MKL_ROOT}/lib")
+    set_property(TARGET NovaFEA_app APPEND PROPERTY
+        INSTALL_RPATH "${MKL_ROOT}/lib")
+endif()
 
 # 'rg' preset (Clang/MinGW + lld): MinGW 模式的 lld 不会自动命名/生成 PDB，
 # 按目标显式指定，让 VTune 能解析符号（每个可执行文件一个 PDB，避免互相覆盖）
