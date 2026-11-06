@@ -551,6 +551,8 @@ seg2seg tie suite: s47_tet4_match_merged_tension_lg
 *STEP, NAME = Step-1, NLGEOM = YES
 *STATIC
 1.0,1.0
+*CONTROLS, PARAMETERS=FIELD
+1.e-8,1.e-8
 *BOUNDARY
 NFIX,1,3,0.0
 NLOAD,3,3,0.001
