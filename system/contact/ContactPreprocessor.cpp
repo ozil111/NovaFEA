@@ -11,6 +11,7 @@
 #include "contact/TieMortar.h"
 #include "DataContext.h"
 #include "TopologyData.h"
+#include "DofMap.h"
 #include "components/contact_components.h"
 #include "components/material_components.h"
 #include "components/mesh_components.h"
@@ -19,6 +20,7 @@
 #include <Eigen/Dense>
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 #include <stdexcept>
 #include <unordered_map>
@@ -1065,6 +1067,59 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
 
     registry.ctx().emplace<TieMortarCollection>(std::move(*collection));
     return true;
+}
+
+std::vector<tiemortar::TieRow>
+ContactPreprocessor::build_tie_mortar_scalar_rows(const entt::registry& registry,
+                                                  const DofMap& dof_map) {
+    std::vector<tiemortar::TieRow> rows;
+    if (!registry.ctx().contains<TieMortarCollection>()) {
+        return rows;
+    }
+    for (const auto& tie : registry.ctx().get<TieMortarCollection>().ties) {
+        for (const auto& row : tie.rows) {
+            if (!dof_map.has_node(row.slave_node)) {
+                continue;
+            }
+            for (int c = 0; c < 3; ++c) {
+                tiemortar::TieRow r;
+                r.slave = dof_map.get_dof_index(row.slave_node, c);
+                if (r.slave < 0) {
+                    continue;
+                }
+                // u_A,c = sum W_AB u_B,c + sum offset (c,d) u_B,d:
+                // merge the same-component W weights with the retained-gap
+                // coupling coefficients per master dof (sorted, no duplicates).
+                std::map<int, double> merged;
+                for (size_t i = 0; i < row.master_nodes.size(); ++i) {
+                    const int md = dof_map.get_dof_index(row.master_nodes[i], c);
+                    if (md >= 0) {
+                        merged[md] += row.weights[i];
+                    }
+                }
+                for (size_t i = 0; i < row.offset_master_nodes.size(); ++i) {
+                    for (int d = 0; d < 3; ++d) {
+                        const double w = row.offset_weights[i](c, d);
+                        if (w == 0.0) {
+                            continue;
+                        }
+                        const int md =
+                            dof_map.get_dof_index(row.offset_master_nodes[i], d);
+                        if (md >= 0) {
+                            merged[md] += w;
+                        }
+                    }
+                }
+                for (const auto& [md, w] : merged) {
+                    r.masters.emplace_back(md, w);
+                }
+                if (!r.masters.empty()) {
+                    rows.push_back(std::move(r));
+                }
+            }
+        }
+    }
+    return rows;
 }
 
 // ============================================================================

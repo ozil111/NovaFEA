@@ -41,6 +41,7 @@
 #include "contact/ContactSystem.h"
 #include "contact/ImplicitMortarContact.h"
 #include "contact/ImplicitContact.h"
+#include "contact/TieMortar.h"
 #include "mesh/TopologySystems.h"
 #include "output/CsvExporter.h"
 #include "output/VtkExporter.h"
@@ -666,15 +667,26 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         spdlog::error("NonlinearStatic: tie preprocessing failed.");
         return false;
     }
-    // Dual mortar S2S ties (method "mortar") are not implemented in the
-    // nonlinear path yet: they are skipped by build_tie_pairs above, so make
-    // the silent behavior change explicit instead of dropping the constraint.
-    for (auto [e, cid, tie] :
-         registry.view<Component::ContactID, Component::ContactTie>().each()) {
-        if (tie.mortar_elimination) {
-            spdlog::warn("NonlinearStatic: tie {} (method \"mortar\") is not "
-                         "supported by this solver path and is ignored.",
-                         cid.value);
+    // Dual mortar S2S ties (method "mortar"): materialize the fixed
+    // constraint rows (Puso 2004). With ADJUST (Eq. 26, alpha=1) the tied
+    // slave node coordinates are relocated — a reference-geometry change —
+    // so this must run before any geometry-dependent computation below
+    // (loads, element stiffness, contact candidate search).
+    bool has_mortar_tie = false;
+    {
+        auto tie_view = registry.view<Component::ContactTie>();
+        for (auto e : tie_view) {
+            if (registry.get<Component::ContactTie>(e).mortar_elimination) {
+                has_mortar_tie = true;
+                break;
+            }
+        }
+    }
+    if (has_mortar_tie) {
+        if (!ContactPreprocessor::build_tie_mortar(registry)) {
+            spdlog::error("NonlinearStatic: mortar tie preprocessing failed; "
+                          "analysis aborted.");
+            return false;
         }
     }
     if (!ContactPreprocessor::build_contact_surfaces(registry)) {
@@ -786,6 +798,33 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         }
     }
     const int nfree = static_cast<int>(free_to_old.size());
+
+    // 4.2) Dual mortar tie elimination transform: the constraint rows are
+    //      linear in the TOTAL displacement with weights frozen in the
+    //      reference configuration (Puso 2004), so every Newton iteration
+    //      operates on the same constant transform:
+    //        rhs = T^T R, K' = T^T K T, du = T dq
+    //      with the retained unknowns being the non-slave free dofs.
+    tiemortar::TieEliminationTransform tie_transform;
+    if (has_mortar_tie) {
+        const std::vector<tiemortar::TieRow> tie_rows =
+            ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        std::vector<int> prescribed_dofs;
+        prescribed_dofs.reserve(static_cast<size_t>(ndof));
+        for (int i = 0; i < ndof; ++i) {
+            if (cons.is_constrained[static_cast<size_t>(i)]) {
+                prescribed_dofs.push_back(i);
+            }
+        }
+        if (!tie_transform.init(ndof, tie_rows, prescribed_dofs)) {
+            spdlog::error("NonlinearStatic: mortar tie rows invalid "
+                          "(chained tie or out-of-range dof).");
+            return false;
+        }
+        spdlog::info("NonlinearStatic: {} mortar tie constraint row(s); "
+                     "{} retained dof(s) after elimination.",
+                     tie_rows.size(), tie_transform.nretained());
+    }
 
     // 4.5) 帧输出设置 (与显式求解器一致: CLI 输出时写 .vtu 序列 + .pvd 集合,
     //      否则写 result/ 下的 legacy .vtk 帧序列)
@@ -922,6 +961,11 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                     u_trial[i] = u_presc[i];
                 }
             }
+            if (has_mortar_tie) {
+                // 约束线性于总位移且权重固定: prescribed 值随增量 RAMP 变化,
+                // 重置后重施 slave 行, 保证 u_trial 精确位于约束流形上。
+                tie_transform.enforce_rows(u_trial);
+            }
 
             Eigen::VectorXd F_ext;
 
@@ -930,7 +974,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             int iter = 0;
             double prev_residual = 1.0e300;  // 滞留检测用 (接触路径)
             // 全部自由度被约束时 (位移控制全给定) 无需求解, 也不需要切线
-            const bool need_tangent = nfree > 0;
+            // (mortar tie 路径的未知量为消元后的保留 dof)
+            const bool need_tangent =
+                has_mortar_tie ? (tie_transform.nretained() > 0) : (nfree > 0);
             for (iter = 1; iter <= kMaxNewtonIterations; ++iter) {
                 std::vector<Eigen::Triplet<double>> force_derivative;
                 F_ext = build_force_vector_at(registry, ndof, t_new, &u_trial,
@@ -988,21 +1034,30 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
 
                 // 残差与缩减。位移控制时，约束自由度上的反力给出物理力尺度；
                 // 若只看自由自由度，无外加节点力时会把 R=-F_int 除以自身。
-                Eigen::VectorXd rhs(nfree);
+                Eigen::VectorXd rhs(
+                    has_mortar_tie ? tie_transform.nretained() : nfree);
                 double force_scale = 0.0;
                 for (int gi = 0; gi < ndof; ++gi) {
                     force_scale = std::max(force_scale, std::abs(F_ext[gi]));
                     force_scale = std::max(force_scale, std::abs(F_int[gi]));
                 }
-                for (int fi = 0; fi < nfree; ++fi) {
-                    const int gi = free_to_old[static_cast<size_t>(fi)];
-                    rhs[fi] = F_ext[gi] - F_int[gi];
+                if (has_mortar_tie) {
+                    // 变换后残差 rhs = T^T (F_ext - F_int): slave 行残差按固定
+                    // 权重折入 master 行 (约束变分形式)。F_int 已在完整
+                    // u_trial (含约束位移与 slave 位移) 下算出, 约束列的贡献
+                    // 天然包含在残差里。
+                    rhs = tie_transform.apply_residual(F_ext - F_int);
+                } else {
+                    for (int fi = 0; fi < nfree; ++fi) {
+                        const int gi = free_to_old[static_cast<size_t>(fi)];
+                        rhs[fi] = F_ext[gi] - F_int[gi];
+                    }
                 }
 
                 // 位移约束行贡献: u_trial 的约束值已在 u_presc 中, 直接取自由行
                 // (K 只在自由行上有意义; 约束行的反力不参与收敛判定)
                 Eigen::VectorXd du_free;
-                if (nfree > 0) {
+                if (need_tangent) {
                     // 自由度缩减: 自由行平衡方程为
                     //   R_f = F_ext_f - F_int_f(u_trial) = 0
                     // 其中 F_int 已由单元在完整 u_trial (含约束位移) 下算出,
@@ -1012,9 +1067,26 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                         D.setFromTriplets(force_derivative.begin(), force_derivative.end());
                         K -= D;
                     }
-                    const AssemblySystem::SparseMatrix Kff = reduce_to_free(K, old_to_free, nfree);
-                    if (!solve_reduced(Kff, rhs, du_free,
-                                       has_mortar_contact || !force_derivative.empty())) {
+                    bool linear_solve_ok = false;
+                    if (has_mortar_tie) {
+                        // Dual mortar tie (固定权线性约束, Puso 2004):
+                        //   (T^T K T) dq = T^T R, du = T dq (slave 随动)
+                        // T^T K T 一般非对称, 直接走 SparseLU。
+                        const AssemblySystem::SparseMatrix Kt =
+                            tie_transform.apply_tangent(K);
+                        Eigen::VectorXd du_q;
+                        linear_solve_ok = solve_reduced(Kt, rhs, du_q, true);
+                        if (linear_solve_ok) {
+                            du_free = tie_transform.recover_update(du_q);
+                        }
+                    } else {
+                        const AssemblySystem::SparseMatrix Kff =
+                            reduce_to_free(K, old_to_free, nfree);
+                        linear_solve_ok = solve_reduced(Kff, rhs, du_free,
+                                                        has_mortar_contact ||
+                                                            !force_derivative.empty());
+                    }
+                    if (!linear_solve_ok) {
                         spdlog::warn("NonlinearStatic: linear solve failed, cutting back.");
                         need_cutback = true;
                         break;
@@ -1030,11 +1102,25 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 double residual_norm = 0.0;
                 double du_norm = 0.0;
                 double u_scale = 0.0;
-                for (int fi = 0; fi < nfree; ++fi) {
-                    residual_norm = std::max(residual_norm, std::abs(rhs[fi]));
-                    du_norm = std::max(du_norm, std::abs(du_free[fi]));
-                    const double uv = std::abs(u_trial[free_to_old[static_cast<size_t>(fi)]]);
-                    u_scale = std::max(u_scale, uv);
+                if (has_mortar_tie) {
+                    // 变换后残差按保留行取范数; du 与 u 的尺度含随动 slave dof
+                    for (int qi = 0; qi < tie_transform.nretained(); ++qi) {
+                        residual_norm = std::max(residual_norm, std::abs(rhs[qi]));
+                    }
+                    for (int gi = 0; gi < ndof; ++gi) {
+                        if (cons.is_constrained[static_cast<size_t>(gi)]) {
+                            continue;
+                        }
+                        du_norm = std::max(du_norm, std::abs(du_free[gi]));
+                        u_scale = std::max(u_scale, std::abs(u_trial[gi]));
+                    }
+                } else {
+                    for (int fi = 0; fi < nfree; ++fi) {
+                        residual_norm = std::max(residual_norm, std::abs(rhs[fi]));
+                        du_norm = std::max(du_norm, std::abs(du_free[fi]));
+                        const double uv = std::abs(u_trial[free_to_old[static_cast<size_t>(fi)]]);
+                        u_scale = std::max(u_scale, uv);
+                    }
                 }
                 // 收敛判据: 接触问题 (激活集线性化 + FD 均值场切线) 的残差
                 // 无法达到无接触路径的 1e-10 相对水平 (解尺度微米级、非均匀
@@ -1070,8 +1156,16 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 }
 
                 // 未收敛: 应用位移增量进入下一迭代
-                for (int fi = 0; fi < nfree; ++fi) {
-                    u_trial[free_to_old[static_cast<size_t>(fi)]] += du_free[fi];
+                if (has_mortar_tie) {
+                    // du_free = T dq 已含 slave 分量 (du_s = sum W du_m),
+                    // prescribed dof 上为零, 约束流形保持精确满足
+                    for (int gi = 0; gi < ndof; ++gi) {
+                        u_trial[gi] += du_free[gi];
+                    }
+                } else {
+                    for (int fi = 0; fi < nfree; ++fi) {
+                        u_trial[free_to_old[static_cast<size_t>(fi)]] += du_free[fi];
+                    }
                 }
             }
 

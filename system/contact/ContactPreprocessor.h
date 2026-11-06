@@ -14,7 +14,10 @@
 #include <entt/entt.hpp>
 #include <Eigen/Dense>
 
+#include "contact/TieMortar.h"
+
 struct DataContext;
+struct DofMap;
 
 /**
  * @brief Materialized runtime contact data (derived data, stored in registry.ctx())
@@ -288,6 +291,23 @@ public:
      *         faces (caller aborts with a diagnostic).
      */
     static bool build_tie_mortar(entt::registry& registry);
+
+    /**
+     * @brief Expand the materialized mortar tie rows into scalar
+     *        tiemortar::TieRow constraint rows in the caller's dof numbering
+     * @details Requires TieMortarCollection in registry.ctx() (build_tie_
+     *          mortar). For each row and each component c:
+     *            u_A,c = sum W_AB u_B,c + sum offset(c,d) u_B,d
+     *          with the same-component W weights and the retained-gap
+     *          coupling coefficients merged per master dof (sorted, no
+     *          duplicates). Nodes outside the dof map are skipped; rows with
+     *          no usable master dof are dropped. Returns an empty vector
+     *          when no mortar tie was materialized.
+     * @param registry EnTT registry with TieMortarCollection in ctx()
+     * @param dof_map node-entity -> global dof mapping
+     */
+    static std::vector<tiemortar::TieRow> build_tie_mortar_scalar_rows(
+        const entt::registry& registry, const DofMap& dof_map);
 
     /**
      * @brief Materialize all ContactMortar definition entities into

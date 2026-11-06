@@ -32,7 +32,6 @@
 #include <cctype>
 #include <filesystem>
 #include <iomanip>
-#include <map>
 #include <sstream>
 #include <stdexcept>
 #include <string>
@@ -247,51 +246,8 @@ void run_linearstatic_solver(DataContext& data_context) {
         // the SPC reduction and the SPC-priority-over-tie rule internally).
         // The collection (and any ADJUST relocation) was materialized in
         // step 2.5 above, before geometry-dependent computations.
-        const auto& mortar_ties = registry.ctx().get<TieMortarCollection>().ties;
-        std::vector<tiemortar::TieRow> rows;
-        for (const auto& tie : mortar_ties) {
-            for (const auto& row : tie.rows) {
-                if (!dof_map.has_node(row.slave_node)) {
-                    continue;
-                }
-                for (int c = 0; c < 3; ++c) {
-                    tiemortar::TieRow r;
-                    r.slave = dof_map.get_dof_index(row.slave_node, c);
-                    if (r.slave < 0) {
-                        continue;
-                    }
-                    // u_A,c = sum W_AB u_B,c + sum offset (c,d) u_B,d:
-                    // merge the same-component W weights with the retained-gap
-                    // coupling coefficients per master dof (sorted, no duplicates).
-                    std::map<int, double> merged;
-                    for (size_t i = 0; i < row.master_nodes.size(); ++i) {
-                        const int md = dof_map.get_dof_index(row.master_nodes[i], c);
-                        if (md >= 0) {
-                            merged[md] += row.weights[i];
-                        }
-                    }
-                    for (size_t i = 0; i < row.offset_master_nodes.size(); ++i) {
-                        for (int d = 0; d < 3; ++d) {
-                            const double w = row.offset_weights[i](c, d);
-                            if (w == 0.0) {
-                                continue;
-                            }
-                            const int md =
-                                dof_map.get_dof_index(row.offset_master_nodes[i], d);
-                            if (md >= 0) {
-                                merged[md] += w;
-                            }
-                        }
-                    }
-                    for (const auto& [md, w] : merged) {
-                        r.masters.emplace_back(md, w);
-                    }
-                    if (!r.masters.empty()) {
-                        rows.push_back(std::move(r));
-                    }
-                }
-            }
-        }
+        const std::vector<tiemortar::TieRow> rows =
+            ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
         std::vector<int> prescribed_dofs;
         Eigen::VectorXd prescribed_vals;
         for (int d = 0; d < ndof; ++d) {
