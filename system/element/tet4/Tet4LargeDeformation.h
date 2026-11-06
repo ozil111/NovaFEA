@@ -10,19 +10,20 @@
 #include "components/element_state_components.h"
 
 // -------------------------------------------------------------------
-// **Tet4 (C3D4) 大变形 (NLGEOM) 单元内核 — 初版**
+// **Tet4 (C3D4) 大变形 (NLGEOM) 单元内核 — Hughes-Winget 中点增量**
 //
-// 参考线弹性小应变算法 (Tet4StiffnessMatrix / Tet4InternalForce 的常数
-// B 矩阵、单点积分、12x12 刚度) 扩展为总 Lagrange 格式的线弹性大变形
-// (Saint-Venant-Kirchhoff):
-//   - Green-Lagrange 应变 E = 1/2 (F^T F - I), F = I + grad u (grad 相对
-//     初始构形, 常数梯度)
-//   - 第二 Piola 应力 S = C : E (C 为参考构型线弹性矩阵, 与小应变 D 同
-//     一套 Voigt 约定: [11,22,33,12,23,13], 工程剪应变)
-//   - 内力 f_int = ∫ P gradN dV0 (第一 Piola P = F S_PK2, tet4 常应变
-//     单点积分退化为 V0 * P * gradN_A)
-//   - 切线为一致总 Lagrange 切线 δP = δF S + F δS (材料/初始位移/几何
-//     刚度齐全), 严格对称
+// 算法复用 C3D8R (hughes_winget_kinematics / update_stress_cauchy_hw)
+// 的约定, 数值定位证据见 docs/validation/tet4-lg-algorithm-diff-20261106.md
+// (SVK 与 sigma=C:LE 均被 t01/t02 排除):
+//   - x_mid = x_n + 0.5 (u_trial - u_n); H = grad_mid(u_trial - u_n)
+//     (Tet4 常应变单元, 中点常梯度), de = sym(H) (工程剪 Voigt),
+//     W = skew(H), dR = (I - W/2)^-1 (I + W/2) (Cayley 旋转)
+//   - Cauchy 增量更新 sigma_trial = dR sigma_n dR^T + C : de
+//     (sigma_n 取自已提交 state_n.stress, 首增量为零)
+//   - 内力为当前构形 Cauchy 应力格式: f_A = v_end sigma grad_current(N_A)
+//     (v_end = |det T_end|/6, 常梯度为 T_end 逆矩阵的列)
+//   - 切线为中心差分 FD 切线 + 对称化 (参照 C3D8R
+//     compute_meanfield_fd_tangent; 装配端 LDLT 只读下三角)
 //   - trial 状态复用 Component::C3D8LGState 的输出子集 (stress = 当前构形
 //     Cauchy 应力, le_strain = 空间对数应变 0.5 log(FF^T) 且剪分量为
 //     工程剪, evol = 当前体积), x0/alpha_eas/hg_force_q 对 tet4 无意义,
@@ -46,8 +47,8 @@ struct Tet4LGElementResult {
  * @brief 计算 Tet4 单元的大变形 (NLGEOM) 内力、切线与 trial 状态
  * @param coords0  初始坐标，node-major（A*3+i），12 个 double
  * @param u_trial  增量终点试位移（总位移），node-major
- * @param u_n      增量起点总位移（保留参数，总 Lagrange 格式只依赖总位移）
- * @param state_n  增量起点的收敛状态（当前内核无历史依赖，保留参数对齐接口）
+ * @param u_n      增量起点总位移（HW 增量运动学的已提交构形）
+ * @param state_n  增量起点的收敛状态（sigma_n 取自 state_n.stress）
  * @param E, nu    线弹性材料参数
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
  * @return 结果结构体；geom_ok=false 时其余输出无意义

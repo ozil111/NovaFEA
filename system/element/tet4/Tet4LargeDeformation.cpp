@@ -5,10 +5,20 @@
  *
  * Copyright (c) 2026 NovaFEA. All rights reserved.
  *
- * Tet4 (C3D4) 大变形 (NLGEOM) 单元内核 — 初版。
- * 总 Lagrange + Saint-Venant-Kirchhoff 线弹性，见 Tet4LargeDeformation.h 说明。
- * 形函数梯度推导与小应变路径 (compute_tet4_stress_strain) 一致：对单位
- * 四面体解析验证过的常数梯度，本内核用 T^{-1} 列的闭式表达。
+ * Tet4 (C3D4) 大变形 (NLGEOM) 单元内核 — Hughes-Winget 中点增量格式。
+ * 运动学与 Cauchy 应力增量更新复用 C3D8R (hughes_winget_kinematics /
+ * update_stress_cauchy_hw) 的算法约定, 数值定位证据见
+ * docs/validation/tet4-lg-algorithm-diff-20261106.md:
+ *   - x_mid = x_n + 0.5 (u_trial - u_n), 增量位移梯度 H 在中点构形求值
+ *     (Tet4 常应变单元退化为中点常梯度);
+ *   - de = sym(H) (Voigt 剪应变使用工程分量), W = skew(H),
+ *     dR = (I - W/2)^-1 (I + W/2) (Cayley 旋转);
+ *   - sigma_trial = dR sigma_n dR^T + C : de (Cauchy 增量更新,
+ *     sigma_n 取自已提交 state_n.stress, 首增量为零);
+ *   - 内力 f_A = v_end sigma grad_current(N_A) (当前构形 Cauchy 应力,
+ *     v_end = |det T_end| / 6, 常梯度为 T_end 逆矩阵的列);
+ *   - 切线为中心差分 FD 切线 + 对称化 (参照 C3D8R
+ *     compute_meanfield_fd_tangent; 装配端 LDLT 只读下三角)。
  */
 
 #include "Tet4LargeDeformation.h"
@@ -16,24 +26,162 @@
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
+#include <algorithm>
 #include <cmath>
 
 namespace tet4_lg {
+namespace {
+
+using Eigen::Matrix3d;
+using Vec6 = Eigen::Matrix<double, 6, 1>;
+using Mat6 = Eigen::Matrix<double, 6, 6>;
+using Mat12 = Eigen::Matrix<double, 12, 12>;
+
+// 构形梯度: x 为 node-major 12 个 double。T 行向量 x_i - x_4 (i = 1..3),
+// grad N_i (i=1..3) 为 T^{-1} 的列, grad N_4 = -(grad N_1+grad N_2+grad N_3)。
+// 返回 det T (退化/非有限时调用方按几何失败处理)。
+double tet4_gradients(const double* x, double grad[4][3]) {
+    Matrix3d t;
+    for (int i = 0; i < 3; ++i) {
+        for (int d = 0; d < 3; ++d) {
+            t(i, d) = x[3 * i + d] - x[9 + d];
+        }
+    }
+    const double det = t.determinant();
+    if (!std::isfinite(det) || std::abs(det) < 1.0e-20) {
+        return det;
+    }
+    const Matrix3d t_inv = t.inverse();
+    for (int i = 0; i < 3; ++i) {
+        for (int d = 0; d < 3; ++d) {
+            grad[i][d] = t_inv(d, i);
+        }
+    }
+    for (int d = 0; d < 3; ++d) {
+        grad[3][d] = -(grad[0][d] + grad[1][d] + grad[2][d]);
+    }
+    return det;
+}
+
+// 线弹性矩阵 (Voigt [11,22,33,12,23,13], 工程剪; 同小应变 D 矩阵)。
+Mat6 tet4_dmat(double e, double nu) {
+    const double c1 = e / (1.0 + nu) / (1.0 - 2.0 * nu);
+    const double c2 = e / (2.0 * (1.0 + nu));
+    Mat6 d = Mat6::Zero();
+    d(0, 0) = c1 * (1.0 - nu);
+    d(1, 1) = d(0, 0);
+    d(2, 2) = d(0, 0);
+    d(0, 1) = c1 * nu;
+    d(0, 2) = d(0, 1);
+    d(1, 0) = d(0, 1);
+    d(1, 2) = d(0, 1);
+    d(2, 0) = d(0, 1);
+    d(2, 1) = d(0, 1);
+    d(3, 3) = c2;
+    d(4, 4) = c2;
+    d(5, 5) = c2;
+    return d;
+}
+
+// HW 核心计算结果 (FD 切线复用)。
+struct Tet4LGCore {
+    bool ok = false;
+    Matrix3d sigma = Matrix3d::Zero();  // trial Cauchy 应力
+    double v_end = 0.0;                 // 当前构形体积
+    double f_int[12] = {};              // 当前构形内力
+};
+
+// 中点构形 HW 增量运动学 + Cauchy 应力更新 + 当前构形内力 (纯函数)。
+// 每次试算均从已提交状态 (u_n, sigma_n) 出发。
+Tet4LGCore tet4_lg_core(const double* coords0, const double* u_n,
+                        const Matrix3d& s_n, const double* u_trial,
+                        double e, double nu) {
+    Tet4LGCore core;
+
+    double x_n[12], x_mid[12], x_end[12];
+    for (int i = 0; i < 12; ++i) {
+        x_n[i] = coords0[i] + u_n[i];
+        x_mid[i] = x_n[i] + 0.5 * (u_trial[i] - u_n[i]);
+        x_end[i] = coords0[i] + u_trial[i];
+    }
+
+    double g0[4][3], g_mid[4][3], g_end[4][3];
+    const double det0 = tet4_gradients(coords0, g0);
+    const double det_mid = tet4_gradients(x_mid, g_mid);
+    const double det_end = tet4_gradients(x_end, g_end);
+    // 翻转检查: det F = det T / det T0, 中点与终点构形均须有效。
+    const double jac_mid = det_mid / det0;
+    const double jac_end = det_end / det0;
+    if (!std::isfinite(det0) || std::abs(det0) < 1.0e-20
+        || !(jac_mid > 1.0e-12) || !std::isfinite(jac_mid)
+        || !(jac_end > 1.0e-12) || !std::isfinite(jac_end)) {
+        return core;  // 退化/当前构形翻转 -> cutback
+    }
+
+    // --- HW 中点增量运动学 (常梯度, 同 C3D8R hughes_winget_kinematics) ---
+    // H = grad_mid(u_trial - u_n)
+    Matrix3d h_inc = Matrix3d::Zero();
+    for (int a_idx = 0; a_idx < 4; ++a_idx) {
+        for (int a = 0; a < 3; ++a) {
+            for (int b = 0; b < 3; ++b) {
+                h_inc(a, b) += (u_trial[3 * a_idx + a] - u_n[3 * a_idx + a]) * g_mid[a_idx][b];
+            }
+        }
+    }
+    // 增量应变 (Voigt 工程剪)
+    Vec6 de;
+    de << h_inc(0, 0), h_inc(1, 1), h_inc(2, 2),
+        h_inc(0, 1) + h_inc(1, 0),
+        h_inc(1, 2) + h_inc(2, 1),
+        h_inc(0, 2) + h_inc(2, 0);
+    // Cayley 旋转: dR = (I - W/2)^-1 (I + W/2), W = skew(H)
+    const Matrix3d dw = 0.5 * (h_inc - h_inc.transpose());
+    const Matrix3d amat = Matrix3d::Identity() - 0.5 * dw;
+    const Matrix3d bmat = Matrix3d::Identity() + 0.5 * dw;
+    const Matrix3d dr = amat.inverse() * bmat;
+
+    // --- Cauchy 应力增量更新: sigma = dR sigma_n dR^T + C:de ---
+    const Vec6 ds = tet4_dmat(e, nu) * de;
+    core.sigma = dr * s_n * dr.transpose();
+    core.sigma(0, 0) += ds(0);
+    core.sigma(1, 1) += ds(1);
+    core.sigma(2, 2) += ds(2);
+    core.sigma(0, 1) += ds(3);
+    core.sigma(1, 0) += ds(3);
+    core.sigma(1, 2) += ds(4);
+    core.sigma(2, 1) += ds(4);
+    core.sigma(0, 2) += ds(5);
+    core.sigma(2, 0) += ds(5);
+
+    // --- 当前构形内力: f_Aa = v_end * sigma_aj * grad_end(N_A)_j ---
+    core.v_end = std::abs(det_end) / 6.0;
+    for (int a_idx = 0; a_idx < 4; ++a_idx) {
+        for (int a = 0; a < 3; ++a) {
+            double acc = 0.0;
+            for (int j = 0; j < 3; ++j) {
+                acc += core.sigma(a, j) * g_end[a_idx][j];
+            }
+            core.f_int[3 * a_idx + a] = core.v_end * acc;
+        }
+    }
+
+    core.ok = true;
+    return core;
+}
+
+}  // namespace
 
 Tet4LGElementResult compute_tet4_lg_element(
     const double* coords0,
     const double* u_trial,
-    const double* /*u_n*/,
-    const Component::C3D8LGState& /*state_n*/,
+    const double* u_n,
+    const Component::C3D8LGState& state_n,
     double E, double nu,
     bool need_tangent)
 {
     Tet4LGElementResult result;
 
-    // --- 1) 初始构形几何: 形函数梯度 ---
-    // T 行向量: x_i - x_4 (i = 1..3)。grad N_i (i=1..3) 为 T^{-1} 的列,
-    // grad N_4 = -(grad N_1 + grad N_2 + grad N_3); 单元体积
-    // V0 = |det(x2-x1, x3-x1, x4-x1)| / 6 = |det T| / 6。
+    // --- 1) 初始构形几何: 形函数梯度 (LE 输出用) ---
     Eigen::Matrix3d T;
     for (int i = 0; i < 3; ++i) {
         for (int d = 0; d < 3; ++d) {
@@ -56,94 +204,59 @@ Tet4LGElementResult compute_tet4_lg_element(
         grad_n[3][d] = -(grad_n[0][d] + grad_n[1][d] + grad_n[2][d]);
     }
 
-    // --- 2) 变形梯度 F = I + grad u (相对初始构形) ---
-    Eigen::Matrix3d F = Eigen::Matrix3d::Identity();
-    for (int i = 0; i < 4; ++i) {
-        for (int a = 0; a < 3; ++a) {
-            for (int b = 0; b < 3; ++b) {
-                F(a, b) += u_trial[3 * i + a] * grad_n[i][b];
-            }
-        }
-    }
-    const double jac = F.determinant();
-    if (!(jac > 1.0e-12) || !std::isfinite(jac)) {
-        return result;  // 当前构形翻转 (detJ 失效) -> cutback
-    }
-
-    // --- 3) Green-Lagrange 应变 (张量分量) ---
-    const Eigen::Matrix3d eg = 0.5 * (F.transpose() * F - Eigen::Matrix3d::Identity());
-
-    // --- 4) 第二 Piola 应力 S = C : E (SVK), Voigt [11,22,33,12,23,13],
-    //        工程剪应变约定 (与小应变 D 矩阵一致) ---
-    const double lam = E * nu / ((1.0 + nu) * (1.0 - 2.0 * nu));
-    const double mu = E / (2.0 * (1.0 + nu));
-
-    Eigen::Matrix<double, 6, 1> s_voigt;
-    s_voigt[0] = (lam + 2.0 * mu) * eg(0, 0) + lam * (eg(1, 1) + eg(2, 2));
-    s_voigt[1] = (lam + 2.0 * mu) * eg(1, 1) + lam * (eg(0, 0) + eg(2, 2));
-    s_voigt[2] = (lam + 2.0 * mu) * eg(2, 2) + lam * (eg(0, 0) + eg(1, 1));
-    s_voigt[3] = 2.0 * mu * eg(0, 1);  // S12 张量分量
-    s_voigt[4] = 2.0 * mu * eg(1, 2);  // S23 张量分量
-    s_voigt[5] = 2.0 * mu * eg(0, 2);  // S13 张量分量
-
-    Eigen::Matrix3d s_tensor;
-    s_tensor << s_voigt[0], s_voigt[3], s_voigt[5],
-                s_voigt[3], s_voigt[1], s_voigt[4],
-                s_voigt[5], s_voigt[4], s_voigt[2];
-
-    // --- 5) 内力: P = F S_PK2 (第一 Piola), f_Aa = V0 * P_aj * gradN_A[j] ---
-    const Eigen::Matrix3d p_mat = F * s_tensor;
-    for (int a_idx = 0; a_idx < 4; ++a_idx) {
-        for (int a = 0; a < 3; ++a) {
-            double acc = 0.0;
-            for (int j = 0; j < 3; ++j) {
-                acc += grad_n[a_idx][j] * p_mat(a, j);
-            }
-            result.f_int[3 * a_idx + a] = v0 * acc;
-        }
+    // --- 2) 已提交 Cauchy 应力 (首增量取零) ---
+    Matrix3d s_n = Matrix3d::Zero();
+    if (state_n.initialized) {
+        s_n(0, 0) = state_n.stress[0];
+        s_n(1, 1) = state_n.stress[1];
+        s_n(2, 2) = state_n.stress[2];
+        s_n(0, 1) = state_n.stress[3];
+        s_n(1, 0) = state_n.stress[3];
+        s_n(1, 2) = state_n.stress[4];
+        s_n(2, 1) = state_n.stress[4];
+        s_n(0, 2) = state_n.stress[5];
+        s_n(2, 0) = state_n.stress[5];
     }
 
-    // --- 6) 切线: 一致总 Lagrange 切线 dP = dF S + F dS, f 变分
-    //     d f_Aa = V0 * dP_aj * gradN_A[j] (含材料/初始位移/几何刚度) ---
+    // --- 3) HW 中点增量 + 当前构形内力 ---
+    const Tet4LGCore core = tet4_lg_core(coords0, u_n, s_n, u_trial, E, nu);
+    if (!core.ok) {
+        return result;  // 中点/终点构形翻转 (detJ 失效) -> cutback
+    }
+    for (int i = 0; i < 12; ++i) {
+        result.f_int[i] = core.f_int[i];
+    }
+
+    // --- 4) 切线: FD 中心差分 + 对称化 (参照 C3D8R
+    //        compute_meanfield_fd_tangent; 内力对试位移线性化) ---
     if (need_tangent) {
-        Eigen::Matrix<double, 12, 12> ke = Eigen::Matrix<double, 12, 12>::Zero();
-        for (int b_idx = 0; b_idx < 4; ++b_idx) {
-            for (int b = 0; b < 3; ++b) {
-                // dE[i][j] = 1/2 (F[b][i] gradN[B][j] + gradN[B][i] F[b][j])
-                Eigen::Matrix3d de;
-                for (int i = 0; i < 3; ++i) {
-                    for (int j = 0; j < 3; ++j) {
-                        de(i, j) = 0.5 * (F(b, i) * grad_n[b_idx][j] +
-                                          grad_n[b_idx][i] * F(b, j));
-                    }
-                }
-                const double tr_de = de.trace();
-                Eigen::Matrix3d ds;
-                for (int i = 0; i < 3; ++i) {
-                    for (int j = 0; j < 3; ++j) {
-                        ds(i, j) = 2.0 * mu * de(i, j);
-                    }
-                    ds(i, i) += lam * tr_de;
-                }
-                // dP = F dS + dF S; dF(a,c) = delta_ab gradN_B[c],
-                // 仅 a = b 行非零: (dF S)_{bj} = sum_k gradN_B[k] S_kj
-                Eigen::Matrix3d dp = F * ds;
-                for (int j = 0; j < 3; ++j) {
-                    double g = 0.0;
-                    for (int k = 0; k < 3; ++k) {
-                        g += grad_n[b_idx][k] * s_tensor(k, j);
-                    }
-                    dp(b, j) += g;
-                }
-                for (int a_idx = 0; a_idx < 4; ++a_idx) {
-                    for (int a = 0; a < 3; ++a) {
-                        double acc = 0.0;
-                        for (int j = 0; j < 3; ++j) {
-                            acc += grad_n[a_idx][j] * dp(a, j);
-                        }
-                        ke(3 * a_idx + a, 3 * b_idx + b) = v0 * acc;
-                    }
-                }
+        double x_scale = 1.0;
+        for (int i = 0; i < 12; ++i) {
+            x_scale = std::max(x_scale, std::abs(coords0[i] + u_n[i]));
+        }
+        Mat12 ke = Mat12::Zero();
+        double u_plus[12], u_minus[12];
+        for (int j = 0; j < 12; ++j) {
+            std::copy(u_trial, u_trial + 12, u_plus);
+            std::copy(u_trial, u_trial + 12, u_minus);
+            const double h = 1.0e-5 * std::max(x_scale, 1.0 + std::abs(u_trial[j]));
+            u_plus[j] += h;
+            u_minus[j] -= h;
+            const Tet4LGCore rp = tet4_lg_core(coords0, u_n, s_n, u_plus, E, nu);
+            const Tet4LGCore rm = tet4_lg_core(coords0, u_n, s_n, u_minus, E, nu);
+            if (!rp.ok || !rm.ok) {
+                return result;  // 扰动构形失效 -> cutback, 不产出不一致切线
+            }
+            for (int i = 0; i < 12; ++i) {
+                ke(i, j) = (rp.f_int[i] - rm.f_int[i]) / (2.0 * h);
+            }
+        }
+        // 对称化 (装配端 LDLT 只读下三角会静默对称化)
+        for (int i = 0; i < 12; ++i) {
+            for (int j = i + 1; j < 12; ++j) {
+                const double k_sym = 0.5 * (ke(i, j) + ke(j, i));
+                ke(i, j) = k_sym;
+                ke(j, i) = k_sym;
             }
         }
         // 行主序拷贝 (装配端 nonlinearstatic_runner.cpp 按 ke[i*12+j] 读取)
@@ -155,10 +268,17 @@ Tet4LGElementResult compute_tet4_lg_element(
         result.tangent_valid = true;
     }
 
-    // --- 7) trial 状态 (输出子集): 当前构形 Cauchy 应力、对数应变、体积 ---
-    const Eigen::Matrix3d sigma = (1.0 / jac) * F * s_tensor * F.transpose();
-    // 对数应变 (空间构形): b = F F^T 谱分解, LE = Q diag(0.5 ln b_i) Q^T,
+    // --- 5) trial 状态 (输出子集): 当前构形 Cauchy 应力、对数应变、体积 ---
+    // 空间对数应变 (相对初始构形): b = F F^T 谱分解, LE = Q diag(0.5 ln b_i) Q^T,
     // 剪分量输出工程剪 (约定同 C3D8R compute_spatial_log_strain)
+    Eigen::Matrix3d F = Eigen::Matrix3d::Identity();
+    for (int i = 0; i < 4; ++i) {
+        for (int a = 0; a < 3; ++a) {
+            for (int b = 0; b < 3; ++b) {
+                F(a, b) += u_trial[3 * i + a] * grad_n[i][b];
+            }
+        }
+    }
     Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> es(F * F.transpose());
     Eigen::Matrix3d le = Eigen::Matrix3d::Zero();
     if (es.info() == Eigen::Success) {
@@ -170,19 +290,19 @@ Tet4LGElementResult compute_tet4_lg_element(
         le = es.eigenvectors() * le_diag * es.eigenvectors().transpose();
     }
 
-    result.trial.stress[0] = sigma(0, 0);
-    result.trial.stress[1] = sigma(1, 1);
-    result.trial.stress[2] = sigma(2, 2);
-    result.trial.stress[3] = sigma(0, 1);
-    result.trial.stress[4] = sigma(1, 2);
-    result.trial.stress[5] = sigma(0, 2);
+    result.trial.stress[0] = core.sigma(0, 0);
+    result.trial.stress[1] = core.sigma(1, 1);
+    result.trial.stress[2] = core.sigma(2, 2);
+    result.trial.stress[3] = core.sigma(0, 1);
+    result.trial.stress[4] = core.sigma(1, 2);
+    result.trial.stress[5] = core.sigma(0, 2);
     result.trial.le_strain[0] = le(0, 0);
     result.trial.le_strain[1] = le(1, 1);
     result.trial.le_strain[2] = le(2, 2);
     result.trial.le_strain[3] = 2.0 * le(0, 1);
     result.trial.le_strain[4] = 2.0 * le(1, 2);
     result.trial.le_strain[5] = 2.0 * le(0, 2);
-    result.trial.evol = jac * v0;
+    result.trial.evol = core.v_end;
     result.trial.initialized = true;
 
     result.geom_ok = true;
