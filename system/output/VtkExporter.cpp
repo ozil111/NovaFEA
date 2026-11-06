@@ -139,8 +139,9 @@ int element_integration_points(const entt::registry& registry, entt::entity elem
 
 // Compute stress/strain for all cells in the same iteration order the cells
 // are written. Supported: Tet4 (304) and Hex8 (308).
-//   - Hex8 (308) with a committed C3D8LGState (NLGEOM path): output the
-//     committed Cauchy stress / log strain (UEL svars 7:12 / 1:6 semantics).
+//   - Hex8 (308) / Tet4 (304) with a committed C3D8LGState (NLGEOM path):
+//     output the committed Cauchy stress / log strain (UEL svars 7:12 / 1:6
+//     semantics).
 //   - Hex8 (308) full integration (C3D8, IntegrationPoints > 1): per-IP
 //     field at the 8 Gauss points; the single-value arrays hold the
 //     Gauss-point mean.
@@ -169,7 +170,8 @@ std::vector<ElementCellData> compute_element_cell_data(
         const auto& etype = cell_view.get<Component::ElementType>(cell_entity);
         const bool is_tet4  = etype.type_id == 304;
         const bool is_hex8r = etype.type_id == 308;
-        if (is_hex8r && registry.all_of<Component::C3D8LGState>(cell_entity)) {
+        if ((is_tet4 || is_hex8r) &&
+            registry.all_of<Component::C3D8LGState>(cell_entity)) {
             // NLGEOM: stress is a history quantity (Hughes-Winget rotated
             // Cauchy stress); it cannot be recomputed from B*u, so read the
             // committed element state directly (same as CsvExporter).

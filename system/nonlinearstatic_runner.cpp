@@ -46,6 +46,7 @@
 #include "output/VtkExporter.h"
 #include "element/c3d8r/C3D8RLargeDeformation.h"
 #include "element/c3d8r/C3D8RHyper53.h"
+#include "element/tet4/Tet4LargeDeformation.h"
 
 #include <Eigen/SparseCholesky>
 #include <Eigen/SparseLU>
@@ -282,11 +283,13 @@ static AssembleResult assemble_nonlinear(
 
                 // 单元类型
                 const int type_id = registry.get<Component::ElementType>(entity).type_id;
-                if (type_id != 308) {
+                const bool is_tet4 = (type_id == 304);
+                if (type_id != 308 && !is_tet4) {
                     out.elem_ok = false;
                     out.error = "NonlinearStatic: unsupported element type " +
                                 std::to_string(type_id) +
-                                " (nlgeom supports C3D8R/etype 308 only)";
+                                " (nlgeom supports C3D8R/etype 308 and "
+                                "C3D4/etype 304 only)";
                     continue;
                 }
 
@@ -310,12 +313,21 @@ static AssembleResult assemble_nonlinear(
                                 " has no LinearElasticParams/ReducedPolynomialParams material";
                     continue;
                 }
+                if (is_tet4 && is_hyper) {
+                    out.elem_ok = false;
+                    out.error = "Element " + std::to_string(eid) +
+                                ": tet4 nlgeom supports LinearElasticParams only";
+                    continue;
+                }
 
                 // 单元数据
                 const auto& conn = registry.get<Component::Connectivity>(entity);
-                if (conn.nodes.size() != 8) {
+                const int nnode = is_tet4 ? 4 : 8;
+                if (static_cast<int>(conn.nodes.size()) != nnode) {
                     out.elem_ok = false;
-                    out.error = "C3D8R connectivity is not 8 nodes";
+                    out.error = is_tet4
+                        ? "C3D4 connectivity is not 4 nodes"
+                        : "C3D8R connectivity is not 8 nodes";
                     continue;
                 }
                 std::array<double, 24> coords0{};
@@ -323,7 +335,7 @@ static AssembleResult assemble_nonlinear(
                 std::array<double, 24> u_n_e{};
                 std::array<int, 24> dof_g{};
                 bool node_error = false;
-                for (int a = 0; a < 8; ++a) {
+                for (int a = 0; a < nnode; ++a) {
                     const entt::entity n = conn.nodes[static_cast<size_t>(a)];
                     if (!registry.all_of<Component::Position>(n) || !dof_map.has_node(n)) {
                         node_error = true;
@@ -353,11 +365,54 @@ static AssembleResult assemble_nonlinear(
                     out.error = "Element node missing Position/DofMap entry";
                     continue;
                 }
+                if (is_tet4) {
+                    // tet4 只用前 12 个 dof 槽位; 置 -1 防止相位2把零槽位
+                    // 装配到全局 dof 0
+                    for (int i = 12; i < 24; ++i) {
+                        dof_g[static_cast<size_t>(i)] = -1;
+                    }
+                }
 
                 // 单元状态 (无状态组件 = 首增量零状态)
                 Component::C3D8LGState state_n;
                 if (registry.all_of<Component::C3D8LGState>(entity)) {
                     state_n = registry.get<Component::C3D8LGState>(entity);
+                }
+
+                if (is_tet4) {
+                    // Tet4 (C3D4) 大变形: 总 Lagrange + SVK 线弹性内核 (初版)
+                    out.entity = entity;  // geom 失败也要携带 entity (诊断取 uid 用)
+                    const auto& params =
+                        registry.get<Component::LinearElasticParams>(mat_entity);
+                    const auto tet_result = tet4_lg::compute_tet4_lg_element(
+                        coords0.data(), u_e.data(), u_n_e.data(), state_n,
+                        params.E, params.nu, need_tangent);
+                    if (!tet_result.geom_ok) {
+                        out.geom_ok = false;
+                        continue;
+                    }
+                    std::copy(tet_result.f_int, tet_result.f_int + 12,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.trial_state = tet_result.trial;
+
+                    if (want_K) {
+                        for (int i = 0; i < 12; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 12; ++j) {
+                                const double v = tet_result.ke[i * 12 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
                 }
 
                 if (is_hyper) {

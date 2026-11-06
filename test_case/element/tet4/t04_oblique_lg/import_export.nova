@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import element/tet4/t04_oblique_lg/t04_oblique_lg.inp
+info
+save element/tet4/t04_oblique_lg/t04_oblique_lg.jsonc

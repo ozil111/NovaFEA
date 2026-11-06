@@ -122,15 +122,20 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         // Output matches Abaqus ODB extraction order:
         //   All S components (element-major -> IP-major -> component-minor),
         //   then all E components (no EVOL rows in the small-strain extract)
-        // LG (NLGEOM) elements carry a C3D8LGState history component: output
-        //   S (Cauchy), LE (log strain) and EVOL from the committed state
-        //   instead of the small-strain recomputation.
+        // LG (NLGEOM) elements (C3D8R 308 / Tet4 304) carry a C3D8LGState
+        //   history component: output S (Cauchy) and LE (log strain) from
+        //   the committed state instead of the small-strain recomputation.
+        //   EVOL is only emitted for 308 LG elements (the Abaqus extract
+        //   for C3D4 NLGEOM does not produce EVOL rows). Tet4 elements
+        //   only populate the stress / le_strain / evol subset of the
+        //   state.
         // C3D8 (full integration, IntegrationPoints > 1) elements carry the
         //   per-integration-point field: 8 IPs per element (96 data rows for
         //   a single element, matching the Abaqus extract).
         struct ElemData {
             int eid = 0; Eigen::Vector<double, 6> stress; Eigen::Vector<double, 6> strain;
             double evol = 0.0; bool valid = false; bool is_lg = false;
+            int type_id = 0;
             int n_ip = 1;
             Eigen::Matrix<double, 8, 6> stress_ip;  // row = IP (Abaqus order), col = internal Voigt
             Eigen::Matrix<double, 8, 6> strain_ip;
@@ -142,9 +147,11 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
 
             ElemData ed;
             ed.eid = eid;
+            ed.type_id = type_id;
 
             // LG 分支: 从单元历史状态输出 (对应 UEL SVARS 提交值)
-            if (type_id == 308 && registry.all_of<Component::C3D8LGState>(entity)) {
+            if ((type_id == 308 || type_id == 304) &&
+                registry.all_of<Component::C3D8LGState>(entity)) {
                 const auto& st = registry.get<Component::C3D8LGState>(entity);
                 ed.is_lg = true;
                 ed.valid = true;
@@ -223,9 +230,10 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             }
         }
         for (const auto& ed : elem_data) {
-            if (!ed.valid || !ed.is_lg) continue;
-            // EVOL 仅 LG (NLGEOM) 元素输出（对应 Abaqus 提取格式）；
-            // 小应变 C3D8/C3D8R/Tet4 提取器不产出 EVOL 行。
+            if (!ed.valid || !ed.is_lg || ed.type_id != 308) continue;
+            // EVOL 仅 C3D8R/C3D8 (308) LG 元素输出（对应 Abaqus 提取格式）；
+            // Tet4 (304) LG 提取器不产出 EVOL 行（参考 CSV 只有 S + LE），
+            // 小应变 C3D8/C3D8R/Tet4 提取器同样不产出 EVOL 行。
             // EVOL 行无 integration_point (Abaqus 提取格式: 空列)
             out << "EVOL,value,element," << INSTANCE_NAME
                 << ',' << ed.eid << ",,," << ed.evol << '\n';
