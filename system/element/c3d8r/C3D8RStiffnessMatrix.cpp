@@ -820,7 +820,8 @@ bool compute_c3d8r_stress_strain(
     entt::entity element_entity,
     const Eigen::Matrix<double, 6, 6>& D,
     Eigen::Vector<double, 6>& stress,
-    Eigen::Vector<double, 6>& strain
+    Eigen::Vector<double, 6>& strain,
+    double* evol
 ) {
     if (!registry.all_of<Component::Connectivity>(element_entity))
         return false;
@@ -884,6 +885,12 @@ bool compute_c3d8r_stress_strain(
 
     strain = B * u_elem;
     stress = D * strain;
+
+    if (evol) {
+        // C3D8R 缩减积分单元体积 = detJ(中心) * WG，WG = 2^3 = 8（与
+        // C3D8RLGConstants.h 的 kWG 及 Abaqus EVOL 的积分点体积口径一致）
+        *evol = 8.0 * std::abs(jacobian_determinant(jacobian_center(coords)));
+    }
 
     return true;
 }

@@ -70,6 +70,9 @@ EALL,S6
  8,1, -1500.00
  8,2,  -500.00
 *output,field,variable=preselect
+*OUTPUT, FIELD
+*ELEMENT OUTPUT
+EVOL
 *output,history,var=preselect
 **analytical results
 **SOFM        SOF1        SOF2        SOF3

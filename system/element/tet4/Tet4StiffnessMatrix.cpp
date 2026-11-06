@@ -348,7 +348,8 @@ bool compute_tet4_stress_strain(
     entt::entity element_entity,
     const Eigen::Matrix<double, 6, 6>& D,
     Eigen::Vector<double, 6>& stress_out,
-    Eigen::Vector<double, 6>& strain_out
+    Eigen::Vector<double, 6>& strain_out,
+    double* evol
 ) {
     stress_out.setZero();
     strain_out.setZero();
@@ -395,6 +396,10 @@ bool compute_tet4_stress_strain(
         return false;
     }
     const double inv_beta = 1.0 / beta;
+    if (evol) {
+        // 常应变四面体：detJ 恒定，单元体积 = |beta| / 6（Abaqus EVOL 口径）
+        *evol = std::abs(beta) / 6.0;
+    }
 
     // Constant shape function gradients (analytic, verified on the unit tet).
     double gx[4], gy[4], gz[4];

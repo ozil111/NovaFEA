@@ -422,6 +422,11 @@ def render_inp(case, model, info):
         L.append("*CLOAD")
         L += cload
     L.append("*OUTPUT, FIELD, VARIABLE = PRESELECT")
+    # 显式请求 EVOL：PRESELECT 不含单元体积，而 NovaFEA 与 Abaqus 基准的
+    # _elements.csv 都输出 EVOL 行（线性与 NLGEOM、hex 与 tet 一致）
+    L.append("*OUTPUT, FIELD")
+    L.append("*ELEMENT OUTPUT")
+    L.append("EVOL")
     L.append("*OUTPUT, HISTORY, VARIABLE = PRESELECT")
     L.append("*RESTART, WRITE, FREQUENCY = 0")
     L.append("*END STEP")

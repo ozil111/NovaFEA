@@ -72,6 +72,7 @@ Eigen::Matrix<double, 24, 24> compute_c3d8r_stiffness_matrix(
  * @param D 材料的本构矩阵 (6x6)
  * @param stress 输出: 应力分量 S11,S22,S33,S12,S13,S23
  * @param strain 输出: 应变分量 E11,E22,E33,E12,E13,E23
+ * @param evol 可选输出: 缩减积分点体积 detJ(中心)*WG（Abaqus EVOL 口径），可为 nullptr
  * @return true 成功, false 失败
  */
 bool compute_c3d8r_stress_strain(
@@ -79,6 +80,7 @@ bool compute_c3d8r_stress_strain(
     entt::entity element_entity,
     const Eigen::Matrix<double, 6, 6>& D,
     Eigen::Vector<double, 6>& stress,
-    Eigen::Vector<double, 6>& strain
+    Eigen::Vector<double, 6>& strain,
+    double* evol = nullptr
 );
 

@@ -383,3 +383,7 @@ E,E33,element,PART-1-1,4,,8,1.4335727778396959e-06
 E,E12,element,PART-1-1,4,,8,-4.4571115267780757e-06
 E,E13,element,PART-1-1,4,,8,4.7989155552654513e-07
 E,E23,element,PART-1-1,4,,8,-2.0591568101731923e-06
+EVOL,value,element,PART-1-1,1,,,2
+EVOL,value,element,PART-1-1,2,,,2
+EVOL,value,element,PART-1-1,3,,,2
+EVOL,value,element,PART-1-1,4,,,2
