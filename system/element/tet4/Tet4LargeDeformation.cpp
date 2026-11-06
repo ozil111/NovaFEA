@@ -91,28 +91,25 @@ Tet4LGElementResult compute_tet4_lg_element(
                 s_voigt[3], s_voigt[1], s_voigt[4],
                 s_voigt[5], s_voigt[4], s_voigt[2];
 
-    // --- 5) 内力 f_int = V0 * B_L^T * S
-    //     f_Aa = V0 * sum_j gradN[A][j] * S_aj ---
+    // --- 5) 内力: P = F S_PK2 (第一 Piola), f_Aa = V0 * P_aj * gradN_A[j] ---
+    const Eigen::Matrix3d p_mat = F * s_tensor;
     for (int a_idx = 0; a_idx < 4; ++a_idx) {
         for (int a = 0; a < 3; ++a) {
             double acc = 0.0;
             for (int j = 0; j < 3; ++j) {
-                acc += grad_n[a_idx][j] * s_tensor(a, j);
+                acc += grad_n[a_idx][j] * p_mat(a, j);
             }
             result.f_int[3 * a_idx + a] = v0 * acc;
         }
     }
 
-    // --- 6) 切线: f_int 对单位节点位移扰动的解析变分 (精确, 含材料/初始
-    //     位移/几何刚度), 组装 12x12 ---
+    // --- 6) 切线: 一致总 Lagrange 切线 dP = dF S + F dS, f 变分
+    //     d f_Aa = V0 * dP_aj * gradN_A[j] (含材料/初始位移/几何刚度) ---
     if (need_tangent) {
-        // 单位扰动 (B, b): dF[a][c] = delta_ab * gradN[B][c]
-        // dE[i][j] = 1/2 (F[b][i] gradN[B][j] + gradN[B][i] F[b][j])
-        // dS[i][j] = lam * delta_ij * tr(dE) + 2 mu * dE[i][j]
-        // d f_Aa   = V0 * sum_j gradN[A][j] * dS_aj
         Eigen::Matrix<double, 12, 12> ke = Eigen::Matrix<double, 12, 12>::Zero();
         for (int b_idx = 0; b_idx < 4; ++b_idx) {
             for (int b = 0; b < 3; ++b) {
+                // dE[i][j] = 1/2 (F[b][i] gradN[B][j] + gradN[B][i] F[b][j])
                 Eigen::Matrix3d de;
                 for (int i = 0; i < 3; ++i) {
                     for (int j = 0; j < 3; ++j) {
@@ -128,27 +125,41 @@ Tet4LGElementResult compute_tet4_lg_element(
                     }
                     ds(i, i) += lam * tr_de;
                 }
+                // dP = F dS + dF S; dF(a,c) = delta_ab gradN_B[c],
+                // 仅 a = b 行非零: (dF S)_{bj} = sum_k gradN_B[k] S_kj
+                Eigen::Matrix3d dp = F * ds;
+                for (int j = 0; j < 3; ++j) {
+                    double g = 0.0;
+                    for (int k = 0; k < 3; ++k) {
+                        g += grad_n[b_idx][k] * s_tensor(k, j);
+                    }
+                    dp(b, j) += g;
+                }
                 for (int a_idx = 0; a_idx < 4; ++a_idx) {
                     for (int a = 0; a < 3; ++a) {
                         double acc = 0.0;
                         for (int j = 0; j < 3; ++j) {
-                            acc += grad_n[a_idx][j] * ds(a, j);
+                            acc += grad_n[a_idx][j] * dp(a, j);
                         }
                         ke(3 * a_idx + a, 3 * b_idx + b) = v0 * acc;
                     }
                 }
             }
         }
-        for (int i = 0; i < 144; ++i) {
-            result.ke[i] = ke(i);
+        // 行主序拷贝 (装配端 nonlinearstatic_runner.cpp 按 ke[i*12+j] 读取)
+        for (int r = 0; r < 12; ++r) {
+            for (int c = 0; c < 12; ++c) {
+                result.ke[r * 12 + c] = ke(r, c);
+            }
         }
         result.tangent_valid = true;
     }
 
     // --- 7) trial 状态 (输出子集): 当前构形 Cauchy 应力、对数应变、体积 ---
     const Eigen::Matrix3d sigma = (1.0 / jac) * F * s_tensor * F.transpose();
-    // 对数应变: C = F^T F 的谱分解, LE = Q diag(0.5 ln c_i) Q^T
-    Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> es(F.transpose() * F);
+    // 对数应变 (空间构形): b = F F^T 谱分解, LE = Q diag(0.5 ln b_i) Q^T,
+    // 剪分量输出工程剪 (约定同 C3D8R compute_spatial_log_strain)
+    Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> es(F * F.transpose());
     Eigen::Matrix3d le = Eigen::Matrix3d::Zero();
     if (es.info() == Eigen::Success) {
         Eigen::Matrix3d le_diag = Eigen::Matrix3d::Zero();
@@ -168,9 +179,9 @@ Tet4LGElementResult compute_tet4_lg_element(
     result.trial.le_strain[0] = le(0, 0);
     result.trial.le_strain[1] = le(1, 1);
     result.trial.le_strain[2] = le(2, 2);
-    result.trial.le_strain[3] = le(0, 1);
-    result.trial.le_strain[4] = le(1, 2);
-    result.trial.le_strain[5] = le(0, 2);
+    result.trial.le_strain[3] = 2.0 * le(0, 1);
+    result.trial.le_strain[4] = 2.0 * le(1, 2);
+    result.trial.le_strain[5] = 2.0 * le(0, 2);
     result.trial.evol = jac * v0;
     result.trial.initialized = true;
 

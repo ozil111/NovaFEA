@@ -19,13 +19,14 @@
 //     初始构形, 常数梯度)
 //   - 第二 Piola 应力 S = C : E (C 为参考构型线弹性矩阵, 与小应变 D 同
 //     一套 Voigt 约定: [11,22,33,12,23,13], 工程剪应变)
-//   - 内力 f_int = int B_L^T S dV0 (B_L 为线性应变位移矩阵, tet4 常应变,
-//     单点积分退化为 V0 * B_L^T * S)
-//   - 切线由 f_int 对位移的解析变分直接组装 (自动含材料刚度、初始位移
-//     刚度与几何刚度), 严格对称
+//   - 内力 f_int = ∫ P gradN dV0 (第一 Piola P = F S_PK2, tet4 常应变
+//     单点积分退化为 V0 * P * gradN_A)
+//   - 切线为一致总 Lagrange 切线 δP = δF S + F δS (材料/初始位移/几何
+//     刚度齐全), 严格对称
 //   - trial 状态复用 Component::C3D8LGState 的输出子集 (stress = 当前构形
-//     Cauchy 应力, le_strain = 对数应变, evol = 当前体积), x0/alpha_eas/
-//     hg_force_q 对 tet4 无意义, 置零
+//     Cauchy 应力, le_strain = 空间对数应变 0.5 log(FF^T) 且剪分量为
+//     工程剪, evol = 当前体积), x0/alpha_eas/hg_force_q 对 tet4 无意义,
+//     置零
 //
 // 接口约定与 c3d8r_lg::compute_c3d8r_lg_element 对齐 (geom_ok=false ->
 // 调用方 cutback; trial 由调用方在增量收敛后提交)。
