@@ -23,6 +23,13 @@
              从侧施力、多独立 Tie
     w3 几何: 间隙+ADJUST 开关、网格扰动、面内旋转、tet4–tet4 / tet4–hex8
     w4 交叉: 不匹配+间隙+面压力、扰动+弯曲、旋转+剪切、刚度反差+弯曲
+
+NLGEOM 变体（*_lg，对应 Obsidian novafea_绑定大变形支持.md）:
+    与线性用例同模型同载荷，*STEP 改为 NLGEOM=YES（jsonc 的 nlgeom 由
+    AbaqusParser 解析 INP 自动写入），仅注册到 validation_cases.json 作
+    s2s_tie 几何非线性开发的红灯阶段；tags 含 seg2segLG 可用
+    --tag seg2segLG 单独运行，待通过 Abaqus 验证后另行晋升回归
+    （test_cases.json 不注册）。
 """
 
 import argparse
@@ -404,7 +411,8 @@ def render_inp(case, model, info):
     # 载荷与边界
     bnd, cload = render_loads(case, model, info)
 
-    L.append("*STEP, NAME = Step-1, NLGEOM = NO")
+    L.append(f"*STEP, NAME = Step-1, "
+             f"NLGEOM = {'YES' if case.get('nlgeom') else 'NO'}")
     L.append("*STATIC")
     L.append("1.0,1.0")
     if bnd:
@@ -481,8 +489,10 @@ def render_case_json(case):
     return {
         "name": f"seg2seg_tie_{name}",
         "description": case["desc"] + " Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
-        "tags": ["seg2seg", "tie", "implicit", "linear-static", "validation",
-                 "suite", case["wave"]],
+        "tags": (["seg2seg", "tie", "implicit",
+                  "nonlinear-static" if case.get("nlgeom") else "linear-static",
+                  "validation", "suite", case["wave"]]
+                 + (["seg2segLG"] if case.get("nlgeom") else [])),
         "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
         "execution": {
             "outputs": [f"{stem}.jsonc", f"{stem}.vtk",
@@ -598,7 +608,7 @@ def render_regression_json(case):
 
 
 # ---------------------------------------------------------------------------
-# 用例表（40 个）
+# 用例表（40 个线性 + 40 个 NLGEOM 变体）
 # ---------------------------------------------------------------------------
 def D(nx, ny, nz, **kw):
     spec = dict(div=(nx, ny, nz))
@@ -792,6 +802,22 @@ CASES = [
 
 
 # ---------------------------------------------------------------------------
+# NLGEOM 变体（*_lg）
+# ---------------------------------------------------------------------------
+def _lg_variant(case):
+    """NLGEOM 大变形变体：同原用例模型与载荷，*STEP 改为 NLGEOM=YES。"""
+    out = dict(case)
+    out["name"] = case["name"] + "_lg"
+    out["desc"] = (f"LG(NLGEOM) 变体：同 {case['name']} 模型与载荷，"
+                   "*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。")
+    out["nlgeom"] = True
+    return out
+
+
+ALL_CASES = CASES + [_lg_variant(case) for case in CASES]
+
+
+# ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
 def generate_case(case):
@@ -800,7 +826,7 @@ def generate_case(case):
     inp = render_inp(case, model, info)
     nova = render_nova(case["name"])
     entry = render_case_json(case)
-    regression = render_regression_json(case)
+    regression = None if case.get("nlgeom") else render_regression_json(case)
     return inp, nova, entry, regression
 
 
@@ -819,10 +845,11 @@ def main(argv=None):
     entries = []
     regression_entries = []
     drift = []
-    for case in CASES:
+    for case in ALL_CASES:
         inp, nova, entry, regression = generate_case(case)
         entries.append(entry)
-        regression_entries.append(regression)
+        if regression is not None:
+            regression_entries.append(regression)
         case_dir = suite_dir / case["name"]
         targets = {
             case_dir / f"{case['name']}.inp": inp,
@@ -857,9 +884,9 @@ def main(argv=None):
             for rel in drift:
                 print(f"  {rel}")
             return 1
-        print(f"check 通过: {len(CASES)} 个用例与配置一致")
+        print(f"check 通过: {len(ALL_CASES)} 个用例与配置一致")
         return 0
-    print(f"生成 {len(CASES)} 个用例 -> {suite_dir}")
+    print(f"生成 {len(ALL_CASES)} 个用例 -> {suite_dir}")
     print(f"配置 -> {', '.join(configs)}")
     return 0
 
