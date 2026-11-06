@@ -28,6 +28,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace tet4_lg {
 namespace {
@@ -230,16 +231,38 @@ Tet4LGElementResult compute_tet4_lg_element(
     // --- 4) 切线: FD 中心差分 + 对称化 (参照 C3D8R
     //        compute_meanfield_fd_tangent; 内力对试位移线性化) ---
     if (need_tangent) {
-        double x_scale = 1.0;
+        // FD 步长由单元局部几何导出, 与绝对坐标量级解耦:
+        //   h = 1e-5 * l_max (当前提交构形 x_n = coords0 + u_n 的最大边长);
+        // 数值下限 h_floor = 1e4 * eps * x_mag 仅在大坐标 (x±h 舍入后无差别,
+        // 中心差分失效) 时生效; 对有效单元 h 仍远小于边长, 不会翻转构形。
+        double x_n_cur[12];
+        double l_max2 = 0.0, x_mag = 0.0;
         for (int i = 0; i < 12; ++i) {
-            x_scale = std::max(x_scale, std::abs(coords0[i] + u_n[i]));
+            x_n_cur[i] = coords0[i] + u_n[i];
+            x_mag = std::max(x_mag, std::abs(x_n_cur[i]));
+        }
+        static constexpr int kEdges[6][2] = {
+            {0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
+        for (const auto& edge : kEdges) {
+            double l2 = 0.0;
+            for (int d = 0; d < 3; ++d) {
+                const double dd = x_n_cur[3 * edge[0] + d] - x_n_cur[3 * edge[1] + d];
+                l2 += dd * dd;
+            }
+            l_max2 = std::max(l_max2, l2);
+        }
+        const double l_max = std::sqrt(l_max2);
+        const double h_floor = 1.0e4 * std::numeric_limits<double>::epsilon() * x_mag;
+        const double h_step = std::max(1.0e-5 * l_max, h_floor);
+        if (!std::isfinite(l_max) || !(h_step > 0.0) || !std::isfinite(h_step)) {
+            return result;  // 无有效局部尺度 -> cutback, 不产出无意义切线
         }
         Mat12 ke = Mat12::Zero();
         double u_plus[12], u_minus[12];
         for (int j = 0; j < 12; ++j) {
             std::copy(u_trial, u_trial + 12, u_plus);
             std::copy(u_trial, u_trial + 12, u_minus);
-            const double h = 1.0e-5 * std::max(x_scale, 1.0 + std::abs(u_trial[j]));
+            const double h = h_step;
             u_plus[j] += h;
             u_minus[j] -= h;
             const Tet4LGCore rp = tet4_lg_core(coords0, u_n, s_n, u_plus, E, nu);
