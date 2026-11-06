@@ -191,6 +191,7 @@
       "description": "Debug build using the system GCC with Ninja; vcpkg deps built for x64-linux",
       "binaryDir": "build/linux",
       "generator": "Ninja",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "VCPKG_TARGET_TRIPLET": "x64-linux"
@@ -207,10 +208,30 @@
       "description": "Release build using the system GCC with Ninja; vcpkg deps built for x64-linux",
       "binaryDir": "build/linux-release",
       "generator": "Ninja",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release",
         "VCPKG_TARGET_TRIPLET": "x64-linux",
         "CMAKE_CXX_FLAGS_RELEASE": "-O3 -DNDEBUG"
+      },
+      "condition": {
+        "type": "equals",
+        "lhs": "${hostSystemName}",
+        "rhs": "Linux"
+      }
+    },
+    {
+      "name": "linux-rg",
+      "displayName": "Linux Release with Debug Info (for perf profiling)",
+      "description": "Same optimization flags as 'linux-release' plus DWARF debug info and frame pointers; for perf sampling",
+      "binaryDir": "build/linux-rg",
+      "generator": "Ninja",
+      "toolchainFile": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo",
+        "VCPKG_TARGET_TRIPLET": "x64-linux",
+        "CMAKE_C_FLAGS_RELWITHDEBINFO": "-O3 -DNDEBUG -g -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS_RELWITHDEBINFO": "-O3 -DNDEBUG -g -fno-omit-frame-pointer"
       },
       "condition": {
         "type": "equals",
@@ -275,6 +296,12 @@
       "displayName": "Build Linux Release (GCC)",
       "description": "Build the Linux 'linux-release' configuration",
       "configurePreset": "linux-release"
+    },
+    {
+      "name": "build-linux-rg",
+      "displayName": "Build Linux Release with Debug Info (GCC)",
+      "description": "Build the Linux 'linux-rg' configuration (profiling)",
+      "configurePreset": "linux-rg"
     }
   ]
 }

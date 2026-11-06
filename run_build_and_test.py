@@ -241,7 +241,7 @@ def main():
         default='debug',
         help="Build mode(s), comma-separated (e.g. --mode debug,release), built sequentially: "
              "debug/release = Clang (default toolchain); gcc/gcc-release = MinGW GCC; "
-             "rg = Clang release with debug info (Windows-only, for profiling)",
+             "rg = release with debug info for profiling (Windows: Clang/CodeView; Linux: GCC/DWARF)",
     )
     parser.add_argument('--utest', action='store_true',
                         help="Run unit tests (GoogleTest) via ctest in the preset build directory")
@@ -264,7 +264,8 @@ def main():
     def mode_to_preset(mode):
         if platform.system() != 'Windows':
             if mode == 'rg':
-                parser.error("--mode rg is Windows-only (CodeView/PDB profiling build)")
+                # Linux uses the DWARF debug-info profiling preset (perf sampling).
+                return 'linux-rg'
             return 'linux-release' if mode in ('release', 'gcc-release', 'msvc-release') else 'linux'
         if mode == 'msvc':
             return 'msvc'
