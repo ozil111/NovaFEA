@@ -33,9 +33,8 @@
 
 NLGEOM 变体（*_lg，对应 Obsidian novafea20261105_tet4大变形.md）:
     与线性用例同模型同载荷，*STEP 改为 NLGEOM=YES（jsonc 的 nlgeom 由
-    AbaqusParser 解析 INP 自动写入），仅注册到 validation_cases.json 作
-    tet4 几何非线性开发的红灯阶段；tags 含 tet4LG 可用 --tag tet4LG 单独
-    运行，待通过 Abaqus 验证后另行晋升回归（test_cases.json 不注册）。
+    AbaqusParser 解析 INP 自动写入）；tags 含 tet4LG 可用 --tag tet4LG
+    单独运行。已通过 Abaqus 验证并晋升回归，test_cases.json 同名注册。
 
 网格构建与 INP 渲染约定复用 gen_seg2seg_tie_suite.py（Kuhn 剖分、显式
 *ELSET 块——NovaFEA 解析器不注册 *ELEMENT 的 ELSET= 参数）。所有用例
@@ -473,9 +472,13 @@ def render_case_json(case):
 def render_regression_case(case):
     name = case["name"]
     stem = f"{SUITE_REL}/{name}/{name}"
-    tags = ["tet4", "element", "implicit", "linear-static",
+    nlgeom = case.get("nlgeom", False)
+    tags = ["tet4", "element", "implicit",
+            "nonlinear-static" if nlgeom else "linear-static",
             "single-element" if case["kind"] == "single" else "multi-element",
             "regression", case["group"]]
+    if nlgeom:
+        tags.append("tet4LG")
     return {
         "name": f"element_tet4_{name}",
         "description": case["desc"] + " 回归：已通过 Abaqus 验证后晋升，"
@@ -501,7 +504,9 @@ def render_regression_case(case):
                     "expected": {
                         "return_code": 0,
                         "output_contains": [
-                            "Linear static solver completed.",
+                            *(["Nonlinear static solver completed."]
+                              if case.get("nlgeom", False)
+                              else ["Linear static solver completed."]),
                             "Application finished successfully",
                         ],
                     },
@@ -542,7 +547,7 @@ def generate_case(case):
     else:
         inp = render_block_inp(case)
     return (inp, render_nova(case["name"]), render_case_json(case),
-            None if case.get("nlgeom") else render_regression_case(case))
+            render_regression_case(case))
 
 
 def main(argv=None):
