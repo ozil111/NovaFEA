@@ -19,8 +19,6 @@ struct DataContext;
  *          history state commit on convergence (UEL NEED_STATE_UPDATE
  *          semantics). Dispatched when analysis_type=="static" and
  *          Component::Nlgeom is true.
- *          Mortar ties with retained nonzero initial gaps are rejected until
- *          a current-orientation gap constraint and tangent are implemented.
  * @param data_context The data context containing the mesh and analysis configuration
  * @return true when every increment converged and results were committed
  */

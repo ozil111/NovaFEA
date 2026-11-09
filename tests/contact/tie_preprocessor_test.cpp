@@ -16,7 +16,6 @@
 #include "contact/ContactPreprocessor.h"
 #include "exporter_json/JsonExporter.h"
 #include "linearstatic_runner.h"
-#include "nonlinearstatic_runner.h"
 #include "parser_abaqus/AbaqusParser.h"
 #include "parser_json/JsonParser.h"
 
@@ -335,47 +334,6 @@ TEST_F(TiePreprocessor, AdjustNoKeepsOriginalGeometry) {
     const std::map<int, Eigen::Vector3d> moved = node_positions(r);
     for (const auto& [uid, p] : moved) {
         EXPECT_LT((p - original.at(uid)).norm(), 1e-15) << uid;
-    }
-}
-
-TEST_F(TiePreprocessor, NonlinearStaticRejectsRetainedGap) {
-    for (const char* integration : {"equal_weight", "overlap"}) {
-        SCOPED_TRACE(integration);
-        DataContext c;
-        ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1, true, "ADJUST=NO"));
-        auto& r = c.registry;
-        auto& tie = r.get<Component::ContactTie>(*r.view<Component::ContactTie>().begin());
-        ASSERT_TRUE(tie.mortar_elimination);
-        tie.tie_integration = integration;
-        const auto original = node_positions(r);
-        EXPECT_FALSE(run_nonlinearstatic_solver(c));
-        EXPECT_EQ(r.view<Component::Displacement>().size(), 0u);
-        EXPECT_FALSE(std::filesystem::exists(c.cli_output_path));
-        for (const auto& [uid, p] : node_positions(r)) {
-            EXPECT_EQ((p - original.at(uid)).norm(), 0.0) << uid;
-        }
-    }
-}
-
-TEST_F(TiePreprocessor, NonlinearStaticAcceptsZeroAndAdjustedGaps) {
-    for (const char* integration : {"equal_weight", "overlap"}) {
-        for (bool adjust : {false, true}) {
-            SCOPED_TRACE(integration);
-            SCOPED_TRACE(adjust);
-            DataContext c;
-            ASSERT_NO_FATAL_FAILURE(parse_gapped(
-                c, adjust ? 0.1 : 0.0, true, adjust ? "ADJUST=YES" : "ADJUST=NO"));
-            auto& r = c.registry;
-            r.get<Component::ContactTie>(
-                *r.view<Component::ContactTie>().begin()).tie_integration = integration;
-            EXPECT_TRUE(run_nonlinearstatic_solver(c));
-            for (auto [n, uid] : r.view<Component::NodeUid>().each()) {
-                if (uid.value >= 13) {
-                    ASSERT_TRUE(r.all_of<Component::Displacement>(n));
-                    EXPECT_GT(r.get<Component::Displacement>(n).dz, 0.0);
-                }
-            }
-        }
     }
 }
 

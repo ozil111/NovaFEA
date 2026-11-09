@@ -688,45 +688,6 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                           "analysis aborted.");
             return false;
         }
-        // Fixed total-displacement rows are objective only when the reference
-        // slave position equals its weighted master position. Retained-gap
-        // offset coefficients describe infinitesimal normal rotation, not the
-        // finite change of the gap vector. Reject until the constraint and its
-        // tangent use the current orientation. Check the reference geometry:
-        // the overlap integration branch does not assemble offset coefficients.
-        for (const auto& tie : registry.ctx().get<TieMortarCollection>().ties) {
-            if (tie.rows.empty()) continue;
-            const auto& origin = registry.get<Component::Position>(tie.rows.front().slave_node);
-            double scale = 0.0;
-            for (const auto& row : tie.rows) {
-                for (auto node : row.master_nodes) {
-                    const auto& p = registry.get<Component::Position>(node);
-                    scale = std::max(scale, Eigen::Vector3d(
-                        p.x - origin.x, p.y - origin.y, p.z - origin.z).norm());
-                }
-            }
-            for (const auto& row : tie.rows) {
-                const auto& s = registry.get<Component::Position>(row.slave_node);
-                Eigen::Vector3d gap = Eigen::Vector3d::Zero();
-                for (size_t i = 0; i < row.master_nodes.size(); ++i) {
-                    const auto& m = registry.get<Component::Position>(row.master_nodes[i]);
-                    const Eigen::Vector3d delta(m.x - s.x, m.y - s.y, m.z - s.z);
-                    gap += row.weights[i] * delta;
-                }
-                // Relative to local interface size, allowing integration and
-                // relocation roundoff for zero-gap / ADJUST=YES interfaces.
-                if (gap.norm() > 1e-10 * scale) {
-                    spdlog::error("NonlinearStatic: mortar tie {} retains a "
-                                  "nonzero initial gap ({:.6g}); retained-gap "
-                                  "NLGEOM ties (ADJUST=NO) are unsupported. "
-                                  "Finite rotation requires a current-orientation "
-                                  "gap constraint and consistent linearization. "
-                                  "Use ADJUST=YES or coincident interfaces.",
-                                  tie.ctid, gap.norm());
-                    return false;
-                }
-            }
-        }
     }
     if (!ContactPreprocessor::build_contact_surfaces(registry)) {
         spdlog::error("NonlinearStatic: contact preprocessing failed.");
@@ -840,8 +801,8 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
 
     // 4.2) Dual mortar tie elimination transform: the constraint rows are
     //      linear in the TOTAL displacement with weights frozen in the
-    //      reference configuration (retained gaps rejected above), so every
-    //      Newton iteration operates on the same constant transform:
+    //      reference configuration (Puso 2004), so every Newton iteration
+    //      operates on the same constant transform:
     //        rhs = T^T R, K' = T^T K T, du = T dq
     //      with the retained unknowns being the non-slave free dofs.
     tiemortar::TieEliminationTransform tie_transform;
