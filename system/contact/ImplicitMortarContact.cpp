@@ -10,7 +10,7 @@
 
 #include "contact/ImplicitMortarContact.h"
 
-#include "contact/ContactPreprocessor.h"  // MortarSurfaceCollection
+#include "MortarSurfaceData.h"  // MortarSurfaceCollection
 #include "contact/MortarAssembly.h"
 #include "components/contact_components.h"
 #include "components/material_components.h"

@@ -8,7 +8,7 @@
 #include "contact/ContactSystem.h"
 
 #include "contact/ContactGeometry.h"
-#include "contact/ContactPreprocessor.h"
+#include "ContactSurfaceData.h"
 #include "components/contact_components.h"
 #include "components/mesh_components.h"
 #include <spdlog/spdlog.h>

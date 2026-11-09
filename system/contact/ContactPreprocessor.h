@@ -12,8 +12,8 @@
 
 #include "contact/TieMortar.h"
 
-// Shared materialized contact data types live in data_center (see
-// novafea20261106 note); the preprocessor only fills them into ctx().
+// Shared materialized contact data types live in data_center; the
+// preprocessor only fills them into ctx().
 #include "ContactSurfaceData.h"
 #include "TiePairData.h"
 #include "TieMortarData.h"
