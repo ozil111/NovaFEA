@@ -36,6 +36,7 @@
 
 #include <array>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -177,6 +178,80 @@ bool relocate_slave_nodes(const TieWeights& w,
 struct TieRow {
     int slave = -1;
     std::vector<std::pair<int, double>> masters;  ///< (dof, weight)
+};
+
+// ---------------------------------------------------------------------------
+// Reusable elimination transform (Eqs. 22-25, Newton form)
+// ---------------------------------------------------------------------------
+
+/**
+ * @brief Fixed u = T q transform of one tie set (bookkeeping only, no solve)
+ * @details The constraint is linear in the TOTAL displacement with weights
+ *          frozen in the reference configuration (Puso 2004 scope: flat
+ *          interface, complete slave coverage), so T is constant during the
+ *          whole solve. Extracted from solve_with_tie_elimination so the
+ *          nonlinear (NLGEOM) Newton loop can apply the same fixed rows per
+ *          iteration on full-dof quantities:
+ *            residual:  rhs = T^T R      (R the full-dof residual)
+ *            tangent:   K'  = T^T K T   (K the full-dof tangent)
+ *            update:    du  = T dq      (zero on prescribed dofs)
+ *          A Newton update du = T dq keeps the trial state exactly on the
+ *          constraint manifold (du_s = sum W du_m). SPC priority and the
+ *          chained-tie rejection follow solve_with_tie_elimination.
+ */
+class TieEliminationTransform {
+public:
+    /**
+     * @brief Build the transform bookkeeping
+     * @return false on caller errors: negative ndof, out-of-range dof,
+     *         duplicate slave dof or a chained tie (a master dof that is
+     *         itself a slave dof)
+     */
+    bool init(int ndof, const std::vector<TieRow>& rows,
+              const std::vector<int>& prescribed_dofs);
+
+    int ndof() const { return ndof_; }
+    /// Retained unknowns q: non-prescribed, non-slave dofs (columns of T).
+    int nretained() const { return static_cast<int>(q_to_dof_.size()); }
+    /// Retained index -> global dof.
+    const std::vector<int>& retained_to_dof() const { return q_to_dof_; }
+    /// Global dof -> retained index, -1 when prescribed or slave.
+    int retained_index(int dof) const {
+        return (dof >= 0 && dof < ndof_) ? dof_to_q_[static_cast<size_t>(dof)] : -1;
+    }
+    bool is_prescribed(int dof) const {
+        return dof >= 0 && dof < ndof_ && is_prescribed_[static_cast<size_t>(dof)] != 0;
+    }
+    /// Slave rows kept after SPC priority (global dof -> row).
+    const std::unordered_map<int, const TieRow*>& slave_rows() const {
+        return slave_row_;
+    }
+
+    /// rhs = T^T R over the full-dof residual R (size ndof()).
+    Eigen::VectorXd apply_residual(const Eigen::VectorXd& R) const;
+    /// K' = T^T K T from the full-dof row-major tangent (setFromTriplets
+    /// sums duplicates; the caller subtracts follower-load derivatives first).
+    Eigen::SparseMatrix<double, Eigen::RowMajor> apply_tangent(
+        const Eigen::SparseMatrix<double, Eigen::RowMajor>& K) const;
+    /// du = T dq: dq over the retained dofs; prescribed dofs stay zero;
+    /// slave dofs get sum w dq over the retained masters.
+    Eigen::VectorXd recover_update(const Eigen::VectorXd& dq) const;
+    /// u[s] = sum w u[m] over ALL masters of each kept slave row, in place
+    /// on a full displacement vector (constraint re-enforcement).
+    void enforce_rows(Eigen::VectorXd& u) const;
+
+private:
+    /// T columns of global dof a in the retained numbering:
+    ///   non-slave retained a -> {(q(a), 1)}; prescribed -> {} (empty);
+    ///   slave s              -> {(q(m), w)} for each retained master m.
+    std::vector<std::pair<int, double>> t_columns(int a) const;
+
+    int ndof_ = 0;
+    std::vector<char> is_prescribed_;
+    std::vector<TieRow> kept_rows_;                 ///< owning copy (SPC-dropped rows removed)
+    std::unordered_map<int, const TieRow*> slave_row_;  ///< dof -> kept_rows_ entry
+    std::vector<int> dof_to_q_;
+    std::vector<int> q_to_dof_;
 };
 
 /**

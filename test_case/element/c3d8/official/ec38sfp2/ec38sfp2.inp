@@ -83,5 +83,8 @@ EC38SFP2: THREE-DIMENSIONAL SOLID PATCH TEST  [C3D8]
 420,2,,1.E-3
 420,3,,.5E-3
 *output,field,variable=preselect
+*OUTPUT, FIELD
+*ELEMENT OUTPUT
+EVOL
 *output,history,var=preselect
 *END STEP

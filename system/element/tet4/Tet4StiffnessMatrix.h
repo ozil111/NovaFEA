@@ -50,6 +50,7 @@ double compute_tet4_stiffness(
  * @param D material matrix (6x6, Voigt order: xx,yy,zz,xy,yz,xz)
  * @param stress_out output stress vector (6)
  * @param strain_out output strain vector (6)
+ * @param evol optional output: tetrahedron volume |6V|/6 (Abaqus EVOL), may be nullptr
  * @return true on success, false on missing components / degenerate volume
  */
 bool compute_tet4_stress_strain(
@@ -57,6 +58,7 @@ bool compute_tet4_stress_strain(
     entt::entity element_entity,
     const Eigen::Matrix<double, 6, 6>& D,
     Eigen::Vector<double, 6>& stress_out,
-    Eigen::Vector<double, 6>& strain_out
+    Eigen::Vector<double, 6>& strain_out,
+    double* evol = nullptr
 );
 

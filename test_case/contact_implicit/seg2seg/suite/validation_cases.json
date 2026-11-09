@@ -3759,6 +3759,3806 @@
           }
         ]
       }
+    },
+    {
+      "name": "seg2seg_tie_s01_match_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s01_match_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w1",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s01_match_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s01_match_tension_lg/s01_match_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s02_match_merged_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s02_match_merged_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w1",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s02_match_merged_tension_lg/s02_match_merged_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s03_match_shear_x_lg",
+      "description": "LG(NLGEOM) 变体：同 s03_match_shear_x 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w1",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg.vtk",
+          "contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s03_match_shear_x_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s03_match_shear_x_lg/s03_match_shear_x_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s04_match_shear_y_lg",
+      "description": "LG(NLGEOM) 变体：同 s04_match_shear_y 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w1",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg.vtk",
+          "contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s04_match_shear_y_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s04_match_shear_y_lg/s04_match_shear_y_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s05_m2to1_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s05_m2to1_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w1",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s05_m2to1_tension_lg/s05_m2to1_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s06_m2to1_swap_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s06_m2to1_swap_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w1",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s06_m2to1_swap_tension_lg/s06_m2to1_swap_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s07_m3to2_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s07_m3to2_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w1",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s07_m3to2_tension_lg/s07_m3to2_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s08_m5to3_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s08_m5to3_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w1",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s08_m5to3_tension_lg/s08_m5to3_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s09_m2to1_shear_x_lg",
+      "description": "LG(NLGEOM) 变体：同 s09_m2to1_shear_x 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w1",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg.vtk",
+          "contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s09_m2to1_shear_x_lg/s09_m2to1_shear_x_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s10_m2to1_shear_y_lg",
+      "description": "LG(NLGEOM) 变体：同 s10_m2to1_shear_y 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w1",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg.vtk",
+          "contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s10_m2to1_shear_y_lg/s10_m2to1_shear_y_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s11_m2to1_swap_shear_x_lg",
+      "description": "LG(NLGEOM) 变体：同 s11_m2to1_swap_shear_x 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w1",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg.vtk",
+          "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s11_m2to1_swap_shear_x_lg/s11_m2to1_swap_shear_x_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s20_bend_m2to1_l1_lg",
+      "description": "LG(NLGEOM) 变体：同 s20_bend_m2to1_l1 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg.vtk",
+          "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s20_bend_m2to1_l1_lg/s20_bend_m2to1_l1_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s21_bend_m2to1_l2_lg",
+      "description": "LG(NLGEOM) 变体：同 s21_bend_m2to1_l2 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg.vtk",
+          "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s21_bend_m2to1_l2_lg/s21_bend_m2to1_l2_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s22_bend_m2to1_l3_lg",
+      "description": "LG(NLGEOM) 变体：同 s22_bend_m2to1_l3 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg.vtk",
+          "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s23_bend_match_lg",
+      "description": "LG(NLGEOM) 变体：同 s23_bend_match 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg.vtk",
+          "contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s23_bend_match_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s23_bend_match_lg/s23_bend_match_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s24_torsion_m2to1_l2_lg",
+      "description": "LG(NLGEOM) 变体：同 s24_torsion_m2to1_l2 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg.vtk",
+          "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s24_torsion_m2to1_l2_lg/s24_torsion_m2to1_l2_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s25_pressure_m2to1_lg",
+      "description": "LG(NLGEOM) 变体：同 s25_pressure_m2to1 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg.vtk",
+          "contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s26_pressure_match_lg",
+      "description": "LG(NLGEOM) 变体：同 s26_pressure_match 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg.vtk",
+          "contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s26_pressure_match_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s26_pressure_match_lg/s26_pressure_match_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s27_matratio10_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s27_matratio10_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s27_matratio10_tension_lg/s27_matratio10_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s28_matratio1000_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s28_matratio1000_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s28_matratio1000_tension_lg/s28_matratio1000_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s29_nonzero_bc_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s29_nonzero_bc_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s29_nonzero_bc_tension_lg/s29_nonzero_bc_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s30_slave_force_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s30_slave_force_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s30_slave_force_tension_lg/s30_slave_force_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s31_multi_tie_lg",
+      "description": "LG(NLGEOM) 变体：同 s31_multi_tie 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w2",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg.vtk",
+          "contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s31_multi_tie_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s31_multi_tie_lg/s31_multi_tie_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s40_gap_adjust_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s40_gap_adjust_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s40_gap_adjust_tension_lg/s40_gap_adjust_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s41_gap_noadjust_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s41_gap_noadjust_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s42_perturb_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s42_perturb_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s42_perturb_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s42_perturb_tension_lg/s42_perturb_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s43_perturb_shear_x_lg",
+      "description": "LG(NLGEOM) 变体：同 s43_perturb_shear_x 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg.vtk",
+          "contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s43_perturb_shear_x_lg/s43_perturb_shear_x_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s44_rot15_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s44_rot15_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s44_rot15_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s44_rot15_tension_lg/s44_rot15_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s45_rot30_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s45_rot30_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s45_rot30_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s45_rot30_tension_lg/s45_rot30_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s46_tet4_match_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s46_tet4_match_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s46_tet4_match_tension_lg/s46_tet4_match_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s47_tet4_match_merged_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s47_tet4_match_merged_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s47_tet4_match_merged_tension_lg/s47_tet4_match_merged_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s48_tet4_m2to1_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s48_tet4_m2to1_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s48_tet4_m2to1_tension_lg/s48_tet4_m2to1_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s49_tet4_m2to1_swap_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s49_tet4_m2to1_swap_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s49_tet4_m2to1_swap_tension_lg/s49_tet4_m2to1_swap_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s49_1_lg",
+      "description": "LG(NLGEOM) 变体：同 s49_1 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg.vtk",
+          "contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s49_1_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s49_1_lg/s49_1_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s50_tet4slave_hex8master_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s50_tet4slave_hex8master_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s50_tet4slave_hex8master_tension_lg/s50_tet4slave_hex8master_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s51_hex8slave_tet4master_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 s51_hex8slave_tet4master_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w3",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg.vtk",
+          "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s60_mismatch_gap_pressure_lg",
+      "description": "LG(NLGEOM) 变体：同 s60_mismatch_gap_pressure 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w4",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg.vtk",
+          "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s60_mismatch_gap_pressure_lg/s60_mismatch_gap_pressure_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s61_perturb_bend_lg",
+      "description": "LG(NLGEOM) 变体：同 s61_perturb_bend 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w4",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg.vtk",
+          "contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s61_perturb_bend_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s61_perturb_bend_lg/s61_perturb_bend_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s62_rot15_shear_x_lg",
+      "description": "LG(NLGEOM) 变体：同 s62_rot15_shear_x 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w4",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg.vtk",
+          "contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s62_rot15_shear_x_lg/s62_rot15_shear_x_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s63_matratio10_m2to1_bend_lg",
+      "description": "LG(NLGEOM) 变体：同 s63_matratio10_m2to1_bend 模型与载荷，*STEP 开启 NLGEOM=YES；检验面面绑定几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "validation",
+        "suite",
+        "w4",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg.jsonc",
+          "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg.vtk",
+          "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg_disp.csv",
+          "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg.jsonc",
+              "--output",
+              "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg.vtk",
+              "--output-csv",
+              "contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg_abaqus_disp.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg_abaqus_elements.csv",
+            "actual": "./contact_implicit/seg2seg/suite/s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
     }
   ]
 }

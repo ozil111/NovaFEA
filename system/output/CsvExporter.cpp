@@ -121,14 +121,14 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         // First pass: compute stress/strain for all elements
         // Output matches Abaqus ODB extraction order:
         //   All S components (element-major -> IP-major -> component-minor),
-        //   then all E components (no EVOL rows in the small-strain extract)
+        //   then all E components, then LE / EVOL.
         // LG (NLGEOM) elements (C3D8R 308 / Tet4 304) carry a C3D8LGState
         //   history component: output S (Cauchy) and LE (log strain) from
         //   the committed state instead of the small-strain recomputation.
-        //   EVOL is only emitted for 308 LG elements (the Abaqus extract
-        //   for C3D4 NLGEOM does not produce EVOL rows). Tet4 elements
-        //   only populate the stress / le_strain / evol subset of the
-        //   state.
+        //   EVOL comes from the committed state for both 308 and 304.
+        // Small-strain elements compute EVOL geometrically (Abaqus EVOL
+        //   measure): C3D8R as detJ(中心)*WG, C3D8 as the 8-IP volume sum,
+        //   Tet4 as the exact tetrahedron volume.
         // C3D8 (full integration, IntegrationPoints > 1) elements carry the
         //   per-integration-point field: 8 IPs per element (96 data rows for
         //   a single element, matching the Abaqus extract).
@@ -182,10 +182,14 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
                 ed.valid = compute_c3d8_stress_strain_ip(registry, entity, D,
                                                          ed.stress_ip, ed.strain_ip, ed.evol);
             } else if (type_id == 308) {
-                ed.valid = compute_c3d8r_stress_strain(registry, entity, D, ed.stress, ed.strain);
+                ed.valid = compute_c3d8r_stress_strain(registry, entity, D,
+                                                       ed.stress, ed.strain,
+                                                       &ed.evol);
             } else {
                 // 304 Tet4 (constant strain, single integration point at centroid)
-                ed.valid = compute_tet4_stress_strain(registry, entity, D, ed.stress, ed.strain);
+                ed.valid = compute_tet4_stress_strain(registry, entity, D,
+                                                      ed.stress, ed.strain,
+                                                      &ed.evol);
             }
             elem_data.push_back(ed);
         }
@@ -230,11 +234,9 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             }
         }
         for (const auto& ed : elem_data) {
-            if (!ed.valid || !ed.is_lg || ed.type_id != 308) continue;
-            // EVOL 仅 C3D8R/C3D8 (308) LG 元素输出（对应 Abaqus 提取格式）；
-            // Tet4 (304) LG 提取器不产出 EVOL 行（参考 CSV 只有 S + LE），
-            // 小应变 C3D8/C3D8R/Tet4 提取器同样不产出 EVOL 行。
-            // EVOL 行无 integration_point (Abaqus 提取格式: 空列)
+            if (!ed.valid) continue;
+            // EVOL 行无 integration_point (Abaqus 提取格式: 空列)；
+            // 与 Abaqus 基准一致，所有实体单元（LG 与小应变、hex 与 tet）都输出
             out << "EVOL,value,element," << INSTANCE_NAME
                 << ',' << ed.eid << ",,," << ed.evol << '\n';
         }

@@ -60,6 +60,7 @@
         {
             "adjust": true,
             "ctid": 1,
+            "integration": "equal_weight",
             "master": 4,
             "master_faces": [
                 [

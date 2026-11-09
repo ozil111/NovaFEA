@@ -34,7 +34,9 @@
     ],
     "contact": [
         {
+            "adjust": false,
             "ctid": 1,
+            "integration": "equal_weight",
             "master": 6,
             "master_faces": [
                 [
