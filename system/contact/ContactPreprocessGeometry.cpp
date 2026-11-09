@@ -1,0 +1,174 @@
+// system/contact/ContactPreprocessGeometry.cpp
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Copyright (c) 2025 NovaFEA. All rights reserved.
+ */
+#include "contact/ContactPreprocessGeometry.h"
+
+#include "components/mesh_components.h"
+#include "mesh/TopologySystems.h"
+#include <algorithm>
+#include <unordered_map>
+#include <unordered_set>
+
+namespace contact_preprocess {
+
+// Extract all exterior faces (shared by exactly one element) of an eleset.
+std::vector<TieFace> extract_exterior_faces(entt::registry& registry,
+                                            TopologyData& topology,
+                                            entt::entity eleset_entity,
+                                            const std::vector<std::pair<entt::entity, int>>& selection) {
+    std::vector<TieFace> faces;
+    if (!registry.all_of<Component::ElementSetMembers>(eleset_entity)) {
+        return faces;
+    }
+    const auto& members =
+        registry.get<Component::ElementSetMembers>(eleset_entity).members;
+    for (entt::entity element : members) {
+        if (!registry.all_of<Component::Connectivity, Component::ElementType>(element)) {
+            continue;
+        }
+        const auto& conn = registry.get<Component::Connectivity>(element).nodes;
+        const int etype = registry.get<Component::ElementType>(element).type_id;
+
+        std::vector<NodeID> node_ids;
+        node_ids.reserve(conn.size());
+        for (entt::entity node : conn) {
+            node_ids.push_back(registry.get<Component::NodeUid>(node).value);
+        }
+        std::vector<FaceKey> elem_faces;
+        try {
+            elem_faces = TopologySystems::get_faces_from_element(node_ids, etype);
+        } catch (const std::exception&) {
+            continue;  // unknown element type: no faces
+        }
+        std::unordered_map<NodeID, entt::entity> id_to_entity;
+        id_to_entity.reserve(conn.size());
+        for (size_t i = 0; i < conn.size(); ++i) {
+            id_to_entity[node_ids[i]] = conn[i];
+        }
+
+        for (size_t local = 0; local < elem_faces.size(); ++local) {
+            const auto& face_nodes = elem_faces[local];
+            if (!selection.empty()) {
+                // Topology's hex face order differs from Abaqus S1..S6.
+                static constexpr int hex_face_ids[] = {1, 2, 3, 5, 6, 4};
+                const int face_id = (etype == 308 || etype == 320)
+                    ? hex_face_ids[local] : static_cast<int>(local + 1);
+                if (std::find(selection.begin(), selection.end(),
+                              std::make_pair(element, face_id)) == selection.end()) {
+                    continue;
+                }
+            }
+            if (face_nodes.size() < 3 || face_nodes.size() > 4) {
+                continue;
+            }
+            FaceKey sorted_ids(face_nodes);
+            std::sort(sorted_ids.begin(), sorted_ids.end());
+            auto fid_it = topology.face_key_to_id.find(sorted_ids);
+            if (fid_it == topology.face_key_to_id.end()) {
+                continue;
+            }
+            if (selection.empty() && topology.face_to_elements[fid_it->second].size() != 1) {
+                continue;  // interior face
+            }
+            TieFace face;
+            face.nnodes = static_cast<int>(face_nodes.size());
+            bool resolved = true;
+            for (int i = 0; i < face.nnodes; ++i) {
+                auto it = id_to_entity.find(face_nodes[static_cast<size_t>(i)]);
+                if (it == id_to_entity.end()) { resolved = false; break; }
+                face.nodes[static_cast<size_t>(i)] = it->second;
+            }
+            if (!resolved) {
+                continue;
+            }
+            face.parent_element = element;
+            faces.push_back(face);
+        }
+    }
+    return faces;
+}
+
+Eigen::Vector3d node_pos(entt::registry& registry, entt::entity node) {
+    const auto& p = registry.get<Component::Position>(node);
+    return {p.x, p.y, p.z};
+}
+
+// Largest pairwise node distance of a face (initial configuration); used as the
+// bucket-search cell size so every face fits in a small number of grid cells.
+double max_face_extent(const ContactSurfaceData::Face& face,
+                       entt::registry& registry) {
+    double extent = 0.0;
+    for (int i = 0; i < face.nnodes; ++i) {
+        const auto& a = registry.get<Component::Position>(face.nodes[static_cast<size_t>(i)]);
+        for (int j = i + 1; j < face.nnodes; ++j) {
+            const auto& b = registry.get<Component::Position>(face.nodes[static_cast<size_t>(j)]);
+            extent = std::max(extent, std::sqrt((a.x - b.x) * (a.x - b.x) +
+                                                (a.y - b.y) * (a.y - b.y) +
+                                                (a.z - b.z) * (a.z - b.z)));
+        }
+    }
+    return extent;
+}
+
+// Use the material side of the surface for orientation inference, even when
+// the other surface is an explicit zero-gap face lying on the same plane.
+Eigen::Vector3d tie_body_centroid(entt::registry& registry,
+                                  const std::vector<TieFace>& faces) {
+    Eigen::Vector3d center = Eigen::Vector3d::Zero();
+    std::unordered_set<entt::entity> seen;
+    for (const auto& face : faces) {
+        for (auto node : registry.get<Component::Connectivity>(face.parent_element).nodes) {
+            if (seen.insert(node).second) center += node_pos(registry, node);
+        }
+    }
+    return center / static_cast<double>(seen.size());
+}
+
+// Geometrically outward unit normal of a face (oriented by its parent element
+// centroid); zero vector for a degenerate face.
+Eigen::Vector3d face_outward_normal(entt::registry& registry,
+                                    const TieFace& face) {
+    const Eigen::Vector3d a = node_pos(registry, face.nodes[0]);
+    const Eigen::Vector3d b = node_pos(registry, face.nodes[1]);
+    const Eigen::Vector3d c = node_pos(registry, face.nodes[2]);
+    Eigen::Vector3d n = (b - a).cross(c - a);
+    const double area2 = n.norm();
+    if (area2 < 1.0e-300) {
+        return Eigen::Vector3d::Zero();
+    }
+    n /= area2;
+    const Eigen::Vector3d face_centroid =
+        (a + b + c + (face.nnodes == 4 ? node_pos(registry, face.nodes[3])
+                                       : Eigen::Vector3d::Zero())) /
+        static_cast<double>(face.nnodes);
+    Eigen::Vector3d elem_centroid = Eigen::Vector3d::Zero();
+    const auto& conn =
+        registry.get<Component::Connectivity>(face.parent_element).nodes;
+    for (entt::entity node : conn) {
+        elem_centroid += node_pos(registry, node);
+    }
+    elem_centroid /= static_cast<double>(conn.size());
+    if (n.dot(face_centroid - elem_centroid) < 0.0) {
+        n = -n;
+    }
+    return n;
+}
+
+// Largest pairwise node distance of a face (reference configuration).
+double tie_face_extent(entt::registry& registry, const TieFace& face) {
+    double extent = 0.0;
+    for (int i = 0; i < face.nnodes; ++i) {
+        const Eigen::Vector3d a = node_pos(registry, face.nodes[static_cast<size_t>(i)]);
+        for (int j = i + 1; j < face.nnodes; ++j) {
+            const Eigen::Vector3d b = node_pos(registry, face.nodes[static_cast<size_t>(j)]);
+            extent = std::max(extent, (a - b).norm());
+        }
+    }
+    return extent;
+}
+
+}  // namespace contact_preprocess
