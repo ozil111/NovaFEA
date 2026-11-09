@@ -45,7 +45,15 @@ jobs:
         run: |
           git clone https://github.com/microsoft/vcpkg.git $env:RUNNER_TEMP/vcpkg
           git -C $env:RUNNER_TEMP/vcpkg checkout $env:VCPKG_REF
-          & $env:RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat -disableMetrics
+          # bootstrap 仅下载 vcpkg.exe; GitHub releases 偶发 504, 失败重试即可恢复
+          $ok = $false
+          foreach ($i in 1..3) {
+            & $env:RUNNER_TEMP/vcpkg/bootstrap-vcpkg.bat -disableMetrics
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Write-Host "bootstrap attempt #$i failed (exit $LASTEXITCODE), retrying in 30s..."
+            Start-Sleep -Seconds 30
+          }
+          if (-not $ok) { exit 1 }
 
       - name: Install C++ dependencies (产物落 vcpkg_installed/x64-windows)
         run: |
@@ -112,7 +120,14 @@ jobs:
         run: |
           git clone https://github.com/microsoft/vcpkg.git "$RUNNER_TEMP/vcpkg"
           git -C "$RUNNER_TEMP/vcpkg" checkout "$VCPKG_REF"
-          "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics
+          # bootstrap 仅下载 vcpkg; GitHub releases 偶发 504, 失败重试即可恢复
+          ok=0
+          for i in 1 2 3; do
+            "$RUNNER_TEMP/vcpkg/bootstrap-vcpkg.sh" -disableMetrics && { ok=1; break; }
+            echo "bootstrap attempt #$i failed (exit $?), retrying in 30s..."
+            sleep 30
+          done
+          [ "$ok" -eq 1 ] || exit 1
 
       - name: Install C++ dependencies (产物落 vcpkg_installed/x64-linux)
         run: |
