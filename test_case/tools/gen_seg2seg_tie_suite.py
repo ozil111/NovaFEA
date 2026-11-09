@@ -26,10 +26,10 @@
 
 NLGEOM 变体（*_lg，对应 Obsidian novafea_绑定大变形支持.md）:
     与线性用例同模型同载荷，*STEP 改为 NLGEOM=YES（jsonc 的 nlgeom 由
-    AbaqusParser 解析 INP 自动写入），仅注册到 validation_cases.json 作
-    s2s_tie 几何非线性开发的红灯阶段；tags 含 seg2segLG 可用
-    --tag seg2segLG 单独运行，待通过 Abaqus 验证后另行晋升回归
-    （test_cases.json 不注册）。
+    AbaqusParser 解析 INP 自动写入）；*STATIC 后收紧场方程收敛容差
+    （*CONTROLS, PARAMETERS=FIELD，Abaqus 默认收敛条件留下的微小位移误差
+    会在小 S11 分量上放大）；tags 含 seg2segLG 可用 --tag seg2segLG
+    单独运行。已通过 Abaqus 验证并晋升回归，test_cases.json 同名注册。
 """
 
 import argparse
@@ -415,6 +415,11 @@ def render_inp(case, model, info):
              f"NLGEOM = {'YES' if case.get('nlgeom') else 'NO'}")
     L.append("*STATIC")
     L.append("1.0,1.0")
+    if case.get("nlgeom"):
+        # Abaqus 默认收敛条件留下的微小位移误差会在较小的 S11 分量上被放大，
+        # 收紧场方程收敛容差（Obsidian novafea_绑定大变形支持.md）
+        L.append("*CONTROLS, PARAMETERS=FIELD")
+        L.append("1.e-8,1.e-8")
     if bnd:
         L.append("*BOUNDARY")
         L += bnd
@@ -559,13 +564,18 @@ def render_regression_json(case):
     name = case["name"]
     stem = f"{SUITE_REL}/{name}/{name}"
     case_name = f"seg2seg_tie_{name}"
+    nlgeom = case.get("nlgeom", False)
+    tags = ["seg2seg", "tie", "implicit",
+            "nonlinear-static" if nlgeom else "linear-static",
+            "regression", "suite", case["wave"]]
+    if nlgeom:
+        tags.append("seg2segLG")
     return {
         "name": case_name,
         "description": case["desc"] + " 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出"
                      "（位移/单元 CSV）作数值回归；模型与验收标准同"
                      " contact_implicit/seg2seg/suite/validation_cases.json。",
-        "tags": ["seg2seg", "tie", "implicit", "linear-static", "regression",
-                 "suite", case["wave"]],
+        "tags": tags,
         "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
         "execution": {
             "outputs": [f"{stem}.jsonc", f"{stem}.vtk",
@@ -585,7 +595,11 @@ def render_regression_json(case):
                     "timeout": 900,
                     "expected": {
                         "return_code": 0,
-                        "output_contains": ["Application finished successfully"],
+                        "output_contains": [
+                            *(["Nonlinear static solver completed."]
+                              if case.get("nlgeom", False) else []),
+                            "Application finished successfully",
+                        ],
                         "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z",
                     },
                 },
@@ -831,7 +845,7 @@ def generate_case(case):
     inp = render_inp(case, model, info)
     nova = render_nova(case["name"])
     entry = render_case_json(case)
-    regression = None if case.get("nlgeom") else render_regression_json(case)
+    regression = render_regression_json(case)
     return inp, nova, entry, regression
 
 
