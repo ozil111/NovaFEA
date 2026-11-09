@@ -58,7 +58,15 @@ jobs:
       - name: Install C++ dependencies (产物落 vcpkg_installed/x64-windows)
         run: |
           New-Item -ItemType Directory -Force -Path $env:VCPKG_DEFAULT_BINARY_CACHE | Out-Null
-          & $env:RUNNER_TEMP/vcpkg/vcpkg.exe install --triplet x64-windows
+          # vcpkg 内部下载 cmake/ninja 等工具遇 504 时立即连试 3 次无等待, 外层加退避重试
+          $ok = $false
+          foreach ($i in 1..3) {
+            & $env:RUNNER_TEMP/vcpkg/vcpkg.exe install --triplet x64-windows
+            if ($LASTEXITCODE -eq 0) { $ok = $true; break }
+            Write-Host "vcpkg install attempt #$i failed (exit $LASTEXITCODE), retrying in 30s..."
+            Start-Sleep -Seconds 30
+          }
+          if (-not $ok) { exit 1 }
         env:
           # runner 上下文仅在 step 级 env/with 中可用 (job 级 env 不允许)
           VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}/vcpkg-binary-cache
@@ -132,7 +140,14 @@ jobs:
       - name: Install C++ dependencies (产物落 vcpkg_installed/x64-linux)
         run: |
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
-          "$RUNNER_TEMP/vcpkg/vcpkg" install --triplet x64-linux
+          # vcpkg 内部下载 cmake/ninja 等工具遇 504 时立即连试 3 次无等待, 外层加退避重试
+          ok=0
+          for i in 1 2 3; do
+            "$RUNNER_TEMP/vcpkg/vcpkg" install --triplet x64-linux && { ok=1; break; }
+            echo "vcpkg install attempt #$i failed (exit $?), retrying in 30s..."
+            sleep 30
+          done
+          [ "$ok" -eq 1 ] || exit 1
         env:
           # runner 上下文仅在 step 级 env/with 中可用 (job 级 env 不允许)
           VCPKG_DEFAULT_BINARY_CACHE: ${{ runner.temp }}/vcpkg-binary-cache
