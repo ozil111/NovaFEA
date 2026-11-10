@@ -20,7 +20,7 @@
  *     references EleSet entities for its contact surfaces.
  *   - No components are attached to nodes/elements: contact geometry is
  *     derivable data, materialized at preprocessing time into
- *     ContactSurfaceData (see system/contact/ContactPreprocessor.h).
+ *     ContactSurfaceData (see data_center/ContactSurfaceData.h).
  */
 namespace Component {
 

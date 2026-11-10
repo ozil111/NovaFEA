@@ -8,7 +8,8 @@
 #include "contact/ImplicitContact.h"
 
 #include "contact/ContactGeometry.h"
-#include "contact/ContactPreprocessor.h"
+#include "ContactSurfaceData.h"
+#include "TiePairData.h"
 #include "contact/ContactState.h"
 #include "components/contact_components.h"
 #include "components/material_components.h"

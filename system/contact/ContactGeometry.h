@@ -16,7 +16,7 @@
 #include <entt/entt.hpp>
 #include <Eigen/Dense>
 
-#include "contact/ContactPreprocessor.h"  // ContactSurfaceData::Face
+#include "ContactSurfaceData.h"  // ContactSurfaceData::Face
 
 /**
  * @brief Signed node-to-face projection result (shared by explicit/implicit)
