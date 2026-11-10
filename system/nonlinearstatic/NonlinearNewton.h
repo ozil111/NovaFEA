@@ -1,0 +1,68 @@
+// NonlinearNewton.h
+// Nonlinear static (NLGEOM) single Newton attempt
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Copyright (c) 2025 NovaFEA. All rights reserved.
+ */
+
+#pragma once
+
+#include <Eigen/Dense>
+#include <entt/entt.hpp>
+
+#include "NonlinearStaticConstraints.h"
+
+namespace tiemortar {
+struct TieEliminationTransform;  // mortar tie 消元变换 (contact/TieMortar.h)
+}
+
+namespace nonlinearstatic {
+
+// Newton 迭代上限 (增量不收敛的日志在 runner 中引用同一常量)
+constexpr int kMaxNewtonIterations = 30;
+
+enum class NewtonStatus {
+    kConverged,     // 收敛 (已提交候选 trial 历史与试位移一致, 见 assemble_nonlinear)
+    kCutback,       // 几何翻转或线性求解失败: 步长折减重试 (日志在模块内)
+    kNotConverged,  // 达到迭代上限: runner 记录日志后折减步长
+    kFatal          // 装配失败 (材料/连接等): 直接终止求解
+};
+
+struct NewtonAttemptResult {
+    NewtonStatus status = NewtonStatus::kFatal;
+    Eigen::VectorXd u_trial;  // 试位移 (kConverged: 收敛试算, 未应用最后一次校正)
+    Eigen::VectorXd F_ext;    // 收敛试算的外力向量 (ALM 检查取力尺度)
+    int iterations = 0;
+};
+
+/**
+ * @brief 执行单次 Newton 尝试 (一个步长尝试内的完整迭代序列)
+ * @details 输入已接受位移 u_n、目标时间 t_new、约束与配置; 从 u_n 构造
+ *          u_trial (施加 SPC 指定位移与 mortar tie 约束行), 迭代至
+ *          收敛或触发 cutback/fatal。
+ *
+ *          语义约定 (拆分前行为, 不得改变):
+ *          - 收敛以当前 u_trial 的残差为准, 收敛时不应用最后一次校正,
+ *            因此 assemble_nonlinear 写入的 trial 历史与接受位移相对应;
+ *          - kCutback / kFatal 时 registry 中的 trial 状态可能残留,
+ *            不能把失败退出理解为完全恢复初始状态;
+ *          - 提交 (trial -> 正式历史、u_n/t 推进) 只由 runner 的接受分支
+ *            触发, 本函数不提交任何状态。
+ *
+ * @param tie_transform mortar tie 消元变换; null 表示无 mortar tie
+ * @param has_general_contact 启用宽松收敛容差与残差滞留接受
+ * @param has_mortar_contact 触发非对称 LU 求解 (与跟随压力切线一同)
+ */
+NewtonAttemptResult run_newton_attempt(
+    entt::registry& registry,
+    const ConstraintInfo& cons,
+    tiemortar::TieEliminationTransform* tie_transform,
+    bool has_general_contact,
+    bool has_mortar_contact,
+    const Eigen::VectorXd& u_n,
+    double t_new,
+    double endtime);
+
+}  // namespace nonlinearstatic
