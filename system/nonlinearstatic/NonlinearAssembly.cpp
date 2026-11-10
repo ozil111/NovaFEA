@@ -1,0 +1,407 @@
+// NonlinearAssembly.cpp
+// Nonlinear static (NLGEOM) element/tie/contact assembly
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Copyright (c) 2025 NovaFEA. All rights reserved.
+ */
+
+#include "NonlinearAssembly.h"
+
+#include <spdlog/spdlog.h>
+#include "assemble/AssemblySystem.h"
+#include "components/mesh_components.h"
+#include "components/material_components.h"
+#include "components/element_state_components.h"
+#include "dof/DofNumberingSystem.h"
+#include "mesh/TopologySystems.h"
+#include "contact/ImplicitContact.h"
+#include "contact/ImplicitMortarContact.h"
+#include "element/c3d8r/C3D8RLargeDeformation.h"
+#include "element/c3d8r/C3D8RHyper53.h"
+#include "element/tet4/Tet4LargeDeformation.h"
+
+#if defined(_OPENMP)
+#include <omp.h>
+#endif
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <string>
+#include <vector>
+
+namespace nonlinearstatic {
+
+/**
+ * @brief 单元级并行计算结果 (阶段1输出, 阶段2串行装配)
+ */
+struct ElementCompute {
+    bool valid = false;              // 该单元成功完成计算 (可装配/写 trial)
+    bool geom_ok = true;             // 单元几何有效 (false -> cutback)
+    bool elem_ok = true;             // 类型/材料/连接等检查通过
+    std::string error;               // elem_ok=false 时的失败原因
+    entt::entity entity{};
+    Component::C3D8LGState trial_state{};
+    std::array<double, 24> f_int{};
+    std::array<int, 24> dof{};       // 全局 dof 索引; <0 表示该分量不计入
+};
+
+AssembleResult assemble_nonlinear(
+    entt::registry& registry,
+    const Eigen::VectorXd& u_n,
+    const Eigen::VectorXd& u_trial,
+    bool need_tangent,
+    bool write_trial,
+    Eigen::VectorXd& F_int,
+    AssemblySystem::SparseMatrix* K_global
+) {
+    AssembleResult result;
+    const auto& dof_map = registry.ctx().get<DofMap>();
+    const int ndof = dof_map.num_total_dofs;
+    auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
+    const int* dof_ptr = dof_map.get_dof_array_ptr();
+
+    F_int.setZero(ndof);
+    const bool want_K = (K_global != nullptr && need_tangent);
+
+    auto view = registry.view<Component::Connectivity, Component::ElementType>();
+
+    // 收集单元实体 (view 迭代器不适合并行分块)
+    std::vector<entt::entity> entities;
+    entities.reserve(view.size_hint());
+    for (auto entity : view) {
+        entities.push_back(entity);
+    }
+    const int n_elem = static_cast<int>(entities.size());
+    std::vector<ElementCompute> results(static_cast<size_t>(n_elem));
+
+    // ---- 阶段1: 并行单元计算 ----
+    // 固定分块: 块内容只取决于单元序号, 与线程调度无关 -> 结果可复现
+    int nthreads = 1;
+#if defined(_OPENMP)
+    nthreads = omp_get_max_threads();
+#endif
+    const int nchunks = std::max(1, std::min(n_elem, nthreads * 4));
+    const int chunk_size = (n_elem + nchunks - 1) / nchunks;
+    std::vector<std::vector<AssemblySystem::Triplet>> chunk_triplets(
+        static_cast<size_t>(nchunks));
+    if (want_K) {
+        const size_t per_chunk = (static_cast<size_t>(ndof) * 60) /
+                                 static_cast<size_t>(nchunks) + 1;
+        for (auto& buf : chunk_triplets) buf.reserve(per_chunk);
+    }
+
+#if defined(_OPENMP)
+#pragma omp parallel num_threads(nthreads)
+#endif
+    {
+#if defined(_OPENMP)
+#pragma omp for schedule(static)
+#endif
+        for (int c = 0; c < nchunks; ++c) {
+            auto& my_triplets = chunk_triplets[static_cast<size_t>(c)];
+            const int begin = c * chunk_size;
+            const int end = std::min(begin + chunk_size, n_elem);
+            for (int idx = begin; idx < end; ++idx) {
+                ElementCompute& out = results[static_cast<size_t>(idx)];
+                const entt::entity entity = entities[static_cast<size_t>(idx)];
+
+                // 单元类型
+                const int type_id = registry.get<Component::ElementType>(entity).type_id;
+                const bool is_tet4 = (type_id == 304);
+                if (type_id != 308 && !is_tet4) {
+                    out.elem_ok = false;
+                    out.error = "NonlinearStatic: unsupported element type " +
+                                std::to_string(type_id) +
+                                " (nlgeom supports C3D8R/etype 308 and "
+                                "C3D4/etype 304 only)";
+                    continue;
+                }
+
+                // 材料 E/nu
+                const int eid = registry.get<Component::ElementUid>(entity).value;
+                if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size()) {
+                    out.elem_ok = false;
+                    out.error = "Element ID out of range";
+                    continue;
+                }
+                const entt::entity mat_entity =
+                    topology.element_uid_to_material_map[static_cast<size_t>(eid)];
+                const bool is_hyper =
+                    mat_entity != entt::null &&
+                    registry.all_of<Component::ReducedPolynomialParams>(mat_entity);
+                if (mat_entity == entt::null ||
+                    (!is_hyper &&
+                     !registry.all_of<Component::LinearElasticParams>(mat_entity))) {
+                    out.elem_ok = false;
+                    out.error = "Element " + std::to_string(eid) +
+                                " has no LinearElasticParams/ReducedPolynomialParams material";
+                    continue;
+                }
+                if (is_tet4 && is_hyper) {
+                    out.elem_ok = false;
+                    out.error = "Element " + std::to_string(eid) +
+                                ": tet4 nlgeom supports LinearElasticParams only";
+                    continue;
+                }
+
+                // 单元数据
+                const auto& conn = registry.get<Component::Connectivity>(entity);
+                const int nnode = is_tet4 ? 4 : 8;
+                if (static_cast<int>(conn.nodes.size()) != nnode) {
+                    out.elem_ok = false;
+                    out.error = is_tet4
+                        ? "C3D4 connectivity is not 4 nodes"
+                        : "C3D8R connectivity is not 8 nodes";
+                    continue;
+                }
+                std::array<double, 24> coords0{};
+                std::array<double, 24> u_e{};
+                std::array<double, 24> u_n_e{};
+                std::array<int, 24> dof_g{};
+                bool node_error = false;
+                for (int a = 0; a < nnode; ++a) {
+                    const entt::entity n = conn.nodes[static_cast<size_t>(a)];
+                    if (!registry.all_of<Component::Position>(n) || !dof_map.has_node(n)) {
+                        node_error = true;
+                        break;
+                    }
+                    const auto& p = registry.get<Component::Position>(n);
+                    // 求解期间 Position 保持初始构形; 若存在 InitialPosition 以其为准
+                    double x0 = p.x, y0 = p.y, z0 = p.z;
+                    if (registry.all_of<Component::InitialPosition>(n)) {
+                        const auto& ip = registry.get<Component::InitialPosition>(n);
+                        x0 = ip.x0; y0 = ip.y0; z0 = ip.z0;
+                    }
+                    coords0[3 * a + 0] = x0;
+                    coords0[3 * a + 1] = y0;
+                    coords0[3 * a + 2] = z0;
+                    const uint32_t nid = static_cast<uint32_t>(n);
+                    const int base = dof_ptr[nid];
+                    for (int d = 0; d < 3; ++d) {
+                        const int g = base + d;
+                        dof_g[3 * a + d] = g;
+                        u_e[3 * a + d] = (g >= 0 && g < ndof) ? u_trial[g] : 0.0;
+                        u_n_e[3 * a + d] = (g >= 0 && g < ndof) ? u_n[g] : 0.0;
+                    }
+                }
+                if (node_error) {
+                    out.elem_ok = false;
+                    out.error = "Element node missing Position/DofMap entry";
+                    continue;
+                }
+                if (is_tet4) {
+                    // tet4 只用前 12 个 dof 槽位; 置 -1 防止相位2把零槽位
+                    // 装配到全局 dof 0
+                    for (int i = 12; i < 24; ++i) {
+                        dof_g[static_cast<size_t>(i)] = -1;
+                    }
+                }
+
+                // 单元状态 (无状态组件 = 首增量零状态)
+                Component::C3D8LGState state_n;
+                if (registry.all_of<Component::C3D8LGState>(entity)) {
+                    state_n = registry.get<Component::C3D8LGState>(entity);
+                }
+
+                if (is_tet4) {
+                    // Tet4 (C3D4) 大变形: 总 Lagrange + SVK 线弹性内核 (初版)
+                    out.entity = entity;  // geom 失败也要携带 entity (诊断取 uid 用)
+                    const auto& params =
+                        registry.get<Component::LinearElasticParams>(mat_entity);
+                    const auto tet_result = tet4_lg::compute_tet4_lg_element(
+                        coords0.data(), u_e.data(), u_n_e.data(), state_n,
+                        params.E, params.nu, need_tangent);
+                    if (!tet_result.geom_ok) {
+                        out.geom_ok = false;
+                        continue;
+                    }
+                    std::copy(tet_result.f_int, tet_result.f_int + 12,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.trial_state = tet_result.trial;
+
+                    if (want_K) {
+                        for (int i = 0; i < 12; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 12; ++j) {
+                                const double v = tet_result.ke[i * 12 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
+                }
+
+                if (is_hyper) {
+                    // 超弹 (Reduced Polynomial N=1..3) 内核分支
+                    // 参数标量化由独立材料内核 mat102_rpoly 负责
+                    out.entity = entity;  // geom 失败也要携带 entity (诊断取 uid 用)
+                    const auto& hp =
+                        registry.get<Component::ReducedPolynomialParams>(mat_entity);
+                    const auto mat = mat102_rpoly::make_scalars(hp);
+                    const auto hyper_result = c3d8r_hyper53::compute_c3d8r_hyper53_element(
+                        coords0.data(), u_e.data(), u_n_e.data(), state_n,
+                        mat, /*invert_method=*/1, need_tangent);
+                    if (!hyper_result.geom_ok) {
+                        out.geom_ok = false;
+                        continue;
+                    }
+                    std::copy(hyper_result.f_int, hyper_result.f_int + 24,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.trial_state = hyper_result.trial;
+                    if (want_K) {
+                        for (int i = 0; i < 24; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 24; ++j) {
+                                const double v = hyper_result.ke[i * 24 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
+                }
+
+                const auto& params = registry.get<Component::LinearElasticParams>(mat_entity);
+                const double E_mat = params.E;
+                const double nu_mat = params.nu;
+                out.entity = entity;  // geom 失败也要携带 entity (诊断取 uid 用)
+
+                const auto lg_result = c3d8r_lg::compute_c3d8r_lg_element(
+                    coords0.data(), u_e.data(), u_n_e.data(), state_n,
+                    E_mat, nu_mat, /*invert_method=*/1, need_tangent);
+
+                if (!lg_result.geom_ok) {
+                    out.geom_ok = false;
+                    continue;
+                }
+
+                std::copy(lg_result.f_int, lg_result.f_int + 24, out.f_int.begin());
+                out.dof = dof_g;
+                out.trial_state = lg_result.trial;
+
+                // triplet 收集到本块私有缓冲 (无竞争)
+                if (want_K) {
+                    for (int i = 0; i < 24; ++i) {
+                        const int gi = dof_g[static_cast<size_t>(i)];
+                        if (gi < 0 || gi >= ndof) continue;
+                        for (int j = 0; j < 24; ++j) {
+                            const double v = lg_result.ke[i * 24 + j];
+                            if (std::abs(v) > 1.0e-15) {
+                                const int gj = dof_g[static_cast<size_t>(j)];
+                                if (gj >= 0 && gj < ndof) {
+                                    my_triplets.emplace_back(gi, gj, v);
+                                }
+                            }
+                        }
+                    }
+                }
+                out.valid = true;
+            }
+        }
+    }
+
+    // ---- 阶段2: 串行收尾 (保持与串行版本相同语义) ----
+    // 失败统计与首错 (按单元序扫描, "首个失败"语义与串行版本一致)
+    size_t skipped_count = 0;
+    int first_elem_fail = -1;
+    int first_geom_fail = -1;
+    int geom_fail_count = 0;
+    for (int idx = 0; idx < n_elem; ++idx) {
+        const ElementCompute& r = results[static_cast<size_t>(idx)];
+        if (!r.elem_ok) {
+            ++skipped_count;
+            if (first_elem_fail < 0) first_elem_fail = idx;
+        } else if (!r.geom_ok) {
+            ++geom_fail_count;
+            if (first_geom_fail < 0) first_geom_fail = idx;
+        }
+    }
+    if (first_elem_fail >= 0) {
+        result.ok = false;
+        result.first_error = results[static_cast<size_t>(first_elem_fail)].error;
+    }
+    if (first_geom_fail >= 0) {
+        result.geom_ok = false;
+        result.geom_fail_count = geom_fail_count;
+        const auto uid_view = registry.view<Component::ElementUid>();
+        result.geom_fail_uid = uid_view.get<Component::ElementUid>(
+            results[static_cast<size_t>(first_geom_fail)].entity).value;
+        return result;  // 触发 cutback (与串行版本一致, 不做装配)
+    }
+    if (skipped_count > 0) {
+        spdlog::warn("NonlinearStatic: skipped {} of {} elements. First failure: {}",
+                     skipped_count, n_elem, result.first_error);
+    }
+
+    // F_int 装配: 按单元顺序累加, 与串行版本求和顺序逐位一致
+    for (int idx = 0; idx < n_elem; ++idx) {
+        const ElementCompute& r = results[static_cast<size_t>(idx)];
+        if (!r.valid) continue;
+        for (int i = 0; i < 24; ++i) {
+            const int gi = r.dof[static_cast<size_t>(i)];
+            if (gi >= 0 && gi < ndof) F_int[gi] += r.f_int[static_cast<size_t>(i)];
+        }
+    }
+
+    // 接触/绑定罚贡献: 残差计入内力 (约束反力), 切线为对称罚块。
+    // 串行、按物化顺序迭代 -> 确定性 (P7)。
+    if (K_global && need_tangent) {
+        // 按块序合并 triplet (块内单元连续) -> 顺序与串行版本一致
+        size_t total = 0;
+        for (const auto& buf : chunk_triplets) total += buf.size();
+        std::vector<AssemblySystem::Triplet> triplets;
+        triplets.reserve(total);
+        for (const auto& buf : chunk_triplets) {
+            triplets.insert(triplets.end(), buf.begin(), buf.end());
+        }
+        if (!ImplicitContact::assemble_tie(registry, u_trial, &F_int, &triplets)) {
+            result.ok = false;
+            result.first_error = "Tie penalty assembly failed (missing TiePairCollection/DofMap)";
+            return result;
+        }
+        if (!ImplicitContact::assemble_contact(registry, u_trial, &F_int, &triplets)) {
+            result.ok = false;
+            result.first_error = "Contact penalty assembly failed (missing ContactSurfaceCollection/DofMap)";
+            return result;
+        }
+        if (!ImplicitMortarContact::assemble_mortar(registry, u_trial, &F_int, &triplets)) {
+            result.ok = false;
+            result.first_error = "Mortar contact assembly failed (missing MortarSurfaceCollection/DofMap)";
+            return result;
+        }
+        K_global->resize(ndof, ndof);
+        K_global->setFromTriplets(triplets.begin(), triplets.end());
+        K_global->makeCompressed();
+    }
+
+    // 记录 trial 状态 (提交候选)
+    if (write_trial) {
+        for (int idx = 0; idx < n_elem; ++idx) {
+            const ElementCompute& r = results[static_cast<size_t>(idx)];
+            if (!r.valid) continue;
+            registry.emplace_or_replace<Component::C3D8LGTrialState>(
+                r.entity, Component::C3D8LGTrialState{r.trial_state, true});
+        }
+    }
+    return result;
+}
+
+}  // namespace nonlinearstatic
