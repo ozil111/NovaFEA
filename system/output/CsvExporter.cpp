@@ -15,6 +15,7 @@
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
 #include "element/c3d8/C3D8StiffnessMatrix.h"
 #include "element/tet4/Tet4StiffnessMatrix.h"
+#include "element/tet10/Tet10StiffnessMatrix.h"
 #include "TopologyData.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
@@ -143,7 +144,7 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         std::vector<ElemData> elem_data;
 
         for (const auto& [eid, entity, type_id] : sorted_elems) {
-            if (type_id != 308 && type_id != 304) continue;
+            if (type_id != 308 && type_id != 304 && type_id != 310) continue;
 
             ElemData ed;
             ed.eid = eid;
@@ -185,6 +186,18 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
                 ed.valid = compute_c3d8r_stress_strain(registry, entity, D,
                                                        ed.stress, ed.strain,
                                                        &ed.evol);
+            } else if (type_id == 310) {
+                // 310 Tet10 (C3D10)：4 个高斯积分点 + EVOL，
+                // stress_ip/strain_ip 仅前 4 行有效（输出循环按 n_ip 截断）
+                Eigen::Matrix<double, 4, 6> stress4;
+                Eigen::Matrix<double, 4, 6> strain4;
+                ed.valid = compute_tet10_stress_strain_ip(registry, entity, D,
+                                                          stress4, strain4, ed.evol);
+                if (ed.valid) {
+                    ed.n_ip = 4;
+                    ed.stress_ip.topRows<4>() = stress4;
+                    ed.strain_ip.topRows<4>() = strain4;
+                }
             } else {
                 // 304 Tet4 (constant strain, single integration point at centroid)
                 ed.valid = compute_tet4_stress_strain(registry, entity, D,
