@@ -35,6 +35,8 @@ public:
      * @param element_dofs 输出的单元自由度数
      * @param error_msg 可选输出参数：失败原因。批量组装（assemble_stiffness）
      *        传入该参数以聚合错误，避免逐单元刷错误日志。
+     *        注意：未知单元类型不返回 false，而是直接抛出 std::runtime_error
+     *        中止分析（零刚度静默跳过会导致求解奇异/结果无意义）。
      * @return true 如果成功计算，false 如果失败（原因写入 error_msg）
      */
     static bool compute_element_stiffness_dispatcher(

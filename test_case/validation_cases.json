@@ -112,6 +112,10 @@
       "import": "element/tet4/validation_cases.json"
     },
     {
+      "tags": ["tet10", "element"],
+      "import": "element/tet10/validation_cases.json"
+    },
+    {
       "tags": ["c3d8", "element"],
       "import": "element/c3d8/validation_cases.json"
     },

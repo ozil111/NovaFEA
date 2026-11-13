@@ -152,6 +152,13 @@
     },
     {
       "tags": [
+        "tet10",
+        "element"
+      ],
+      "import": "element/tet10/test_cases.json"
+    },
+    {
+      "tags": [
         "c3d8",
         "element"
       ],

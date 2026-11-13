@@ -10,6 +10,7 @@
 #include "../element/c3d8r/C3D8RStiffnessMatrix.h"
 #include "../element/c3d8/C3D8StiffnessMatrix.h"
 #include "../element/tet4/Tet4StiffnessMatrix.h"
+#include "../element/tet10/Tet10StiffnessMatrix.h"
 #include "../../data_center/DofMap.h"
 #include "../../data_center/TopologyData.h"
 #include "../../data_center/components/mesh_components.h"
@@ -18,6 +19,7 @@
 #include <spdlog/spdlog.h>
 #include <cmath>
 #include <cstring>
+#include <stdexcept>
 
 namespace {
 // 单元的积分点数（element -> PropertyRef -> SolidProperty -> IntegrationPoints）。
@@ -41,6 +43,9 @@ int element_integration_points(const entt::registry& registry, entt::entity elem
 // Returns false on failure. When error_msg is provided the failure
 // reason is written there instead of being logged per element, so
 // that batch assembly can aggregate errors into a single log line.
+// Unknown element types throw std::runtime_error instead of returning
+// false: skipping them silently would leave zero-stiffness rows in the
+// global matrix (singular system / meaningless results).
 // -------------------------------------------------------------------
 bool AssemblySystem::compute_element_stiffness_dispatcher(
     entt::registry& registry,
@@ -141,8 +146,24 @@ bool AssemblySystem::compute_element_stiffness_dispatcher(
             return true;
         }
 
+        case 310: {  // Tetra10 (C3D10) - 4 点高斯全积分二阶四面体
+            // 几何非法（退化 / 负 Jacobian）时核内抛异常并中止分析
+            //（与 case 308 C3D8 的 t09 约定一致）。
+            compute_tet10_stiffness_matrix(registry, element_entity, D, Ke_raw);
+            element_dofs = 30;
+            return true;
+        }
+
         default:
-            return fail("Unknown element type " + std::to_string(type_id) + " for stiffness calculation");
+            // 未知单元类型没有刚度贡献：静默跳过会让全局 K 缺行（零刚度），
+            // 求解要么奇异要么得到无意义结果。参照 t09 的处理（见 case 308），
+            // 直接抛异常中止分析，由 main() 转为退出码 1。
+            throw std::runtime_error(
+                "Unknown element type " + std::to_string(type_id) +
+                " (element ID " + std::to_string(eid) + "): "
+                "no stiffness kernel available. "
+                "Supported solid types: 304 (C3D4), 308 (C3D8/C3D8R), 310 (C3D10). "
+                "Analysis aborted.");
     }
 }
 
