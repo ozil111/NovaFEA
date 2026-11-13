@@ -23,10 +23,10 @@ flowchart LR
 
 ## 日常回归
 
-安装 CI 同版本测试依赖，构建后运行：
+在仓库根目录安装测试依赖，构建后运行。依赖版本统一以 [requirements.txt](../requirements.txt) 为准，CI 也从该文件安装：
 
 ```powershell
-python -m pip install "symtest-cli==1.5.4" "numpy<2.5"
+python -m pip install -r requirements.txt
 python run_build_and_test.py --build --itest --mode release
 # 已有 Release 求解器时，在激活的项目 Python 环境中运行
 cd test_case

@@ -62,10 +62,10 @@ python run_build_and_test.py --build --itest
 
 ## 测试框架
 
-基于 `symtest-cli`，默认回归无需安装 Abaqus；开发阶段保留显式选择的 Abaqus 验证。
+基于 `symtest-cli`，默认回归无需安装 Abaqus；开发阶段保留显式选择的 Abaqus 验证。Python 依赖及版本统一以 [requirements.txt](requirements.txt) 为准，本地和 CI 使用同一安装入口。
 
 ```powershell
-python -m pip install "symtest-cli==1.5.5" "numpy<2.5"
+python -m pip install -r requirements.txt
 # 日常 / CI：当前 NovaFEA 与冻结的 NovaFEA 结果比较
 symtest run --workspace test_case
 # 开发：重新运行 Abaqus 校核（提取脚本位于 extern/extractODB 子模块，

@@ -1,0 +1,4 @@
+# Python dependencies for development and regression tests.
+symtest-cli==1.6.0
+# Preserve the existing NumPy constraint for h5py binary compatibility.
+numpy<2.5

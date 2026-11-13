@@ -30,7 +30,7 @@ jobs:
 
       - name: Install test framework (symtest-cli)
         run: |
-          pip install "symtest-cli==1.5.4" "numpy<2.5"
+          python -m pip install -r requirements.txt
 
       - name: Test regression and validation workflow contracts
         run: python -m unittest discover -s test_case -p test_workflow.py
@@ -111,9 +111,9 @@ jobs:
           python-version: "3.12"
 
       - name: Install test framework (symtest-cli)
-        # 同 Windows: 固定 numpy<2.5 避免与 h5py 3.16 的二进制 ABI 不兼容
+        # 与 Windows 共用 requirements.txt 中的依赖及版本约束
         run: |
-          pip install "symtest-cli==1.5.4" "numpy<2.5"
+          python -m pip install -r requirements.txt
 
       - name: Test regression and validation workflow contracts
         run: python -m unittest discover -s test_case -p test_workflow.py
