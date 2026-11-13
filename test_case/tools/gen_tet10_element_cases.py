@@ -10,11 +10,12 @@
     element/tet10/<case>/<case>.inp
     element/tet10/<case>/import_export.nova
     element/tet10/validation_cases.json
+    element/tet10/test_cases.json
 
-注册说明:
-    本生成器只产 validation_cases.json（TDD 红灯阶段）。回归 test_cases.json
-    待 NovaFEA 通过 Abaqus 验证后，由 --promote-baseline 冻结基准时再按
-    element_tet10_<case> 同名注册（对齐 tet4 的晋升流程）。
+回归注册说明:
+    test_cases.json 中的条目与 validation 用例同名（promote 流程按名匹配），
+    指向 baselines/novafea/element_tet10_<case>/ 下由 --promote-baseline 冻结
+    的 NovaFEA 输出；数值回归容差 rtol=1e-5、atol=1e-8（项目回归惯例）。
 
 模型范围（对齐 Obsidian novafea_linearstatic_tet10单元开发.md）:
     三维小变形线弹性单材料 C3D10，与 Abaqus 全流程对标（求解+提取 ->
@@ -439,6 +440,68 @@ def render_case_json(case):
 
 
 # ---------------------------------------------------------------------------
+# 回归条目（--promote-baseline 后冻结 NovaFEA 输出作数值回归）
+# ---------------------------------------------------------------------------
+def render_regression_case(case):
+    name = case["name"]
+    stem = f"{SUITE_REL}/{name}/{name}"
+    tags = ["tet10", "element", "implicit", "linear-static",
+            "single-element" if case["kind"] == "single" else "multi-element",
+            "regression", case["group"]]
+    return {
+        "name": f"element_tet10_{name}",
+        "description": case["desc"] + " 回归：已通过 Abaqus 验证后晋升，"
+            "冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 "
+            "element/tet10/validation_cases.json。",
+        "tags": tags,
+        "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+        "execution": {
+            "outputs": [f"{stem}.jsonc", f"{stem}.vtk",
+                        f"{stem}_disp.csv", f"{stem}_elements.csv"],
+            "steps": [
+                {
+                    "command": "{solver}",
+                    "args": ["-s", f"{SUITE_REL}/{name}/import_export.nova"],
+                    "timeout": 120,
+                    "expected": {"output_contains": ["Application finished successfully"]},
+                },
+                {
+                    "command": "{solver}",
+                    "args": ["-i", f"{stem}.jsonc", "--output", f"{stem}.vtk",
+                             "--output-csv", stem],
+                    "timeout": 120,
+                    "expected": {
+                        "return_code": 0,
+                        "output_contains": [
+                            "Linear static solver completed.",
+                            "Application finished successfully",
+                        ],
+                    },
+                },
+            ],
+        },
+        "expected": {
+            "compare_files": [
+                {
+                    "actual": f"{stem}_disp.csv",
+                    "baseline": f"baselines/novafea/element_tet10_{name}/{name}_disp.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+                {
+                    "actual": f"{stem}_elements.csv",
+                    "baseline": f"baselines/novafea/element_tet10_{name}/{name}_elements.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+            ],
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
 def generate_case(case):
@@ -446,7 +509,8 @@ def generate_case(case):
         inp = render_single_inp(case)
     else:
         inp = render_block_inp(case)
-    return inp, render_nova(case["name"]), render_case_json(case)
+    return (inp, render_nova(case["name"]), render_case_json(case),
+            render_regression_case(case))
 
 
 def main(argv=None):
@@ -462,10 +526,12 @@ def main(argv=None):
         suite_dir.mkdir(parents=True, exist_ok=True)
 
     entries = []
+    regression_entries = []
     drift = []
     for case in CASES:
-        inp, nova, entry = generate_case(case)
+        inp, nova, entry, regression = generate_case(case)
         entries.append(entry)
+        regression_entries.append(regression)
         case_dir = suite_dir / case["name"]
         targets = {
             case_dir / f"{case['name']}.inp": inp,
@@ -479,15 +545,20 @@ def main(argv=None):
                 case_dir.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8", newline="\n")
 
-    config_text = json.dumps(
-        {"test_cases": entries}, ensure_ascii=False, indent=2) + "\n"
-    config_path = suite_dir / "validation_cases.json"
-    if args.check:
-        if not config_path.is_file() or \
-                config_path.read_text(encoding="utf-8") != config_text:
-            drift.append(config_path.relative_to(args.root).as_posix())
-    else:
-        config_path.write_text(config_text, encoding="utf-8", newline="\n")
+    configs = {
+        "validation_cases.json": json.dumps(
+            {"test_cases": entries}, ensure_ascii=False, indent=2) + "\n",
+        "test_cases.json": json.dumps(
+            {"test_cases": regression_entries}, ensure_ascii=False, indent=2) + "\n",
+    }
+    for fname, config_text in configs.items():
+        config_path = suite_dir / fname
+        if args.check:
+            if not config_path.is_file() or \
+                    config_path.read_text(encoding="utf-8") != config_text:
+                drift.append(config_path.relative_to(args.root).as_posix())
+        else:
+            config_path.write_text(config_text, encoding="utf-8", newline="\n")
 
     if args.check:
         if drift:
