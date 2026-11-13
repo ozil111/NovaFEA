@@ -1,0 +1,70 @@
+// C3D8LargeDeformation.h
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Copyright (c) 2026 NovaFEA. All rights reserved.
+ */
+
+#pragma once
+
+#include "components/element_state_components.h"
+
+// -------------------------------------------------------------------
+// **C3D8 全积分大变形 (NLGEOM) 单元内核 — 8 高斯点 Hughes-Winget 中点增量**
+//
+// 消除 LG 套件 gap#1（每单元单积分点状态/输出）：每个单元在 8 个
+// 高斯点（2×2×2，IP 编号顺序与 Abaqus 六面体一致，与小应变 C3D8 核
+// 共用同一张高斯表）各自维护独立的 Cauchy 应力历史与运动学。
+//
+// 算法约定对齐 tet4_lg（docs/validation/tet4-lg-algorithm-diff-20261106.md）
+// 与 c3d8r_lg 的 Hughes-Winget 路径，扩展到逐积分点：
+//   - 每点三构形 Jacobian：J0（初始）、J_mid、J_end；任一点
+//     detJ 非有限/非正（或相对初始体积退化）→ geom_ok=false，
+//     调用方触发 cutback（对应 UEL pnewdt 语义，覆盖 LG12 行为护栏）；
+//   - 每点 HW 增量运动学：H = grad_mid(u_trial - u_n)，
+//     de = sym(H)（Voigt 工程剪），W = skew(H)，
+//     dR = (I - W/2)^-1 (I + W/2)（Cayley 旋转）；
+//   - 每点 Cauchy 增量更新 sigma_trial = dR sigma_n dR^T + C : de
+//     （sigma_n 取自已提交 state_n.stress[ip]，首增量为零）；
+//   - 内力为当前构形 Cauchy 应力格式：
+//     f_A = Σ_ip w·detJ_end · sigma · grad_end(N_A)（w = 1）；
+//   - 切线为中心差分 FD 切线 + 对称化（参照 tet4_lg / C3D8R
+//     compute_meanfield_fd_tangent；装配端 LDLT 只读下三角）；
+//   - trial 状态逐 IP 写 C3D8FullLGState（stress = 当前构形 Cauchy
+//     应力，le_strain = 空间对数应变 0.5 log(FF^T) 且剪分量为工程剪，
+//     evol = Σ w·detJ_end）。
+//
+// 接口约定与 c3d8r_lg::compute_c3d8r_lg_element / tet4_lg 对齐
+// (geom_ok=false -> 调用方 cutback; trial 由调用方在增量收敛后提交)。
+// -------------------------------------------------------------------
+
+namespace c3d8_lg {
+
+struct C3D8FullLGElementResult {
+    bool geom_ok = false;        // false -> 调用方触发 cutback (同 UEL pnewdt)
+    bool tangent_valid = false;  // need_tangent 且成功计算时为 true
+    double ke[24 * 24] = {};     // row-major 切线刚度 K_t
+    double f_int[24] = {};       // 内力（正号，对应 UEL rhs 的相反数）
+    Component::C3D8FullLGState trial;  // 收敛候选状态（NEED_STATE_UPDATE 语义）
+};
+
+/**
+ * @brief 计算 C3D8 全积分单元的大变形 (NLGEOM) 内力、切线与逐 IP trial 状态
+ * @param coords0  初始坐标，node-major（A*3+i），24 个 double
+ * @param u_trial  增量终点试位移（总位移），node-major
+ * @param u_n      增量起点总位移（HW 增量运动学的已提交构形），node-major
+ * @param state_n  增量起点的收敛状态（sigma_n 取自 state_n.stress[ip]）
+ * @param E, nu    线弹性材料参数
+ * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
+ * @return 结果结构体；geom_ok=false 时其余输出无意义
+ */
+C3D8FullLGElementResult compute_c3d8_lg_element(
+    const double* coords0,
+    const double* u_trial,
+    const double* u_n,
+    const Component::C3D8FullLGState& state_n,
+    double E, double nu,
+    bool need_tangent);
+
+}  // namespace c3d8_lg

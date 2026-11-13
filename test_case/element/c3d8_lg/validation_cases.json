@@ -125,7 +125,7 @@
       "variables": {
         "python": "python",
         "solver": "../bin/Release/NovaFEA_app",
-        "element_fields": "S,E"
+        "element_fields": "S,E,EVOL"
       },
       "execution": {
         "outputs": [
@@ -205,6 +205,9 @@
               },
               "E": {
                 "atol": 1e-10
+              },
+              "EVOL": {
+                "atol": 1e-08
               }
             }
           }
@@ -336,7 +339,7 @@
       "variables": {
         "python": "python",
         "solver": "../bin/Release/NovaFEA_app",
-        "element_fields": "S,E"
+        "element_fields": "S,E,EVOL"
       },
       "execution": {
         "outputs": [
@@ -416,6 +419,9 @@
               },
               "E": {
                 "atol": 1e-10
+              },
+              "EVOL": {
+                "atol": 1e-08
               }
             }
           }
@@ -547,7 +553,7 @@
       "variables": {
         "python": "python",
         "solver": "../bin/Release/NovaFEA_app",
-        "element_fields": "S,E"
+        "element_fields": "S,E,EVOL"
       },
       "execution": {
         "outputs": [
@@ -627,6 +633,9 @@
               },
               "E": {
                 "atol": 1e-10
+              },
+              "EVOL": {
+                "atol": 1e-08
               }
             }
           }

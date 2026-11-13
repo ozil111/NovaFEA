@@ -270,7 +270,12 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     int increment = 0;
     int alm_outer = 0;  // 当前增量尝试内的 ALM 外层增广次数
 
-    while (t < endtime - 1.0e-14) {
+    // 端点完成判定: t 距 endtime 的剩余量低于相对容差 1e-9 视为完成。
+    // 旧的绝对容差 1e-14 小于多次增量浮点累加的残差 (lg09_mesh50 实测
+    // 2.6e-14): 已走完载荷路径的分析会被误判为"步长低于下限"失败;
+    // 1e-9 相对量级远小于 dt_min (默认 1e-5) 的可行步长, 不会吞掉真实增量。
+    const double time_done_tol = 1.0e-9 * std::abs(endtime);
+    while (t < endtime - time_done_tol) {
         ++increment;
         double dt_try = std::min(dt, endtime - t);
         bool increment_done = false;
@@ -347,6 +352,17 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             }
             // 清除 trial 缓存, 避免陈旧状态参与后续判定
             registry.clear<Component::C3D8LGTrialState>();
+
+            // C3D8 全积分内核的逐 IP 状态提交 (同 NEED_STATE_UPDATE 语义)
+            auto full_trial_view = registry.view<Component::C3D8FullLGTrialState>();
+            for (auto entity : full_trial_view) {
+                const auto& ts =
+                    full_trial_view.get<Component::C3D8FullLGTrialState>(entity);
+                if (ts.valid) {
+                    registry.emplace_or_replace<Component::C3D8FullLGState>(entity, ts.state);
+                }
+            }
+            registry.clear<Component::C3D8FullLGTrialState>();
 
             u_n = u_trial;
             dt = dt_try;  // 下一增量沿用当前(可能折减后的)步长

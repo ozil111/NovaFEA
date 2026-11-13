@@ -238,11 +238,14 @@ def build_inp(name, desc, nodes, elements, nsets, boundary_emitter, *,
 # ----------------------------------------------------------------------------
 
 YES_FIELDS = 'S,LE,EVOL'
-NO_FIELDS = 'S,E'
+NO_FIELDS = 'S,E,EVOL'
 YES_OUTVARS = 'S,LE,EVOL'
 NO_OUTVARS = 'S,E'
 YES_CHANNELS = {"S": {"atol": 0.01}, "LE": {"atol": 1e-08}, "EVOL": {"atol": 1e-08}}
-NO_CHANNELS = {"S": {"atol": 0.01}, "E": {"atol": 1e-10}}
+# NO 对照同样带 EVOL: CsvExporter 自 efac5cb 起对所有实体单元无条件输出
+# EVOL 行 (NovaFEA 97 行), 提取侧不带 EVOL 时基线只有 96 行, 行数比较
+# 必红 (2026-11-13 实测, 属用例侧行数不对称, 非求解器问题)
+NO_CHANNELS = {"S": {"atol": 0.01}, "E": {"atol": 1e-10}, "EVOL": {"atol": 1e-08}}
 
 BASE_TAGS = ['c3d8', 'element', 'implicit', 'nonlinear-static', 'nlgeom',
              'c3d8_lg', 'validation']

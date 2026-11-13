@@ -142,6 +142,9 @@ int element_integration_points(const entt::registry& registry, entt::entity elem
 //   - Hex8 (308) / Tet4 (304) with a committed C3D8LGState (NLGEOM path):
 //     output the committed Cauchy stress / log strain (UEL svars 7:12 / 1:6
 //     semantics).
+//   - Hex8 (308) with a committed C3D8FullLGState (C3D8 full-integration
+//     NLGEOM path): per-IP history at the 8 Gauss points; the single-value
+//     arrays hold the Gauss-point mean.
 //   - Hex8 (308) full integration (C3D8, IntegrationPoints > 1): per-IP
 //     field at the 8 Gauss points; the single-value arrays hold the
 //     Gauss-point mean.
@@ -180,6 +183,22 @@ std::vector<ElementCellData> compute_element_cell_data(
                 cd.stress[c] = st.stress[c];
                 cd.strain[c] = st.le_strain[c];
             }
+            cd.valid = true;
+        } else if (is_hex8r &&
+                   registry.all_of<Component::C3D8FullLGState>(cell_entity)) {
+            // C3D8 full-integration NLGEOM: per-IP history state; the
+            // single-value arrays hold the Gauss-point mean (same
+            // convention as the small-strain C3D8 per-IP field).
+            const auto& st = registry.get<Component::C3D8FullLGState>(cell_entity);
+            for (int ip = 0; ip < 8; ++ip) {
+                for (int c = 0; c < 6; ++c) {
+                    cd.stress_ip(ip, c) = st.stress[ip][c];
+                    cd.strain_ip(ip, c) = st.le_strain[ip][c];
+                }
+            }
+            cd.n_ip = 8;
+            cd.stress = cd.stress_ip.colwise().mean().transpose();
+            cd.strain = cd.strain_ip.colwise().mean().transpose();
             cd.valid = true;
         } else if ((is_tet4 || is_hex8r) && topology != nullptr) {
             const bool has_uid = registry.all_of<Component::ElementUid>(cell_entity);

@@ -44,4 +44,26 @@ namespace Component {
         bool valid = false;
     };
 
+    /**
+     * C3D8 (full integration) 大变形逐积分点历史状态：8 个高斯点各自
+     * 独立的 Cauchy 应力与空间对数应变历史（LG00-LG12 设计 gap#1）。
+     *   - stress[ip][c] / le_strain[ip][c]: Voigt 11,22,33,12,23,13，
+     *     LE 剪分量为工程剪；IP 编号顺序与 Abaqus 六面体一致
+     *     (ζ 外层、η 中层、ξ 内层)，与小应变 C3D8 核共用同一张高斯表。
+     *   - evol: 当前构形体积 Σ detJ_end·w（输出用）。
+     * trial 组件语义同 C3D8LGTrialState：装配阶段写 trial，增量收敛后
+     * 由 runner 提交到 C3D8FullLGState。
+     */
+    struct C3D8FullLGState {
+        double stress[8][6] = {};      // Cauchy stress per IP (spatial)
+        double le_strain[8][6] = {};   // spatial log strain per IP (output only)
+        double evol = 0.0;             // current volume (output only)
+        bool initialized = false;
+    };
+
+    struct C3D8FullLGTrialState {
+        C3D8FullLGState state;
+        bool valid = false;
+    };
+
 } // namespace Component
