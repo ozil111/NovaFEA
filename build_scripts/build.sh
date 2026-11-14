@@ -57,6 +57,12 @@ while [[ $# -gt 0 ]]; do
             BUILD_TYPE="Release"
             shift
             ;;
+        --rg)
+            BUILD_MODE="rg"
+            PRESET_NAME="rg"
+            BUILD_TYPE="RelWithDebInfo"
+            shift
+            ;;
         *)
             echo "Unknown option: $1"
             exit 1
@@ -80,12 +86,14 @@ if [ "$BUILD_MODE" = "gcc" ]; then
     fi
 fi
 
-# The default/gcc presets are Windows-only; on other hosts redirect them to the
-# equivalent linux/ linux-release presets (Ninja + system GCC, x64-linux).
+# On non-Windows hosts redirect the Windows-only presets to the equivalent
+# linux presets (Ninja + system GCC, x64-linux). --rg maps to the DWARF
+# debug-info preset (linux-rg) used for perf sampling.
 if [ "$PLATFORM" != "Windows" ]; then
     case "$PRESET_NAME" in
         default|gcc)     PRESET_NAME="linux" ;;
         release|gcc-release) PRESET_NAME="linux-release" ;;
+        rg)              PRESET_NAME="linux-rg" ;;
     esac
 fi
 

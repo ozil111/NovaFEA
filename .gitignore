@@ -14,11 +14,11 @@ test_case/test_benchmark_report.txt
 test_case/test_report.txt
 .venv
 /.codebuddy/agents
-/.codebuddy
 /extern/fea_codegen/hex8r_gen
 /case
 *.odb
 *.symtest
+vtune_results/
 !/test_case/.symtest/
 /test_case/.symtest/*
 !/test_case/.symtest/symtest.json

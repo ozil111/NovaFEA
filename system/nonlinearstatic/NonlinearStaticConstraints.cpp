@@ -19,6 +19,10 @@
 
 #include <Eigen/SparseCholesky>
 #include <Eigen/SparseLU>
+#if defined(NOVA_PARDISO)
+#include <iostream>  // Eigen 3.4 PardisoSupport.h 使用 std::cerr 但未包含 <iostream>
+#include <Eigen/PardisoSupport>
+#endif
 
 #include <array>
 
@@ -151,7 +155,8 @@ Eigen::VectorXd build_force_vector_at(entt::registry& registry, int ndof, double
 
 // 求解 K_ff δu = R_free, LDLT 失败回退 SparseLU; 返回 false 表示分解失败。
 // mortar 接触和跟随压力切线可非对称; LDLT 只读下三角会静默对称化,
-// 必须直接走 SparseLU。
+// 必须直接走 SparseLU。NOVA_PARDISO 时 SparseLU 前先试 MKL PardisoLU
+// (多线程直接法, T07 等大模型 LU 阶段的主加速来源), 失败回退 SparseLU。
 bool solve_reduced(const AssemblySystem::SparseMatrix& Kff,
                    const Eigen::VectorXd& rhs, Eigen::VectorXd& uf,
                    bool nonsymmetric) {
@@ -176,6 +181,19 @@ bool solve_reduced(const AssemblySystem::SparseMatrix& Kff,
                          diag.size() ? diag.maxCoeff() : 0.0);
         }
     }
+#if defined(NOVA_PARDISO)
+    {
+        Eigen::PardisoLU<AssemblySystem::SparseMatrix> pardiso;
+        pardiso.analyzePattern(Kff);
+        pardiso.factorize(Kff);
+        if (pardiso.info() == Eigen::Success) {
+            uf = pardiso.solve(rhs);
+            if (pardiso.info() == Eigen::Success) return true;
+        }
+        spdlog::warn("  solve: PardisoLU failed (info={}), falling back to SparseLU",
+                     static_cast<int>(pardiso.info()));
+    }
+#endif
     Eigen::SparseLU<AssemblySystem::SparseMatrix> lu;
     lu.analyzePattern(Kff);
     lu.factorize(Kff);

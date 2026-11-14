@@ -83,9 +83,36 @@ find_package(fmt CONFIG REQUIRED)
 # (Eigen3Config.cmake / EnTTConfig.cmake). Windows filesystems are
 # case-insensitive so a lowercase name works there, but it fails on Linux.
 find_package(Eigen3 CONFIG REQUIRED)
+find_package(metis CONFIG REQUIRED)
 find_package(nlohmann_json CONFIG REQUIRED)
 find_package(EnTT CONFIG REQUIRED)
 find_package(tinyxml2 CONFIG REQUIRED)
+
+# MKL Pardiso (可选): SparseLU 的加速后端, 找不到 MKL 时回退 Eigen::SparseLU。
+# MKL_ROOT 指向包含 MKLConfig.cmake 的前缀 (pip 布局: Linux 为 .venv, Windows 为 .venv/Library)。
+# Eigen 3.4 SparseMatrix 的 StorageIndex=int, 必须 LP64 接口。
+set(MKL_INTERFACE lp64)
+if(WIN32)
+    # Windows MKL 没有 gnu_thread 线程层; 用 intel_thread (libiomp5md), 应用自身的
+    # OpenMP 也链接同一 libiomp5md (见下方 OpenMP 块), 单一运行时无混用风险。
+    # 链接用 SDL (纯导入存根 mkl_rt.lib): _dll.lib 内嵌 MSVC 辅助对象 (引用
+    # __security_cookie 等), MinGW 链接不了; 接口/线程层由 mkl_rt 运行时按
+    # MKL_INTERFACE_LAYER/MKL_THREADING_LAYER 分发 (默认即 LP64 + INTEL)。
+    set(MKL_THREADING intel_thread)
+    set(MKL_LINK sdl)
+else()
+    # NovaFea 自身链接 GNU OpenMP(libgomp), MKL 线程层需用 gnu_thread 避免与 intel 的 iomp5 混用。
+    set(MKL_THREADING gnu_thread)
+    set(MKL_LINK dynamic)
+endif()
+# Windows 下 MKLConfig 内部的 MKL_ROOT 推导在 env+PATHS 方式下会失败
+# (MKL_VERSION_H-NOTFOUND); 转成显式缓存变量 (与 -DMKL_ROOT 等价, Linux 同样适用)。
+# 注意: 该缓存变量会持久保留, 构建 no-MKL baseline 前需删除 build 目录缓存或 -UMKL_ROOT。
+if(DEFINED ENV{MKL_ROOT} AND NOT DEFINED CACHE{MKL_ROOT})
+    set(MKL_ROOT "$ENV{MKL_ROOT}" CACHE PATH
+        "MKL 安装前缀 (pip: Windows=.venv/Library, Linux=.venv)")
+endif()
+find_package(MKL CONFIG QUIET)
 
 # OpenMP (nonlinearstatic 单元级并行; 可选, 找不到时源码自动退回串行)
 find_package(OpenMP QUIET)
@@ -147,14 +174,40 @@ target_link_libraries(novafea_core PUBLIC
     nlohmann_json::nlohmann_json
     EnTT::EnTT
     tinyxml2::tinyxml2
+    metis
 )
+
+# Eigen::MetisSupport 依赖 metis 头文件与该宏（tie 消除求解用 METIS 排序）
+target_compile_definitions(novafea_core PUBLIC EIGEN_METIS_SUPPORT)
+
+if(MKL_FOUND)
+    target_link_libraries(novafea_core PUBLIC MKL::MKL)
+    # PardisoSupport 分支由该宏启用 (nonlinearstatic solve_reduced)
+    target_compile_definitions(novafea_core PUBLIC NOVA_PARDISO)
+    message(STATUS "MKL Pardiso enabled: ${MKL_VERSION}")
+endif()
 
 if(OpenMP_CXX_FOUND)
     if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND WIN32)
-        # Clang (windows-gnu 目标) 不会自动链接 OpenMP 运行库:
-        # 使用 MinGW sysroot 自带的 libgomp (与本项目 libstdc++ ABI 一致)
-        target_compile_options(novafea_core PUBLIC -fopenmp=libgomp)
-        target_link_options(novafea_core PUBLIC -fopenmp=libgomp -lgomp)
+        # clang 的 -fopenmp=libgomp 会被静默忽略 (不定义 _OPENMP, pragma 不生效);
+        # 且 clang 的 OpenMP 代码生成调用 __kmpc_*, 无法链接 MinGW libgomp。
+        # 有 MKL 时链接其 libiomp5md (与 MKL intel_thread 同一运行时);
+        # 无 MKL 时回退 LLVM 自带的 libomp。
+        if(MKL_FOUND)
+            target_compile_options(novafea_core PUBLIC -fopenmp=libiomp5)
+            target_link_options(novafea_core PUBLIC "${MKL_ROOT}/lib/libiomp5md.lib")
+        else()
+            target_compile_options(novafea_core PUBLIC -fopenmp=libomp)
+            get_filename_component(_NOVA_CLANG_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
+            find_library(NOVA_LLVM_LIBOMP NAMES omp libomp
+                HINTS "${_NOVA_CLANG_DIR}/../lib" "${_NOVA_CLANG_DIR}/lib" "${_NOVA_CLANG_DIR}")
+            if(NOVA_LLVM_LIBOMP)
+                target_link_options(novafea_core PUBLIC "${NOVA_LLVM_LIBOMP}")
+                message(STATUS "Windows OpenMP runtime: LLVM libomp (${NOVA_LLVM_LIBOMP})")
+            else()
+                message(WARNING "LLVM libomp import library not found; OpenMP code will fail to link")
+            endif()
+        endif()
     else()
         target_link_libraries(novafea_core PUBLIC OpenMP::OpenMP_CXX)
     endif()
@@ -170,6 +223,40 @@ target_link_libraries(NovaFEA_app PRIVATE novafea_core)
 set_target_properties(NovaFEA_app PROPERTIES
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
 )
+
+if(MKL_FOUND)
+    if(WIN32)
+        # Windows 没有 RPATH: 把 MKL 运行时 DLL (intel_thread 层) 拷到 exe 目录,
+        # 不依赖 PATH。VML dispatch DLL (mkl_vml_*) 仅 VML 函数需要, Pardiso 不用。
+        set(_NOVA_MKL_DLLS
+            mkl_rt.3.dll mkl_intel_thread.3.dll mkl_core.3.dll
+            mkl_def.3.dll mkl_avx2.3.dll mkl_avx512.3.dll mkl_avx10.3.dll mkl_mc3.3.dll
+            libiomp5md.dll)
+        foreach(_dll IN LISTS _NOVA_MKL_DLLS)
+            if(EXISTS "${MKL_ROOT}/bin/${_dll}")
+                add_custom_command(TARGET NovaFEA_app POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                        "${MKL_ROOT}/bin/${_dll}"
+                        "$<TARGET_FILE_DIR:NovaFEA_app>"
+                    COMMENT "Copying ${_dll} (MKL runtime)")
+            endif()
+        endforeach()
+    else()
+        # 运行时直接指向 MKL 动态库目录, 不依赖 LD_LIBRARY_PATH (pip 布局: <prefix>/lib)
+        set_property(TARGET NovaFEA_app APPEND PROPERTY
+            BUILD_RPATH "${MKL_ROOT}/lib")
+        set_property(TARGET NovaFEA_app APPEND PROPERTY
+            INSTALL_RPATH "${MKL_ROOT}/lib")
+    endif()
+endif()
+
+# 'rg' preset (Clang/MinGW + lld): MinGW 模式的 lld 不会自动命名/生成 PDB，
+# 按目标显式指定，让 VTune 能解析符号（每个可执行文件一个 PDB，避免互相覆盖）
+if(WIN32 AND NOT MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+    target_link_options(NovaFEA_app PRIVATE
+        "$<$<CONFIG:RelWithDebInfo>:-Wl,--pdb=$<TARGET_FILE_DIR:NovaFEA_app>/$<TARGET_FILE_BASE_NAME:NovaFEA_app>.pdb>"
+    )
+endif()
 
 # ========== Automatically copy dependent DLLs to output directory ==========
 if(WIN32)
@@ -197,7 +284,20 @@ if(WIN32)
         endif()
         set(TINYXML2_DLL "libtinyxml2.dll")
 
-        # OpenMP 运行库 (clang + MinGW libgomp): 从 libgomp 导入库定位 bin/libgomp-1.dll
+        # OpenMP 运行库: 有 MKL 时已拷贝 libiomp5md.dll (见 MKL_FOUND 块);
+        # 无 MKL 时回退 LLVM libomp.dll; 以下 libgomp 拷贝仅为兼容旧构建产物保留。
+        if(NOT MKL_FOUND AND NOVA_LLVM_LIBOMP)
+            get_filename_component(NOVA_LIBOMP_DIR "${NOVA_LLVM_LIBOMP}" DIRECTORY)
+            get_filename_component(NOVA_LLVM_ROOT "${NOVA_LIBOMP_DIR}" DIRECTORY)
+            if(EXISTS "${NOVA_LLVM_ROOT}/bin/libomp.dll")
+                add_custom_command(TARGET NovaFEA_app POST_BUILD
+                    COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                        "${NOVA_LLVM_ROOT}/bin/libomp.dll"
+                        "$<TARGET_FILE_DIR:NovaFEA_app>"
+                    COMMENT "Copying libomp.dll (OpenMP runtime)"
+                )
+            endif()
+        endif()
         set(NOVA_GOMP_HINTS)
         if(OpenMP_libomp_LIBRARY)
             get_filename_component(NOVA_GOMP_HINTS "${OpenMP_libomp_LIBRARY}" DIRECTORY)
@@ -251,6 +351,13 @@ if(GTest_FOUND)
     add_executable(novafea_tests ${NOVAFEA_TEST_SOURCES})
     target_link_libraries(novafea_tests PRIVATE novafea_core GTest::gtest_main)
     add_test(NAME novafea_tests COMMAND novafea_tests)
+
+    # 同 NovaFEA_app：rg 构建下为 lld 显式指定 PDB
+    if(WIN32 AND NOT MSVC AND CMAKE_CXX_COMPILER_ID STREQUAL "Clang")
+        target_link_options(novafea_tests PRIVATE
+            "$<$<CONFIG:RelWithDebInfo>:-Wl,--pdb=$<TARGET_FILE_DIR:novafea_tests>/$<TARGET_FILE_BASE_NAME:novafea_tests>.pdb>"
+        )
+    endif()
 
     # Runtime DLLs next to the test executable (same triplet layout as NovaFEA_app).
     if(WIN32)

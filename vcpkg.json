@@ -5,6 +5,7 @@
     "fmt",
     "spdlog",
     "eigen3",
+    "metis",
     "nlohmann-json",
     "entt",
     "tinyxml2",
