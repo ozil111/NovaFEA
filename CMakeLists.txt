@@ -195,7 +195,15 @@ if(OpenMP_CXX_FOUND)
         # 无 MKL 时回退 LLVM 自带的 libomp。
         if(MKL_FOUND)
             target_compile_options(novafea_core PUBLIC -fopenmp=libiomp5)
-            target_link_options(novafea_core PUBLIC "${MKL_ROOT}/lib/libiomp5md.lib")
+            # libiomp5md.lib 位置随 MKL 发行布局而异, 不硬编码完整路径:
+            #   pip/conda 布局: <MKL_ROOT>/lib;
+            #   oneAPI 布局: mkl/<ver>/lib 下没有, 位于同级 compiler/latest/lib。
+            find_library(NOVA_MKL_LIBIOMP NAMES libiomp5md
+                HINTS "${MKL_ROOT}/lib" "${MKL_ROOT}/../../compiler/latest/lib")
+            if(NOT NOVA_MKL_LIBIOMP)
+                message(FATAL_ERROR "MKL found but libiomp5md.lib not found (MKL_ROOT=${MKL_ROOT})")
+            endif()
+            target_link_options(novafea_core PUBLIC "${NOVA_MKL_LIBIOMP}")
         else()
             target_compile_options(novafea_core PUBLIC -fopenmp=libomp)
             get_filename_component(_NOVA_CLANG_DIR "${CMAKE_CXX_COMPILER}" DIRECTORY)
@@ -228,18 +236,30 @@ if(MKL_FOUND)
     if(WIN32)
         # Windows 没有 RPATH: 把 MKL 运行时 DLL (intel_thread 层) 拷到 exe 目录,
         # 不依赖 PATH。VML dispatch DLL (mkl_vml_*) 仅 VML 函数需要, Pardiso 不用。
-        set(_NOVA_MKL_DLLS
-            mkl_rt.3.dll mkl_intel_thread.3.dll mkl_core.3.dll
-            mkl_def.3.dll mkl_avx2.3.dll mkl_avx512.3.dll mkl_avx10.3.dll mkl_mc3.3.dll
-            libiomp5md.dll)
-        foreach(_dll IN LISTS _NOVA_MKL_DLLS)
-            if(EXISTS "${MKL_ROOT}/bin/${_dll}")
-                add_custom_command(TARGET NovaFEA_app POST_BUILD
-                    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-                        "${MKL_ROOT}/bin/${_dll}"
-                        "$<TARGET_FILE_DIR:NovaFEA_app>"
-                    COMMENT "Copying ${_dll} (MKL runtime)")
-            endif()
+        # DLL 目录与版本后缀随 MKL 发行布局而异, 不硬编码完整文件名:
+        #   pip 布局: <MKL_ROOT>/bin 下为 mkl_*.3.dll, libiomp5md.dll 同目录;
+        #   oneAPI 布局: mkl/<ver>/bin 下为 *.2.dll, libiomp5md.dll 在同级
+        #   compiler/latest/bin (mkl_avx10 等缺失属正常, 找不到即跳过)。
+        set(_NOVA_MKL_DLL_DIRS
+            "${MKL_ROOT}/bin"
+            "${MKL_ROOT}/../../compiler/latest/bin")
+        set(_NOVA_MKL_DLL_STEMS
+            mkl_rt mkl_intel_thread mkl_core
+            mkl_def mkl_avx2 mkl_avx512 mkl_avx10 mkl_mc3
+            libiomp5md)
+        foreach(_stem IN LISTS _NOVA_MKL_DLL_STEMS)
+            foreach(_dir IN LISTS _NOVA_MKL_DLL_DIRS)
+                file(GLOB _NOVA_MKL_DLL_CANDS
+                    "${_dir}/${_stem}.dll" "${_dir}/${_stem}.[0-9]*.dll")
+                if(_NOVA_MKL_DLL_CANDS)
+                    list(GET _NOVA_MKL_DLL_CANDS 0 _NOVA_MKL_DLL)
+                    add_custom_command(TARGET NovaFEA_app POST_BUILD
+                        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+                            "${_NOVA_MKL_DLL}"
+                            "$<TARGET_FILE_DIR:NovaFEA_app>"
+                        COMMENT "Copying ${_NOVA_MKL_DLL} (MKL runtime)")
+                endif()
+            endforeach()
         endforeach()
     else()
         # 运行时直接指向 MKL 动态库目录, 不依赖 LD_LIBRARY_PATH (pip 布局: <prefix>/lib)
