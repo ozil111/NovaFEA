@@ -87,3 +87,4 @@ test_case/contact_implicit/seg2seg/T02/T02_xtie_solid*
 /test_case/contact_implicit/seg2seg/suite/*/*.jsonc
 /test_case/contact_implicit/seg2seg/suite/*/*.vtk
 /docs/diagnostics/
+.codebuddy/
