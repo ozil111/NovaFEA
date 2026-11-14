@@ -8,12 +8,12 @@
 
 当前支持的求解功能：
 
-- **单元**：C3D8R 八节点六面体（单点缩减积分，几何非线性路径采用 Puso, Michael A.. “A highly efficient enhanced assumed strain physically stabilized hexahedral element.” International Journal for Numerical Methods in Engineering 49 (2000): 1029-1064 的 EAS 稳定化；行为对标 Abaqus C3D8R）；Tet4 四节点四面体
-- **材料**：各向同性线弹性；减缩多项式（Yeoh）超弹性
-- **分析类型**：线性静力；隐式几何非线性静力（Newton-Raphson + cutback）；显式动力学（中心差分 + 集中质量）
-- **接触**：penalty 节点对面通用接触（含库仑摩擦、增广拉格朗日法向）；Puso & Laursen mortar 面对面接触
-- **绑定约束**：面面绑定（mesh tying），支持 penalty 与 dual mortar（Puso & Laursen 2004）自由度消元两种方法；mortar 方法支持不匹配网格与从节点 ADJUST 重定位，行为对标 Abaqus `*TIE`（SURFACE TO SURFACE）
-- **载荷与边界**：节点集中力、面压（`*DSLOAD`）、SPC 位移约束、幅值曲线
+- **单元**：C3D8R 八节点六面体（单点缩减积分，几何非线性路径采用 Puso, Michael A.. “A highly efficient enhanced assumed strain physically stabilized hexahedral element.” International Journal for Numerical Methods in Engineering 49 (2000): 1029-1064 的 EAS 稳定化；行为对标 Abaqus C3D8R）；C3D8 全积分八节点六面体；Tet4 四节点四面体（含 NLGEOM 大变形内核）；C3D10 二阶四面体（线性静力与结果导出，暂不支持非线性/显式/接触）
+- **材料**：各向同性线弹性；减缩多项式（N=1..3，含 Yeoh 与 NEO HOOKE）超弹性，支持试验数据拟合
+- **分析类型**：线性静力；隐式几何非线性静力（Newton-Raphson + cutback，跟随载荷、指定位移加载）；显式动力学（中心差分 + 集中质量，CFL 稳定步长估算）
+- **接触**：penalty 节点对面通用接触（含库仑摩擦、增广拉格朗日法向）；Puso & Laursen mortar 面对面接触；接触诊断 CSV 输出
+- **绑定约束**：面面绑定（mesh tying），支持 penalty 与 dual mortar（Puso & Laursen 2004）自由度消元两种方法；mortar 消元支持线性与非线性静力路径、不匹配网格与从节点 ADJUST 重定位，行为对标 Abaqus `*TIE`（SURFACE TO SURFACE）
+- **载荷与边界**：节点集中力（`*CLOAD`）、面压（`*DSLOAD`）、SPC 位移约束（含指定位移加载）、幅值曲线（线性/周期）
 - **输入输出**：Abaqus INP 解析/导出、JSON/JSONC 原生格式双向、VTK 与 Abaqus 兼容 CSV 结果输出
 - **验证与回归分离**：开发时使用 Abaqus 校核；日常与 CI 使用已冻结的 NovaFEA 输出回归。[测试流程](docs/testing.md) · [验证记录](docs/validation/README.md)
 
