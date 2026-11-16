@@ -18,7 +18,8 @@
  *   - 中点/终点构形任一 IP detJ 非有限/非正（或相对初始体积退化）
  *     -> geom_ok=false -> 调用方 cutback（LG12 行为护栏）；
  *   - sigma_trial^ip = dR^ip sigma_n^ip dR^ipᵀ + C : dē^ip；
- *   - f_A = Σ_ip w·detJ_end^ip · (B̄_end^ip)ᵀ · sigma^ip（w=1）；
+ *   - f_A = Σ_ip J̄·detJ0^ip · (B̄_end^ip)ᵀ · sigma^ip（修正体积权重
+ *     J̄ = V_end/V_0，lg09 内力候选 A/B；平均梯度仍按 detJ_end 加权）；
  *   - 切线为中心差分 FD 切线 + 对称化（内力对试位移线性化）；
  *   - 逐 IP LE = 0.5 log(F̄F̄ᵀ)（工程剪输出），EVOL = Σ w·detJ_end。
  */
@@ -156,9 +157,10 @@ struct C3D8LGCore {
 // first-order isoparametric elements"）：
 //   - 应变增量（中点构形）：dē_ii = H_ii + (⟨tr H⟩_mid − tr H)/3，
 //     ⟨tr H⟩_mid = Σ_{A,a} Δu_Aa·⟨∂N_A/∂x_a⟩_mid，剪分量不变；
-//   - 内力虚功（终点构形）：f_Aa += detJ_end·(tr σ/3)·
+//   - 内力虚功（终点构形）：f_Aa += J̄·detJ0·(tr σ/3)·
 //     (⟨∂N_A/∂x_a⟩_end − ∂N_A/∂x_a|_end)，即 B̄ᵀ σ 的体积修正项，
-//     剪切项不变；
+//     剪切项不变；积分权重用修正体积 J̄·detJ0 而非逐点 detJ_end
+//     （lg09 残差归因候选 A/B，平均梯度仍按 detJ_end 加权）；
 //   - 均匀变形 / 常应变 / 无散场下修正恒为零，退化为逐点 HW 格式
 //     （LG00–LG08 全绿的均匀场不退化）。
 C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
@@ -173,18 +175,21 @@ C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
         x_end[i] = coords0[i] + u_trial[i];
     }
 
-    // --- Pass 1: 收集 8 IP 中点/终点梯度与 detJ，计算体积平均梯度 ---
-    double g_mid_ip[8][8][3], g_end_ip[8][8][3];
-    double det_mid_ip[8], det_end_ip[8];
+    // --- Pass 1: 收集 8 IP 初始/中点/终点梯度与 detJ，计算体积平均梯度 ---
+    double g0_ip[8][8][3], g_mid_ip[8][8][3], g_end_ip[8][8][3];
+    double det0_ip[8], det_mid_ip[8], det_end_ip[8];
     double sum_mid[8][3] = {}, sum_end[8][3] = {};
-    double vol_mid = 0.0, vol_end = 0.0;
+    double vol0 = 0.0, vol_mid = 0.0, vol_end = 0.0;
     for (int ip = 0; ip < 8; ++ip) {
-        if (!config_gradients(x_mid, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+        if (!config_gradients(coords0, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+                              g0_ip[ip], det0_ip[ip]) ||
+            !config_gradients(x_mid, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g_mid_ip[ip], det_mid_ip[ip]) ||
             !config_gradients(x_end, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g_end_ip[ip], det_end_ip[ip])) {
-            return core;  // 中点/终点构形翻转或退化 -> cutback
+            return core;  // 初始/中点/终点构形翻转或退化 -> cutback
         }
+        vol0 += det0_ip[ip];
         vol_mid += det_mid_ip[ip];
         vol_end += det_end_ip[ip];
         for (int K = 0; K < 8; ++K) {
@@ -263,11 +268,14 @@ C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
         sig(2, 0) += ds(5);
 
         // --- 当前构形内力贡献（B̄ᵀ σ 体积修正项）---
-        // f_Aa += w·detJ_end · [ sigma_aj·grad_end(N_A)_j
+        // f_Aa += J̄·detJ0 · [ sigma_aj·grad_end(N_A)_j
         //        + (tr σ/3)·(⟨∂N_A/∂x_a⟩_end − ∂N_A/∂x_a|_end) ]
-        // （w = 1，积分号含于 detJ_end；剪切项即标准当前构形格式）
+        // （修正体积权重 J̄ = V_end/V_0，lg09 内力候选 A/B；均匀变形下
+        //   J̄·detJ0 = detJ_end，退化回标准格式；平均梯度 avg_end 仍按
+        //   detJ_end 加权；EVOL 保持实际当前体积 Σ detJ_end）
         const double tr_sig_third =
             (sig(0, 0) + sig(1, 1) + sig(2, 2)) / 3.0;
+        const double f_weight = (vol_end / vol0) * det0_ip[ip];
         core.evol += det_end;
         for (int A = 0; A < 8; ++A) {
             for (int a = 0; a < 3; ++a) {
@@ -276,7 +284,7 @@ C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
                     acc += sig(a, j) * g_end[A][j];
                 }
                 acc += tr_sig_third * (avg_end[A][a] - g_end[A][a]);
-                core.f_int[3 * A + a] += det_end * acc;
+                core.f_int[3 * A + a] += f_weight * acc;
             }
         }
     }

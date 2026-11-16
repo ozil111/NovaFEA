@@ -31,7 +31,8 @@
 //   - 每点 Cauchy 增量更新 sigma_trial = dR sigma_n dR^T + C : dē
 //     （sigma_n 取自已提交 state_n.stress[ip]，首增量为零）；
 //   - 内力为当前构形 Cauchy 应力格式（含 B̄ 转置体积修正项）：
-//     f_A = Σ_ip w·detJ_end · (B̄_end^ip)ᵀ · sigma^ip（w = 1）；
+//     f_A = Σ_ip J̄·detJ0 · (B̄_end^ip)ᵀ · sigma^ip（修正体积权重
+//     J̄ = V_end/V_0，lg09 内力候选 A/B；平均梯度按 detJ_end 加权）；
 //   - 切线为中心差分 FD 切线 + 对称化（参照 tet4_lg / C3D8R
 //     compute_meanfield_fd_tangent；装配端 LDLT 只读下三角）；
 //   - trial 状态逐 IP 写 C3D8FullLGState（stress = 当前构形 Cauchy
