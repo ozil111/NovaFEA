@@ -25,14 +25,17 @@
 //   - 每点 HW 增量运动学：H = grad_mid(u_trial - u_n)，
 //     de = sym(H)（Voigt 工程剪），W = skew(H)，
 //     dR = (I - W/2)^-1 (I + W/2)（Cayley 旋转）；
-//   - 每点 Cauchy 增量更新 sigma_trial = dR sigma_n dR^T + C : de
+//   - 有限变形 B-bar（选择性缩减积分，同小应变核 β̄ 技术）：应变增量
+//     正分量加中点构形体积平均修正 (⟨tr H⟩_mid − tr H)/3，内力虚功梯度
+//     做终点构形体积平均修正，LE 输出用 F̄ = F(J̄/J)^(1/3)（J̄=V_end/V_0）；
+//   - 每点 Cauchy 增量更新 sigma_trial = dR sigma_n dR^T + C : dē
 //     （sigma_n 取自已提交 state_n.stress[ip]，首增量为零）；
-//   - 内力为当前构形 Cauchy 应力格式：
-//     f_A = Σ_ip w·detJ_end · sigma · grad_end(N_A)（w = 1）；
+//   - 内力为当前构形 Cauchy 应力格式（含 B̄ 转置体积修正项）：
+//     f_A = Σ_ip w·detJ_end · (B̄_end^ip)ᵀ · sigma^ip（w = 1）；
 //   - 切线为中心差分 FD 切线 + 对称化（参照 tet4_lg / C3D8R
 //     compute_meanfield_fd_tangent；装配端 LDLT 只读下三角）；
 //   - trial 状态逐 IP 写 C3D8FullLGState（stress = 当前构形 Cauchy
-//     应力，le_strain = 空间对数应变 0.5 log(FF^T) 且剪分量为工程剪，
+//     应力，le_strain = 空间对数应变 0.5 log(F̄F̄ᵀ) 且剪分量为工程剪，
 //     evol = Σ w·detJ_end）。
 //
 // 接口约定与 c3d8r_lg::compute_c3d8r_lg_element / tet4_lg 对齐

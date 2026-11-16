@@ -12,12 +12,15 @@
  * (C3D8StiffnessMatrix.cpp) 的约定，逐积分点独立计算：
  *   - 8 个高斯点（2×2×2，IP 编号顺序与 Abaqus 一致：ζ 外层、η 中层、
  *     ξ 内层），每点独立 J0/J_mid/J_end 与 HW 应力历史；
+ *   - 有限变形 B-bar（选择性缩减积分，同小应变核 β̄ 技术，lg09 归因
+ *     修复）：应变增量正分量做中点构形体积平均修正，内力虚功梯度做
+ *     终点构形体积平均修正，LE 输出用 F̄ = F(J̄/J)^(1/3)；
  *   - 中点/终点构形任一 IP detJ 非有限/非正（或相对初始体积退化）
  *     -> geom_ok=false -> 调用方 cutback（LG12 行为护栏）；
- *   - sigma_trial^ip = dR^ip sigma_n^ip dR^ipᵀ + C : de^ip；
- *   - f_A = Σ_ip w·detJ_end^ip · sigma^ip · grad_end(N_A)（w=1）；
+ *   - sigma_trial^ip = dR^ip sigma_n^ip dR^ipᵀ + C : dē^ip；
+ *   - f_A = Σ_ip w·detJ_end^ip · (B̄_end^ip)ᵀ · sigma^ip（w=1）；
  *   - 切线为中心差分 FD 切线 + 对称化（内力对试位移线性化）；
- *   - 逐 IP LE = 0.5 log(FFᵀ)（工程剪输出），EVOL = Σ w·detJ_end。
+ *   - 逐 IP LE = 0.5 log(F̄F̄ᵀ)（工程剪输出），EVOL = Σ w·detJ_end。
  */
 
 #include "C3D8LargeDeformation.h"
@@ -147,6 +150,17 @@ struct C3D8LGCore {
 // 8 点 HW 中点增量 + 逐 IP Cauchy 应力更新 + 当前构形内力（纯函数）。
 // 每次试算均从已提交状态 (u_n, sigma_n^ip) 出发。
 // 初始构形各 IP 的 detJ0 由调用方先行校验（几何护栏同小应变核）。
+//
+// 有限变形 B-bar（选择性缩减积分，同小应变 C3D8 核的 β̄ 技术；参考
+// Solid_isoparametric_quadrilaterals_and_hexahedra.md "Fully integrated
+// first-order isoparametric elements"）：
+//   - 应变增量（中点构形）：dē_ii = H_ii + (⟨tr H⟩_mid − tr H)/3，
+//     ⟨tr H⟩_mid = Σ_{A,a} Δu_Aa·⟨∂N_A/∂x_a⟩_mid，剪分量不变；
+//   - 内力虚功（终点构形）：f_Aa += detJ_end·(tr σ/3)·
+//     (⟨∂N_A/∂x_a⟩_end − ∂N_A/∂x_a|_end)，即 B̄ᵀ σ 的体积修正项，
+//     剪切项不变；
+//   - 均匀变形 / 常应变 / 无散场下修正恒为零，退化为逐点 HW 格式
+//     （LG00–LG08 全绿的均匀场不退化）。
 C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
                         const std::array<Matrix3d, 8>& s_n,
                         const double* u_trial, double e, double nu) {
@@ -159,18 +173,44 @@ C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
         x_end[i] = coords0[i] + u_trial[i];
     }
 
+    // --- Pass 1: 收集 8 IP 中点/终点梯度与 detJ，计算体积平均梯度 ---
+    double g_mid_ip[8][8][3], g_end_ip[8][8][3];
+    double det_mid_ip[8], det_end_ip[8];
+    double sum_mid[8][3] = {}, sum_end[8][3] = {};
+    double vol_mid = 0.0, vol_end = 0.0;
+    for (int ip = 0; ip < 8; ++ip) {
+        if (!config_gradients(x_mid, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+                              g_mid_ip[ip], det_mid_ip[ip]) ||
+            !config_gradients(x_end, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+                              g_end_ip[ip], det_end_ip[ip])) {
+            return core;  // 中点/终点构形翻转或退化 -> cutback
+        }
+        vol_mid += det_mid_ip[ip];
+        vol_end += det_end_ip[ip];
+        for (int K = 0; K < 8; ++K) {
+            for (int j = 0; j < 3; ++j) {
+                sum_mid[K][j] += det_mid_ip[ip] * g_mid_ip[ip][K][j];
+                sum_end[K][j] += det_end_ip[ip] * g_end_ip[ip][K][j];
+            }
+        }
+    }
+    // ⟨∂N_K/∂x_j⟩（中点构形加权 / 终点构形加权；构造同小应变核 avg_grad）
+    double avg_mid[8][3], avg_end[8][3];
+    for (int K = 0; K < 8; ++K) {
+        for (int j = 0; j < 3; ++j) {
+            avg_mid[K][j] = sum_mid[K][j] / vol_mid;
+            avg_end[K][j] = sum_end[K][j] / vol_end;
+        }
+    }
+
     const Mat6 D = c3d8_dmat(e, nu);
     std::fill(core.sigma.begin(), core.sigma.end(), Matrix3d::Zero());
 
+    // --- Pass 2: 逐 IP HW 增量 + B-bar 应变修正 + 当前构形内力 ---
     for (int ip = 0; ip < 8; ++ip) {
-        double g_mid[8][3], g_end[8][3];
-        double det_mid = 0.0, det_end = 0.0;
-        if (!config_gradients(x_mid, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                              g_mid, det_mid) ||
-            !config_gradients(x_end, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                              g_end, det_end)) {
-            return core;  // 中点/终点构形翻转或退化 -> cutback
-        }
+        const double(&g_mid)[8][3] = g_mid_ip[ip];
+        const double(&g_end)[8][3] = g_end_ip[ip];
+        const double det_end = det_end_ip[ip];
 
         // --- HW 中点增量运动学（同 tet4_lg，逐 IP）---
         // H = grad_mid(u_trial - u_n)
@@ -183,19 +223,32 @@ C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
                 }
             }
         }
-        // 增量应变（Voigt 工程剪 [11,22,33,12,23,13]）
+        // 增量应变（Voigt 工程剪 [11,22,33,12,23,13]）+ 体积平均修正：
+        // 正应变 dē_ii = H_ii + (⟨tr H⟩_mid − tr H)/3，剪分量不变。
         Vec6 de;
         de << h_inc(0, 0), h_inc(1, 1), h_inc(2, 2),
             h_inc(0, 1) + h_inc(1, 0),
             h_inc(1, 2) + h_inc(2, 1),
             h_inc(0, 2) + h_inc(2, 0);
+        const double tr_h = h_inc(0, 0) + h_inc(1, 1) + h_inc(2, 2);
+        double tr_h_avg = 0.0;  // ⟨tr H⟩ = Σ_{A,a} Δu_Aa·⟨∂N_A/∂x_a⟩_mid
+        for (int A = 0; A < 8; ++A) {
+            for (int a = 0; a < 3; ++a) {
+                tr_h_avg +=
+                    (u_trial[3 * A + a] - u_n[3 * A + a]) * avg_mid[A][a];
+            }
+        }
+        const double vol_corr = (tr_h_avg - tr_h) / 3.0;
+        de(0) += vol_corr;
+        de(1) += vol_corr;
+        de(2) += vol_corr;
         // Cayley 旋转: dR = (I - W/2)^-1 (I + W/2), W = skew(H)
         const Matrix3d dw = 0.5 * (h_inc - h_inc.transpose());
         const Matrix3d amat = Matrix3d::Identity() - 0.5 * dw;
         const Matrix3d bmat = Matrix3d::Identity() + 0.5 * dw;
         const Matrix3d dr = amat.inverse() * bmat;
 
-        // --- Cauchy 应力增量更新: sigma = dR sigma_n dR^T + C:de ---
+        // --- Cauchy 应力增量更新: sigma = dR sigma_n dR^T + C:dē ---
         const Vec6 ds = D * de;
         Matrix3d& sig = core.sigma[static_cast<size_t>(ip)];
         sig = dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
@@ -209,8 +262,12 @@ C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
         sig(0, 2) += ds(5);
         sig(2, 0) += ds(5);
 
-        // --- 当前构形内力贡献: f_Aa += w·detJ_end · sigma_aj · grad_end(N_A)_j ---
-        // （w = 1，积分号含于 detJ_end）
+        // --- 当前构形内力贡献（B̄ᵀ σ 体积修正项）---
+        // f_Aa += w·detJ_end · [ sigma_aj·grad_end(N_A)_j
+        //        + (tr σ/3)·(⟨∂N_A/∂x_a⟩_end − ∂N_A/∂x_a|_end) ]
+        // （w = 1，积分号含于 detJ_end；剪切项即标准当前构形格式）
+        const double tr_sig_third =
+            (sig(0, 0) + sig(1, 1) + sig(2, 2)) / 3.0;
         core.evol += det_end;
         for (int A = 0; A < 8; ++A) {
             for (int a = 0; a < 3; ++a) {
@@ -218,6 +275,7 @@ C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
                 for (int j = 0; j < 3; ++j) {
                     acc += sig(a, j) * g_end[A][j];
                 }
+                acc += tr_sig_third * (avg_end[A][a] - g_end[A][a]);
                 core.f_int[3 * A + a] += det_end * acc;
             }
         }
@@ -266,12 +324,14 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
     // -> geom_ok=false（cutback 至步长下限后显式失败，报告单元号）。
     double g0[8][8][3];  // g0[ip][A][i] = ∂N_A/∂X_i at Gauss point ip
     double det0 = 0.0;
+    double vol0 = 0.0;  // 初始构形单元体积 Σ detJ0（LE 输出的 J̄ 用）
     for (int ip = 0; ip < 8; ++ip) {
         double g[8][3];
         if (!config_gradients(coords0, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g, det0)) {
             return result;  // 退化/无效初始单元
         }
+        vol0 += det0;
         for (int A = 0; A < 8; ++A) {
             for (int i = 0; i < 3; ++i) {
                 g0[ip][A][i] = g[A][i];
@@ -393,6 +453,15 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
                     F(a, b) += u_trial[3 * A + a] * g0[ip][A][b];
                 }
             }
+        }
+        // 有限变形 B-bar 输出: F̄ = F·(J̄/J_ip)^(1/3)，J̄ = V_end/V_0
+        // （逐 IP 体积替换为单元平均体积；tr(LE) = ln J̄ 单元内均匀，
+        // 对齐 Abaqus 全积分一阶单元的选择性缩减积分输出）
+        const double j_ip = F.determinant();
+        const double j_bar = core.evol / vol0;
+        if (std::isfinite(j_ip) && j_ip > 0.0 &&
+            std::isfinite(j_bar) && j_bar > 0.0) {
+            F *= std::cbrt(j_bar / j_ip);
         }
         spatial_log_strain(F, result.trial.le_strain[ip]);
     }
