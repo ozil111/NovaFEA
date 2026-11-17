@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import contact_implicit/seg2seg/modal_suite/s31_multi_tie/s31_multi_tie_modal.inp
+info
+save contact_implicit/seg2seg/modal_suite/s31_multi_tie/s31_multi_tie_modal.jsonc

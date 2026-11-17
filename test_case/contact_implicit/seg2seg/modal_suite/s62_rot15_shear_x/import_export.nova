@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import contact_implicit/seg2seg/modal_suite/s62_rot15_shear_x/s62_rot15_shear_x_modal.inp
+info
+save contact_implicit/seg2seg/modal_suite/s62_rot15_shear_x/s62_rot15_shear_x_modal.jsonc
