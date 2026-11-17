@@ -396,14 +396,15 @@ void run_modal_solver(DataContext& data_context) {
     spdlog::info("Collecting SPC constraints...");
     const ConstraintInfo cons = build_constraints(registry, ndof);
 
-    // 8) Requested mode count
+    // 8) Requested mode count (from the dispatched analysis entity, matching
+    //    main_novafea.cpp; inactive analysis entries are ignored)
     int num_modes = 6;
     {
-        auto analysis_view = registry.view<Component::AnalysisType,
-                                           Component::NumEigenvalues>();
-        for (auto e : analysis_view) {
-            num_modes = registry.get<Component::NumEigenvalues>(e).value;
-            break;
+        if (data_context.analysis_entity != entt::null
+            && registry.valid(data_context.analysis_entity)
+            && registry.all_of<Component::NumEigenvalues>(data_context.analysis_entity)) {
+            num_modes = registry.get<Component::NumEigenvalues>(
+                data_context.analysis_entity).value;
         }
         if (num_modes <= 0) {
             spdlog::warn("Modal: non-positive eigenvalue request {}; using 6.",
