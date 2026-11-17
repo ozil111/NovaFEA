@@ -62,9 +62,65 @@ NewtonAttemptResult run_newton_attempt(
 
     Eigen::VectorXd& u_trial = result.u_trial;
     u_trial = u_n;
+    // 全部自由度被约束时 (位移控制全给定) 无需求解, 也不需要切线
+    // (mortar tie 路径的未知量为消元后的保留 dof)
+    const bool need_tangent =
+        has_mortar_tie ? (tie_transform->nretained() > 0) : (nfree > 0);
+    Eigen::VectorXd du_presc = Eigen::VectorXd::Zero(ndof);  // 本步规定位移增量 Δu_c
     for (int i = 0; i < ndof; ++i) {
         if (cons.is_constrained[static_cast<size_t>(i)]) {
+            du_presc[i] = u_presc[i] - u_n[i];
             u_trial[i] = u_presc[i];
+        }
+    }
+    // 平衡预测器 (对应 Abaqus 首轮边界处理语义: 在方程中处理规定运动
+    // 校正, 解方程后整体更新自由/规定节点, 而非先把端角硬跳到本步
+    // 终点再装配): 在已收敛构形 u_n 上装配切线, 由
+    //   K_ff Δu_f = -K_fc Δu_c
+    // 求自由位移增量; u_trial = u_n + [Δu_f, Δu_c] 同时更新两类节点,
+    // 作为本步非线性迭代的初值。预测阶段 write_trial=false, 不写
+    // trial 历史即不提交材料历史。 mortar tie 路径约束权重随动语义
+    // 不同, 保持原有 enforce_rows 行为不变。
+    if (need_tangent && !has_mortar_tie &&
+        du_presc.cwiseAbs().maxCoeff() > 0.0) {
+        Eigen::VectorXd F_int_pred;  // 预测阶段不使用内力 (u_n 为平衡态)
+        AssemblySystem::SparseMatrix K_pred;
+        const AssembleResult asm_pred = assemble_nonlinear(
+            registry, u_n, u_n, /*need_tangent=*/true, /*write_trial=*/false,
+            F_int_pred, &K_pred);
+        if (!asm_pred.ok) {
+            spdlog::error("NonlinearStatic: predictor assembly failed: {}",
+                          asm_pred.first_error);
+            result.status = NewtonStatus::kFatal;
+            return result;
+        }
+        if (!asm_pred.geom_ok) {
+            spdlog::error("NonlinearStatic: predictor geometry failure on "
+                          "committed configuration u_n (unexpected).");
+            result.status = NewtonStatus::kFatal;
+            return result;
+        }
+        // rhs = -(K Δu_presc) 取自由行, 等价于 -K_fc Δu_c (K 为全量矩阵)
+        const Eigen::VectorXd rhs_full = -(K_pred * du_presc);
+        Eigen::VectorXd rhs(nfree);
+        for (int fi = 0; fi < nfree; ++fi) {
+            rhs[fi] = rhs_full[free_to_old[static_cast<size_t>(fi)]];
+        }
+        Eigen::VectorXd du_f;
+        if (solve_reduced(reduce_to_free(K_pred, old_to_free, nfree),
+                          rhs, du_f)) {
+            for (int fi = 0; fi < nfree; ++fi) {
+                u_trial[free_to_old[static_cast<size_t>(fi)]] += du_f[fi];
+            }
+            spdlog::debug("  Newton predictor: |du_f|max = {:.3e}, "
+                          "|du_c|max = {:.3e}",
+                          du_f.cwiseAbs().maxCoeff(),
+                          du_presc.cwiseAbs().maxCoeff());
+        } else {
+            // 预测求解失败: 回退原硬覆盖初值 (u_trial 已含规定值),
+            // 由后续 Newton 迭代按现有几何/线性失败语义处理
+            spdlog::warn("NonlinearStatic: predictor linear solve failed; "
+                         "falling back to prescribed-only initial trial.");
         }
     }
     if (has_mortar_tie) {
@@ -94,10 +150,6 @@ NewtonAttemptResult run_newton_attempt(
     }
 
     double prev_residual = 1.0e300;  // 滞留检测用 (接触路径)
-    // 全部自由度被约束时 (位移控制全给定) 无需求解, 也不需要切线
-    // (mortar tie 路径的未知量为消元后的保留 dof)
-    const bool need_tangent =
-        has_mortar_tie ? (tie_transform->nretained() > 0) : (nfree > 0);
     for (result.iterations = 1; result.iterations <= kMaxNewtonIterations;
          ++result.iterations) {
         std::vector<Eigen::Triplet<double>> force_derivative;
@@ -114,7 +166,10 @@ NewtonAttemptResult run_newton_attempt(
             return result;
         }
         if (!asm_result.geom_ok) {
-            spdlog::warn("NonlinearStatic: element geometry failure (inverted element), cutting back.");
+            // 注意: 此处只报告几何失败事实, 步长折减或 DIRECT 终止由
+            // runner 的增量控制语义决定, 避免误导性 "cutting back" 文案
+            spdlog::warn("NonlinearStatic: element geometry failure "
+                         "(inverted element).");
             spdlog::warn("  geom diag: {} element(s) failed, first uid = {}, "
                          "|u_trial|max = {:.3e}, increment t = {:.4e}",
                          asm_result.geom_fail_count, asm_result.geom_fail_uid,
@@ -237,7 +292,7 @@ NewtonAttemptResult run_newton_attempt(
                                                     !force_derivative.empty());
             }
             if (!linear_solve_ok) {
-                spdlog::warn("NonlinearStatic: linear solve failed, cutting back.");
+                spdlog::warn("NonlinearStatic: linear solve failed.");
                 result.status = NewtonStatus::kCutback;
                 return result;
             }
