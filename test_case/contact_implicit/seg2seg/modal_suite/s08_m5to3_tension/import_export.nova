@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import contact_implicit/seg2seg/modal_suite/s08_m5to3_tension/s08_m5to3_tension_modal.inp
+info
+save contact_implicit/seg2seg/modal_suite/s08_m5to3_tension/s08_m5to3_tension_modal.jsonc

@@ -57,6 +57,7 @@ test_case/junit_report.xml
 test_case/contact*/**/*_contact.csv
 test_case/contact*/**/*_disp.csv
 test_case/contact*/**/*_elements.csv
+test_case/contact*/**/*_frequency.csv
 test_case/contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_disp.csv
 test_case/contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_elements.csv
 test_case/contact_implicit/seg2seg/T01/T01_seg2seg_abaqus_history.csv

@@ -27,6 +27,7 @@
 #include "explicit_runner.h"              // Explicit solver logic
 #include "linearstatic_runner.h"          // Linear static solver logic
 #include "nonlinearstatic_runner.h"       // Nonlinear static (NLGEOM) solver logic
+#include "modal_runner.h"                 // Modal (*FREQUENCY) solver logic
 #include <algorithm>
 #include <exception>
 #include <iostream>
@@ -464,6 +465,17 @@ int main(int argc, char* argv[]) {
                         spdlog::error("Linear static analysis failed: {}", e.what());
                         return 1;
                     }
+                }
+            } else if (data_context.analysis_entity != entt::null
+                && data_context.registry.valid(data_context.analysis_entity)
+                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)
+                && data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity).value == "modal") {
+                // Linear perturbation *FREQUENCY extraction
+                try {
+                    run_modal_solver(data_context);
+                } catch (const std::exception& e) {
+                    spdlog::error("Modal analysis failed: {}", e.what());
+                    return 1;
                 }
             }
 

@@ -11,6 +11,11 @@
   3. 提取单元场 CSV -> <stem>_abaqus_elements.csv
   4. 清理 Abaqus 中间文件, 仅保留 .inp 和 .odb
 
+模态模式 (--modal):
+  2. 解析 .dat 特征值表 -> <stem>_abaqus_frequency.csv
+     (extract_frequency_csv.py, 列: mode,eigenvalue,frequency_rad,frequency_hz)
+  跳过位移/单元场提取 (频率步的振型存在归一化与符号翻转, 不做数值比较)。
+
 输出的 benchmark CSV 格式与 NovaFEA --output-csv 目标一致:
   - _disp.csv:  instance,node_label,u1,u2,u3,mag
   - _elements.csv: variable,component,location,instance,element_label,node_label,integration_point,value
@@ -67,6 +72,9 @@ def main(argv=None):
     ap.add_argument('--extract-only', action='store_true',
                     help='跳过 Abaqus 求解, 直接从已有 ODB 提取基准 CSV '
                          '(适用于已手工求解过的大模型, 避免每轮验证重跑 Abaqus)')
+    ap.add_argument('--modal', action='store_true',
+                    help='模态基准: 从 .dat 特征值表提取频率 CSV, '
+                         '跳过位移/单元场提取')
     ap.add_argument('--odb', default=None,
                     help='ODB 文件路径 (默认 <inp目录>/<job>.odb; --extract-only 时'
                          '可指向外部目录的已有 ODB)')
@@ -89,8 +97,11 @@ def main(argv=None):
     script_dir = args.extractor_dir or default_dir
     extract_disp = script_dir / 'extract_displacement_csv.py'
     extract_elem = script_dir / 'extract_validation_csv.py'
+    extract_freq = script_dir / 'extract_frequency_csv.py'
 
-    for script in (extract_disp, extract_elem):
+    required_scripts = ((extract_freq,) if args.modal
+                        else (extract_disp, extract_elem))
+    for script in required_scripts:
         if not script.is_file():
             if script_dir == default_dir:
                 sys.exit('错误: extern/extractODB 子模块未初始化，'
@@ -100,7 +111,9 @@ def main(argv=None):
     odb_file = (Path(args.odb).resolve() if args.odb
                 else job_dir / f'{job}.odb')
     # 仅删除旧基准 CSV; ODB 是否删除取决于运行模式
-    for suffix in ('_abaqus_disp.csv', '_abaqus_elements.csv'):
+    stale_suffixes = (('_abaqus_frequency.csv',) if args.modal
+                      else ('_abaqus_disp.csv', '_abaqus_elements.csv'))
+    for suffix in stale_suffixes:
         (job_dir / f'{job}{suffix}').unlink(missing_ok=True)
 
     if args.extract_only:
@@ -123,35 +136,52 @@ def main(argv=None):
         if not odb_file.exists():
             sys.exit(f"错误: ODB 未生成: {odb_file}")
 
-    # ---- Step 2: 提取位移 CSV ----
-    disp_csv = job_dir / f'{job}_abaqus_disp.csv'
-    if extract_disp.exists():
-        ext_cmd = f'abaqus python "{extract_disp}" "{odb_file}" "{disp_csv}"'
-        print(f"[*] 提取位移: {ext_cmd}")
+    if args.modal:
+        # ---- Step 2 (modal): 解析 .dat 特征值表 -> 频率 CSV ----
+        dat_file = job_dir / f'{job}.dat'
+        freq_csv = job_dir / f'{job}_abaqus_frequency.csv'
+        if not dat_file.exists():
+            sys.exit(f"错误: .dat 不存在, 无法提取特征值表: {dat_file}")
+        ext_cmd = f'abaqus python "{extract_freq}" "{dat_file}" "{freq_csv}"'
+        print(f"[*] 提取频率: {ext_cmd}")
         print('-' * 60)
         ext_ret = subprocess.run(ext_cmd, cwd=str(job_dir), shell=True)
         print('-' * 60)
         if ext_ret.returncode != 0:
-            sys.exit(f"错误: 位移提取失败 (返回码 {ext_ret.returncode})")
+            sys.exit(f"错误: 频率提取失败 (返回码 {ext_ret.returncode})")
+        required_outputs = (freq_csv,)
     else:
-        print(f"[!] 跳过位移提取: 脚本不存在 ({extract_disp})")
+        # ---- Step 2: 提取位移 CSV ----
+        disp_csv = job_dir / f'{job}_abaqus_disp.csv'
+        if extract_disp.exists():
+            ext_cmd = f'abaqus python "{extract_disp}" "{odb_file}" "{disp_csv}"'
+            print(f"[*] 提取位移: {ext_cmd}")
+            print('-' * 60)
+            ext_ret = subprocess.run(ext_cmd, cwd=str(job_dir), shell=True)
+            print('-' * 60)
+            if ext_ret.returncode != 0:
+                sys.exit(f"错误: 位移提取失败 (返回码 {ext_ret.returncode})")
+        else:
+            print(f"[!] 跳过位移提取: 脚本不存在 ({extract_disp})")
 
-    # ---- Step 3: 提取单元场 CSV (S, E) ----
-    elem_prefix = job_dir / f'{job}_abaqus'
-    if extract_elem.exists():
-        ext_cmd = f'abaqus python "{extract_elem}" "{odb_file}" --prefix "{elem_prefix}"'
-        if args.element_fields:
-            ext_cmd += f' --element-fields "{args.element_fields}"'
-        print(f"[*] 提取单元场: {ext_cmd}")
-        print('-' * 60)
-        ext_ret = subprocess.run(ext_cmd, cwd=str(job_dir), shell=True)
-        print('-' * 60)
-        if ext_ret.returncode != 0:
-            sys.exit(f"错误: 单元场提取失败 (返回码 {ext_ret.returncode})")
-    else:
-        print(f"[!] 跳过单元场提取: 脚本不存在 ({extract_elem})")
+        # ---- Step 3: 提取单元场 CSV (S, E) ----
+        elem_prefix = job_dir / f'{job}_abaqus'
+        if extract_elem.exists():
+            ext_cmd = f'abaqus python "{extract_elem}" "{odb_file}" --prefix "{elem_prefix}"'
+            if args.element_fields:
+                ext_cmd += f' --element-fields "{args.element_fields}"'
+            print(f"[*] 提取单元场: {ext_cmd}")
+            print('-' * 60)
+            ext_ret = subprocess.run(ext_cmd, cwd=str(job_dir), shell=True)
+            print('-' * 60)
+            if ext_ret.returncode != 0:
+                sys.exit(f"错误: 单元场提取失败 (返回码 {ext_ret.returncode})")
+        else:
+            print(f"[!] 跳过单元场提取: 脚本不存在 ({extract_elem})")
 
-    for output in (disp_csv, job_dir / f'{job}_abaqus_elements.csv'):
+        required_outputs = (disp_csv, job_dir / f'{job}_abaqus_elements.csv')
+
+    for output in required_outputs:
         if not output.is_file() or output.stat().st_size == 0:
             sys.exit(f'错误: 提取结果不存在或为空: {output}')
 

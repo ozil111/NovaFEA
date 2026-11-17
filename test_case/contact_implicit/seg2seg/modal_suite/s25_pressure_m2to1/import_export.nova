@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import contact_implicit/seg2seg/modal_suite/s25_pressure_m2to1/s25_pressure_m2to1_modal.inp
+info
+save contact_implicit/seg2seg/modal_suite/s25_pressure_m2to1/s25_pressure_m2to1_modal.jsonc

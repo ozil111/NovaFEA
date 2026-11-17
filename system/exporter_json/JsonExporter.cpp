@@ -451,6 +451,9 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
         if (registry.all_of<Component::Nlgeom>(e) && registry.get<Component::Nlgeom>(e).value) {
             a_j["nlgeom"] = true;
         }
+        if (registry.all_of<Component::NumEigenvalues>(e)) {
+            a_j["num_eigenvalues"] = registry.get<Component::NumEigenvalues>(e).value;
+        }
         j["analysis"].push_back(a_j);
     }
 
