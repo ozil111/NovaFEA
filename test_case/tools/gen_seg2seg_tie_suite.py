@@ -117,6 +117,11 @@ def build_block(model, spec, z0, z1, elset):
         offset=(ox,oy)   足印中心平移（多 Tie 用例）
         etype            'hex'（C3D8R）或 'tet'（C3D4）
         split            'A'|'B'（仅 tet）
+        tilt              面外倾斜角（度，绕过 (ox, ·, tilt_about_z) 的 y 轴向轴
+                          旋转全部节点；两侧块体同角同轴时界面成对平行，
+                          法向间隙 = 竖直偏移 × cos(tilt)）
+        tilt_about_z      旋转轴 z（与 tilt 配合使用；s41_1 取为各自界面 z，
+                          使界面平面通过原界面位置）
     返回 dict(grid, nx, ny, nz, z0, z1, eids, etype)
     """
     nx, ny, nz = spec["div"]
@@ -126,8 +131,11 @@ def build_block(model, spec, z0, z1, elset):
     amp = spec.get("jitter", 0.0)
     seed = float(spec.get("seed", 0))
     ox, oy = spec.get("offset", (0.0, 0.0))
+    tilt = math.radians(spec.get("tilt", 0.0))
+    tzp = spec.get("tilt_about_z", 0.0)
     dx, dy, dz = lx / nx, ly / ny, (z1 - z0) / nz
     ct, st = math.cos(theta), math.sin(theta)
+    tct, tst = math.cos(tilt), math.sin(tilt)
 
     grid = {}
     for k in range(nz + 1):
@@ -143,7 +151,13 @@ def build_block(model, spec, z0, z1, elset):
                     ru, rv = u * ct - v * st, u * st + v * ct
                 else:
                     ru, rv = u, v
-                grid[(i, j, k)] = model.add_node(ru + ox, rv + oy, z0 + k * dz)
+                x, z = ru + ox, z0 + k * dz
+                if tilt:
+                    # 绕过 (ox, ·, tzp) 的 y 轴向轴旋转
+                    dx0, dz0 = x - ox, z - tzp
+                    x = ox + dx0 * tct + dz0 * tst
+                    z = tzp - dx0 * tst + dz0 * tct
+                grid[(i, j, k)] = model.add_node(x, rv + oy, z)
 
     hex_conn = []
     for k in range(nz):
@@ -170,7 +184,8 @@ def build_block(model, spec, z0, z1, elset):
                 eids.append(model.add_elem("C3D4", tet, elset))
     return {"grid": grid, "nx": nx, "ny": ny, "nz": nz,
             "z0": z0, "z1": z1, "eids": eids,
-            "etype": spec.get("etype", "hex")}
+            "etype": spec.get("etype", "hex"),
+            "tilt": tilt, "tilt_ox": ox, "tilt_zp": tzp}
 
 
 def _signed_volume(model, gids):
@@ -189,13 +204,29 @@ def interface_faces(model, block, side):
     """界面（block 的 z0 底面 / z1 顶面）上的单元面标签。
 
     返回 [(eid, face_label)]；hex 底面=S1 顶面=S2，tet 按 C3D4 面定义判定。
+    tilt 块的界面绕 y 轴倾斜：原 z=zf 面上的点旋转后满足 z' = f(x')，
+    用平面方程替代常量 z 判定（tilt=0 时退化为原常量判定）。
     """
-    z = block["z0"] if side == "bottom" else block["z1"]
+    zf = block["z0"] if side == "bottom" else block["z1"]
+    tilt = block.get("tilt", 0.0)
+    ox = block.get("tilt_ox", 0.0)
+    tzp = block.get("tilt_zp", zf)
     eps = 1e-7
+    if tilt:
+        ct, st = math.cos(tilt), math.sin(tilt)
+
+        def face_z(x):
+            # 正旋转 (见 build_block) 的逆: 由 x' 反解原 dx0, 再得面点 z'
+            dx0 = ((x - ox) - (zf - tzp) * st) / ct
+            return tzp - dx0 * st + (zf - tzp) * ct
+    else:
+        def face_z(x):
+            return zf
     out = []
     for eid in block["eids"]:
         _, etype, gids, _ = model.elem_of(eid)
-        on = [g for g in gids if abs(model.nodes[g][2] - z) <= eps]
+        on = [g for g in gids
+              if abs(model.nodes[g][2] - face_z(model.nodes[g][0])) <= eps]
         if etype == "C3D8R":
             if len(on) == 4:
                 out.append((eid, "S1" if side == "bottom" else "S2"))
@@ -740,6 +771,19 @@ CASES = [
       "W3 初始间隙+ADJUST=NO：法向间隙 0.05，POSITION TOLERANCE=0.5，"
       "不移动从节点，检查含间隙约束的施加。",
       D(2, 2, 2), D(4, 4, 4), "tension", U_LOAD,
+      gap=GAP, adjust=False),
+    # 倾斜界面变体: 两块界面绕 y 轴同步倾斜 10° (主从面成对平行, 满足
+    # 等权采样的平行面要求), 法向间隙 GAP·cos10°; n_ms 与全局轴斜交,
+    # 检查保留间隙耦合在非轴对齐法向下的生成与符号。
+    # 主面足印放大到 1.1: 法向投影相对竖直对齐有 GAP·tan10° 的面内错位,
+    # 放大后主面的法向投影仍完整覆盖从面足印
+    C("s41_1", "w3",
+      "W3 间隙+ADJUST=NO+倾斜界面：两块界面绕 y 轴同步倾斜 10°（成对"
+      "平行，法向间隙 0.05·cos10°），主面足印放大到 1.1×1.1 保证法向"
+      "投影完整覆盖，不移动从节点，检查保留间隙耦合在非轴对齐法向下"
+      "的施加。",
+      D(2, 2, 2, Lx=1.1, Ly=1.1, tilt=10.0, tilt_about_z=1.0),
+      D(4, 4, 4, tilt=10.0, tilt_about_z=1.05), "tension", U_LOAD,
       gap=GAP, adjust=False),
     # 扰动用例：主面足印放大到 1.2 保证从面（含扰动）仍被完整覆盖
     C("s42_perturb_tension", "w3",

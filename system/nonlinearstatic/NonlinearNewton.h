@@ -16,6 +16,11 @@
 
 namespace tiemortar {
 struct TieEliminationTransform;  // mortar tie 消元变换 (contact/TieMortar.h)
+struct TieRow;
+}
+
+namespace tiegap {
+struct Data;  // 非线性保留间隙行 (contact/TieGapRuntime.h)
 }
 
 namespace nonlinearstatic {
@@ -52,6 +57,8 @@ struct NewtonAttemptResult {
  *            触发, 本函数不提交任何状态。
  *
  * @param tie_transform mortar tie 消元变换; null 表示无 mortar tie
+ * @param tie_gap 非线性保留间隙行 (NLGEOM + ADJUST=NO 初始间隙); null/空
+ *                表示无此约束, mortar tie 保持固定线性消元
  * @param has_general_contact 启用宽松收敛容差与残差滞留接受
  * @param has_mortar_contact 触发非对称 LU 求解 (与跟随压力切线一同)
  */
@@ -59,6 +66,7 @@ NewtonAttemptResult run_newton_attempt(
     entt::registry& registry,
     const ConstraintInfo& cons,
     tiemortar::TieEliminationTransform* tie_transform,
+    const tiegap::Data* tie_gap,
     bool has_general_contact,
     bool has_mortar_contact,
     const Eigen::VectorXd& u_n,

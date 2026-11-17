@@ -40,6 +40,7 @@
 #include "contact/ImplicitMortarContact.h"
 #include "contact/ImplicitContact.h"
 #include "contact/TieMortar.h"
+#include "contact/TieGapRuntime.h"
 #include "mesh/TopologySystems.h"
 #include "nonlinearstatic/NonlinearAssembly.h"
 #include "nonlinearstatic/NonlinearStaticOutput.h"
@@ -224,7 +225,12 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     //      operates on the same constant transform:
     //        rhs = T^T R, K' = T^T K T, du = T dq
     //      with the retained unknowns being the non-slave free dofs.
+    //      Ties with a retained normal gap (ADJUST=NO) additionally get the
+    //      nonlinear deformed-normal gap rows: the constraint becomes
+    //      u_s = W u_m + h(u_m) with the gap vector following the deformed
+    //      master surface normal, enforced/linearized per Newton iteration.
     tiemortar::TieEliminationTransform tie_transform;
+    tiegap::Data tie_gap_data;
     if (has_mortar_tie) {
         const std::vector<tiemortar::TieRow> tie_rows =
             ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
@@ -243,6 +249,12 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         spdlog::info("NonlinearStatic: {} mortar tie constraint row(s); "
                      "{} retained dof(s) after elimination.",
                      tie_rows.size(), tie_transform.nretained());
+        tie_gap_data = tiegap::build(registry, dof_map, prescribed_dofs);
+        if (!tie_gap_data.empty()) {
+            spdlog::info("NonlinearStatic: {} retained-gap tie row(s) use the "
+                         "nonlinear deformed-normal constraint.",
+                         tie_gap_data.rows.size());
+        }
     }
 
     // 4.5) 帧输出设置 (与显式求解器一致: CLI 输出时写 .vtu 序列 + .pvd 集合,
@@ -277,6 +289,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             auto attempt = nonlinearstatic::run_newton_attempt(
                 registry, cons,
                 has_mortar_tie ? &tie_transform : nullptr,
+                has_mortar_tie ? &tie_gap_data : nullptr,
                 has_general_contact, has_mortar_contact,
                 u_n, t_new, endtime);
             if (attempt.status == nonlinearstatic::NewtonStatus::kFatal) {

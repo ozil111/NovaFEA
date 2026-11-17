@@ -8,9 +8,26 @@
  */
 #pragma once
 
+#include <array>
 #include <vector>
 #include <entt/entt.hpp>
 #include <Eigen/Dense>
+
+/**
+ * @brief One equal-weight sample of the deformed-normal gap-rotation term
+ *        (nonlinear NLGEOM form of the retained-gap offset coupling; see
+ *        tiemortar::GapRotationSampleT for the meaning of every field).
+ *        Master node entities instead of algorithm ids.
+ */
+struct TieGapSample {
+    std::array<entt::entity, 4> master_nodes{};
+    int nmaster = 0;
+    std::array<double, 4> dn1{};
+    std::array<double, 4> dn2{};
+    double beta = 0.0;
+    Eigen::Vector3d e1 = Eigen::Vector3d::Zero();
+    Eigen::Vector3d e2 = Eigen::Vector3d::Zero();
+};
 
 /**
  * @brief Materialized dual mortar S2S tie data (Puso 2004, derived data,
@@ -40,6 +57,9 @@ struct TieMortarData {
         std::vector<double> weights;             // W_AB, parallel to masters
         std::vector<entt::entity> offset_master_nodes;  // coupling masters
         std::vector<Eigen::Matrix3d> offset_weights;     // [c][d] coefficients, parallel
+        // Deformed-normal gap-rotation samples (NLGEOM retained-gap form;
+        // empty for zero gap, ADJUST=YES and the overlap branch).
+        std::vector<TieGapSample> gap_samples;
     };
 
     int ctid = 0;                     ///< source ContactID (diagnostics)

@@ -337,6 +337,10 @@ TieWeights assemble_tie_weights(
     // Retained-gap coupling (equal_weight branch only): slave -> master -> 3x3
     // coefficient of u_mB,d in the constraint for u_A,c (pre-normalization).
     std::unordered_map<int, std::map<int, Eigen::Matrix3d>> n_offset;
+    // Nonlinear retained-gap samples (equal_weight branch, gap > 0): per
+    // slave node, one entry per 49/28-point sample for the deformed-normal
+    // gap-rotation term (NLGEOM; see TieMortar.h GapRotationSampleT).
+    std::unordered_map<int, std::vector<GapRotationSample<int>>> n_gap_samples;
     // Geometric node areas (equal_weight branch only): sum_q w_q N_A(q),
     // the native (s42-identified) normalization of the sampled weights.
     std::unordered_map<int, double> sampling_area;
@@ -437,6 +441,24 @@ TieWeights assemble_tie_weights(
                 result.error = "equal_weight requires complete, non-overlapping slave coverage";
                 return result;
             }
+            // Deterministic orthonormal in-plane reference directions of the
+            // interface plane (e1 x e2 = normal): the nonlinear gap-rotation
+            // samples project the master shape gradients on this basis.
+            mortar::Vec3 e1, e2;
+            {
+                int axis = 0;
+                for (int d = 1; d < 3; ++d) {
+                    if (std::abs(normal[static_cast<ptrdiff_t>(d)]) <
+                        std::abs(normal[static_cast<ptrdiff_t>(axis)])) {
+                        axis = d;
+                    }
+                }
+                e1 = mortar::Vec3::Zero();
+                e1[static_cast<ptrdiff_t>(axis)] = 1.0;
+                e1 -= normal * normal.dot(e1);
+                e1.normalize();
+                e2 = normal.cross(e1);
+            }
             auto accumulate_sample = [&](const double Ns[4], double weight) {
                 mortar::Vec3 x = mortar::Vec3::Zero();
                 for (int A = 0; A < fk.nnodes; ++A) {
@@ -479,6 +501,23 @@ TieWeights assemble_tie_weights(
                                     }
                                 }
                             }
+                            // Nonlinear (NLGEOM) form of the same coupling:
+                            // the retained gap vector follows the deformed
+                            // master normal; first order == offset block.
+                            GapRotationSample<int> gs;
+                            gs.nmaster = m.nnodes;
+                            for (int B = 0; B < m.nnodes; ++B) {
+                                gs.master_nodes[static_cast<size_t>(B)] =
+                                    master_nodes[l][static_cast<size_t>(B)];
+                                gs.dn1[static_cast<size_t>(B)] = gm[B].dot(e1);
+                                gs.dn2[static_cast<size_t>(B)] = gm[B].dot(e2);
+                            }
+                            gs.beta = weight * nhat * gap *
+                                      ((h <= 0.0) ? 1.0 : -1.0);
+                            gs.e1 = e1;
+                            gs.e2 = e2;
+                            n_gap_samples[slave_nodes[k][A]].push_back(
+                                std::move(gs));
                         }
                     }
                     return true;  // do not count shared master edges twice
@@ -570,6 +609,13 @@ TieWeights assemble_tie_weights(
                         row.offset_masters.push_back(m);
                         row.offset_weights.push_back(M / diag);  // same D_A as Eq. 22
                     }
+                }
+            }
+            auto itg = n_gap_samples.find(s);
+            if (itg != n_gap_samples.end()) {
+                row.gap_samples = std::move(itg->second);
+                for (auto& gs : row.gap_samples) {
+                    gs.beta /= diag;  // same D_A normalization as Eq. 22
                 }
             }
             result.rows.push_back(std::move(row));

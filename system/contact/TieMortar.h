@@ -35,6 +35,8 @@
 #pragma once
 
 #include <array>
+#include <cmath>
+#include <map>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -67,6 +69,197 @@ using mortar::Facet;
 bool build_dual_basis(const Facet& f, Eigen::Matrix4d& a);
 
 // ---------------------------------------------------------------------------
+// Nonlinear retained-gap coupling (NLGEOM, equal_weight, ADJUST=NO)
+// ---------------------------------------------------------------------------
+
+/**
+ * @brief One equal-weight sample of the deformed-normal gap-rotation term
+ * @details Reference-configuration sampling data for the nonlinear retained
+ *          gap constraint of one tied slave node A (s41_1_lg candidate):
+ *            tau_i(u) = e_i + sum_B u_B dn_iB          (deformed tangent)
+ *            n_c(u)   = normalize(tau_1 x tau_2)       (deformed normal)
+ *            h_A(u)  += beta * (n_c(u) - n_ref),  n_ref = normalize(e1 x e2)
+ *          with beta_q = w_q * Nhat_A(q) * gap_q * sigma_q (row emission
+ *          divides by D_A). e1/e2 span the reference interface plane
+ * orthonormally, dn_iB = grad N_B . e_i at the sample's master projection,
+ * and sigma_q = +/-1 fixes n_ms = sigma * n_c(0), so the first-order
+ * expansion of h reproduces the fixed offset_weights exactly. IdT is the
+ * node-id type (int at assembly, entt::entity in materialized data).
+ */
+template <typename IdT>
+struct GapRotationSampleT {
+    std::array<IdT, 4> master_nodes{};  ///< covering master facet nodes
+    int nmaster = 0;                    ///< active master node count (3 or 4)
+    std::array<double, 4> dn1{};        ///< dN_B/dxi1 along e1 (reference)
+    std::array<double, 4> dn2{};        ///< dN_B/dxi2 along e2 (reference)
+    double beta = 0.0;                  ///< w_q * Nhat_A * gap * sigma (raw)
+    mortar::Vec3 e1 = mortar::Vec3::Zero();  ///< reference in-plane direction
+    mortar::Vec3 e2 = mortar::Vec3::Zero();  ///< reference in-plane direction
+};
+
+/// Alias template (the weight assembly uses the algorithm-id instantiation).
+template <typename IdT>
+using GapRotationSample = GapRotationSampleT<IdT>;
+
+namespace gap_rotation {
+
+// Deformed tangents tau_1/tau_2 and unit normal n at u; false when the
+// deformed cross product degenerates (caller skips the sample).
+template <typename IdT>
+inline bool deformed_state(const GapRotationSampleT<IdT>& s,
+                           const std::unordered_map<IdT, mortar::Vec3>& u,
+                           mortar::Vec3& t1, mortar::Vec3& t2,
+                           mortar::Vec3& n, double& m) {
+    t1 = s.e1;
+    t2 = s.e2;
+    for (int b = 0; b < s.nmaster; ++b) {
+        const auto it = u.find(s.master_nodes[static_cast<size_t>(b)]);
+        if (it == u.end()) {
+            return false;  // caller must provide every master displacement
+        }
+        t1 += s.dn1[static_cast<size_t>(b)] * it->second;
+        t2 += s.dn2[static_cast<size_t>(b)] * it->second;
+    }
+    const mortar::Vec3 c = t1.cross(t2);
+    m = c.norm();
+    if (!std::isfinite(m) || m <= 1e-300) {
+        return false;
+    }
+    n = c / m;
+    return true;
+}
+
+}  // namespace gap_rotation
+
+/**
+ * @brief Nonlinear retained-gap offset h_A(u_m) for one tied slave node
+ * @details h_A = sum_q beta_q (n_c(q,u) - n_ref(q)); u holds every master
+ *          node displacement of the samples. Zero when a sample's cross
+ *          product degenerates (that sample contributes nothing).
+ */
+template <typename IdT>
+inline mortar::Vec3 gap_rotation_offset(
+    const std::vector<GapRotationSampleT<IdT>>& samples,
+    const std::unordered_map<IdT, mortar::Vec3>& u) {
+    mortar::Vec3 h = mortar::Vec3::Zero();
+    for (const auto& s : samples) {
+        mortar::Vec3 t1, t2, n;
+        double m = 0.0;
+        if (!gap_rotation::deformed_state(s, u, t1, t2, n, m)) {
+            continue;
+        }
+        h += s.beta * (n - s.e1.cross(s.e2).normalized());
+    }
+    return h;
+}
+
+/**
+ * @brief Exact Jacobian dh_c/du_{B,d} of the retained-gap offset at u
+ * @details Accumulates per master node the 3x3 block
+ *            J[c][d] += beta * [A - n (n.A)](c) / m,
+ *          A = dn1B (e_d x tau_2) + dn2B (tau_1 x e_d), evaluated at the
+ *          current deformed tangents. At u = 0 this equals the fixed
+ *          offset_weights block by construction.
+ */
+template <typename IdT>
+inline void gap_rotation_jacobian(
+    const std::vector<GapRotationSampleT<IdT>>& samples,
+    const std::unordered_map<IdT, mortar::Vec3>& u,
+    std::unordered_map<IdT, Eigen::Matrix3d>& jh) {
+    for (const auto& s : samples) {
+        mortar::Vec3 t1, t2, n;
+        double m = 0.0;
+        if (!gap_rotation::deformed_state(s, u, t1, t2, n, m)) {
+            continue;
+        }
+        for (int b = 0; b < s.nmaster; ++b) {
+            // operator[] would leave a fresh Eigen block uninitialized;
+            // zero-initialize exactly on first creation.
+            auto it = jh.find(s.master_nodes[static_cast<size_t>(b)]);
+            if (it == jh.end()) {
+                it = jh.emplace(s.master_nodes[static_cast<size_t>(b)],
+                                Eigen::Matrix3d::Zero()).first;
+            }
+            Eigen::Matrix3d& j = it->second;
+            for (int d = 0; d < 3; ++d) {
+                const mortar::Vec3 ed = mortar::Vec3::Unit(d);
+                const mortar::Vec3 a = s.dn1[static_cast<size_t>(b)] *
+                                           ed.cross(t2) +
+                                       s.dn2[static_cast<size_t>(b)] *
+                                           t1.cross(ed);
+                const mortar::Vec3 dn = (a - n * n.dot(a)) / m;
+                j.col(d) += s.beta * dn;
+            }
+        }
+    }
+}
+
+/**
+ * @brief Constraint-curvature contribution for the consistent NLGEOM tangent
+ * @details For the reduced Newton system K' = T^T K T - sum_i R_i d2u_i,
+ *          only the slave rows are nonlinear: with R the full-dof residual
+ *          and r = R[slave dofs] of one tied slave node, this accumulates
+ *            G[(B,d),(E,f)] += sum_c r_c beta d2h_c/du_Bd du_Ef
+ *          as 3x3 blocks per master node pair. The caller subtracts
+ *          T^T G T from the transformed tangent.
+ */
+template <typename IdT>
+inline void gap_rotation_curvature(
+    const std::vector<GapRotationSampleT<IdT>>& samples,
+    const std::unordered_map<IdT, mortar::Vec3>& u,
+    const mortar::Vec3& r,
+    std::map<std::pair<IdT, IdT>, Eigen::Matrix3d>& g) {
+    for (const auto& s : samples) {
+        mortar::Vec3 t1, t2, n;
+        double m = 0.0;
+        if (!gap_rotation::deformed_state(s, u, t1, t2, n, m)) {
+            continue;
+        }
+        for (int b = 0; b < s.nmaster; ++b) {
+            for (int e = 0; e < s.nmaster; ++e) {
+                Eigen::Matrix3d block = Eigen::Matrix3d::Zero();
+                for (int d = 0; d < 3; ++d) {
+                    const mortar::Vec3 ed = mortar::Vec3::Unit(d);
+                    const mortar::Vec3 ab = s.dn1[static_cast<size_t>(b)] *
+                                                ed.cross(t2) +
+                                            s.dn2[static_cast<size_t>(b)] *
+                                                t1.cross(ed);
+                    const mortar::Vec3 bb = (ab - n * n.dot(ab)) / m;
+                    for (int f = 0; f < 3; ++f) {
+                        const mortar::Vec3 ef = mortar::Vec3::Unit(f);
+                        const mortar::Vec3 ae = s.dn1[static_cast<size_t>(e)] *
+                                                    ef.cross(t2) +
+                                                s.dn2[static_cast<size_t>(e)] *
+                                                    t1.cross(ef);
+                        const mortar::Vec3 be = (ae - n * n.dot(ae)) / m;
+                        const double mix = s.dn1[static_cast<size_t>(b)] *
+                                               s.dn2[static_cast<size_t>(e)] -
+                                           s.dn2[static_cast<size_t>(b)] *
+                                               s.dn1[static_cast<size_t>(e)];
+                        const mortar::Vec3 dcross = mix * ed.cross(ef);
+                        for (int c = 0; c < 3; ++c) {
+                            const double d2n =
+                                (dcross(c) - be(c) * n.dot(ab) -
+                                 n(c) * (be.dot(ab) + n.dot(dcross))) /
+                                    m -
+                                bb(c) * n.dot(ae) / m;
+                            block(d, f) += r(c) * s.beta * d2n;
+                        }
+                    }
+                }
+                auto key = std::make_pair(s.master_nodes[static_cast<size_t>(b)],
+                                          s.master_nodes[static_cast<size_t>(e)]);
+                auto it = g.find(key);
+                if (it == g.end()) {
+                    it = g.emplace(std::move(key), Eigen::Matrix3d::Zero()).first;
+                }
+                it->second += block;
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Tie weight assembly (Sections 2.2 + 3.2 + 3.3)
 // ---------------------------------------------------------------------------
 
@@ -90,6 +283,17 @@ struct TieWeightRow {
     std::vector<Eigen::Matrix3d> offset_weights;  ///< [c][d] coefficient, parallel to offset_masters
     double diag_mass = 0.0;            ///< D_AA = int N_A dGamma (overlap-assembled; sample-accumulated node area in the equal-weight branch)
     double offdiag_mass = 0.0;         ///< sum |dual n1 off-diagonals| (coverage diagnostic)
+    /**
+     * Deformed-normal gap-rotation samples (NLGEOM form of the offset
+     * coupling above, s41_1_lg candidate): the retained gap vector follows
+     * the DEFORMED master surface normal
+     *   h_A(u_m) = sum_q beta_q (n_c(q, u_m) - n_ref(q)),     (first order
+     * in u reproduces the fixed offset_weights: dh/du|_0 == offset_weights).
+     * Empty for zero gap, ADJUST=YES and the overlap branch. beta is
+     * unnormalized here; the row emission divides by diag_mass like the
+     * offset weights.
+     */
+    std::vector<GapRotationSample<int>> gap_samples;
 };
 
 struct TieWeights {

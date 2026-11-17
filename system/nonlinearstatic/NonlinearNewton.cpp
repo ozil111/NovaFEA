@@ -14,6 +14,8 @@
 #include "components/mesh_components.h"
 #include "dof/DofNumberingSystem.h"
 #include "contact/TieMortar.h"
+#include "contact/TieGapRuntime.h"
+#include "contact/ContactPreprocessor.h"
 
 #include <algorithm>
 #include <cmath>
@@ -38,6 +40,7 @@ NewtonAttemptResult run_newton_attempt(
     entt::registry& registry,
     const ConstraintInfo& cons,
     tiemortar::TieEliminationTransform* tie_transform,
+    const tiegap::Data* tie_gap,
     bool has_general_contact,
     bool has_mortar_contact,
     const Eigen::VectorXd& u_n,
@@ -45,6 +48,7 @@ NewtonAttemptResult run_newton_attempt(
     double endtime) {
     NewtonAttemptResult result;
     const bool has_mortar_tie = (tie_transform != nullptr);
+    const bool has_gap_tie = (tie_gap != nullptr && !tie_gap->empty());
     const int ndof = static_cast<int>(u_n.size());
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int nfree = cons.nfree;
@@ -66,7 +70,27 @@ NewtonAttemptResult run_newton_attempt(
     if (has_mortar_tie) {
         // 约束线性于总位移且权重固定: prescribed 值随增量 RAMP 变化,
         // 重置后重施 slave 行, 保证 u_trial 精确位于约束流形上。
+        // 含保留间隙时, 非线性行在固定行之后覆盖同一批 slave dof
+        // (u_s = W u_m + h(u_m), 保留间隙向量随变形主面法向转动)。
         tie_transform->enforce_rows(u_trial);
+        if (has_gap_tie) {
+            tiegap::enforce_rows(*tie_gap, u_trial);
+        }
+    }
+
+    // 非线性保留间隙: 固定行 (W+H) 仅作 SPC/拓扑书; 每次迭代以
+    // W + dh/du(u_trial) 重建消元行, 并在切线中扣掉约束曲率项。
+    std::vector<tiemortar::TieRow> gap_base_rows;
+    std::vector<int> gap_prescribed;
+    if (has_gap_tie) {
+        gap_base_rows =
+            ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        gap_prescribed.reserve(static_cast<size_t>(ndof));
+        for (int i = 0; i < ndof; ++i) {
+            if (cons.is_constrained[static_cast<size_t>(i)]) {
+                gap_prescribed.push_back(i);
+            }
+        }
     }
 
     double prev_residual = 1.0e300;  // 滞留检测用 (接触路径)
@@ -140,12 +164,26 @@ NewtonAttemptResult run_newton_attempt(
             force_scale = std::max(force_scale, std::abs(result.F_ext[gi]));
             force_scale = std::max(force_scale, std::abs(F_int[gi]));
         }
+        // 非线性保留间隙: 以当前 u_trial 的 W ⊕ dh/du 重建消元变换
+        // (固定行只提供 SPC/拓扑书, 权重随构形变化)。
+        tiemortar::TieEliminationTransform tf_iter;
+        const tiemortar::TieEliminationTransform* iter_transform = tie_transform;
+        if (has_gap_tie) {
+            const std::vector<tiemortar::TieRow> iter_rows =
+                tiegap::scalar_rows(*tie_gap, u_trial, gap_base_rows);
+            if (!tf_iter.init(ndof, iter_rows, gap_prescribed)) {
+                spdlog::warn("NonlinearStatic: nonlinear tie rows invalid, cutting back.");
+                result.status = NewtonStatus::kCutback;
+                return result;
+            }
+            iter_transform = &tf_iter;
+        }
         if (has_mortar_tie) {
-            // 变换后残差 rhs = T^T (F_ext - F_int): slave 行残差按固定
-            // 权重折入 master 行 (约束变分形式)。F_int 已在完整
+            // 变换后残差 rhs = T^T (F_ext - F_int): slave 行残差按约束
+            // Jacobian 权重折入 master 行 (约束变分形式)。F_int 已在完整
             // u_trial (含约束位移与 slave 位移) 下算出, 约束列的贡献
             // 天然包含在残差里。
-            rhs = tie_transform->apply_residual(result.F_ext - F_int);
+            rhs = iter_transform->apply_residual(result.F_ext - F_int);
         } else {
             for (int fi = 0; fi < nfree; ++fi) {
                 const int gi = free_to_old[static_cast<size_t>(fi)];
@@ -168,15 +206,28 @@ NewtonAttemptResult run_newton_attempt(
             }
             bool linear_solve_ok = false;
             if (has_mortar_tie) {
-                // Dual mortar tie (固定权线性约束, Puso 2004):
+                // Dual mortar tie (Puso 2004):
                 //   (T^T K T) dq = T^T R, du = T dq (slave 随动)
-                // T^T K T 一般非对称, 直接走 SparseLU。
+                // T^T K T 一般非对称, 直接走 SparseLU。含非线性保留间隙
+                // 时, 减去约束曲率项 G = sum_i R_i d2u_i/du/du (约束反力
+                // 对应的切线贡献): K' = T^T (K - G) T。
+                AssemblySystem::SparseMatrix Kmod = K;
+                if (has_gap_tie) {
+                    const std::vector<Eigen::Triplet<double>> gt =
+                        tiegap::curvature_triplets(
+                            *tie_gap, u_trial, result.F_ext - F_int);
+                    if (!gt.empty()) {
+                        AssemblySystem::SparseMatrix G(ndof, ndof);
+                        G.setFromTriplets(gt.begin(), gt.end());
+                        Kmod -= G;
+                    }
+                }
                 const AssemblySystem::SparseMatrix Kt =
-                    tie_transform->apply_tangent(K);
+                    iter_transform->apply_tangent(Kmod);
                 Eigen::VectorXd du_q;
                 linear_solve_ok = solve_reduced(Kt, rhs, du_q, true);
                 if (linear_solve_ok) {
-                    du_free = tie_transform->recover_update(du_q);
+                    du_free = iter_transform->recover_update(du_q);
                 }
             } else {
                 const AssemblySystem::SparseMatrix Kff =
@@ -256,10 +307,14 @@ NewtonAttemptResult run_newton_attempt(
 
         // 未收敛: 应用位移增量进入下一迭代
         if (has_mortar_tie) {
-            // du_free = T dq 已含 slave 分量 (du_s = sum W du_m),
-            // prescribed dof 上为零, 约束流形保持精确满足
+            // du_free = T dq 已含 slave 分量 (du_s = sum (W+dh/du) du_m),
+            // prescribed dof 上为零; 非线性保留间隙在更新后精确重投影,
+            // 保证 u_trial 位于约束流形上 (du = T dq 只到一阶)。
             for (int gi = 0; gi < ndof; ++gi) {
                 u_trial[gi] += du_free[gi];
+            }
+            if (has_gap_tie) {
+                tiegap::enforce_rows(*tie_gap, u_trial);
             }
         } else {
             for (int fi = 0; fi < nfree; ++fi) {

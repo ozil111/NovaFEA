@@ -1302,12 +1302,12 @@
       "validation_record": "docs/validation/20261109T055401900392Z.json"
     },
     "baselines/novafea/seg2seg_tie_s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg_disp.csv": {
-      "sha256": "a8b24d950ae2b00078af5c284387b0d1d40c750939ec8b9fcfad8acb2ca5991a",
-      "validation_record": "docs/validation/20261109T055401900392Z.json"
+      "sha256": "d39e7eaa0bb44a39b34f06a40da46853bd4cb9499c9c144b03cbb9a634530c0a",
+      "validation_record": "docs/validation/20261117T045451951505Z.json"
     },
     "baselines/novafea/seg2seg_tie_s41_gap_noadjust_tension_lg/s41_gap_noadjust_tension_lg_elements.csv": {
-      "sha256": "cf31e9d195d4788ce38ebdfe9f4a8ac28b3ae02eeddf9919462696d3b47ad164",
-      "validation_record": "docs/validation/20261109T055401900392Z.json"
+      "sha256": "9214e781b1636bf85af3eeabb2cae1ce9f76a5a13678efcf73fe7f8dc9b81c19",
+      "validation_record": "docs/validation/20261117T045451951505Z.json"
     },
     "baselines/novafea/seg2seg_tie_s42_perturb_tension_lg/s42_perturb_tension_lg_disp.csv": {
       "sha256": "89ce2349bf63b41f361fbe71a6aa97805a70f86eba68ffae403d43411f1b4b66",
@@ -1572,6 +1572,22 @@
     "baselines/novafea/element_tet10_t05_shear_y/t05_shear_y_elements.csv": {
       "sha256": "6b88782ba1a2fc99716c29c8062b544385a76e232a94f0d21713eb7162af9f66",
       "validation_record": "docs/validation/20261113T011717411853Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s41_1/s41_1_disp.csv": {
+      "sha256": "0b9191c55c71e6839a737bcabe77440a110ddab336fad49f470b67e1a29dd26f",
+      "validation_record": "docs/validation/20261117T024027567190Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s41_1/s41_1_elements.csv": {
+      "sha256": "0b69ebda10b58500d3a846b17ea3a83f0d5284732aa0d6feebc279906f54649f",
+      "validation_record": "docs/validation/20261117T024027567190Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s41_1_lg/s41_1_lg_disp.csv": {
+      "sha256": "c3a56014decf556880f7880dd779d0ddc8d0dbb6ca35de911d59e29a793cbc8a",
+      "validation_record": "docs/validation/20261117T045402045856Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s41_1_lg/s41_1_lg_elements.csv": {
+      "sha256": "f14b30ebbc27004eb019f581c4dc7395a1e5b1b6db784181f64b86973b06ac6d",
+      "validation_record": "docs/validation/20261117T045402045856Z.json"
     }
   }
 }

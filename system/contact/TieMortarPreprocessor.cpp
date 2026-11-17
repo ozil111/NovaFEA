@@ -11,6 +11,7 @@
  */
 #include "contact/ContactPreprocessor.h"
 
+#include "contact/TieGapRuntime.h"
 #include "contact/ContactPreprocessGeometry.h"
 #include "DofMap.h"
 #include "TopologyData.h"
@@ -217,6 +218,26 @@ void materialize_tie_rows(entt::registry& registry,
                 r.offset_master_nodes.push_back(
                     id_to_entity[static_cast<size_t>(row.offset_masters[i])]);
                 r.offset_weights.push_back(row.offset_weights[i]);
+            }
+            // Nonlinear (NLGEOM) deformed-normal form of the same coupling.
+            r.gap_samples.reserve(row.gap_samples.size());
+            for (const auto& gs : row.gap_samples) {
+                TieGapSample sample;
+                sample.nmaster = gs.nmaster;
+                for (int b = 0; b < gs.nmaster; ++b) {
+                    sample.master_nodes[static_cast<size_t>(b)] =
+                        id_to_entity[static_cast<size_t>(
+                            gs.master_nodes[static_cast<size_t>(b)])];
+                    sample.dn1[static_cast<size_t>(b)] = gs.dn1[static_cast<size_t>(b)];
+                    sample.dn2[static_cast<size_t>(b)] = gs.dn2[static_cast<size_t>(b)];
+                }
+                for (size_t b = static_cast<size_t>(gs.nmaster); b < 4; ++b) {
+                    sample.master_nodes[b] = entt::null;
+                }
+                sample.beta = gs.beta;
+                sample.e1 = gs.e1;
+                sample.e2 = gs.e2;
+                r.gap_samples.push_back(std::move(sample));
             }
         }
         data.rows.push_back(std::move(r));
@@ -517,3 +538,83 @@ ContactPreprocessor::build_tie_mortar_scalar_rows(const entt::registry& registry
     }
     return rows;
 }
+
+namespace tiegap {
+
+Data build(const entt::registry& registry, const DofMap& dof_map,
+           const std::vector<int>& prescribed_dofs) {
+    Data data;
+    if (!registry.ctx().contains<TieMortarCollection>()) {
+        return data;
+    }
+    data.is_constrained.assign(
+        static_cast<size_t>(std::max(dof_map.num_total_dofs, 0)), 0);
+    for (int d : prescribed_dofs) {
+        if (d >= 0 &&
+            d < static_cast<int>(data.is_constrained.size())) {
+            data.is_constrained[static_cast<size_t>(d)] = 1;
+        }
+    }
+    for (const auto& tie : registry.ctx().get<TieMortarCollection>().ties) {
+        for (const auto& row : tie.rows) {
+            if (row.gap_samples.empty()) {
+                continue;  // ADJUST=YES / zero gap: fixed rows are exact
+            }
+            Data::Row out;
+            for (int c = 0; c < 3; ++c) {
+                out.slave_dofs[static_cast<size_t>(c)] =
+                    dof_map.has_node(row.slave_node)
+                        ? dof_map.get_dof_index(row.slave_node, c)
+                        : -1;
+            }
+            auto intern = [&](entt::entity node) {
+                auto it = out.node_dofs.find(node);
+                if (it == out.node_dofs.end()) {
+                    std::array<int, 3> dofs{-1, -1, -1};
+                    if (dof_map.has_node(node)) {
+                        for (int c = 0; c < 3; ++c) {
+                            dofs[static_cast<size_t>(c)] =
+                                dof_map.get_dof_index(node, c);
+                        }
+                    }
+                    it = out.node_dofs.emplace(node, dofs).first;
+                }
+                return it;
+            };
+            for (size_t i = 0; i < row.master_nodes.size(); ++i) {
+                const int md = dof_map.has_node(row.master_nodes[i])
+                    ? dof_map.get_dof_index(row.master_nodes[i], 0)
+                    : -1;
+                if (md < 0) {
+                    continue;
+                }
+                for (int c = 0; c < 3; ++c) {
+                    out.w[static_cast<size_t>(c)].emplace_back(md + c,
+                                                               row.weights[i]);
+                }
+            }
+            for (const auto& gs : row.gap_samples) {
+                tiemortar::GapRotationSampleT<entt::entity> sample;
+                sample.nmaster = gs.nmaster;
+                for (int b = 0; b < gs.nmaster; ++b) {
+                    const entt::entity node =
+                        gs.master_nodes[static_cast<size_t>(b)];
+                    sample.master_nodes[static_cast<size_t>(b)] = node;
+                    intern(node);  // every sample master node must be known
+                    sample.dn1[static_cast<size_t>(b)] = gs.dn1[static_cast<size_t>(b)];
+                    sample.dn2[static_cast<size_t>(b)] = gs.dn2[static_cast<size_t>(b)];
+                }
+                sample.beta = gs.beta;
+                sample.e1 = gs.e1;
+                sample.e2 = gs.e2;
+                out.samples.push_back(std::move(sample));
+            }
+            if (!out.samples.empty()) {
+                data.rows.push_back(std::move(out));
+            }
+        }
+    }
+    return data;
+}
+
+}  // namespace tiegap

@@ -32,6 +32,9 @@
 
 #include "contact/MortarGeometry.h"
 #include "contact/TieMortar.h"
+#include "contact/TieGapRuntime.h"
+#include "DofMap.h"
+#include "TieMortarData.h"
 #include "s49_triangle28_fixture.h"
 #include "s06_quad49_fixture.h"
 #include "s42_general_quad_fixture.h"
@@ -973,6 +976,428 @@ TEST(TieWeights, ZeroGapInterfaceHasNoNormalRotationCoupling) {
     for (const auto& row : w.rows) {
         EXPECT_TRUE(row.offset_masters.empty());
         EXPECT_TRUE(row.offset_weights.empty());
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Nonlinear retained-gap coupling (NLGEOM deformed-normal form)
+// ---------------------------------------------------------------------------
+
+// Helper: gap-rotation samples of the s41 fixture rows plus the master
+// displacement lookup by fixture node id.
+struct S41GapRows {
+    TieWeights weights;
+    std::map<int, Vec3> xyz;  // fixture node id -> reference position
+};
+
+S41GapRows s41_gap_rows() {
+    const auto nodes = s41fixture::nodes();
+    const auto sf = s41fixture::slave_faces();
+    const auto mf = s41fixture::master_faces();
+    auto facets = [&](const auto& faces) {
+        std::vector<Facet> result;
+        for (const auto& conn : faces) {
+            Facet f;
+            f.nnodes = kQuad;
+            for (int i = 0; i < 4; ++i) f.x[static_cast<size_t>(i)] = nodes.at(conn[static_cast<size_t>(i)]);
+            result.push_back(f);
+        }
+        return result;
+    };
+    S41GapRows out;
+    out.weights = tiemortar::assemble_tie_weights(facets(sf), sf, facets(mf), mf,
+                                                  7, 0.5, true);
+    for (const auto& [id, x] : nodes) out.xyz.emplace(id, x);
+    return out;
+}
+
+// The Jacobian of the nonlinear retained-gap offset at u = 0 must reproduce
+// the independently measured Abaqus fixed coupling (W + H) exactly: the
+// nonlinear constraint degenerates to the small-deformation form.
+TEST(GapRotation, JacobianAtZeroMatchesMeasuredS41Coupling) {
+    const auto data = s41_gap_rows();
+    ASSERT_TRUE(data.weights.error.empty()) << data.weights.error;
+    ASSERT_EQ(data.weights.rows.size(), s41fixture::slave_ids.size());
+    const std::unordered_map<int, Vec3> zero_u;
+    for (const auto& row : data.weights.rows) {
+        ASSERT_FALSE(row.gap_samples.empty());
+        std::unordered_map<int, Eigen::Matrix3d> jh;
+        tiemortar::gap_rotation_jacobian(row.gap_samples, zero_u, jh);
+        const auto si = std::find(s41fixture::slave_ids.begin(),
+                                  s41fixture::slave_ids.end(), row.slave);
+        ASSERT_NE(si, s41fixture::slave_ids.end());
+        const auto a = static_cast<size_t>(si - s41fixture::slave_ids.begin());
+        auto master_index = [&](int node) {
+            const auto bi = std::find(s41fixture::master_ids.begin(),
+                                      s41fixture::master_ids.end(), node);
+            EXPECT_NE(bi, s41fixture::master_ids.end());
+            return static_cast<size_t>(bi - s41fixture::master_ids.begin());
+        };
+        double coef[3][9][3] = {};
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            const size_t b = master_index(row.masters[j]);
+            for (int c = 0; c < 3; ++c) coef[c][b][c] += row.weights[j];
+        }
+        for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+            const size_t b = master_index(row.offset_masters[j]);
+            for (int c = 0; c < 3; ++c)
+                for (int d = 0; d < 3; ++d)
+                    coef[c][b][d] += row.offset_weights[j](c, d);
+        }
+        // Jacobian support == offset support; merge into the same table.
+        for (const auto& [node, j] : jh) {
+            const size_t b = master_index(node);
+            for (int c = 0; c < 3; ++c)
+                for (int d = 0; d < 3; ++d)
+                    coef[c][b][d] += j(c, d);
+        }
+        for (size_t b = 0; b < s41fixture::master_ids.size(); ++b)
+            for (int c = 0; c < 3; ++c)
+                for (int d = 0; d < 3; ++d)
+                    EXPECT_NEAR(coef[c][b][d], s41fixture::coeffs[a][c][b][d], 1e-12)
+                        << "slave=" << row.slave << " c=" << c
+                        << " master=" << s41fixture::master_ids[b] << " d=" << d;
+    }
+}
+
+// Objectivity: a rigid motion of the master body must map to the same rigid
+// motion of the tied slave nodes, for ANY finite rotation (the retained gap
+// vector follows the deformed master normal) and any translation.
+TEST(GapRotation, RigidBodyMotionIsReproducedExactly) {
+    const auto data = s41_gap_rows();
+    ASSERT_TRUE(data.weights.error.empty()) << data.weights.error;
+    const Eigen::Matrix3d R = Eigen::AngleAxisd(
+        0.7, Eigen::Vector3d(0.3, 0.5, 0.8).normalized()).toRotationMatrix();
+    const Vec3 translation(0.11, -0.07, 0.23);
+    std::unordered_map<int, Vec3> u_master;
+    for (int id : s41fixture::master_ids) {
+        u_master.emplace(id, R * data.xyz.at(id) + translation - data.xyz.at(id));
+    }
+    for (const auto& row : data.weights.rows) {
+        Vec3 expected = R * data.xyz.at(row.slave) + translation -
+                        data.xyz.at(row.slave);
+        Vec3 actual = Vec3::Zero();
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            actual += row.weights[j] * u_master.at(row.masters[j]);
+        }
+        actual += tiemortar::gap_rotation_offset(row.gap_samples, u_master);
+        EXPECT_LT((actual - expected).norm(), 1e-11) << "slave=" << row.slave;
+    }
+}
+
+// The offset is the first-order expansion seed: dh/du at zero equals the
+// fixed H (covered above); at a finite state the Jacobian must still match
+// the finite difference of the offset.
+TEST(GapRotation, JacobianMatchesFiniteDifferenceAtFiniteState) {
+    const auto data = s41_gap_rows();
+    ASSERT_TRUE(data.weights.error.empty()) << data.weights.error;
+    std::unordered_map<int, Vec3> u;
+    int seed = 7;
+    auto rand = [&seed]() {
+        seed = seed * 1103515245 + 12345;
+        return static_cast<double>((seed >> 16) & 0x7FFF) / 32768.0 - 0.5;
+    };
+    for (int id : s41fixture::master_ids) {
+        u.emplace(id, Vec3(rand(), rand(), rand()) * 0.05);
+    }
+    const double eps = 1e-6;
+    std::unordered_map<int, Eigen::Matrix3d> jh;
+    tiemortar::gap_rotation_jacobian(data.weights.rows[3].gap_samples, u, jh);
+    for (const auto& [node, j] : jh) {
+        for (int d = 0; d < 3; ++d) {
+            auto up = u, um = u;
+            up[node][d] += eps;
+            um[node][d] -= eps;
+            const Vec3 fd = (tiemortar::gap_rotation_offset(
+                                 data.weights.rows[3].gap_samples, up) -
+                             tiemortar::gap_rotation_offset(
+                                 data.weights.rows[3].gap_samples, um)) /
+                            (2.0 * eps);
+            for (int c = 0; c < 3; ++c) {
+                EXPECT_NEAR(j(c, d), fd[c], 1e-8 * (1.0 + std::abs(j(c, d))))
+                    << "node=" << node << " c=" << c << " d=" << d;
+            }
+        }
+    }
+}
+
+// The consistent-tangent curvature term must match the finite-difference
+// second directional derivative of the offset.
+TEST(GapRotation, CurvatureMatchesFiniteDifference) {
+    const auto data = s41_gap_rows();
+    ASSERT_TRUE(data.weights.error.empty()) << data.weights.error;
+    const auto& samples = data.weights.rows[5].gap_samples;
+    std::unordered_map<int, Vec3> u;
+    int seed = 11;
+    auto rand = [&seed]() {
+        seed = seed * 1103515245 + 12345;
+        return static_cast<double>((seed >> 16) & 0x7FFF) / 32768.0 - 0.5;
+    };
+    for (int id : s41fixture::master_ids) {
+        u.emplace(id, Vec3(rand(), rand(), rand()) * 0.05);
+    }
+    // Random displacement direction fields over all master nodes.
+    std::unordered_map<int, Vec3> v, wdir;
+    for (int id : s41fixture::master_ids) {
+        v.emplace(id, Vec3(rand(), rand(), rand()));
+        wdir.emplace(id, Vec3(rand(), rand(), rand()));
+    }
+    const Vec3 r(0.37, -0.21, 0.9);  // arbitrary slave residual weighting
+    std::map<std::pair<int, int>, Eigen::Matrix3d> g;
+    tiemortar::gap_rotation_curvature(samples, u, r, g);
+    // Reference: d2/dsdt of r . h(u + s v + t w) at s = t = 0 (the curvature
+    // blocks already carry the r weighting, so the contraction is a scalar).
+    const double eps = 1e-4;
+    auto dot = [&](const std::unordered_map<int, Vec3>& state) {
+        return r.dot(tiemortar::gap_rotation_offset(samples, state));
+    };
+    auto shifted = [&](double s, double t) {
+        auto us = u;
+        for (int id : s41fixture::master_ids) us[id] += s * v.at(id) + t * wdir.at(id);
+        return dot(us);
+    };
+    const double fd2 =
+        (shifted(eps, eps) - shifted(eps, -eps) - shifted(-eps, eps) +
+         shifted(-eps, -eps)) /
+        (4.0 * eps * eps);
+    double scalar = 0.0;
+    for (const auto& [pair, block] : g) {
+        for (int d = 0; d < 3; ++d) {
+            for (int f = 0; f < 3; ++f) {
+                scalar += block(d, f) * v.at(pair.first)[d] *
+                          wdir.at(pair.second)[f];
+            }
+        }
+    }
+    EXPECT_NEAR(scalar, fd2, 1e-7 * (1.0 + std::abs(fd2)));
+}
+
+// ---------------------------------------------------------------------------
+// Runtime (dof-space) glue: tiegap::build conversion, nonlinear enforcement
+// and the state-dependent elimination rows.
+// ---------------------------------------------------------------------------
+
+// One slave facet (z = 0.05) over one master facet (z = 0), fixture node id
+// i mapped to entt::entity{i + 1} and dofs [3i, 3i+2].
+struct GapRuntimeFixture {
+    entt::registry registry;
+    DofMap dof_map;
+    TieWeights weights;
+    std::map<int, Vec3> xyz;                       // fixture id -> position
+    std::unordered_map<int, entt::entity> entity;  // fixture id -> entity
+
+    GapRuntimeFixture() {
+        const Facet sl = rect_facet(0, 0, 1, 1, 0.05);
+        const Facet m = rect_facet(0, 0, 1, 1, 0.0);
+        weights = tiemortar::assemble_tie_weights(
+            {sl}, {{0, 1, 2, 3}}, {m}, {{4, 5, 6, 7}}, 7, 1.0, true);
+        xyz = {{0, sl.x[0]}, {1, sl.x[1]}, {2, sl.x[2]}, {3, sl.x[3]},
+               {4, m.x[0]}, {5, m.x[1]}, {6, m.x[2]}, {7, m.x[3]}};
+        for (const auto& [id, x] : xyz) {
+            const entt::entity e = static_cast<entt::entity>(id + 1);
+            entity.emplace(id, e);
+            registry.create(e);
+        }
+        dof_map.node_to_dof_index.assign(16, -1);
+        for (const auto& [id, e] : entity) {
+            dof_map.node_to_dof_index[static_cast<size_t>(e)] = 3 * id;
+        }
+        dof_map.num_total_dofs = 24;
+        // Materialize the assembled rows with entity-keyed samples.
+        TieMortarData tie;
+        tie.ctid = 1;
+        for (const auto& row : weights.rows) {
+            TieMortarData::Row r;
+            r.slave_node = entity.at(row.slave);
+            for (size_t j = 0; j < row.masters.size(); ++j) {
+                r.master_nodes.push_back(entity.at(row.masters[j]));
+                r.weights.push_back(row.weights[j]);
+            }
+            for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+                r.offset_master_nodes.push_back(entity.at(row.offset_masters[j]));
+                r.offset_weights.push_back(row.offset_weights[j]);
+            }
+            for (const auto& gs : row.gap_samples) {
+                TieGapSample sample;
+                sample.nmaster = gs.nmaster;
+                for (int b = 0; b < gs.nmaster; ++b) {
+                    sample.master_nodes[static_cast<size_t>(b)] =
+                        entity.at(gs.master_nodes[static_cast<size_t>(b)]);
+                    sample.dn1[static_cast<size_t>(b)] = gs.dn1[static_cast<size_t>(b)];
+                    sample.dn2[static_cast<size_t>(b)] = gs.dn2[static_cast<size_t>(b)];
+                }
+                for (size_t b = static_cast<size_t>(gs.nmaster); b < 4; ++b) {
+                    sample.master_nodes[b] = entt::null;
+                }
+                sample.beta = gs.beta;
+                sample.e1 = gs.e1;
+                sample.e2 = gs.e2;
+                r.gap_samples.push_back(std::move(sample));
+            }
+            tie.rows.push_back(std::move(r));
+        }
+        TieMortarCollection collection;
+        collection.ties.push_back(std::move(tie));
+        registry.ctx().emplace<TieMortarCollection>(std::move(collection));
+    }
+};
+
+TEST(TieGapRuntime, BuildPreservesSamplesAndWeights) {
+    GapRuntimeFixture fx;
+    const tiegap::Data data = tiegap::build(fx.registry, fx.dof_map, {});
+    ASSERT_EQ(data.rows.size(), fx.weights.rows.size());
+    ASSERT_EQ(data.is_constrained.size(), 24u);
+    for (size_t i = 0; i < data.rows.size(); ++i) {
+        const auto& row = data.rows[i];
+        const auto& src = fx.weights.rows[i];
+        for (int c = 0; c < 3; ++c) {
+            EXPECT_EQ(row.slave_dofs[static_cast<size_t>(c)], 3 * src.slave + c);
+            ASSERT_EQ(row.w[static_cast<size_t>(c)].size(), src.masters.size());
+            for (size_t j = 0; j < row.w[static_cast<size_t>(c)].size(); ++j) {
+                EXPECT_EQ(row.w[static_cast<size_t>(c)][j].first,
+                          3 * src.masters[j] + c);
+                EXPECT_NEAR(row.w[static_cast<size_t>(c)][j].second,
+                            src.weights[j], 0.0);
+            }
+        }
+        ASSERT_EQ(row.samples.size(), src.gap_samples.size());
+        for (size_t q = 0; q < row.samples.size(); ++q) {
+            EXPECT_EQ(row.samples[q].nmaster, src.gap_samples[q].nmaster);
+            for (int b = 0; b < row.samples[q].nmaster; ++b) {
+                EXPECT_EQ(row.samples[q].master_nodes[static_cast<size_t>(b)],
+                          fx.entity.at(src.gap_samples[q].master_nodes[static_cast<size_t>(b)]));
+                EXPECT_EQ(row.samples[q].dn1[static_cast<size_t>(b)],
+                          src.gap_samples[q].dn1[static_cast<size_t>(b)]);
+                EXPECT_EQ(row.samples[q].dn2[static_cast<size_t>(b)],
+                          src.gap_samples[q].dn2[static_cast<size_t>(b)]);
+            }
+            EXPECT_EQ(row.samples[q].beta, src.gap_samples[q].beta);
+        }
+    }
+}
+
+TEST(TieGapRuntime, EnforceRowsMatchesDirectEvaluation) {
+    GapRuntimeFixture fx;
+    const tiegap::Data data = tiegap::build(fx.registry, fx.dof_map, {});
+    ASSERT_FALSE(data.empty());
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
+    int seed = 3;
+    auto rand = [&seed]() {
+        seed = seed * 1103515245 + 12345;
+        return static_cast<double>((seed >> 16) & 0x7FFF) / 32768.0 - 0.5;
+    };
+    // Random master displacements (dofs of fixture ids 4..7), slaves zero.
+    for (int id = 4; id <= 7; ++id) {
+        for (int c = 0; c < 3; ++c) {
+            u[3 * id + c] = rand() * 0.05;
+        }
+    }
+    tiegap::enforce_rows(data, u);
+    // Per-row comparison against the pure int-keyed evaluation.
+    for (size_t i = 0; i < data.rows.size(); ++i) {
+        const auto& src = fx.weights.rows[i];
+        std::unordered_map<int, Vec3> um;
+        for (int id = 4; id <= 7; ++id) {
+            Vec3 v;
+            for (int c = 0; c < 3; ++c) v[static_cast<ptrdiff_t>(c)] = u[3 * id + c];
+            um.emplace(id, v);
+        }
+        Vec3 expected = Vec3::Zero();
+        for (size_t j = 0; j < src.masters.size(); ++j) {
+            expected += src.weights[j] * um.at(src.masters[j]);
+        }
+        expected += tiemortar::gap_rotation_offset(src.gap_samples, um);
+        for (int c = 0; c < 3; ++c) {
+            EXPECT_NEAR(u[3 * src.slave + c], expected[static_cast<ptrdiff_t>(c)], 1e-14)
+                << "row=" << i << " c=" << c;
+        }
+    }
+}
+
+TEST(TieGapRuntime, ScalarRowsMergeWeightsAndJacobian) {
+    GapRuntimeFixture fx;
+    const tiegap::Data data = tiegap::build(fx.registry, fx.dof_map, {});
+    ASSERT_FALSE(data.empty());
+    Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
+    int seed = 5;
+    auto rand = [&seed]() {
+        seed = seed * 1103515245 + 12345;
+        return static_cast<double>((seed >> 16) & 0x7FFF) / 32768.0 - 0.5;
+    };
+    for (int id = 4; id <= 7; ++id) {
+        for (int c = 0; c < 3; ++c) {
+            u[3 * id + c] = rand() * 0.05;
+        }
+    }
+    // Base rows: same-component W only (fixed H would be part of them in the
+    // solver; the merged result must contain it either way via the Jacobian).
+    std::vector<tiemortar::TieRow> base;
+    for (const auto& src : fx.weights.rows) {
+        for (int c = 0; c < 3; ++c) {
+            tiemortar::TieRow r;
+            r.slave = 3 * src.slave + c;
+            for (size_t j = 0; j < src.masters.size(); ++j) {
+                r.masters.emplace_back(3 * src.masters[j] + c, src.weights[j]);
+            }
+            base.push_back(r);
+        }
+    }
+    const auto rows = tiegap::scalar_rows(data, u, base);
+    ASSERT_EQ(rows.size(), base.size());
+    // Bisect: the entity-keyed Jacobian must equal the int-keyed one.
+    {
+        const auto& row = data.rows[0];
+        const auto& src = fx.weights.rows[0];
+        const auto um_runtime = tiegap::detail::gather_displacements(row, u);
+        std::unordered_map<entt::entity, Eigen::Matrix3d> jh_runtime;
+        tiemortar::gap_rotation_jacobian(row.samples, um_runtime, jh_runtime);
+        std::unordered_map<int, Vec3> um_ref;
+        for (int id = 4; id <= 7; ++id) {
+            Vec3 v;
+            for (int cc = 0; cc < 3; ++cc) v[static_cast<ptrdiff_t>(cc)] = u[3 * id + cc];
+            um_ref.emplace(id, v);
+        }
+        std::unordered_map<int, Eigen::Matrix3d> jh_ref;
+        tiemortar::gap_rotation_jacobian(src.gap_samples, um_ref, jh_ref);
+        ASSERT_EQ(jh_runtime.size(), jh_ref.size());
+        for (const auto& [node, j] : jh_runtime) {
+            const int id = static_cast<int>(node) - 1;
+            const auto& jr = jh_ref.at(id);
+            EXPECT_LT((j - jr).cwiseAbs().maxCoeff(), 1e-14)
+                << "node=" << id << " runtime j=\n"
+                << j << "\nreference j=\n" << jr;
+        }
+    }
+    for (size_t i = 0; i < rows.size(); ++i) {
+        const auto& src = fx.weights.rows[i / 3];
+        const int c = static_cast<int>(i % 3);
+        // Independent reference: W weights plus the pure-function Jacobian.
+        std::unordered_map<int, Vec3> um;
+        for (int id = 4; id <= 7; ++id) {
+            Vec3 v;
+            for (int cc = 0; cc < 3; ++cc) v[static_cast<ptrdiff_t>(cc)] = u[3 * id + cc];
+            um.emplace(id, v);
+        }
+        std::unordered_map<int, Eigen::Matrix3d> jh;
+        tiemortar::gap_rotation_jacobian(src.gap_samples, um, jh);
+        std::map<int, double> expected;
+        for (size_t j = 0; j < src.masters.size(); ++j) {
+            expected[3 * src.masters[j] + c] += src.weights[j];
+        }
+        for (const auto& [node, j] : jh) {
+            for (int d = 0; d < 3; ++d) {
+                expected[3 * node + d] += j(static_cast<ptrdiff_t>(c),
+                                            static_cast<ptrdiff_t>(d));
+            }
+        }
+        std::map<int, double> actual;
+        for (const auto& [md, wgt] : rows[i].masters) {
+            actual[md] += wgt;
+        }
+        ASSERT_EQ(actual.size(), expected.size());
+        for (const auto& [md, wgt] : expected) {
+            EXPECT_NEAR(actual[md], wgt, 1e-14) << "row=" << i << " dof=" << md;
+        }
     }
 }
 
