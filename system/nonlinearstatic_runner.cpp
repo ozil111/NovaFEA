@@ -188,6 +188,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     double dt_fixed = 0.1;
     double dt_min = kMinTimeStep;   // *STATIC 数据行第 3 项, 默认 1e-5
     double dt_max = endtime;        // *STATIC 数据行第 4 项, 默认为总时长
+    bool direct_mode = false;       // *STATIC, DIRECT: 固定增量, 无自动 cutback
     {
         auto analysis_view = registry.view<Component::AnalysisType, Component::EndTime>();
         for (auto e : analysis_view) {
@@ -202,8 +203,15 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             if (registry.all_of<Component::MaxTimeStep>(e)) {
                 dt_max = registry.get<Component::MaxTimeStep>(e).value;
             }
+            if (registry.all_of<Component::DirectIncrement>(e)) {
+                direct_mode = registry.get<Component::DirectIncrement>(e).value;
+            }
             break;
         }
+    }
+    if (direct_mode) {
+        spdlog::info("NonlinearStatic: DIRECT fixed incrementation "
+                     "(no automatic cutback).");
     }
     if (dt_fixed <= 0.0 || dt_fixed > endtime) {
         dt_fixed = endtime;
@@ -301,11 +309,23 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 return false;
             }
             if (attempt.status == nonlinearstatic::NewtonStatus::kCutback) {
+                if (direct_mode) {
+                    spdlog::error("NonlinearStatic: DIRECT mode: increment {} requires a "
+                                  "cutback (element geometry / linear solve failure); "
+                                  "analysis terminated.", increment);
+                    return false;
+                }
                 dt_try *= kCutbackFactor;
                 alm_outer = 0;  // 新的步长尝试重新计外层
                 continue;
             }
             if (attempt.status == nonlinearstatic::NewtonStatus::kNotConverged) {
+                if (direct_mode) {
+                    spdlog::error("NonlinearStatic: DIRECT mode: increment {} did not converge "
+                                  "in {} iterations; analysis terminated.",
+                                  increment, nonlinearstatic::kMaxNewtonIterations);
+                    return false;
+                }
                 spdlog::warn("NonlinearStatic: increment {} did not converge in {} iterations, cutting back.",
                              increment, nonlinearstatic::kMaxNewtonIterations);
                 dt_try *= kCutbackFactor;

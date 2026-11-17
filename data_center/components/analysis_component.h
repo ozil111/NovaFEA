@@ -72,6 +72,16 @@ namespace Component {
     };
 
     /**
+     * @brief Direct incrementation flag component (*STATIC, DIRECT)
+     * @details Attached to analysis entities; when true, automatic cutback is
+     *          disabled and the increment size stays fixed at the value given
+     *          on the data line (Abaqus direct user control semantics).
+     */
+    struct DirectIncrement {
+        bool value;
+    };
+
+    /**
      * @brief NLGEOM flag component
      * @details Attached to analysis entities, indicates whether geometric nonlinearity is enabled
      */

@@ -454,6 +454,10 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
         if (registry.all_of<Component::NumEigenvalues>(e)) {
             a_j["num_eigenvalues"] = registry.get<Component::NumEigenvalues>(e).value;
         }
+        // Only write direct when enabled, so existing jsonc output is unchanged
+        if (registry.all_of<Component::DirectIncrement>(e) && registry.get<Component::DirectIncrement>(e).value) {
+            a_j["direct"] = true;
+        }
         j["analysis"].push_back(a_j);
     }
 

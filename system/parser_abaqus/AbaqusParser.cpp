@@ -1125,6 +1125,20 @@ void process_step(const AbaqusBlock& block,
             ctx.registry.emplace_or_replace<Component::AnalysisType>(
                 analysis_e, "static");
 
+            // DIRECT: 固定增量、无自动 cutback (Abaqus direct user control
+            // 语义); flag 形式 (无值) 或 =YES/ON/TRUE 均生效。
+            auto dit = sub.params.find("DIRECT");
+            if (dit != sub.params.end()) {
+                const std::string val = to_upper(dit->second);
+                const bool direct =
+                    val.empty() || val == "YES" || val == "ON" || val == "TRUE";
+                ctx.registry.emplace_or_replace<Component::DirectIncrement>(
+                    analysis_e, direct);
+                if (direct) {
+                    spdlog::info("  *STATIC: DIRECT fixed incrementation");
+                }
+            }
+
             if (!sub.data_lines.empty()) {
                 auto f = split_csv(sub.data_lines[0]);
                 if (f.size() >= 1 && !trim_copy(f[0]).empty()) {
