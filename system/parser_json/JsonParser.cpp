@@ -1650,6 +1650,10 @@ void JsonParser::parse_analysis(const nlohmann::json& j, entt::registry& registr
         if (a.contains("nlgeom") && a["nlgeom"].is_boolean()) {
             registry.emplace_or_replace<Component::Nlgeom>(e, a["nlgeom"].get<bool>());
         }
+        if (a.contains("num_eigenvalues") && a["num_eigenvalues"].is_number()) {
+            registry.emplace_or_replace<Component::NumEigenvalues>(
+                e, a["num_eigenvalues"].get<int>());
+        }
 
         analysis_id_map[aid] = e;
         spdlog::debug("  Created Analysis {}: type={}", aid, analysis_type_str);

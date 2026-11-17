@@ -157,6 +157,7 @@ list(APPEND NOVAFEA_CORE_SOURCES
     ${CMAKE_SOURCE_DIR}/system/linearstatic_runner.cpp
     ${CMAKE_SOURCE_DIR}/system/nonlinearstatic_runner.cpp
     ${CMAKE_SOURCE_DIR}/system/explicit_runner.cpp
+    ${CMAKE_SOURCE_DIR}/system/modal_runner.cpp
 )
 
 # ============================================================================

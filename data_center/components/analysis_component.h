@@ -80,6 +80,15 @@ namespace Component {
     };
 
     /**
+     * @brief Requested number of eigenvalues (*FREQUENCY data line, 1st item)
+     * @details Attached to modal analysis entities; the modal runner extracts
+     *          the lowest modes up to this count.
+     */
+    struct NumEigenvalues {
+        int value;
+    };
+
+    /**
      * @brief Node output component
      * @details Attached to entities representing output
      */

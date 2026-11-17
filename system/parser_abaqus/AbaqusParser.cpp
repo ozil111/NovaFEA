@@ -1144,6 +1144,26 @@ void process_step(const AbaqusBlock& block,
                     ctx.registry.emplace_or_replace<Component::MaxTimeStep>(analysis_e, dt_max);
                 }
             }
+        } else if (sub.keyword == "FREQUENCY") {
+            // Linear perturbation modal extraction (Lanczos in Abaqus).
+            // Data line: number of eigenvalues to extract (eigenvalue
+            // limit/cutoffs beyond column 1 are not used by the runner).
+            ctx.registry.emplace_or_replace<Component::AnalysisType>(
+                analysis_e, "modal");
+            if (!sub.data_lines.empty()) {
+                auto f = split_csv(sub.data_lines[0]);
+                if (!f.empty() && !trim_copy(f[0]).empty()) {
+                    try {
+                        ctx.registry.emplace_or_replace<Component::NumEigenvalues>(
+                            analysis_e, std::stoi(trim_copy(f[0])));
+                    } catch (const std::exception&) {
+                        spdlog::warn("*FREQUENCY: unparsable eigenvalue count '{}'; "
+                                     "defaulting to 6", trim_copy(f[0]));
+                        ctx.registry.emplace_or_replace<Component::NumEigenvalues>(
+                            analysis_e, 6);
+                    }
+                }
+            }
         } else if (sub.keyword == "BOUNDARY") {
             apply_boundary_block(sub, ctx);
         } else if (sub.keyword == "CLOAD") {
