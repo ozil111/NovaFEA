@@ -21,7 +21,12 @@ struct DataContext;
  *          for the diagonal mass matrix. Solves for the lowest eigenvalues
  *          by subspace iteration and writes <prefix>_frequency.csv when a
  *          CLI CSV prefix is given.
- * @throws std::runtime_error If mortar tie preprocessing fails (including
- *         an ADJUST move that would invalidate reference element geometry).
+ * @throws std::runtime_error On any fatal setup/solve failure: mortar tie
+ *         preprocessing or elimination failure (including an ADJUST move
+ *         that would invalidate reference element geometry), failed DOF
+ *         map build, zero DOFs, zero total mass (missing *DENSITY),
+ *         stiffness size mismatch, all DOFs constrained, eigenvalue
+ *         extraction failure, or a frequency CSV write failure. Batch
+ *         callers get a nonzero exit status and no stale result files.
  */
 void run_modal_solver(DataContext& data_context);

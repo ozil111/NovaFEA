@@ -40,6 +40,7 @@
 #include <functional>
 #include <limits>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -307,13 +308,16 @@ void run_modal_solver(DataContext& data_context) {
     DofNumberingSystem::build_dof_map(registry);
     if (!registry.ctx().contains<DofMap>()) {
         spdlog::error("Modal: Failed to build DofMap.");
-        return;
+        throw std::runtime_error("Modal: DofMap build failed; analysis and "
+                                 "result export aborted.");
     }
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
     if (ndof <= 0) {
         spdlog::warn("Modal: Zero DOFs. Nothing to solve.");
-        return;
+        throw std::runtime_error("Modal: zero DOFs; no frequency results "
+                                 "were produced; analysis and result export "
+                                 "aborted.");
     }
 
     // 3) Mortar tie preprocessing (dual mortar S2S, Puso 2004): the fixed
@@ -353,7 +357,8 @@ void run_modal_solver(DataContext& data_context) {
     if (total_mass <= 0.0) {
         spdlog::error("Modal: zero total mass (missing *DENSITY?); cannot "
                       "extract frequencies.");
-        return;
+        throw std::runtime_error("Modal: zero total mass (missing *DENSITY?); "
+                                 "analysis and result export aborted.");
     }
 
     // 6) Assemble global stiffness K (+ tie penalty stiffness)
@@ -363,13 +368,15 @@ void run_modal_solver(DataContext& data_context) {
     if (K.rows() != ndof || K.cols() != ndof) {
         spdlog::error("Modal: Stiffness matrix size mismatch. K is {}x{}, expected {}x{}.",
                       K.rows(), K.cols(), ndof, ndof);
-        return;
+        throw std::runtime_error("Modal: stiffness matrix size mismatch; "
+                                 "analysis and result export aborted.");
     }
 
     {
         if (!ContactPreprocessor::build_tie_pairs(registry)) {
             spdlog::error("Modal: tie preprocessing failed.");
-            return;
+            throw std::runtime_error("Modal: tie preprocessing failed; "
+                                     "analysis and result export aborted.");
         }
         std::vector<AssemblySystem::Triplet> tie_triplets;
         ImplicitContact::assemble_tie(registry, Eigen::VectorXd::Zero(ndof),
@@ -428,7 +435,9 @@ void run_modal_solver(DataContext& data_context) {
         if (!transform.init(ndof, rows, prescribed_dofs)) {
             spdlog::error("Modal: mortar tie elimination transform failed "
                           "(chained tie or invalid rows).");
-            return;
+            throw std::runtime_error("Modal: mortar tie elimination transform "
+                                     "failed; analysis and result export "
+                                     "aborted.");
         }
         const AssemblySystem::SparseMatrix K_red = transform.apply_tangent(K);
         const AssemblySystem::SparseMatrix M_red = transform.apply_tangent(M_full);
@@ -447,7 +456,9 @@ void run_modal_solver(DataContext& data_context) {
         spdlog::info("Modal: building reduced system (free DOFs = {})...", nfree);
         if (nfree == 0) {
             spdlog::warn("Modal: All DOFs are constrained. Nothing to solve.");
-            return;
+            throw std::runtime_error("Modal: all DOFs constrained; no "
+                                     "frequency results were produced; "
+                                     "analysis and result export aborted.");
         }
 
         std::vector<AssemblySystem::Triplet> k_triplets;
@@ -488,7 +499,8 @@ void run_modal_solver(DataContext& data_context) {
 
     if (!solved) {
         spdlog::error("Modal: eigen extraction failed; result export aborted.");
-        return;
+        throw std::runtime_error("Modal: eigen extraction failed; analysis "
+                                 "and result export aborted.");
     }
 
     // 10) Frequency CSV (matches extern/extractODB/extract_frequency_csv.py:
@@ -496,7 +508,9 @@ void run_modal_solver(DataContext& data_context) {
     if (!data_context.cli_output_csv_prefix.empty()) {
         const std::string path = data_context.cli_output_csv_prefix + "_frequency.csv";
         if (!write_frequency_csv(path, eigenvalues)) {
-            return;
+            throw std::runtime_error("Modal: failed to write frequency CSV '" +
+                                     path + "'; analysis and result export "
+                                     "aborted.");
         }
     }
 
