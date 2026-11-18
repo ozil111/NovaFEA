@@ -1654,6 +1654,9 @@ void JsonParser::parse_analysis(const nlohmann::json& j, entt::registry& registr
             registry.emplace_or_replace<Component::NumEigenvalues>(
                 e, a["num_eigenvalues"].get<int>());
         }
+        if (a.contains("direct") && a["direct"].is_boolean()) {
+            registry.emplace_or_replace<Component::DirectIncrement>(e, a["direct"].get<bool>());
+        }
 
         analysis_id_map[aid] = e;
         spdlog::debug("  Created Analysis {}: type={}", aid, analysis_type_str);

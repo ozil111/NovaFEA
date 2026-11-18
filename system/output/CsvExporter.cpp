@@ -127,6 +127,10 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         //   history component: output S (Cauchy) and LE (log strain) from
         //   the committed state instead of the small-strain recomputation.
         //   EVOL comes from the committed state for both 308 and 304.
+        // C3D8 full-integration LG (308, IntegrationPoints > 1) carries the
+        //   per-integration-point history component C3D8FullLGState: 8 IPs
+        //   per element (8×6 S + 8×6 LE + 1 EVOL = 97 data rows, matching
+        //   the Abaqus extract).
         // Small-strain elements compute EVOL geometrically (Abaqus EVOL
         //   measure): C3D8R as detJ(中心)*WG, C3D8 as the 8-IP volume sum,
         //   Tet4 as the exact tetrahedron volume.
@@ -151,6 +155,25 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             ed.type_id = type_id;
 
             // LG 分支: 从单元历史状态输出 (对应 UEL SVARS 提交值)
+            // C3D8 全积分 LG (C3D8FullLGState): 8 IP × S/LE + EVOL
+            // (97 行/单元, 行序对齐 Abaqus 提取; LG 套件 gap#1)
+            if (type_id == 308 &&
+                registry.all_of<Component::C3D8FullLGState>(entity)) {
+                const auto& st = registry.get<Component::C3D8FullLGState>(entity);
+                ed.is_lg = true;
+                ed.valid = true;
+                ed.n_ip = 8;
+                for (int ip = 0; ip < 8; ++ip) {
+                    for (int c = 0; c < 6; ++c) {
+                        ed.stress_ip(ip, c) = st.stress[ip][c];
+                        ed.strain_ip(ip, c) = st.le_strain[ip][c];
+                    }
+                }
+                ed.evol = st.evol;
+                elem_data.push_back(ed);
+                continue;
+            }
+
             if ((type_id == 308 || type_id == 304) &&
                 registry.all_of<Component::C3D8LGState>(entity)) {
                 const auto& st = registry.get<Component::C3D8LGState>(entity);
@@ -240,10 +263,15 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         }
         for (const auto& ed : elem_data) {
             if (!ed.valid || !ed.is_lg) continue;
-            for (int c = 0; c < 6; ++c) {
-                int idx = g_abaqus_order[c];
-                out << "LE," << g_le_comps[c] << ",element," << INSTANCE_NAME
-                    << ',' << ed.eid << ",,1," << ed.strain[idx] << '\n';
+            // C3D8 全积分 LG: 逐 IP 输出 (n_ip=8)；单点 LG 元素 (n_ip=1)
+            // 沿用单值数组
+            for (int ip = 0; ip < ed.n_ip; ++ip) {
+                for (int c = 0; c < 6; ++c) {
+                    int idx = g_abaqus_order[c];
+                    double v = (ed.n_ip > 1) ? ed.strain_ip(ip, idx) : ed.strain[idx];
+                    out << "LE," << g_le_comps[c] << ",element," << INSTANCE_NAME
+                        << ',' << ed.eid << ",," << (ip + 1) << ',' << v << '\n';
+                }
             }
         }
         for (const auto& ed : elem_data) {

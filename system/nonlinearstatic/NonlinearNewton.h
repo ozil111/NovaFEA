@@ -44,9 +44,12 @@ struct NewtonAttemptResult {
 
 /**
  * @brief 执行单次 Newton 尝试 (一个步长尝试内的完整迭代序列)
- * @details 输入已接受位移 u_n、目标时间 t_new、约束与配置; 从 u_n 构造
- *          u_trial (施加 SPC 指定位移与 mortar tie 约束行), 迭代至
- *          收敛或触发 cutback/fatal。
+ * @details 输入已接受位移 u_n、目标时间 t_new、约束与配置; 初值构造:
+ *          规定自由度取目标时刻指定位移, 其余自由 dof 由平衡预测器给出
+ *          —— 在已收敛构形 u_n 上装配切线, 解 K_ff Δu_f = -K_fc Δu_c
+ *          (write_trial=false, 不提交材料历史), 避免规定节点硬跳导致
+ *          首装配前单元翻转; mortar tie 路径保持 enforce_rows 行为。
+ *          随后迭代至收敛或触发 cutback/fatal。
  *
  *          语义约定 (拆分前行为, 不得改变):
  *          - 收敛以当前 u_trial 的残差为准, 收敛时不应用最后一次校正,

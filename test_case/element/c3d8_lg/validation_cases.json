@@ -1,0 +1,5087 @@
+{
+  "test_cases": [
+    {
+      "name": "element_c3d8_lg_lg00_yes_d1e3",
+      "description": "LG00 非线性分派 d1e3：单位立方体 TYPE=C3D8 全节点规定 F=diag(1+δ,1,1)，NLGEOM=YES。验收 8 积分点 S/LE（LE11=ln(1+δ)）与 EVOL=1+δ，对照 Abaqus C3D8 同模型。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg00",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3.jsonc",
+          "element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3.vtk",
+          "element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3_disp.csv",
+          "element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg00_yes_d1e3/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3.jsonc",
+              "--output",
+              "element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg00_yes_d1e3/lg00_yes_d1e3_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg00_no_d1e3",
+      "description": "LG00 线性极限对照 d1e3：同一模型 NLGEOM=NO；S/E 与 Abaqus 对齐，作为 δ 序列的线性参考，与 YES 版本共同检验归一化非线性/线性应力差随 δ 缩小（预期绿灯对照，隔离 YES 分派差异）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg00",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,E,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3.jsonc",
+          "element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3.vtk",
+          "element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3_disp.csv",
+          "element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg00_no_d1e3/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3.jsonc",
+              "--output",
+              "element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg00_no_d1e3/lg00_no_d1e3_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "E": {
+                "atol": 1e-10
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg00_yes_d1e4",
+      "description": "LG00 非线性分派 d1e4：单位立方体 TYPE=C3D8 全节点规定 F=diag(1+δ,1,1)，NLGEOM=YES。验收 8 积分点 S/LE（LE11=ln(1+δ)）与 EVOL=1+δ，对照 Abaqus C3D8 同模型。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg00",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4.jsonc",
+          "element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4.vtk",
+          "element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4_disp.csv",
+          "element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg00_yes_d1e4/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4.jsonc",
+              "--output",
+              "element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg00_yes_d1e4/lg00_yes_d1e4_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg00_no_d1e4",
+      "description": "LG00 线性极限对照 d1e4：同一模型 NLGEOM=NO；S/E 与 Abaqus 对齐，作为 δ 序列的线性参考，与 YES 版本共同检验归一化非线性/线性应力差随 δ 缩小（预期绿灯对照，隔离 YES 分派差异）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg00",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,E,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4.jsonc",
+          "element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4.vtk",
+          "element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4_disp.csv",
+          "element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg00_no_d1e4/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4.jsonc",
+              "--output",
+              "element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg00_no_d1e4/lg00_no_d1e4_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "E": {
+                "atol": 1e-10
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg00_yes_d1e5",
+      "description": "LG00 非线性分派 d1e5：单位立方体 TYPE=C3D8 全节点规定 F=diag(1+δ,1,1)，NLGEOM=YES。验收 8 积分点 S/LE（LE11=ln(1+δ)）与 EVOL=1+δ，对照 Abaqus C3D8 同模型。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg00",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5.jsonc",
+          "element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5.vtk",
+          "element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5_disp.csv",
+          "element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg00_yes_d1e5/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5.jsonc",
+              "--output",
+              "element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg00_yes_d1e5/lg00_yes_d1e5_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg00_no_d1e5",
+      "description": "LG00 线性极限对照 d1e5：同一模型 NLGEOM=NO；S/E 与 Abaqus 对齐，作为 δ 序列的线性参考，与 YES 版本共同检验归一化非线性/线性应力差随 δ 缩小（预期绿灯对照，隔离 YES 分派差异）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg00",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,E,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5.jsonc",
+          "element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5.vtk",
+          "element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5_disp.csv",
+          "element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg00_no_d1e5/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5.jsonc",
+              "--output",
+              "element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg00_no_d1e5/lg00_no_d1e5_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "E": {
+                "atol": 1e-10
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg01_trans",
+      "description": "LG01 有限刚体运动 平移：全节点规定 u=(2,-3,4)（线性 ramp，NLGEOM=YES）。验收末帧 LE≈0、S≈0、EVOL=1，对照 Abaqus；中间帧 f_int≈0 断言依赖诊断输出，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg01",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg01_trans/lg01_trans.jsonc",
+          "element/c3d8_lg/lg01_trans/lg01_trans.vtk",
+          "element/c3d8_lg/lg01_trans/lg01_trans_disp.csv",
+          "element/c3d8_lg/lg01_trans/lg01_trans_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg01_trans/lg01_trans.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg01_trans/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg01_trans/lg01_trans.jsonc",
+              "--output",
+              "element/c3d8_lg/lg01_trans/lg01_trans.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg01_trans/lg01_trans"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg01_trans/lg01_trans_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg01_trans/lg01_trans_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg01_trans/lg01_trans_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg01_trans/lg01_trans_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg01_rotx90",
+      "description": "LG01 有限刚体运动 rotx90：8 节点按 u(t)=c+R(θ(t))(X-c)-X 规定，θ=90°，转角步长 1°，表格断点即增量边界（*STATIC, DIRECT）；两套求解器共用同一幅值表。验收各关键帧 LE≈0、S≈0、EVOL=1；360° 案例中间帧必须非零且通过，防\"终点回零\"假通过。中间帧断言依赖多帧提取，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg01",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg01_rotx90/lg01_rotx90.jsonc",
+          "element/c3d8_lg/lg01_rotx90/lg01_rotx90.vtk",
+          "element/c3d8_lg/lg01_rotx90/lg01_rotx90_disp.csv",
+          "element/c3d8_lg/lg01_rotx90/lg01_rotx90_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg01_rotx90/lg01_rotx90.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg01_rotx90/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg01_rotx90/lg01_rotx90.jsonc",
+              "--output",
+              "element/c3d8_lg/lg01_rotx90/lg01_rotx90.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg01_rotx90/lg01_rotx90"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg01_rotx90/lg01_rotx90_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg01_rotx90/lg01_rotx90_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg01_rotx90/lg01_rotx90_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg01_rotx90/lg01_rotx90_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg01_roty90",
+      "description": "LG01 有限刚体运动 roty90：8 节点按 u(t)=c+R(θ(t))(X-c)-X 规定，θ=90°，转角步长 1°，表格断点即增量边界（*STATIC, DIRECT）；两套求解器共用同一幅值表。验收各关键帧 LE≈0、S≈0、EVOL=1；360° 案例中间帧必须非零且通过，防\"终点回零\"假通过。中间帧断言依赖多帧提取，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg01",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg01_roty90/lg01_roty90.jsonc",
+          "element/c3d8_lg/lg01_roty90/lg01_roty90.vtk",
+          "element/c3d8_lg/lg01_roty90/lg01_roty90_disp.csv",
+          "element/c3d8_lg/lg01_roty90/lg01_roty90_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg01_roty90/lg01_roty90.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg01_roty90/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg01_roty90/lg01_roty90.jsonc",
+              "--output",
+              "element/c3d8_lg/lg01_roty90/lg01_roty90.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg01_roty90/lg01_roty90"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg01_roty90/lg01_roty90_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg01_roty90/lg01_roty90_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg01_roty90/lg01_roty90_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg01_roty90/lg01_roty90_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg01_rotz90",
+      "description": "LG01 有限刚体运动 rotz90：8 节点按 u(t)=c+R(θ(t))(X-c)-X 规定，θ=90°，转角步长 1°，表格断点即增量边界（*STATIC, DIRECT）；两套求解器共用同一幅值表。验收各关键帧 LE≈0、S≈0、EVOL=1；360° 案例中间帧必须非零且通过，防\"终点回零\"假通过。中间帧断言依赖多帧提取，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg01",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg01_rotz90/lg01_rotz90.jsonc",
+          "element/c3d8_lg/lg01_rotz90/lg01_rotz90.vtk",
+          "element/c3d8_lg/lg01_rotz90/lg01_rotz90_disp.csv",
+          "element/c3d8_lg/lg01_rotz90/lg01_rotz90_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg01_rotz90/lg01_rotz90.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg01_rotz90/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg01_rotz90/lg01_rotz90.jsonc",
+              "--output",
+              "element/c3d8_lg/lg01_rotz90/lg01_rotz90.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg01_rotz90/lg01_rotz90"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg01_rotz90/lg01_rotz90_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg01_rotz90/lg01_rotz90_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg01_rotz90/lg01_rotz90_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg01_rotz90/lg01_rotz90_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg01_skew120",
+      "description": "LG01 有限刚体运动 skew120：8 节点按 u(t)=c+R(θ(t))(X-c)-X 规定，θ=120°，转角步长 1°，表格断点即增量边界（*STATIC, DIRECT）；两套求解器共用同一幅值表。验收各关键帧 LE≈0、S≈0、EVOL=1；360° 案例中间帧必须非零且通过，防\"终点回零\"假通过。中间帧断言依赖多帧提取，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg01",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg01_skew120/lg01_skew120.jsonc",
+          "element/c3d8_lg/lg01_skew120/lg01_skew120.vtk",
+          "element/c3d8_lg/lg01_skew120/lg01_skew120_disp.csv",
+          "element/c3d8_lg/lg01_skew120/lg01_skew120_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg01_skew120/lg01_skew120.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg01_skew120/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg01_skew120/lg01_skew120.jsonc",
+              "--output",
+              "element/c3d8_lg/lg01_skew120/lg01_skew120.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg01_skew120/lg01_skew120"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg01_skew120/lg01_skew120_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg01_skew120/lg01_skew120_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg01_skew120/lg01_skew120_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg01_skew120/lg01_skew120_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg01_rotz360",
+      "description": "LG01 有限刚体运动 rotz360：8 节点按 u(t)=c+R(θ(t))(X-c)-X 规定，θ=360°，转角步长 1°，表格断点即增量边界（*STATIC, DIRECT）；两套求解器共用同一幅值表。验收各关键帧 LE≈0、S≈0、EVOL=1；360° 案例中间帧必须非零且通过，防\"终点回零\"假通过。中间帧断言依赖多帧提取，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg01",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg01_rotz360/lg01_rotz360.jsonc",
+          "element/c3d8_lg/lg01_rotz360/lg01_rotz360.vtk",
+          "element/c3d8_lg/lg01_rotz360/lg01_rotz360_disp.csv",
+          "element/c3d8_lg/lg01_rotz360/lg01_rotz360_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg01_rotz360/lg01_rotz360.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg01_rotz360/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg01_rotz360/lg01_rotz360.jsonc",
+              "--output",
+              "element/c3d8_lg/lg01_rotz360/lg01_rotz360.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg01_rotz360/lg01_rotz360"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg01_rotz360/lg01_rotz360_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg01_rotz360/lg01_rotz360_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg01_rotz360/lg01_rotz360_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg01_rotz360/lg01_rotz360_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg02_pre_rotz90",
+      "description": "LG02 带应力有限转动 pre_rotz90：单步分段路径——t∈[0,0.5] 拉伸 F(t)=diag(1+0.005·2t,1,1)，t∈[0.5,1] 保持伸长旋转 x=c+R(θ(t))(F0X-c)（90°绕z / 120°绕(1,2,3)），增量边界落在旋转构形上。验收每个 IP 满足 S≈R S0 Rᵀ、LE≈R LE0 Rᵀ（Abaqus 末帧对照；S0/LE0 中间帧断言依赖多帧提取，首轮保留缺口记录）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg02",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "pre-stressed-rotation"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90.jsonc",
+          "element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90.vtk",
+          "element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90_disp.csv",
+          "element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg02_pre_rotz90/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90.jsonc",
+              "--output",
+              "element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg02_pre_rotz90/lg02_pre_rotz90_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg02_pre_skew120",
+      "description": "LG02 带应力有限转动 pre_skew120：单步分段路径——t∈[0,0.5] 拉伸 F(t)=diag(1+0.005·2t,1,1)，t∈[0.5,1] 保持伸长旋转 x=c+R(θ(t))(F0X-c)（90°绕z / 120°绕(1,2,3)），增量边界落在旋转构形上。验收每个 IP 满足 S≈R S0 Rᵀ、LE≈R LE0 Rᵀ（Abaqus 末帧对照；S0/LE0 中间帧断言依赖多帧提取，首轮保留缺口记录）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg02",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "pre-stressed-rotation"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120.jsonc",
+          "element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120.vtk",
+          "element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120_disp.csv",
+          "element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg02_pre_skew120/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120.jsonc",
+              "--output",
+              "element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg02_pre_skew120/lg02_pre_skew120_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg03_ex",
+      "description": "LG03 均匀有限变形 ex：全节点规定 F=diag(1.01,1,1)（线性 ramp）。验收各 IP 场相同、解析 LE 与 J=detF、EVOL 正确，S 与 Abaqus 对照。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg03",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg03_ex/lg03_ex.jsonc",
+          "element/c3d8_lg/lg03_ex/lg03_ex.vtk",
+          "element/c3d8_lg/lg03_ex/lg03_ex_disp.csv",
+          "element/c3d8_lg/lg03_ex/lg03_ex_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg03_ex/lg03_ex.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg03_ex/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg03_ex/lg03_ex.jsonc",
+              "--output",
+              "element/c3d8_lg/lg03_ex/lg03_ex.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg03_ex/lg03_ex"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg03_ex/lg03_ex_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg03_ex/lg03_ex_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg03_ex/lg03_ex_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg03_ex/lg03_ex_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg03_ey",
+      "description": "LG03 均匀有限变形 ey：全节点规定 F=diag(1,1.01,1)（线性 ramp）。验收各 IP 场相同、解析 LE 与 J=detF、EVOL 正确，S 与 Abaqus 对照。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg03",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg03_ey/lg03_ey.jsonc",
+          "element/c3d8_lg/lg03_ey/lg03_ey.vtk",
+          "element/c3d8_lg/lg03_ey/lg03_ey_disp.csv",
+          "element/c3d8_lg/lg03_ey/lg03_ey_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg03_ey/lg03_ey.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg03_ey/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg03_ey/lg03_ey.jsonc",
+              "--output",
+              "element/c3d8_lg/lg03_ey/lg03_ey.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg03_ey/lg03_ey"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg03_ey/lg03_ey_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg03_ey/lg03_ey_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg03_ey/lg03_ey_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg03_ey/lg03_ey_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg03_ez",
+      "description": "LG03 均匀有限变形 ez：全节点规定 F=diag(1,1,1.01)（线性 ramp）。验收各 IP 场相同、解析 LE 与 J=detF、EVOL 正确，S 与 Abaqus 对照。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg03",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg03_ez/lg03_ez.jsonc",
+          "element/c3d8_lg/lg03_ez/lg03_ez.vtk",
+          "element/c3d8_lg/lg03_ez/lg03_ez_disp.csv",
+          "element/c3d8_lg/lg03_ez/lg03_ez_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg03_ez/lg03_ez.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg03_ez/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg03_ez/lg03_ez.jsonc",
+              "--output",
+              "element/c3d8_lg/lg03_ez/lg03_ez.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg03_ez/lg03_ez"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg03_ez/lg03_ez_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg03_ez/lg03_ez_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg03_ez/lg03_ez_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg03_ez/lg03_ez_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg03_volp",
+      "description": "LG03 均匀有限变形 volp：全节点规定 F=1.003I（线性 ramp）。验收各 IP 场相同、解析 LE 与 J=detF、EVOL 正确，S 与 Abaqus 对照。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg03",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg03_volp/lg03_volp.jsonc",
+          "element/c3d8_lg/lg03_volp/lg03_volp.vtk",
+          "element/c3d8_lg/lg03_volp/lg03_volp_disp.csv",
+          "element/c3d8_lg/lg03_volp/lg03_volp_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg03_volp/lg03_volp.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg03_volp/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg03_volp/lg03_volp.jsonc",
+              "--output",
+              "element/c3d8_lg/lg03_volp/lg03_volp.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg03_volp/lg03_volp"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg03_volp/lg03_volp_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg03_volp/lg03_volp_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg03_volp/lg03_volp_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg03_volp/lg03_volp_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg03_volm",
+      "description": "LG03 均匀有限变形 volm：全节点规定 F=0.997I（线性 ramp）。验收各 IP 场相同、解析 LE 与 J=detF、EVOL 正确，S 与 Abaqus 对照。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg03",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg03_volm/lg03_volm.jsonc",
+          "element/c3d8_lg/lg03_volm/lg03_volm.vtk",
+          "element/c3d8_lg/lg03_volm/lg03_volm_disp.csv",
+          "element/c3d8_lg/lg03_volm/lg03_volm_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg03_volm/lg03_volm.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg03_volm/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg03_volm/lg03_volm.jsonc",
+              "--output",
+              "element/c3d8_lg/lg03_volm/lg03_volm.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg03_volm/lg03_volm"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg03_volm/lg03_volm_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg03_volm/lg03_volm_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg03_volm/lg03_volm_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg03_volm/lg03_volm_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg04_tension",
+      "description": "LG04 横向自由单轴拉伸：x=0 面 ux=0，x=1 面规定 ux=0.01，y=0 面 uy=0、z=0 面 uz=0，其余自由；横向位移由 Newton 求出。验收侧向应力近零、轴向应力/反力/泊松收缩与 Abaqus 一致（反力与当前截面校核依赖 RF 诊断，首轮保留缺口记录）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg04",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg04_tension/lg04_tension.jsonc",
+          "element/c3d8_lg/lg04_tension/lg04_tension.vtk",
+          "element/c3d8_lg/lg04_tension/lg04_tension_disp.csv",
+          "element/c3d8_lg/lg04_tension/lg04_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg04_tension/lg04_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg04_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg04_tension/lg04_tension.jsonc",
+              "--output",
+              "element/c3d8_lg/lg04_tension/lg04_tension.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg04_tension/lg04_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg04_tension/lg04_tension_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg04_tension/lg04_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg04_tension/lg04_tension_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg04_tension/lg04_tension_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg04_compression",
+      "description": "LG04 横向自由单轴压缩：x=0 面 ux=0，x=1 面规定 ux=-0.01，y=0 面 uy=0、z=0 面 uz=0，其余自由；横向位移由 Newton 求出。验收侧向应力近零、轴向应力/反力/泊松收缩与 Abaqus 一致（反力与当前截面校核依赖 RF 诊断，首轮保留缺口记录）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg04",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg04_compression/lg04_compression.jsonc",
+          "element/c3d8_lg/lg04_compression/lg04_compression.vtk",
+          "element/c3d8_lg/lg04_compression/lg04_compression_disp.csv",
+          "element/c3d8_lg/lg04_compression/lg04_compression_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg04_compression/lg04_compression.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg04_compression/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg04_compression/lg04_compression.jsonc",
+              "--output",
+              "element/c3d8_lg/lg04_compression/lg04_compression.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg04_compression/lg04_compression"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg04_compression/lg04_compression_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg04_compression/lg04_compression_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg04_compression/lg04_compression_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg04_compression/lg04_compression_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg05_xy",
+      "description": "LG05 简单剪切 xy：F=I+γe_i⊗e_j，γ=0.02，全节点规定（线性 ramp）。验收解析 J=1、LE=½log(FFᵀ) 各 IP 相同、全部 S 分量（含有限剪切法向分量）与 Abaqus 对照，不能只验 S12=Gγ。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg05",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg05_xy/lg05_xy.jsonc",
+          "element/c3d8_lg/lg05_xy/lg05_xy.vtk",
+          "element/c3d8_lg/lg05_xy/lg05_xy_disp.csv",
+          "element/c3d8_lg/lg05_xy/lg05_xy_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg05_xy/lg05_xy.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg05_xy/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg05_xy/lg05_xy.jsonc",
+              "--output",
+              "element/c3d8_lg/lg05_xy/lg05_xy.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg05_xy/lg05_xy"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg05_xy/lg05_xy_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg05_xy/lg05_xy_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg05_xy/lg05_xy_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg05_xy/lg05_xy_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg05_xz",
+      "description": "LG05 简单剪切 xz：F=I+γe_i⊗e_j，γ=0.02，全节点规定（线性 ramp）。验收解析 J=1、LE=½log(FFᵀ) 各 IP 相同、全部 S 分量（含有限剪切法向分量）与 Abaqus 对照，不能只验 S12=Gγ。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg05",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg05_xz/lg05_xz.jsonc",
+          "element/c3d8_lg/lg05_xz/lg05_xz.vtk",
+          "element/c3d8_lg/lg05_xz/lg05_xz_disp.csv",
+          "element/c3d8_lg/lg05_xz/lg05_xz_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg05_xz/lg05_xz.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg05_xz/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg05_xz/lg05_xz.jsonc",
+              "--output",
+              "element/c3d8_lg/lg05_xz/lg05_xz.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg05_xz/lg05_xz"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg05_xz/lg05_xz_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg05_xz/lg05_xz_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg05_xz/lg05_xz_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg05_xz/lg05_xz_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg05_yz",
+      "description": "LG05 简单剪切 yz：F=I+γe_i⊗e_j，γ=0.02，全节点规定（线性 ramp）。验收解析 J=1、LE=½log(FFᵀ) 各 IP 相同、全部 S 分量（含有限剪切法向分量）与 Abaqus 对照，不能只验 S12=Gγ。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg05",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg05_yz/lg05_yz.jsonc",
+          "element/c3d8_lg/lg05_yz/lg05_yz.vtk",
+          "element/c3d8_lg/lg05_yz/lg05_yz_disp.csv",
+          "element/c3d8_lg/lg05_yz/lg05_yz_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg05_yz/lg05_yz.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg05_yz/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg05_yz/lg05_yz.jsonc",
+              "--output",
+              "element/c3d8_lg/lg05_yz/lg05_yz.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg05_yz/lg05_yz"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg05_yz/lg05_yz_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg05_yz/lg05_yz_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg05_yz/lg05_yz_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg05_yz/lg05_yz_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg05_xy_alg",
+      "description": "LG05 简单剪切 xy_alg：F=I+γe_i⊗e_j，γ=0.2，全节点规定（线性 ramp）。验收解析 J=1、LE=½log(FFᵀ) 各 IP 相同、全部 S 分量（含有限剪切法向分量）与 Abaqus 对照，不能只验 S12=Gγ。γ=0.2 超出小弹性应变范围，仅作算法对照。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg05",
+        "single-element",
+        "displacement-controlled",
+        "algorithm-only"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg05_xy_alg/lg05_xy_alg.jsonc",
+          "element/c3d8_lg/lg05_xy_alg/lg05_xy_alg.vtk",
+          "element/c3d8_lg/lg05_xy_alg/lg05_xy_alg_disp.csv",
+          "element/c3d8_lg/lg05_xy_alg/lg05_xy_alg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg05_xy_alg/lg05_xy_alg.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg05_xy_alg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg05_xy_alg/lg05_xy_alg.jsonc",
+              "--output",
+              "element/c3d8_lg/lg05_xy_alg/lg05_xy_alg.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg05_xy_alg/lg05_xy_alg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg05_xy_alg/lg05_xy_alg_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg05_xy_alg/lg05_xy_alg_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg05_xy_alg/lg05_xy_alg_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg05_xy_alg/lg05_xy_alg_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg06_alphayz",
+      "description": "LG06 非均匀变形：全节点规定 u1=α·Y·Z（α=0.02）、u2=u3=0（线性 ramp）。验收八积分点剪应变随位置变化、总体积守恒，排除\"中心单点计算后复制八份\"。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg06",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg06_alphayz/lg06_alphayz.jsonc",
+          "element/c3d8_lg/lg06_alphayz/lg06_alphayz.vtk",
+          "element/c3d8_lg/lg06_alphayz/lg06_alphayz_disp.csv",
+          "element/c3d8_lg/lg06_alphayz/lg06_alphayz_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg06_alphayz/lg06_alphayz.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg06_alphayz/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg06_alphayz/lg06_alphayz.jsonc",
+              "--output",
+              "element/c3d8_lg/lg06_alphayz/lg06_alphayz.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg06_alphayz/lg06_alphayz"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg06_alphayz/lg06_alphayz_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg06_alphayz/lg06_alphayz_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg06_alphayz/lg06_alphayz_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg06_alphayz/lg06_alphayz_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg06_alphayz_rot",
+      "description": "LG06 非均匀变形叠加有限转动：t∈[0,0.5] 施加 u1=α·YZ（α→0.02），t∈[0.5,1] 保持变形绕 z 旋转 90°（单步分段幅值表，增量边界落在旋转构形上）。验收逐 IP 重建 F、旋转阶段逐点满足张量变换，排除八点共用一个状态。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg06",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot.jsonc",
+          "element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot.vtk",
+          "element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot_disp.csv",
+          "element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg06_alphayz_rot/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot.jsonc",
+              "--output",
+              "element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg06_alphayz_rot/lg06_alphayz_rot_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg07_skew",
+      "description": "LG07 畸变单元 仿射斜切：斜切立方体（x+=0.3y，detJ≡1）施加 LG02 路径（0.005 伸长后绕 z 转 90°，分段幅值表）。验收畸变 Jacobian 下应力旋转与 8 IP 独立状态（Abaqus 末帧对照）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg07",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "distorted"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg07_skew/lg07_skew.jsonc",
+          "element/c3d8_lg/lg07_skew/lg07_skew.vtk",
+          "element/c3d8_lg/lg07_skew/lg07_skew_disp.csv",
+          "element/c3d8_lg/lg07_skew/lg07_skew_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg07_skew/lg07_skew.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg07_skew/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg07_skew/lg07_skew.jsonc",
+              "--output",
+              "element/c3d8_lg/lg07_skew/lg07_skew.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg07_skew/lg07_skew"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg07_skew/lg07_skew_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg07_skew/lg07_skew_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg07_skew/lg07_skew_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg07_skew/lg07_skew_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg07_warp",
+      "description": "LG07 畸变单元 单节点翘曲：节点 8 内移至 (0.25,0.75,0.9) 的立方体施加 LG02 路径。验收非常量 Jacobian 下积分点场与应力旋转（Abaqus 末帧对照，各 IP detJ>0）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg07",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "distorted"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg07_warp/lg07_warp.jsonc",
+          "element/c3d8_lg/lg07_warp/lg07_warp.vtk",
+          "element/c3d8_lg/lg07_warp/lg07_warp_disp.csv",
+          "element/c3d8_lg/lg07_warp/lg07_warp_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg07_warp/lg07_warp.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg07_warp/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg07_warp/lg07_warp.jsonc",
+              "--output",
+              "element/c3d8_lg/lg07_warp/lg07_warp.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg07_warp/lg07_warp"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg07_warp/lg07_warp_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg07_warp/lg07_warp_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg07_warp/lg07_warp_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg07_warp/lg07_warp_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg07_patch",
+      "description": "LG07 有限变形 patch：2×2×2 网格（8 个 C3D8），中心节点扰动 (0.1,-0.08,0.06) 且始终自由；仅外边界施加 F(t) 历史（t∈[0,0.5] diag(1.005,0.998,1) ramp，t∈[0.5,1] 绕 z 转 60°），分段幅值表、增量边界落在旋转构形上。验收自由中心节点恢复仿射位移、所有单元 S/LE 一致、自由残差合格（平衡断言依赖诊断输出，首轮保留缺口记录）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg07",
+        "multi-element",
+        "displacement-controlled",
+        "large-rotation",
+        "patch"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg07_patch/lg07_patch.jsonc",
+          "element/c3d8_lg/lg07_patch/lg07_patch.vtk",
+          "element/c3d8_lg/lg07_patch/lg07_patch_disp.csv",
+          "element/c3d8_lg/lg07_patch/lg07_patch_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg07_patch/lg07_patch.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg07_patch/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg07_patch/lg07_patch.jsonc",
+              "--output",
+              "element/c3d8_lg/lg07_patch/lg07_patch.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg07_patch/lg07_patch"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg07_patch/lg07_patch_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg07_patch/lg07_patch_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg07_patch/lg07_patch_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg07_patch/lg07_patch_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg08_s1",
+      "description": "LG08 随动面压力 S1：单位立方体全位移规定 LG02 路径（0.005 伸长后绕 z 转 90°），S1 面经 *DSLOAD 施加 p=10 MPa（NLGEOM 跟随载荷，随当前面积/法向旋转）。与无压力的 lg02_pre_rotz90 构成反力差对照；压力积分力/力矩与 ΔRF 断言依赖 RF 诊断输出，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg08",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "pressure"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg08_s1/lg08_s1.jsonc",
+          "element/c3d8_lg/lg08_s1/lg08_s1.vtk",
+          "element/c3d8_lg/lg08_s1/lg08_s1_disp.csv",
+          "element/c3d8_lg/lg08_s1/lg08_s1_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg08_s1/lg08_s1.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg08_s1/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg08_s1/lg08_s1.jsonc",
+              "--output",
+              "element/c3d8_lg/lg08_s1/lg08_s1.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg08_s1/lg08_s1"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg08_s1/lg08_s1_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg08_s1/lg08_s1_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg08_s1/lg08_s1_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg08_s1/lg08_s1_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg08_s2",
+      "description": "LG08 随动面压力 S2：单位立方体全位移规定 LG02 路径（0.005 伸长后绕 z 转 90°），S2 面经 *DSLOAD 施加 p=10 MPa（NLGEOM 跟随载荷，随当前面积/法向旋转）。与无压力的 lg02_pre_rotz90 构成反力差对照；压力积分力/力矩与 ΔRF 断言依赖 RF 诊断输出，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg08",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "pressure"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg08_s2/lg08_s2.jsonc",
+          "element/c3d8_lg/lg08_s2/lg08_s2.vtk",
+          "element/c3d8_lg/lg08_s2/lg08_s2_disp.csv",
+          "element/c3d8_lg/lg08_s2/lg08_s2_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg08_s2/lg08_s2.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg08_s2/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg08_s2/lg08_s2.jsonc",
+              "--output",
+              "element/c3d8_lg/lg08_s2/lg08_s2.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg08_s2/lg08_s2"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg08_s2/lg08_s2_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg08_s2/lg08_s2_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg08_s2/lg08_s2_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg08_s2/lg08_s2_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg08_s3",
+      "description": "LG08 随动面压力 S3：单位立方体全位移规定 LG02 路径（0.005 伸长后绕 z 转 90°），S3 面经 *DSLOAD 施加 p=10 MPa（NLGEOM 跟随载荷，随当前面积/法向旋转）。与无压力的 lg02_pre_rotz90 构成反力差对照；压力积分力/力矩与 ΔRF 断言依赖 RF 诊断输出，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg08",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "pressure"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg08_s3/lg08_s3.jsonc",
+          "element/c3d8_lg/lg08_s3/lg08_s3.vtk",
+          "element/c3d8_lg/lg08_s3/lg08_s3_disp.csv",
+          "element/c3d8_lg/lg08_s3/lg08_s3_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg08_s3/lg08_s3.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg08_s3/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg08_s3/lg08_s3.jsonc",
+              "--output",
+              "element/c3d8_lg/lg08_s3/lg08_s3.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg08_s3/lg08_s3"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg08_s3/lg08_s3_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg08_s3/lg08_s3_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg08_s3/lg08_s3_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg08_s3/lg08_s3_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg08_s4",
+      "description": "LG08 随动面压力 S4：单位立方体全位移规定 LG02 路径（0.005 伸长后绕 z 转 90°），S4 面经 *DSLOAD 施加 p=10 MPa（NLGEOM 跟随载荷，随当前面积/法向旋转）。与无压力的 lg02_pre_rotz90 构成反力差对照；压力积分力/力矩与 ΔRF 断言依赖 RF 诊断输出，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg08",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "pressure"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg08_s4/lg08_s4.jsonc",
+          "element/c3d8_lg/lg08_s4/lg08_s4.vtk",
+          "element/c3d8_lg/lg08_s4/lg08_s4_disp.csv",
+          "element/c3d8_lg/lg08_s4/lg08_s4_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg08_s4/lg08_s4.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg08_s4/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg08_s4/lg08_s4.jsonc",
+              "--output",
+              "element/c3d8_lg/lg08_s4/lg08_s4.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg08_s4/lg08_s4"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg08_s4/lg08_s4_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg08_s4/lg08_s4_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg08_s4/lg08_s4_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg08_s4/lg08_s4_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg08_s5",
+      "description": "LG08 随动面压力 S5：单位立方体全位移规定 LG02 路径（0.005 伸长后绕 z 转 90°），S5 面经 *DSLOAD 施加 p=10 MPa（NLGEOM 跟随载荷，随当前面积/法向旋转）。与无压力的 lg02_pre_rotz90 构成反力差对照；压力积分力/力矩与 ΔRF 断言依赖 RF 诊断输出，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg08",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "pressure"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg08_s5/lg08_s5.jsonc",
+          "element/c3d8_lg/lg08_s5/lg08_s5.vtk",
+          "element/c3d8_lg/lg08_s5/lg08_s5_disp.csv",
+          "element/c3d8_lg/lg08_s5/lg08_s5_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg08_s5/lg08_s5.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg08_s5/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg08_s5/lg08_s5.jsonc",
+              "--output",
+              "element/c3d8_lg/lg08_s5/lg08_s5.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg08_s5/lg08_s5"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg08_s5/lg08_s5_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg08_s5/lg08_s5_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg08_s5/lg08_s5_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg08_s5/lg08_s5_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg08_s6",
+      "description": "LG08 随动面压力 S6：单位立方体全位移规定 LG02 路径（0.005 伸长后绕 z 转 90°），S6 面经 *DSLOAD 施加 p=10 MPa（NLGEOM 跟随载荷，随当前面积/法向旋转）。与无压力的 lg02_pre_rotz90 构成反力差对照；压力积分力/力矩与 ΔRF 断言依赖 RF 诊断输出，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg08",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "pressure"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg08_s6/lg08_s6.jsonc",
+          "element/c3d8_lg/lg08_s6/lg08_s6.vtk",
+          "element/c3d8_lg/lg08_s6/lg08_s6_disp.csv",
+          "element/c3d8_lg/lg08_s6/lg08_s6_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg08_s6/lg08_s6.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg08_s6/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg08_s6/lg08_s6.jsonc",
+              "--output",
+              "element/c3d8_lg/lg08_s6/lg08_s6.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg08_s6/lg08_s6"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg08_s6/lg08_s6_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg08_s6/lg08_s6_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg08_s6/lg08_s6_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg08_s6/lg08_s6_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg08_warp",
+      "description": "LG08 翘曲受载面：节点 8 内移至 (0.25,0.75,0.9) 的立方体施加 LG02 路径，S2 面经 *DSLOAD 施加 p=10 MPa（翘曲面上随动压力，直接积分 -p(x_,ξ×x_,η) 为力/力矩参考；Abaqus 对照）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg08",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "pressure",
+        "distorted"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg08_warp/lg08_warp.jsonc",
+          "element/c3d8_lg/lg08_warp/lg08_warp.vtk",
+          "element/c3d8_lg/lg08_warp/lg08_warp_disp.csv",
+          "element/c3d8_lg/lg08_warp/lg08_warp_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg08_warp/lg08_warp.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg08_warp/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg08_warp/lg08_warp.jsonc",
+              "--output",
+              "element/c3d8_lg/lg08_warp/lg08_warp.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg08_warp/lg08_warp"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg08_warp/lg08_warp_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg08_warp/lg08_warp_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg08_warp/lg08_warp_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg08_warp/lg08_warp_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg09_mesh50",
+      "description": "LG09 大挠度悬臂梁 50x2x2（L=200，截面 2×2）：根部全固定，右端四角规定 uy=80、其余自由（uy/L=0.4），20 个 DIRECT 固定增量。同网格对照 Abaqus C3D8 的自由 ux、S/LE 与加载曲线（多帧加载曲线依赖诊断输出，首轮保留缺口记录）；全积分弯曲锁死与网格收敛性在套件级分析（lg09_mesh50/100/200 与 lg10 增量序列）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg09",
+        "multi-element",
+        "displacement-controlled",
+        "cantilever"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg09_mesh50/lg09_mesh50.jsonc",
+          "element/c3d8_lg/lg09_mesh50/lg09_mesh50.vtk",
+          "element/c3d8_lg/lg09_mesh50/lg09_mesh50_disp.csv",
+          "element/c3d8_lg/lg09_mesh50/lg09_mesh50_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg09_mesh50/lg09_mesh50.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 1800,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg09_mesh50/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg09_mesh50/lg09_mesh50.jsonc",
+              "--output",
+              "element/c3d8_lg/lg09_mesh50/lg09_mesh50.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg09_mesh50/lg09_mesh50"
+            ],
+            "timeout": 3600,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg09_mesh50/lg09_mesh50_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg09_mesh50/lg09_mesh50_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg09_mesh50/lg09_mesh50_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg09_mesh50/lg09_mesh50_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg09_mesh100",
+      "description": "LG09 大挠度悬臂梁 100x4x4（L=200，截面 2×2）：根部全固定，右端四角规定 uy=80、其余自由（uy/L=0.4），20 个 DIRECT 固定增量。同网格对照 Abaqus C3D8 的自由 ux、S/LE 与加载曲线（多帧加载曲线依赖诊断输出，首轮保留缺口记录）；全积分弯曲锁死与网格收敛性在套件级分析（lg09_mesh50/100/200 与 lg10 增量序列）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg09",
+        "multi-element",
+        "displacement-controlled",
+        "cantilever"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg09_mesh100/lg09_mesh100.jsonc",
+          "element/c3d8_lg/lg09_mesh100/lg09_mesh100.vtk",
+          "element/c3d8_lg/lg09_mesh100/lg09_mesh100_disp.csv",
+          "element/c3d8_lg/lg09_mesh100/lg09_mesh100_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg09_mesh100/lg09_mesh100.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 1800,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg09_mesh100/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg09_mesh100/lg09_mesh100.jsonc",
+              "--output",
+              "element/c3d8_lg/lg09_mesh100/lg09_mesh100.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg09_mesh100/lg09_mesh100"
+            ],
+            "timeout": 3600,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg09_mesh100/lg09_mesh100_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg09_mesh100/lg09_mesh100_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg09_mesh100/lg09_mesh100_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg09_mesh100/lg09_mesh100_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg09_mesh200",
+      "description": "LG09 大挠度悬臂梁 200x8x8（L=200，截面 2×2）：根部全固定，右端四角规定 uy=80、其余自由（uy/L=0.4），20 个 DIRECT 固定增量。同网格对照 Abaqus C3D8 的自由 ux、S/LE 与加载曲线（多帧加载曲线依赖诊断输出，首轮保留缺口记录）；全积分弯曲锁死与网格收敛性在套件级分析（lg09_mesh50/100/200 与 lg10 增量序列）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg09",
+        "multi-element",
+        "displacement-controlled",
+        "cantilever"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg09_mesh200/lg09_mesh200.jsonc",
+          "element/c3d8_lg/lg09_mesh200/lg09_mesh200.vtk",
+          "element/c3d8_lg/lg09_mesh200/lg09_mesh200_disp.csv",
+          "element/c3d8_lg/lg09_mesh200/lg09_mesh200_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg09_mesh200/lg09_mesh200.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 1800,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg09_mesh200/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg09_mesh200/lg09_mesh200.jsonc",
+              "--output",
+              "element/c3d8_lg/lg09_mesh200/lg09_mesh200.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg09_mesh200/lg09_mesh200"
+            ],
+            "timeout": 3600,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg09_mesh200/lg09_mesh200_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg09_mesh200/lg09_mesh200_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg09_mesh200/lg09_mesh200_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg09_mesh200/lg09_mesh200_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg10_lg04_inc20",
+      "description": "LG04 横向自由单轴拉伸：x=0 面 ux=0，x=1 面规定 ux=0.01，y=0 面 uy=0、z=0 面 uz=0，其余自由；横向位移由 Newton 求出。验收侧向应力近零、轴向应力/反力/泊松收缩与 Abaqus 一致（反力与当前截面校核依赖 RF 诊断，首轮保留缺口记录）。LG10 增量收敛序列成员（20 个固定增量）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg10",
+        "single-element",
+        "displacement-controlled",
+        "increment-refinement"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20.jsonc",
+          "element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20.vtk",
+          "element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20_disp.csv",
+          "element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg10_lg04_inc20/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20.jsonc",
+              "--output",
+              "element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg10_lg04_inc20/lg10_lg04_inc20_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg10_lg04_inc40",
+      "description": "LG04 横向自由单轴拉伸：x=0 面 ux=0，x=1 面规定 ux=0.01，y=0 面 uy=0、z=0 面 uz=0，其余自由；横向位移由 Newton 求出。验收侧向应力近零、轴向应力/反力/泊松收缩与 Abaqus 一致（反力与当前截面校核依赖 RF 诊断，首轮保留缺口记录）。LG10 增量收敛序列成员（40 个固定增量）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg10",
+        "single-element",
+        "displacement-controlled",
+        "increment-refinement"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40.jsonc",
+          "element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40.vtk",
+          "element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40_disp.csv",
+          "element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg10_lg04_inc40/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40.jsonc",
+              "--output",
+              "element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg10_lg04_inc40/lg10_lg04_inc40_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg10_lg04_inc80",
+      "description": "LG04 横向自由单轴拉伸：x=0 面 ux=0，x=1 面规定 ux=0.01，y=0 面 uy=0、z=0 面 uz=0，其余自由；横向位移由 Newton 求出。验收侧向应力近零、轴向应力/反力/泊松收缩与 Abaqus 一致（反力与当前截面校核依赖 RF 诊断，首轮保留缺口记录）。LG10 增量收敛序列成员（80 个固定增量）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg10",
+        "single-element",
+        "displacement-controlled",
+        "increment-refinement"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80.jsonc",
+          "element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80.vtk",
+          "element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80_disp.csv",
+          "element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg10_lg04_inc80/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80.jsonc",
+              "--output",
+              "element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg10_lg04_inc80/lg10_lg04_inc80_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg10_lg09_inc40",
+      "description": "LG09 大挠度悬臂梁 50x2x2（L=200，截面 2×2）：根部全固定，右端四角规定 uy=80、其余自由（uy/L=0.4），40 个 DIRECT 固定增量。同网格对照 Abaqus C3D8 的自由 ux、S/LE 与加载曲线（多帧加载曲线依赖诊断输出，首轮保留缺口记录）；全积分弯曲锁死与网格收敛性在套件级分析（lg09_mesh50/100/200 与 lg10 增量序列）。LG10 增量收敛序列成员（40 个固定增量，lg09_mesh50 的细化版本）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg10",
+        "multi-element",
+        "displacement-controlled",
+        "cantilever"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40.jsonc",
+          "element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40.vtk",
+          "element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40_disp.csv",
+          "element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 1800,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg10_lg09_inc40/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40.jsonc",
+              "--output",
+              "element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40"
+            ],
+            "timeout": 3600,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg10_lg09_inc40/lg10_lg09_inc40_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg10_lg09_inc80",
+      "description": "LG09 大挠度悬臂梁 50x2x2（L=200，截面 2×2）：根部全固定，右端四角规定 uy=80、其余自由（uy/L=0.4），80 个 DIRECT 固定增量。同网格对照 Abaqus C3D8 的自由 ux、S/LE 与加载曲线（多帧加载曲线依赖诊断输出，首轮保留缺口记录）；全积分弯曲锁死与网格收敛性在套件级分析（lg09_mesh50/100/200 与 lg10 增量序列）。LG10 增量收敛序列成员（80 个固定增量，lg09_mesh50 的细化版本）。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg10",
+        "multi-element",
+        "displacement-controlled",
+        "cantilever"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80.jsonc",
+          "element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80.vtk",
+          "element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80_disp.csv",
+          "element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 1800,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg10_lg09_inc80/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80.jsonc",
+              "--output",
+              "element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80"
+            ],
+            "timeout": 3600,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg10_lg09_inc80/lg10_lg09_inc80_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg11_reverse",
+      "description": "LG11 反向路径：单步四段——[0,0.25] 预伸长 F0=diag(1.005,1,1)，[0.25,0.5] 绕 z 转 90°，[0.5,0.75] 反转回 θ=0，[0.75,1] 卸载回 F=I（分段幅值表，增量边界落在各段端点）。验收严格反向加载的应力/应变残余随增量细化下降、路径闭合性；trial 污染 committed state 与cutback 一致性断言依赖诊断输出，首轮保留缺口记录。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg11",
+        "single-element",
+        "displacement-controlled",
+        "large-rotation",
+        "reverse-path"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg11_reverse/lg11_reverse.jsonc",
+          "element/c3d8_lg/lg11_reverse/lg11_reverse.vtk",
+          "element/c3d8_lg/lg11_reverse/lg11_reverse_disp.csv",
+          "element/c3d8_lg/lg11_reverse/lg11_reverse_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "element/c3d8_lg/lg11_reverse/lg11_reverse.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg11_reverse/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg11_reverse/lg11_reverse.jsonc",
+              "--output",
+              "element/c3d8_lg/lg11_reverse/lg11_reverse.vtk",
+              "--output-csv",
+              "element/c3d8_lg/lg11_reverse/lg11_reverse"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./element/c3d8_lg/lg11_reverse/lg11_reverse_abaqus_disp.csv",
+            "actual": "./element/c3d8_lg/lg11_reverse/lg11_reverse_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./element/c3d8_lg/lg11_reverse/lg11_reverse_abaqus_elements.csv",
+            "actual": "./element/c3d8_lg/lg11_reverse/lg11_reverse_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-08
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg12_flip",
+      "description": "LG12 当前构形退化：全节点规定 F=diag(λ(t),1,1)，λ(t)=1-1.1t（20 个固定增量，跨过 λ=0 走向负值）。求解器必须拒绝非法 trial、触发 cutback，无可行增量时显式失败（返回码 1）并报告单元号，不允许成功退出、输出 NaN 或提交负体积状态。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg12",
+        "single-element",
+        "displacement-controlled",
+        "failure-behavior"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg12_flip/lg12_flip.jsonc"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg12_flip/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg12_flip/lg12_flip.jsonc",
+              "--output",
+              "element/c3d8_lg/lg12_flip/lg12_flip.vtk"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 1
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": []
+      }
+    },
+    {
+      "name": "element_c3d8_lg_lg12_warp_flip",
+      "description": "LG12 当前翘曲翻转：初始合法立方体，节点 1-7 全固定，节点 5 规定 uz: 0→-2（20 个固定增量），当前构形使角点积分点 detJ≤0（中心点仍为正——检验 8 积分点几何检查）。求解器必须拒绝非法 trial 并显式失败（返回码 1），不允许成功提交翻转状态。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "lg12",
+        "single-element",
+        "displacement-controlled",
+        "failure-behavior"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "element/c3d8_lg/lg12_warp_flip/lg12_warp_flip.jsonc"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/c3d8_lg/lg12_warp_flip/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/c3d8_lg/lg12_warp_flip/lg12_warp_flip.jsonc",
+              "--output",
+              "element/c3d8_lg/lg12_warp_flip/lg12_warp_flip.vtk"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 1
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": []
+      }
+    }
+  ]
+}

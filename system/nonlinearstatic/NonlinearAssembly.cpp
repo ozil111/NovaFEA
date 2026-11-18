@@ -13,11 +13,13 @@
 #include "assemble/AssemblySystem.h"
 #include "components/mesh_components.h"
 #include "components/material_components.h"
+#include "components/property_components.h"
 #include "components/element_state_components.h"
 #include "dof/DofNumberingSystem.h"
 #include "mesh/TopologySystems.h"
 #include "contact/ImplicitContact.h"
 #include "contact/ImplicitMortarContact.h"
+#include "element/c3d8/C3D8LargeDeformation.h"
 #include "element/c3d8r/C3D8RLargeDeformation.h"
 #include "element/c3d8r/C3D8RHyper53.h"
 #include "element/tet4/Tet4LargeDeformation.h"
@@ -34,6 +36,23 @@
 
 namespace nonlinearstatic {
 
+namespace {
+// 单元的积分点数（element -> PropertyRef -> SolidProperty -> IntegrationPoints）。
+// Hexa8 (type 308) 以此区分 C3D8R（缩减积分，npts==1）与 C3D8（全积分，npts>1）。
+// 与 AssemblySystem / CsvExporter / VtkExporter 的同名局部实现保持同一模式。
+int element_integration_points(const entt::registry& registry, entt::entity element_entity) {
+    if (!registry.all_of<Component::PropertyRef>(element_entity))
+        return 1;
+    const entt::entity property_entity =
+        registry.get<Component::PropertyRef>(element_entity).property_entity;
+    if (property_entity == entt::null || !registry.valid(property_entity))
+        return 1;
+    if (!registry.all_of<Component::SolidProperty, Component::IntegrationPoints>(property_entity))
+        return 1;
+    return registry.get<Component::IntegrationPoints>(property_entity).value;
+}
+}  // namespace
+
 /**
  * @brief 单元级并行计算结果 (阶段1输出, 阶段2串行装配)
  */
@@ -44,6 +63,8 @@ struct ElementCompute {
     std::string error;               // elem_ok=false 时的失败原因
     entt::entity entity{};
     Component::C3D8LGState trial_state{};
+    bool full_lg = false;            // C3D8 全积分内核: 写 full_trial_state 而非 trial_state
+    Component::C3D8FullLGState full_trial_state{};  // 8 IP trial 状态 (full_lg)
     std::array<double, 24> f_int{};
     std::array<int, 24> dof{};       // 全局 dof 索引; <0 表示该分量不计入
 };
@@ -115,8 +136,8 @@ AssembleResult assemble_nonlinear(
                     out.elem_ok = false;
                     out.error = "NonlinearStatic: unsupported element type " +
                                 std::to_string(type_id) +
-                                " (nlgeom supports C3D8R/etype 308 and "
-                                "C3D4/etype 304 only)";
+                                " (nlgeom supports Hexa8/etype 308 (C3D8 full "
+                                "integration / C3D8R) and C3D4/etype 304 only)";
                     continue;
                 }
 
@@ -284,6 +305,45 @@ AssembleResult assemble_nonlinear(
                 const double nu_mat = params.nu;
                 out.entity = entity;  // geom 失败也要携带 entity (诊断取 uid 用)
 
+                // C3D8 (全积分, IntegrationPoints > 1) 大变形: 8 高斯点内核,
+                // 逐 IP 独立应力/LE 历史 (LG 套件 gap#1);
+                // C3D8R 单点内核路径保持冻结 (IntegrationPoints == 1)
+                if (element_integration_points(registry, entity) > 1) {
+                    Component::C3D8FullLGState full_state_n;
+                    if (registry.all_of<Component::C3D8FullLGState>(entity)) {
+                        full_state_n = registry.get<Component::C3D8FullLGState>(entity);
+                    }
+                    const auto flg_result = c3d8_lg::compute_c3d8_lg_element(
+                        coords0.data(), u_e.data(), u_n_e.data(), full_state_n,
+                        E_mat, nu_mat, need_tangent);
+                    if (!flg_result.geom_ok) {
+                        out.geom_ok = false;
+                        continue;
+                    }
+                    std::copy(flg_result.f_int, flg_result.f_int + 24,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.full_trial_state = flg_result.trial;
+                    out.full_lg = true;
+                    if (want_K) {
+                        for (int i = 0; i < 24; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 24; ++j) {
+                                const double v = flg_result.ke[i * 24 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
+                }
+
                 const auto lg_result = c3d8r_lg::compute_c3d8r_lg_element(
                     coords0.data(), u_e.data(), u_n_e.data(), state_n,
                     E_mat, nu_mat, /*invert_method=*/1, need_tangent);
@@ -397,8 +457,13 @@ AssembleResult assemble_nonlinear(
         for (int idx = 0; idx < n_elem; ++idx) {
             const ElementCompute& r = results[static_cast<size_t>(idx)];
             if (!r.valid) continue;
-            registry.emplace_or_replace<Component::C3D8LGTrialState>(
-                r.entity, Component::C3D8LGTrialState{r.trial_state, true});
+            if (r.full_lg) {
+                registry.emplace_or_replace<Component::C3D8FullLGTrialState>(
+                    r.entity, Component::C3D8FullLGTrialState{r.full_trial_state, true});
+            } else {
+                registry.emplace_or_replace<Component::C3D8LGTrialState>(
+                    r.entity, Component::C3D8LGTrialState{r.trial_state, true});
+            }
         }
     }
     return result;
