@@ -1,6 +1,8 @@
 *HEADING
 element c3d8_lg suite: lg10_lg09_inc40
 ** LG09 cantilever 50x2x2
+** 2026-11-18: 收紧位移场收敛判据（Abaqus 默认收敛在末增量仅 1 次迭代接受
+** 低精度平衡态，残差 0.05558 N，导致 S/LE 近零小分量假超差）
 *NODE
 1,0,0,0
 2,4,0,0
@@ -910,6 +912,8 @@ FIXROOT,1,1,0
 FIXROOT,2,2,0
 FIXROOT,3,3,0
 TIPC,2,2,80
+*CONTROLS, PARAMETERS=FIELD, FIELD=DISPLACEMENT
+1e-9, 1e-8,,, 1e-9
 *OUTPUT, FIELD
 *ELEMENT OUTPUT
 S,LE,EVOL

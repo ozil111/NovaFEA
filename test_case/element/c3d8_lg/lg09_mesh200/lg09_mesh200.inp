@@ -1,6 +1,8 @@
 *HEADING
 element c3d8_lg suite: lg09_mesh200
 ** LG09 cantilever 200x8x8
+** 2026-11-18: 收紧位移场收敛判据（与 lg10_lg09_inc40 同款：Abaqus 默认收敛
+** 接受低精度平衡态，LE 近零小分量假超差）
 *NODE
 1,0,0,0
 2,1,0,0
@@ -42926,6 +42928,8 @@ FIXROOT,1,1,0
 FIXROOT,2,2,0
 FIXROOT,3,3,0
 TIPC,2,2,80
+*CONTROLS, PARAMETERS=FIELD, FIELD=DISPLACEMENT
+1e-9, 1e-8,,, 1e-9
 *OUTPUT, FIELD
 *ELEMENT OUTPUT
 S,LE,EVOL
