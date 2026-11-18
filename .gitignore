@@ -99,5 +99,9 @@ test_case/contact_implicit/seg2seg/T02/T02_xtie_solid*
 # contact_implicit/seg2seg/suite: jsonc/vtk 由 .nova 管线再生, csv 已由上方 contact* 规则忽略, 回归基准在 baselines/novafea/ 追踪
 /test_case/contact_implicit/seg2seg/suite/*/*.jsonc
 /test_case/contact_implicit/seg2seg/suite/*/*.vtk
+
+# contact_implicit/seg2seg/modal_suite: 同 suite, jsonc 由 .nova 管线再生, 频率 CSV 已由上方 contact* 规则忽略, 回归基准在 baselines/novafea/ 追踪
+/test_case/contact_implicit/seg2seg/modal_suite/*/*.jsonc
+/test_case/contact_implicit/seg2seg/modal_suite/*/*.vtk
 /docs/diagnostics/
 .codebuddy/

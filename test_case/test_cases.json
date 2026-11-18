@@ -209,6 +209,14 @@
     },
     {
       "tags": [
+        "tie",
+        "suite",
+        "modal"
+      ],
+      "import": "contact_implicit/seg2seg/modal_suite/test_cases.json"
+    },
+    {
+      "tags": [
         "contact",
         "mortar",
         "implicit"
