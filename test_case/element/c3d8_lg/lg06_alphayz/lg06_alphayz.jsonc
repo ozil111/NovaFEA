@@ -1,0 +1,315 @@
+{
+    "analysis": [
+        {
+            "aid": 1,
+            "analysis_type": "static",
+            "direct": true,
+            "endtime": 1.0,
+            "fixed_time_step": 0.1,
+            "nlgeom": true
+        }
+    ],
+    "boundary": [
+        {
+            "bid": 1,
+            "dof": "x",
+            "nsid": 8,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 2,
+            "dof": "x",
+            "nsid": 9,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 3,
+            "dof": "x",
+            "nsid": 10,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 4,
+            "dof": "x",
+            "nsid": 11,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 5,
+            "dof": "x",
+            "nsid": 12,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 6,
+            "dof": "x",
+            "nsid": 13,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 7,
+            "dof": "x",
+            "nsid": 14,
+            "typeid": 1,
+            "value": 0.02
+        },
+        {
+            "bid": 8,
+            "dof": "x",
+            "nsid": 15,
+            "typeid": 1,
+            "value": 0.02
+        },
+        {
+            "bid": 9,
+            "dof": "y",
+            "nsid": 1,
+            "typeid": 1,
+            "value": 0.0
+        },
+        {
+            "bid": 10,
+            "dof": "z",
+            "nsid": 1,
+            "typeid": 1,
+            "value": 0.0
+        }
+    ],
+    "contact": [],
+    "curve": [],
+    "eleset": [
+        {
+            "eids": [
+                1
+            ],
+            "esid": 1,
+            "name": "EALL"
+        }
+    ],
+    "load": [],
+    "material": [
+        {
+            "E": 210000.0,
+            "mid": 1,
+            "nu": 0.3,
+            "rho": 0.0,
+            "typeid": 1
+        }
+    ],
+    "mesh": {
+        "elements": [
+            {
+                "eid": 1,
+                "etype": 308,
+                "nids": [
+                    1,
+                    2,
+                    3,
+                    4,
+                    5,
+                    6,
+                    7,
+                    8
+                ],
+                "pid": 1
+            }
+        ],
+        "nodes": [
+            {
+                "nid": 8,
+                "x": 0.0,
+                "y": 1.0,
+                "z": 1.0
+            },
+            {
+                "nid": 7,
+                "x": 1.0,
+                "y": 1.0,
+                "z": 1.0
+            },
+            {
+                "nid": 6,
+                "x": 1.0,
+                "y": 0.0,
+                "z": 1.0
+            },
+            {
+                "nid": 5,
+                "x": 0.0,
+                "y": 0.0,
+                "z": 1.0
+            },
+            {
+                "nid": 4,
+                "x": 0.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            {
+                "nid": 3,
+                "x": 1.0,
+                "y": 1.0,
+                "z": 0.0
+            },
+            {
+                "nid": 2,
+                "x": 1.0,
+                "y": 0.0,
+                "z": 0.0
+            },
+            {
+                "nid": 1,
+                "x": 0.0,
+                "y": 0.0,
+                "z": 0.0
+            }
+        ]
+    },
+    "nodeset": [
+        {
+            "name": "_label_8",
+            "nids": [
+                8
+            ],
+            "nsid": 15
+        },
+        {
+            "name": "_label_7",
+            "nids": [
+                7
+            ],
+            "nsid": 14
+        },
+        {
+            "name": "_label_6",
+            "nids": [
+                6
+            ],
+            "nsid": 13
+        },
+        {
+            "name": "_label_5",
+            "nids": [
+                5
+            ],
+            "nsid": 12
+        },
+        {
+            "name": "_label_4",
+            "nids": [
+                4
+            ],
+            "nsid": 11
+        },
+        {
+            "name": "_label_3",
+            "nids": [
+                3
+            ],
+            "nsid": 10
+        },
+        {
+            "name": "_label_2",
+            "nids": [
+                2
+            ],
+            "nsid": 9
+        },
+        {
+            "name": "_label_1",
+            "nids": [
+                1
+            ],
+            "nsid": 8
+        },
+        {
+            "name": "NZ1",
+            "nids": [
+                5,
+                6,
+                7,
+                8
+            ],
+            "nsid": 7
+        },
+        {
+            "name": "NZ0",
+            "nids": [
+                1,
+                2,
+                3,
+                4
+            ],
+            "nsid": 6
+        },
+        {
+            "name": "NY1",
+            "nids": [
+                3,
+                4,
+                7,
+                8
+            ],
+            "nsid": 5
+        },
+        {
+            "name": "NY0",
+            "nids": [
+                1,
+                2,
+                5,
+                6
+            ],
+            "nsid": 4
+        },
+        {
+            "name": "NX1",
+            "nids": [
+                2,
+                3,
+                6,
+                7
+            ],
+            "nsid": 3
+        },
+        {
+            "name": "NX0",
+            "nids": [
+                1,
+                4,
+                5,
+                8
+            ],
+            "nsid": 2
+        },
+        {
+            "name": "NALL",
+            "nids": [
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8
+            ],
+            "nsid": 1
+        }
+    ],
+    "property": [
+        {
+            "hourglass_control": "",
+            "integration_network": 8,
+            "mid": 1,
+            "pid": 1,
+            "typeid": 1
+        }
+    ]
+}
