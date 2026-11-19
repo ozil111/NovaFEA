@@ -1956,6 +1956,166 @@
     "baselines/novafea/element_c3d8_lg_lg09_mesh200/lg09_mesh200_elements.csv": {
       "sha256": "2e494ea8dee90d0f908bbceefc53c65ef08ecc53f0828cfc99db00c5556bea5e",
       "validation_record": "docs/validation/20261118T023031091228Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s06_m2to1_swap_tension/s06_m2to1_swap_tension_modal_frequency.csv": {
+      "sha256": "1f6cb194222d340cf44bd47b208984a413e516a667b48acab1cd5c199ff6633c",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s21_bend_m2to1_l2/s21_bend_m2to1_l2_modal_frequency.csv": {
+      "sha256": "37e55c81511cb8943a8a3e4ada96e14f444e239ebbfce2667216ad0dbedea1c5",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s08_m5to3_tension/s08_m5to3_tension_modal_frequency.csv": {
+      "sha256": "ccc3260e095fa6d76423a8c888ed97d7d033d4f866da625f9eac34a8c02dd756",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s05_m2to1_tension/s05_m2to1_tension_modal_frequency.csv": {
+      "sha256": "fbd303d6ae3077c95f664188439997011ff5577d900240ec603119231dd25de2",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s22_bend_m2to1_l3/s22_bend_m2to1_l3_modal_frequency.csv": {
+      "sha256": "57ca1aa29c7b383c107a5b1597cae02b7d3dc7bf3fab7ceb04d1495dc1909ede",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s01_match_tension/s01_match_tension_modal_frequency.csv": {
+      "sha256": "1df3b182b7462c400ae9d296aa6eb08285da91d171c86646fefcfeb866ee0931",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s02_match_merged_tension/s02_match_merged_tension_modal_frequency.csv": {
+      "sha256": "7a1e7ee604c2af10f967d2ea0e038fb75c8cc84b05a24280831d12e2deaf48b3",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s11_m2to1_swap_shear_x/s11_m2to1_swap_shear_x_modal_frequency.csv": {
+      "sha256": "1f6cb194222d340cf44bd47b208984a413e516a667b48acab1cd5c199ff6633c",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s20_bend_m2to1_l1/s20_bend_m2to1_l1_modal_frequency.csv": {
+      "sha256": "fdf152edbe214fb4eb19f7f06bb544944b790ba06a42b71b06fe100ae97c027a",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s09_m2to1_shear_x/s09_m2to1_shear_x_modal_frequency.csv": {
+      "sha256": "fbd303d6ae3077c95f664188439997011ff5577d900240ec603119231dd25de2",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s10_m2to1_shear_y/s10_m2to1_shear_y_modal_frequency.csv": {
+      "sha256": "fbd303d6ae3077c95f664188439997011ff5577d900240ec603119231dd25de2",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s04_match_shear_y/s04_match_shear_y_modal_frequency.csv": {
+      "sha256": "1df3b182b7462c400ae9d296aa6eb08285da91d171c86646fefcfeb866ee0931",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s07_m3to2_tension/s07_m3to2_tension_modal_frequency.csv": {
+      "sha256": "bd2dd9febca070366870bf5bcc88fa2b902eb0195cb9988cbca1f65997b9d7c6",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s03_match_shear_x/s03_match_shear_x_modal_frequency.csv": {
+      "sha256": "1df3b182b7462c400ae9d296aa6eb08285da91d171c86646fefcfeb866ee0931",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s24_torsion_m2to1_l2/s24_torsion_m2to1_l2_modal_frequency.csv": {
+      "sha256": "84a05360c179e6881008647dfee220d2452be26ac4f9a1734567c50d59e3a079",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s23_bend_match/s23_bend_match_modal_frequency.csv": {
+      "sha256": "e7788803532d8bf0d766d75e5e7a3cdbd7c34485b0f9c84128af0c70dd9be42d",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s25_pressure_m2to1/s25_pressure_m2to1_modal_frequency.csv": {
+      "sha256": "fbd303d6ae3077c95f664188439997011ff5577d900240ec603119231dd25de2",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s26_pressure_match/s26_pressure_match_modal_frequency.csv": {
+      "sha256": "1df3b182b7462c400ae9d296aa6eb08285da91d171c86646fefcfeb866ee0931",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s27_matratio10_tension/s27_matratio10_tension_modal_frequency.csv": {
+      "sha256": "06eb7321f8ecf427c9de1429fa0dbad35b94fca97641b2d0e55908f4b79b39b8",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s28_matratio1000_tension/s28_matratio1000_tension_modal_frequency.csv": {
+      "sha256": "73aac31e4950f3dc6e434e39ac8d5bad7503f8a17248c8a8ca45823e00765bad",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s29_nonzero_bc_tension/s29_nonzero_bc_tension_modal_frequency.csv": {
+      "sha256": "fbd303d6ae3077c95f664188439997011ff5577d900240ec603119231dd25de2",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s40_gap_adjust_tension/s40_gap_adjust_tension_modal_frequency.csv": {
+      "sha256": "4069e3e4d5df000aa7b3f783001ecaaac0bb669ec06d0481d3a665f8e0ab7e4b",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s30_slave_force_tension/s30_slave_force_tension_modal_frequency.csv": {
+      "sha256": "fbd303d6ae3077c95f664188439997011ff5577d900240ec603119231dd25de2",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s41_gap_noadjust_tension/s41_gap_noadjust_tension_modal_frequency.csv": {
+      "sha256": "c5ad0e2665a9c22d7541eada66442fa74230091091d9bd96cc8ee1ce30571a4e",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s31_multi_tie/s31_multi_tie_modal_frequency.csv": {
+      "sha256": "a4c2971e01ed765890bcbe9209dde0bcf623d145586d6d82fc6b26dbeb25a0ec",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s44_rot15_tension/s44_rot15_tension_modal_frequency.csv": {
+      "sha256": "f191a34d410acb464f43ad4e034d0e89d73afbc992ad470f66c499dfe41d8e1e",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s43_perturb_shear_x/s43_perturb_shear_x_modal_frequency.csv": {
+      "sha256": "72fc4c5a7b957df37bbb01db2e8dc6167d0430ed300056c080692d1b0e7fd530",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s42_perturb_tension/s42_perturb_tension_modal_frequency.csv": {
+      "sha256": "72fc4c5a7b957df37bbb01db2e8dc6167d0430ed300056c080692d1b0e7fd530",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s45_rot30_tension/s45_rot30_tension_modal_frequency.csv": {
+      "sha256": "99ec0307c1b31367c887993ce5d1f4fbb0f0be6fb72c41c3a6deef21f8330084",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s46_tet4_match_tension/s46_tet4_match_tension_modal_frequency.csv": {
+      "sha256": "c01be007658a25f3817906836617032e4da53d0220d32f79a4c2fc6b606a9120",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s47_tet4_match_merged_tension/s47_tet4_match_merged_tension_modal_frequency.csv": {
+      "sha256": "331ff3f6bab16140e4543f8eec5a96543b516be9aafa8b1f9f69354bf242fe42",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s48_tet4_m2to1_tension/s48_tet4_m2to1_tension_modal_frequency.csv": {
+      "sha256": "d3bdacf0b77ad0b028706385eddaf1b723f8fa8bee73fc9d2b896d7e479ede70",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s49_1/s49_1_modal_frequency.csv": {
+      "sha256": "26c4f57d6977da2893692a9ce85a655ca7f0c4e27cb005e0eed4ee9fa0b70377",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s49_tet4_m2to1_swap_tension/s49_tet4_m2to1_swap_tension_modal_frequency.csv": {
+      "sha256": "78ff6968c9d1f920b9e3eebb9aeb353303e8ed6aec0958f6d8f7027ba15b5003",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s50_tet4slave_hex8master_tension/s50_tet4slave_hex8master_tension_modal_frequency.csv": {
+      "sha256": "a8315fee78ab4373bca85642965f8c94dca26f1f96416f21e73a3f0d45e6fa06",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_modal_frequency.csv": {
+      "sha256": "4069e3e4d5df000aa7b3f783001ecaaac0bb669ec06d0481d3a665f8e0ab7e4b",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s51_hex8slave_tet4master_tension/s51_hex8slave_tet4master_tension_modal_frequency.csv": {
+      "sha256": "292b8af80f7725371840c19e211e9b4b60a5ee0b51446cc9746dbbc84de0bee9",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_modal_frequency.csv": {
+      "sha256": "b1caa14bc2d13212253ce0254780c7bcddd6860704fb808e681477a8a580e6d0",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s61_perturb_bend/s61_perturb_bend_modal_frequency.csv": {
+      "sha256": "d6b367bf198f6e89b4beed3a07e987413dec42515b12013b330607679d0d69e6",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s62_rot15_shear_x/s62_rot15_shear_x_modal_frequency.csv": {
+      "sha256": "f191a34d410acb464f43ad4e034d0e89d73afbc992ad470f66c499dfe41d8e1e",
+      "validation_record": "docs/validation/20261118T065829277284Z.json"
     }
   }
 }
