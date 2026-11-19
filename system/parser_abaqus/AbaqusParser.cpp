@@ -306,39 +306,78 @@ void process_elements(const AbaqusBlock& block, ParseCtx& ctx) {
         type_str = to_upper(trim_copy(it->second));
     }
 
-    for (const auto& line : block.data_lines) {
-        auto f = split_csv(line);
-        if (f.size() < 2) continue;
+    // Abaqus 数据行最多 16 项，20 节点单元（C3D20 系列）的连接表跨行时
+    // 续行不重复单元号。按类型推断每单元期望节点数以支持续行；未知类型
+    // 保持旧行为（每行一个单元）。
+    int expected_nodes = 0;
+    switch (type_id) {
+        case 304: expected_nodes = 4;  break;
+        case 306: expected_nodes = 6;  break;
+        case 308: expected_nodes = 8;  break;
+        case 310: expected_nodes = 10; break;
+        case 320: expected_nodes = 20; break;
+        default:  expected_nodes = 0;  break;
+    }
 
-        int eid = std::stoi(trim_copy(f[0]));
-        if (ctx.element_id_map.count(eid)) {
-            spdlog::warn("Duplicate element ID {}, skipping", eid);
-            continue;
+    int pending_eid = 0;
+    std::vector<entt::entity> pending_nodes;
+    auto append_node = [&](int eid, const std::string& raw) {
+        std::string s = trim_copy(raw);
+        if (s.empty()) return;
+        int nid = std::stoi(s);
+        auto nit = ctx.node_id_map.find(nid);
+        if (nit != ctx.node_id_map.end()) {
+            pending_nodes.push_back(nit->second);
+        } else {
+            spdlog::warn("Element {} references undefined node {}", eid, nid);
         }
-
-        std::vector<entt::entity> nodes;
-        for (size_t i = 1; i < f.size(); ++i) {
-            std::string s = trim_copy(f[i]);
-            if (s.empty()) continue;
-            int nid = std::stoi(s);
-            auto nit = ctx.node_id_map.find(nid);
-            if (nit != ctx.node_id_map.end()) {
-                nodes.push_back(nit->second);
-            } else {
-                spdlog::warn("Element {} references undefined node {}", eid, nid);
-            }
-        }
-
+    };
+    auto finalize_element = [&]() {
+        if (pending_eid == 0) return;
         auto e = ctx.registry.create();
-        ctx.registry.emplace<Component::ElementUid>(e, eid);
-        ctx.registry.emplace<Component::OriginalID>(e, eid);
+        ctx.registry.emplace<Component::ElementUid>(e, pending_eid);
+        ctx.registry.emplace<Component::OriginalID>(e, pending_eid);
         ctx.registry.emplace<Component::ElementType>(e, type_id);
         ctx.element_abaqus_type[e] = type_str;
         Component::Connectivity conn;
-        conn.nodes = std::move(nodes);
+        conn.nodes = std::move(pending_nodes);
         ctx.registry.emplace<Component::Connectivity>(e, std::move(conn));
-        ctx.element_id_map[eid] = e;
+        ctx.element_id_map[pending_eid] = e;
+        pending_eid = 0;
+        pending_nodes.clear();
+    };
+
+    for (const auto& line : block.data_lines) {
+        auto f = split_csv(line);
+        if (f.size() < 2 && pending_eid == 0) continue;
+
+        if (pending_eid == 0) {
+            int eid = std::stoi(trim_copy(f[0]));
+            if (ctx.element_id_map.count(eid)) {
+                spdlog::warn("Duplicate element ID {}, skipping", eid);
+                continue;
+            }
+            pending_eid = eid;
+            pending_nodes.clear();
+            for (size_t i = 1; i < f.size(); ++i) {
+                append_node(eid, f[i]);
+            }
+        } else {
+            // 续行：仅含剩余节点号，不重复单元号
+            for (size_t i = 0; i < f.size(); ++i) {
+                append_node(pending_eid, f[i]);
+            }
+        }
+
+        if (expected_nodes > 0) {
+            if (static_cast<int>(pending_nodes.size()) >= expected_nodes) {
+                finalize_element();
+            }
+        } else {
+            finalize_element();
+        }
     }
+    finalize_element();
 }
 
 void process_nset(const AbaqusBlock& block, ParseCtx& ctx) {

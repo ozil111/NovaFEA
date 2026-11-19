@@ -128,6 +128,10 @@
       "import": "element/c3d8_lg/validation_cases.json"
     },
     {
+      "tags": ["hex20", "element"],
+      "import": "element/hex20/validation_cases.json"
+    },
+    {
       "tags":["tie"],
       "import":"contact_implicit/seg2seg/validation_cases.json"
     },
