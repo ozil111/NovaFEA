@@ -150,7 +150,9 @@ struct C3D8LGCore {
 
 // 8 点 HW 中点增量 + 逐 IP Cauchy 应力更新 + 当前构形内力（纯函数）。
 // 每次试算均从已提交状态 (u_n, sigma_n^ip) 出发。
-// 初始构形各 IP 的 detJ0 由调用方先行校验（几何护栏同小应变核）。
+// 初始构形各 IP 的 detJ0 与参考梯度由调用方先行计算并校验（几何护栏同
+// 小应变核）：coords0 不随 FD 扰动变化，49 次 core 调用（1 次 primal +
+// 24 dof × ±h）共享同一 g0_ip/det0_ip/vol0，避免每次重算 8 个初始构形梯度。
 //
 // 有限变形 B-bar（选择性缩减积分，同小应变 C3D8 核的 β̄ 技术；参考
 // Solid_isoparametric_quadrilaterals_and_hexahedra.md "Fully integrated
@@ -165,7 +167,9 @@ struct C3D8LGCore {
 //     （LG00–LG08 全绿的均匀场不退化）。
 C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
                         const std::array<Matrix3d, 8>& s_n,
-                        const double* u_trial, double e, double nu) {
+                        const double* u_trial, double e, double nu,
+                        const double (&g0_ip)[8][8][3],
+                        const double (&det0_ip)[8], double vol0) {
     C3D8LGCore core;
 
     double x_mid[24], x_end[24];
@@ -175,21 +179,19 @@ C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
         x_end[i] = coords0[i] + u_trial[i];
     }
 
-    // --- Pass 1: 收集 8 IP 初始/中点/终点梯度与 detJ，计算体积平均梯度 ---
-    double g0_ip[8][8][3], g_mid_ip[8][8][3], g_end_ip[8][8][3];
-    double det0_ip[8], det_mid_ip[8], det_end_ip[8];
+    // --- Pass 1: 收集中点/终点梯度与 detJ，计算体积平均梯度 ---
+    // （初始构形梯度 g0_ip/det0_ip/vol0 由调用方一次算好后传入）
+    double g_mid_ip[8][8][3], g_end_ip[8][8][3];
+    double det_mid_ip[8], det_end_ip[8];
     double sum_mid[8][3] = {}, sum_end[8][3] = {};
-    double vol0 = 0.0, vol_mid = 0.0, vol_end = 0.0;
+    double vol_mid = 0.0, vol_end = 0.0;
     for (int ip = 0; ip < 8; ++ip) {
-        if (!config_gradients(coords0, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                              g0_ip[ip], det0_ip[ip]) ||
-            !config_gradients(x_mid, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+        if (!config_gradients(x_mid, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g_mid_ip[ip], det_mid_ip[ip]) ||
             !config_gradients(x_end, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g_end_ip[ip], det_end_ip[ip])) {
-            return core;  // 初始/中点/终点构形翻转或退化 -> cutback
+            return core;  // 中点/终点构形翻转或退化 -> cutback
         }
-        vol0 += det0_ip[ip];
         vol_mid += det_mid_ip[ip];
         vol_end += det_end_ip[ip];
         for (int K = 0; K < 8; ++K) {
@@ -327,18 +329,20 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
 {
     C3D8FullLGElementResult result;
 
-    // --- 1) 初始构形几何校验 + 参考物理梯度（LE 输出用）---
+    // --- 1) 初始构形几何校验 + 参考物理梯度（LE 输出与 core 共享）---
     // 准则同小应变 C3D8 核：任一 IP detJ0 非有限/非正或相对奇异
     // -> geom_ok=false（cutback 至步长下限后显式失败，报告单元号）。
     double g0[8][8][3];  // g0[ip][A][i] = ∂N_A/∂X_i at Gauss point ip
-    double det0 = 0.0;
-    double vol0 = 0.0;  // 初始构形单元体积 Σ detJ0（LE 输出的 J̄ 用）
+    double det0_ip[8];   // 逐 IP 初始构形 detJ0（core 复用）
+    double vol0 = 0.0;   // 初始构形单元体积 Σ detJ0（LE 输出与 core 共享）
     for (int ip = 0; ip < 8; ++ip) {
+        double det0 = 0.0;
         double g[8][3];
         if (!config_gradients(coords0, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g, det0)) {
             return result;  // 退化/无效初始单元
         }
+        det0_ip[ip] = det0;
         vol0 += det0;
         for (int A = 0; A < 8; ++A) {
             for (int i = 0; i < 3; ++i) {
@@ -366,7 +370,8 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
     }
 
     // --- 3) 8 点 HW 中点增量 + 当前构形内力 ---
-    const C3D8LGCore core = c3d8_lg_core(coords0, u_n, s_n, u_trial, E, nu);
+    const C3D8LGCore core =
+        c3d8_lg_core(coords0, u_n, s_n, u_trial, E, nu, g0, det0_ip, vol0);
     if (!core.ok) {
         return result;  // 中点/终点构形翻转 (detJ 失效) -> cutback
     }
@@ -416,9 +421,9 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
             u_plus[j] += h;
             u_minus[j] -= h;
             const C3D8LGCore rp =
-                c3d8_lg_core(coords0, u_n, s_n, u_plus, E, nu);
+                c3d8_lg_core(coords0, u_n, s_n, u_plus, E, nu, g0, det0_ip, vol0);
             const C3D8LGCore rm =
-                c3d8_lg_core(coords0, u_n, s_n, u_minus, E, nu);
+                c3d8_lg_core(coords0, u_n, s_n, u_minus, E, nu, g0, det0_ip, vol0);
             if (!rp.ok || !rm.ok) {
                 return result;  // 扰动构形失效 -> cutback, 不产出不一致切线
             }

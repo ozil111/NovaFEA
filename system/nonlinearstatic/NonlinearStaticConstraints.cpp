@@ -155,12 +155,28 @@ Eigen::VectorXd build_force_vector_at(entt::registry& registry, int ndof, double
 
 // 求解 K_ff δu = R_free, LDLT 失败回退 SparseLU; 返回 false 表示分解失败。
 // mortar 接触和跟随压力切线可非对称; LDLT 只读下三角会静默对称化,
-// 必须直接走 SparseLU。NOVA_PARDISO 时 SparseLU 前先试 MKL PardisoLU
-// (多线程直接法, T07 等大模型 LU 阶段的主加速来源), 失败回退 SparseLU。
+// 必须直接走 SparseLU。NOVA_PARDISO 时对称路径先试 MKL PardisoLDLT
+// (mtype=-2, 带主元对称不定 LDLT, METIS 排序 + 多线程数值分解; lg09_mesh200
+// 采样显示单线程 SimplicialLDLT 数值分解占 55% wall, 为主要热点), 失败
+// 回退原链; 非对称路径 SparseLU 前先试 PardisoLU (多线程直接法),
+// 失败回退 SparseLU。
 bool solve_reduced(const AssemblySystem::SparseMatrix& Kff,
                    const Eigen::VectorXd& rhs, Eigen::VectorXd& uf,
                    bool nonsymmetric) {
     if (!nonsymmetric) {
+#if defined(NOVA_PARDISO)
+        {
+            Eigen::PardisoLDLT<AssemblySystem::SparseMatrix> pardiso_ldlt;
+            pardiso_ldlt.compute(Kff);
+            if (pardiso_ldlt.info() == Eigen::Success) {
+                uf = pardiso_ldlt.solve(rhs);
+                if (pardiso_ldlt.info() == Eigen::Success) return true;
+            }
+            spdlog::warn("  solve: PardisoLDLT failed (info={}); "
+                         "falling back to SimplicialLDLT",
+                         static_cast<int>(pardiso_ldlt.info()));
+        }
+#endif
         Eigen::SimplicialLDLT<AssemblySystem::SparseMatrix> ldlt;
         ldlt.compute(Kff);
         if (ldlt.info() == Eigen::Success) {
