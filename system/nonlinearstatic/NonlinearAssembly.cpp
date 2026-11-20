@@ -37,6 +37,50 @@
 namespace nonlinearstatic {
 
 namespace {
+// 分块 triplet 缓冲的链式前向迭代器：把多个 chunk 的 triplet 串成单一
+// 序列（块序 = chunk 索引序，块内 = 追加序），供 setFromTriplets 直接
+// 消费，免物理合并拷贝。序列与逐块 insert 合并的结果完全一致。
+class ChunkedTripletIt {
+public:
+    using value_type = AssemblySystem::Triplet;
+    using reference = const value_type&;
+    using pointer = const value_type*;
+    using iterator_category = std::forward_iterator_tag;
+    using difference_type = std::ptrdiff_t;
+
+    ChunkedTripletIt(const std::vector<std::vector<value_type>>& bufs,
+                     size_t buf_idx, size_t elem_idx)
+        : bufs_(&bufs), bi_(buf_idx), ei_(elem_idx) {
+        skip_empty();
+    }
+
+    reference operator*() const { return (*bufs_)[bi_][ei_]; }
+    pointer operator->() const { return &(*bufs_)[bi_][ei_]; }
+
+    ChunkedTripletIt& operator++() {
+        ++ei_;
+        skip_empty();
+        return *this;
+    }
+
+    bool operator==(const ChunkedTripletIt& other) const {
+        return bi_ == other.bi_ && ei_ == other.ei_;
+    }
+    bool operator!=(const ChunkedTripletIt& other) const {
+        return !(*this == other);
+    }
+
+private:
+    void skip_empty() {
+        while (bi_ < bufs_->size() && ei_ >= (*bufs_)[bi_].size()) {
+            ++bi_;
+            ei_ = 0;
+        }
+    }
+    const std::vector<std::vector<value_type>>* bufs_;
+    size_t bi_;
+    size_t ei_;
+};
 // 单元的积分点数（element -> PropertyRef -> SolidProperty -> IntegrationPoints）。
 // Hexa8 (type 308) 以此区分 C3D8R（缩减积分，npts==1）与 C3D8（全积分，npts>1）。
 // 与 AssemblySystem / CsvExporter / VtkExporter 的同名局部实现保持同一模式。
@@ -424,31 +468,36 @@ AssembleResult assemble_nonlinear(
     // 接触/绑定罚贡献: 残差计入内力 (约束反力), 切线为对称罚块。
     // 串行、按物化顺序迭代 -> 确定性 (P7)。
     if (K_global && need_tangent) {
-        // 按块序合并 triplet (块内单元连续) -> 顺序与串行版本一致
-        size_t total = 0;
-        for (const auto& buf : chunk_triplets) total += buf.size();
-        std::vector<AssemblySystem::Triplet> triplets;
-        triplets.reserve(total);
-        for (const auto& buf : chunk_triplets) {
-            triplets.insert(triplets.end(), buf.begin(), buf.end());
-        }
-        if (!ImplicitContact::assemble_tie(registry, u_trial, &F_int, &triplets)) {
+        // 元素 triplet 经分块链式视图直接喂 setFromTriplets，免除每迭代
+        // ~7.4M triplet（数百 MB）的串行合并拷贝与分配；迭代序列与
+        // 原先"逐块 insert 合并"完全一致 -> 数值结果逐位不变。
+        K_global->resize(ndof, ndof);
+        K_global->setFromTriplets(ChunkedTripletIt(chunk_triplets, 0, 0),
+                                  ChunkedTripletIt(chunk_triplets,
+                                                   chunk_triplets.size(), 0));
+        // 接触/绑定/mortar 贡献单独建小矩阵后 +=（元素值先求和、罚项后加，
+        // 与原"合并后单序列 setFromTriplets"的重复项求和顺序一致）。
+        std::vector<AssemblySystem::Triplet> extra;
+        if (!ImplicitContact::assemble_tie(registry, u_trial, &F_int, &extra)) {
             result.ok = false;
             result.first_error = "Tie penalty assembly failed (missing TiePairCollection/DofMap)";
             return result;
         }
-        if (!ImplicitContact::assemble_contact(registry, u_trial, &F_int, &triplets)) {
+        if (!ImplicitContact::assemble_contact(registry, u_trial, &F_int, &extra)) {
             result.ok = false;
             result.first_error = "Contact penalty assembly failed (missing ContactSurfaceCollection/DofMap)";
             return result;
         }
-        if (!ImplicitMortarContact::assemble_mortar(registry, u_trial, &F_int, &triplets)) {
+        if (!ImplicitMortarContact::assemble_mortar(registry, u_trial, &F_int, &extra)) {
             result.ok = false;
             result.first_error = "Mortar contact assembly failed (missing MortarSurfaceCollection/DofMap)";
             return result;
         }
-        K_global->resize(ndof, ndof);
-        K_global->setFromTriplets(triplets.begin(), triplets.end());
+        if (!extra.empty()) {
+            AssemblySystem::SparseMatrix K_extra(ndof, ndof);
+            K_extra.setFromTriplets(extra.begin(), extra.end());
+            (*K_global) += K_extra;
+        }
         K_global->makeCompressed();
     }
 

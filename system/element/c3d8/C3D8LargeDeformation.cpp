@@ -60,6 +60,31 @@ constexpr double kGpZeta[8] = {-kGauss, -kGauss, -kGauss, -kGauss,
 // detJ 相对奇异性准则（同小应变 C3D8 核 / kMinRelDetJ）
 constexpr double kMinRelDetJ = 1.0e-12;
 
+// 8 个高斯点处的形函数导数常量表 [ip][deriv(0=xi,1=eta,2=zeta)][node]。
+// 值与 shape_derivatives 在 kGp* 处的求值逐位一致（同一表达式 constexpr 求值），
+// 供 FD 扰动的 rank-1 增量几何更新使用，免每次重算 24 次导数。
+struct DnTable {
+    double d[8][3][8];
+};
+constexpr DnTable make_dn_table() {
+    DnTable t{};
+    for (int ip = 0; ip < 8; ++ip) {
+        for (int A = 0; A < 8; ++A) {
+            t.d[ip][0][A] = 0.125 * kXiNode[A]
+                * (1.0 + kGpEta[ip] * kEtaNode[A])
+                * (1.0 + kGpZeta[ip] * kZetaNode[A]);
+            t.d[ip][1][A] = 0.125 * kEtaNode[A]
+                * (1.0 + kGpXi[ip] * kXiNode[A])
+                * (1.0 + kGpZeta[ip] * kZetaNode[A]);
+            t.d[ip][2][A] = 0.125 * kZetaNode[A]
+                * (1.0 + kGpXi[ip] * kXiNode[A])
+                * (1.0 + kGpEta[ip] * kEtaNode[A]);
+        }
+    }
+    return t;
+}
+constexpr DnTable kDnTab = make_dn_table();
+
 // -------------------------------------------------------------------
 // 形函数导数 ∂N_A/∂ξ, ∂N_A/∂η, ∂N_A/∂ζ（8 个节点；同小应变核）
 // -------------------------------------------------------------------
@@ -81,9 +106,12 @@ void shape_derivatives(
 // 任一构形 x (node-major 24 double) 在参数坐标处的 Jacobian 与物理梯度。
 // 物理梯度: grad(A,i) = ∂N_A/∂x_i = Σ_j J^{-1}(j,i) · ∂N_A/∂ξ_j。
 // detJ 非有限/非正或相对 Hadamard 上界近奇异时返回 false。
+// J_out/Jinv_out（行主序 9 double，可选）导出 J 与 J^{-1} 供 FD 扰动的
+// rank-1 增量更新复用。
 // -------------------------------------------------------------------
 bool config_gradients(const double* x, double xi, double eta, double zeta,
-                      double (&grad)[8][3], double& detJ) {
+                      double (&grad)[8][3], double& detJ,
+                      double* J_out = nullptr, double* Jinv_out = nullptr) {
     double dNdxi[8], dNdeta[8], dNdzeta[8];
     shape_derivatives(xi, eta, zeta, dNdxi, dNdeta, dNdzeta);
 
@@ -117,6 +145,134 @@ bool config_gradients(const double* x, double xi, double eta, double zeta,
                        + dNdzeta[A] * Jinv(2, i);
         }
     }
+    if (J_out != nullptr) {
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) {
+                J_out[3 * r + c] = J(r, c);
+            }
+        }
+    }
+    if (Jinv_out != nullptr) {
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) {
+                Jinv_out[3 * r + c] = Jinv(r, c);
+            }
+        }
+    }
+    return true;
+}
+
+// -------------------------------------------------------------------
+// 单一构形（x_mid 或 x_end）在 8 个高斯点的基态几何。
+// FD 切线的 48 次扰动调用共享同一基态：扰动单节点单分量时
+// J 的新值 = 基态 J 的秩 1 更新（ΔJ = δ·e_a⊗dN_A），det/Jinv/梯度均可
+// 经 Sherman–Morrison 闭式更新，免每次从零重算 config_gradients。
+// -------------------------------------------------------------------
+struct ConfigGeom {
+    double j[8][9];        // J 行主序
+    double jinv[8][9];     // J^{-1} 行主序
+    double det[8];         // detJ
+    double coln2[8][3];    // |J(:,c)|^2（Hadamard 准则用，免开方）
+    double grad[8][8][3];  // g[ip][A][i] = ∂N_A/∂x_i
+};
+
+// 由构形坐标构建 8 个高斯点的基态几何（校验准则与 config_gradients 一致）。
+bool build_config_geom(const double* x, ConfigGeom& g) {
+    for (int ip = 0; ip < 8; ++ip) {
+        double gr[8][3];
+        double det = 0.0;
+        if (!config_gradients(x, kGpXi[ip], kGpEta[ip], kGpZeta[ip], gr, det,
+                              g.j[ip], g.jinv[ip])) {
+            return false;
+        }
+        g.det[ip] = det;
+        for (int c = 0; c < 3; ++c) {
+            const double j0 = g.j[ip][3 * 0 + c];
+            const double j1 = g.j[ip][3 * 1 + c];
+            const double j2 = g.j[ip][3 * 2 + c];
+            g.coln2[ip][c] = j0 * j0 + j1 * j1 + j2 * j2;
+        }
+        for (int A = 0; A < 8; ++A) {
+            for (int i = 0; i < 3; ++i) {
+                g.grad[ip][A][i] = gr[A][i];
+            }
+        }
+    }
+    return true;
+}
+
+// 基态几何的秩 1 扰动更新（Sherman–Morrison）：
+// 扰动节点 A 的分量 a，坐标增量 δ → ΔJ = δ·e_a⊗dn（dn = dN_A 的三个参数导数）。
+//   det_new = det·(1 + δ·dnᵀ J^{-1} e_a)
+//   Jinv_new = Jinv - (δ/α)·Jinv(:,a)⊗(dnᵀ Jinv)，α = 1 + δ·dnᵀ J^{-1} e_a
+//   grad_new(B,i) = Σ_c dN_B,c·Jinv_new(c,i)
+// 与直接对扰动构形调用 config_gradients 代数等价（浮点舍入级差异），
+// 校验准则（det 有限/正、相对 Hadamard 奇异性）等价（双侧平方避免开方）。
+bool perturb_geom_ip(const ConfigGeom& g, int ip, int A, int a, double delta,
+                     double (&grad_out)[8][3], double& det_out) {
+    const double* j = g.j[ip];
+    const double* jinv = g.jinv[ip];
+    const double* dn0 = kDnTab.d[ip][0];
+    const double* dn1 = kDnTab.d[ip][1];
+    const double* dn2 = kDnTab.d[ip][2];
+    const double dn[3] = {dn0[A], dn1[A], dn2[A]};
+
+    // α = 1 + δ·Σ_c dn[c]·Jinv(c,a)
+    const double s = dn[0] * jinv[3 * 0 + a]
+                   + dn[1] * jinv[3 * 1 + a]
+                   + dn[2] * jinv[3 * 2 + a];
+    const double alpha = 1.0 + delta * s;
+    const double det_new = g.det[ip] * alpha;
+    if (!std::isfinite(det_new) || det_new <= 0.0) {
+        return false;
+    }
+    // |J(:,c)|² = |J(:,c)|² + 2δ·dn[c]·J(a,c) + δ²·dn[c]²
+    double n2[3];
+    for (int c = 0; c < 3; ++c) {
+        n2[c] = g.coln2[ip][c] + 2.0 * delta * dn[c] * j[3 * a + c]
+              + delta * delta * dn[c] * dn[c];
+        if (!std::isfinite(n2[c])) {
+            return false;
+        }
+    }
+    if (det_new * det_new <
+        kMinRelDetJ * kMinRelDetJ * (n2[0] * n2[1] * n2[2])) {
+        return false;  // 近奇异（相对意义下，等价于 det < kMinRelDetJ·hadamard）
+    }
+
+    // z(i) = Σ_c dn[c]·Jinv(c,i)
+    const double z0 = dn[0] * jinv[3 * 0 + 0] + dn[1] * jinv[3 * 1 + 0]
+                    + dn[2] * jinv[3 * 2 + 0];
+    const double z1 = dn[0] * jinv[3 * 0 + 1] + dn[1] * jinv[3 * 1 + 1]
+                    + dn[2] * jinv[3 * 2 + 1];
+    const double z2 = dn[0] * jinv[3 * 0 + 2] + dn[1] * jinv[3 * 1 + 2]
+                    + dn[2] * jinv[3 * 2 + 2];
+    const double beta = delta / alpha;
+
+    // Jinv_new(r,i) = Jinv(r,i) - β·Jinv(r,a)·z(i)
+    double jinv_new[9];
+    for (int r = 0; r < 3; ++r) {
+        const double w = jinv[3 * r + a];
+        jinv_new[3 * r + 0] = jinv[3 * r + 0] - beta * w * z0;
+        jinv_new[3 * r + 1] = jinv[3 * r + 1] - beta * w * z1;
+        jinv_new[3 * r + 2] = jinv[3 * r + 2] - beta * w * z2;
+    }
+    // grad_new(B,i)（求和顺序与 config_gradients 一致）
+    for (int B = 0; B < 8; ++B) {
+        const double dnx = kDnTab.d[ip][0][B];
+        const double dne = kDnTab.d[ip][1][B];
+        const double dnz = kDnTab.d[ip][2][B];
+        grad_out[B][0] = dnx * jinv_new[3 * 0 + 0]
+                       + dne * jinv_new[3 * 1 + 0]
+                       + dnz * jinv_new[3 * 2 + 0];
+        grad_out[B][1] = dnx * jinv_new[3 * 0 + 1]
+                       + dne * jinv_new[3 * 1 + 1]
+                       + dnz * jinv_new[3 * 2 + 1];
+        grad_out[B][2] = dnx * jinv_new[3 * 0 + 2]
+                       + dne * jinv_new[3 * 1 + 2]
+                       + dnz * jinv_new[3 * 2 + 2];
+    }
+    det_out = det_new;
     return true;
 }
 
@@ -152,7 +308,13 @@ struct C3D8LGCore {
 // 每次试算均从已提交状态 (u_n, sigma_n^ip) 出发。
 // 初始构形各 IP 的 detJ0 与参考梯度由调用方先行计算并校验（几何护栏同
 // 小应变核）：coords0 不随 FD 扰动变化，49 次 core 调用（1 次 primal +
-// 24 dof × ±h）共享同一 g0_ip/det0_ip/vol0，避免每次重算 8 个初始构形梯度。
+// 24 dof × ±h）共享同一 g0_ip/det0_ip/vol0。
+// 中点/终点构形的基态几何（geom_mid/geom_end）亦由调用方一次算好共享：
+//   - primal 调用（perturb_dof < 0）直接使用基态梯度与 detJ；
+//   - FD 扰动调用（perturb_dof >= 0）用 rank-1 Sherman–Morrison 闭式
+//     更新基态几何（perturb_delta 为 u_trial[perturb_dof] 相对基态的增量，
+//     对 x_mid/x_end 的增量分别为其 0.5/1.0 倍），代数上与对扰动构形直接
+//     求 config_gradients 等价，浮点舍入级差异。
 //
 // 有限变形 B-bar（选择性缩减积分，同小应变 C3D8 核的 β̄ 技术；参考
 // Solid_isoparametric_quadrilaterals_and_hexahedra.md "Fully integrated
@@ -165,39 +327,50 @@ struct C3D8LGCore {
 //     （lg09 残差归因候选 A/B，平均梯度仍按 detJ_end 加权）；
 //   - 均匀变形 / 常应变 / 无散场下修正恒为零，退化为逐点 HW 格式
 //     （LG00–LG08 全绿的均匀场不退化）。
-C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
+C3D8LGCore c3d8_lg_core(const double* u_n,
                         const std::array<Matrix3d, 8>& s_n,
                         const double* u_trial, double e, double nu,
                         const double (&g0_ip)[8][8][3],
-                        const double (&det0_ip)[8], double vol0) {
+                        const double (&det0_ip)[8], double vol0,
+                        const ConfigGeom& geom_mid, const ConfigGeom& geom_end,
+                        int perturb_dof = -1, double perturb_delta = 0.0) {
     C3D8LGCore core;
 
-    double x_mid[24], x_end[24];
-    for (int i = 0; i < 24; ++i) {
-        const double x_n_i = coords0[i] + u_n[i];
-        x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
-        x_end[i] = coords0[i] + u_trial[i];
-    }
-
-    // --- Pass 1: 收集中点/终点梯度与 detJ，计算体积平均梯度 ---
-    // （初始构形梯度 g0_ip/det0_ip/vol0 由调用方一次算好后传入）
-    double g_mid_ip[8][8][3], g_end_ip[8][8][3];
+    // --- Pass 1: 中点/终点梯度与 detJ，计算体积平均梯度 ---
+    // （初始构形梯度 g0_ip/det0_ip/vol0 由调用方一次算好传入；
+    //   基态中点/终点几何亦由调用方算好，扰动调用按秩 1 闭式更新。）
+    double g_upd_mid[8][8][3], g_upd_end[8][8][3];
+    const double (*g_mid_arr)[8][3] = geom_mid.grad;
+    const double (*g_end_arr)[8][3] = geom_end.grad;
     double det_mid_ip[8], det_end_ip[8];
+    if (perturb_dof < 0) {
+        for (int ip = 0; ip < 8; ++ip) {
+            det_mid_ip[ip] = geom_mid.det[ip];
+            det_end_ip[ip] = geom_end.det[ip];
+        }
+    } else {
+        const int A = perturb_dof / 3;
+        const int a = perturb_dof % 3;
+        g_mid_arr = g_upd_mid;
+        g_end_arr = g_upd_end;
+        for (int ip = 0; ip < 8; ++ip) {
+            if (!perturb_geom_ip(geom_mid, ip, A, a, 0.5 * perturb_delta,
+                                 g_upd_mid[ip], det_mid_ip[ip]) ||
+                !perturb_geom_ip(geom_end, ip, A, a, perturb_delta,
+                                 g_upd_end[ip], det_end_ip[ip])) {
+                return core;  // 扰动构形翻转或退化 -> cutback
+            }
+        }
+    }
     double sum_mid[8][3] = {}, sum_end[8][3] = {};
     double vol_mid = 0.0, vol_end = 0.0;
     for (int ip = 0; ip < 8; ++ip) {
-        if (!config_gradients(x_mid, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                              g_mid_ip[ip], det_mid_ip[ip]) ||
-            !config_gradients(x_end, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                              g_end_ip[ip], det_end_ip[ip])) {
-            return core;  // 中点/终点构形翻转或退化 -> cutback
-        }
         vol_mid += det_mid_ip[ip];
         vol_end += det_end_ip[ip];
         for (int K = 0; K < 8; ++K) {
             for (int j = 0; j < 3; ++j) {
-                sum_mid[K][j] += det_mid_ip[ip] * g_mid_ip[ip][K][j];
-                sum_end[K][j] += det_end_ip[ip] * g_end_ip[ip][K][j];
+                sum_mid[K][j] += det_mid_ip[ip] * g_mid_arr[ip][K][j];
+                sum_end[K][j] += det_end_ip[ip] * g_end_arr[ip][K][j];
             }
         }
     }
@@ -215,8 +388,8 @@ C3D8LGCore c3d8_lg_core(const double* coords0, const double* u_n,
 
     // --- Pass 2: 逐 IP HW 增量 + B-bar 应变修正 + 当前构形内力 ---
     for (int ip = 0; ip < 8; ++ip) {
-        const double(&g_mid)[8][3] = g_mid_ip[ip];
-        const double(&g_end)[8][3] = g_end_ip[ip];
+        const double(&g_mid)[8][3] = g_mid_arr[ip];
+        const double(&g_end)[8][3] = g_end_arr[ip];
         const double det_end = det_end_ip[ip];
 
         // --- HW 中点增量运动学（同 tet4_lg，逐 IP）---
@@ -370,8 +543,22 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
     }
 
     // --- 3) 8 点 HW 中点增量 + 当前构形内力 ---
+    // 中点/终点基态构形几何一次算好：primal 直接使用，FD 的 48 次扰动
+    // 调用按秩 1 闭式更新共享（扰动仅移动单节点单分量）。
+    double x_mid[24], x_end[24];
+    for (int i = 0; i < 24; ++i) {
+        const double x_n_i = coords0[i] + u_n[i];
+        x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
+        x_end[i] = coords0[i] + u_trial[i];
+    }
+    ConfigGeom geom_mid, geom_end;
+    if (!build_config_geom(x_mid, geom_mid) ||
+        !build_config_geom(x_end, geom_end)) {
+        return result;  // 中点/终点构形翻转或退化 -> cutback
+    }
     const C3D8LGCore core =
-        c3d8_lg_core(coords0, u_n, s_n, u_trial, E, nu, g0, det0_ip, vol0);
+        c3d8_lg_core(u_n, s_n, u_trial, E, nu, g0, det0_ip, vol0,
+                     geom_mid, geom_end);
     if (!core.ok) {
         return result;  // 中点/终点构形翻转 (detJ 失效) -> cutback
     }
@@ -421,9 +608,11 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
             u_plus[j] += h;
             u_minus[j] -= h;
             const C3D8LGCore rp =
-                c3d8_lg_core(coords0, u_n, s_n, u_plus, E, nu, g0, det0_ip, vol0);
+                c3d8_lg_core(u_n, s_n, u_plus, E, nu, g0, det0_ip, vol0,
+                             geom_mid, geom_end, j, h);
             const C3D8LGCore rm =
-                c3d8_lg_core(coords0, u_n, s_n, u_minus, E, nu, g0, det0_ip, vol0);
+                c3d8_lg_core(u_n, s_n, u_minus, E, nu, g0, det0_ip, vol0,
+                             geom_mid, geom_end, j, -h);
             if (!rp.ok || !rm.ok) {
                 return result;  // 扰动构形失效 -> cutback, 不产出不一致切线
             }
