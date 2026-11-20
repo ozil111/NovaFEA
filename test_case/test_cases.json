@@ -182,6 +182,13 @@
     },
     {
       "tags": [
+        "hex20",
+        "element"
+      ],
+      "import": "element/hex20/test_cases.json"
+    },
+    {
+      "tags": [
         "core-regression"
       ],
       "import": "core_regressions/test_cases.json"

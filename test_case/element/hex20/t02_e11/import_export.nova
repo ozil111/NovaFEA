@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import element/hex20/t02_e11/t02_e11.inp
+info
+save element/hex20/t02_e11/t02_e11.jsonc

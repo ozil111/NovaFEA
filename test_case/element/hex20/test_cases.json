@@ -1,0 +1,2208 @@
+{
+  "test_cases": [
+    {
+      "name": "element_hex20_t01_uniaxial",
+      "description": "T01 单单元单轴拉伸：单位立方体 TYPE=C3D20 沿 x 均匀拉伸（σ=100，横向自由）；受载面按二次单元一致节点力分配（4 角点 -σ/12、4 边中点 σ/3）；约束取分布形式（u1=0 于 x=0 面全部节点、u2=0 于 y=0 节点、u3=0 于 z=0 节点），解析场在约束分量上为零、支反力与载荷一致等价，均匀应力场为精确解；检验泊松收缩、轴向位移与解析解一致。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t01"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t01_uniaxial/t01_uniaxial.jsonc",
+          "element/hex20/t01_uniaxial/t01_uniaxial.vtk",
+          "element/hex20/t01_uniaxial/t01_uniaxial_disp.csv",
+          "element/hex20/t01_uniaxial/t01_uniaxial_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t01_uniaxial/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t01_uniaxial/t01_uniaxial.jsonc",
+              "--output",
+              "element/hex20/t01_uniaxial/t01_uniaxial.vtk",
+              "--output-csv",
+              "element/hex20/t01_uniaxial/t01_uniaxial"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t01_uniaxial/t01_uniaxial_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t01_uniaxial/t01_uniaxial_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t01_uniaxial/t01_uniaxial_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t01_uniaxial/t01_uniaxial_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e11",
+      "description": "T02 单单元常应变 e11：单位立方体全部 20 节点施加线性位移场 u=1e-3·x（中点值=两端平均，全约束）；检验应变恢复与材料矩阵在 27 个积分点均为常量。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t02_e11/t02_e11.jsonc",
+          "element/hex20/t02_e11/t02_e11.vtk",
+          "element/hex20/t02_e11/t02_e11_disp.csv",
+          "element/hex20/t02_e11/t02_e11_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t02_e11/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t02_e11/t02_e11.jsonc",
+              "--output",
+              "element/hex20/t02_e11/t02_e11.vtk",
+              "--output-csv",
+              "element/hex20/t02_e11/t02_e11"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t02_e11/t02_e11_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e11/t02_e11_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t02_e11/t02_e11_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e11/t02_e11_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e22",
+      "description": "T02 单单元常应变 e22：线性位移场 v=1e-3·y（全部 20 节点，全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t02_e22/t02_e22.jsonc",
+          "element/hex20/t02_e22/t02_e22.vtk",
+          "element/hex20/t02_e22/t02_e22_disp.csv",
+          "element/hex20/t02_e22/t02_e22_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t02_e22/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t02_e22/t02_e22.jsonc",
+              "--output",
+              "element/hex20/t02_e22/t02_e22.vtk",
+              "--output-csv",
+              "element/hex20/t02_e22/t02_e22"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t02_e22/t02_e22_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e22/t02_e22_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t02_e22/t02_e22_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e22/t02_e22_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e33",
+      "description": "T02 单单元常应变 e33：线性位移场 w=1e-3·z（全部 20 节点，全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t02_e33/t02_e33.jsonc",
+          "element/hex20/t02_e33/t02_e33.vtk",
+          "element/hex20/t02_e33/t02_e33_disp.csv",
+          "element/hex20/t02_e33/t02_e33_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t02_e33/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t02_e33/t02_e33.jsonc",
+              "--output",
+              "element/hex20/t02_e33/t02_e33.vtk",
+              "--output-csv",
+              "element/hex20/t02_e33/t02_e33"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t02_e33/t02_e33_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e33/t02_e33_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t02_e33/t02_e33_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e33/t02_e33_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e12",
+      "description": "T02 单单元常应变 e12：线性位移场 u=5e-4·y、v=5e-4·x（γxy=1e-3，全部 20 节点，全约束）；检验剪应变系数与输出顺序。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t02_e12/t02_e12.jsonc",
+          "element/hex20/t02_e12/t02_e12.vtk",
+          "element/hex20/t02_e12/t02_e12_disp.csv",
+          "element/hex20/t02_e12/t02_e12_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t02_e12/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t02_e12/t02_e12.jsonc",
+              "--output",
+              "element/hex20/t02_e12/t02_e12.vtk",
+              "--output-csv",
+              "element/hex20/t02_e12/t02_e12"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t02_e12/t02_e12_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e12/t02_e12_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t02_e12/t02_e12_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e12/t02_e12_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e13",
+      "description": "T02 单单元常应变 e13：线性位移场 u=5e-4·z、w=5e-4·x（γxz=1e-3，全部 20 节点，全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t02_e13/t02_e13.jsonc",
+          "element/hex20/t02_e13/t02_e13.vtk",
+          "element/hex20/t02_e13/t02_e13_disp.csv",
+          "element/hex20/t02_e13/t02_e13_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t02_e13/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t02_e13/t02_e13.jsonc",
+              "--output",
+              "element/hex20/t02_e13/t02_e13.vtk",
+              "--output-csv",
+              "element/hex20/t02_e13/t02_e13"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t02_e13/t02_e13_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e13/t02_e13_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t02_e13/t02_e13_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e13/t02_e13_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e23",
+      "description": "T02 单单元常应变 e23：线性位移场 v=5e-4·z、w=5e-4·y（γyz=1e-3，全部 20 节点，全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t02_e23/t02_e23.jsonc",
+          "element/hex20/t02_e23/t02_e23.vtk",
+          "element/hex20/t02_e23/t02_e23_disp.csv",
+          "element/hex20/t02_e23/t02_e23_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t02_e23/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t02_e23/t02_e23.jsonc",
+              "--output",
+              "element/hex20/t02_e23/t02_e23.vtk",
+              "--output-csv",
+              "element/hex20/t02_e23/t02_e23"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t02_e23/t02_e23_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e23/t02_e23_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t02_e23/t02_e23_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e23/t02_e23_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_tx",
+      "description": "T03 刚体运动 x 平移：全体 20 节点施加 u1=1e-3（全约束）；应变、应力、内力近零，刚度矩阵满足刚体零模态。单元场用严格绝对容差（atol=1e-10）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t03_rbm_tx/t03_rbm_tx.jsonc",
+          "element/hex20/t03_rbm_tx/t03_rbm_tx.vtk",
+          "element/hex20/t03_rbm_tx/t03_rbm_tx_disp.csv",
+          "element/hex20/t03_rbm_tx/t03_rbm_tx_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t03_rbm_tx/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t03_rbm_tx/t03_rbm_tx.jsonc",
+              "--output",
+              "element/hex20/t03_rbm_tx/t03_rbm_tx.vtk",
+              "--output-csv",
+              "element/hex20/t03_rbm_tx/t03_rbm_tx"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t03_rbm_tx/t03_rbm_tx_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_tx/t03_rbm_tx_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t03_rbm_tx/t03_rbm_tx_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_tx/t03_rbm_tx_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_ty",
+      "description": "T03 刚体运动 y 平移：全体 20 节点施加 u2=1e-3（全约束）；单元场近零。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t03_rbm_ty/t03_rbm_ty.jsonc",
+          "element/hex20/t03_rbm_ty/t03_rbm_ty.vtk",
+          "element/hex20/t03_rbm_ty/t03_rbm_ty_disp.csv",
+          "element/hex20/t03_rbm_ty/t03_rbm_ty_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t03_rbm_ty/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t03_rbm_ty/t03_rbm_ty.jsonc",
+              "--output",
+              "element/hex20/t03_rbm_ty/t03_rbm_ty.vtk",
+              "--output-csv",
+              "element/hex20/t03_rbm_ty/t03_rbm_ty"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t03_rbm_ty/t03_rbm_ty_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_ty/t03_rbm_ty_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t03_rbm_ty/t03_rbm_ty_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_ty/t03_rbm_ty_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_tz",
+      "description": "T03 刚体运动 z 平移：全体 20 节点施加 u3=1e-3（全约束）；单元场近零。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t03_rbm_tz/t03_rbm_tz.jsonc",
+          "element/hex20/t03_rbm_tz/t03_rbm_tz.vtk",
+          "element/hex20/t03_rbm_tz/t03_rbm_tz_disp.csv",
+          "element/hex20/t03_rbm_tz/t03_rbm_tz_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t03_rbm_tz/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t03_rbm_tz/t03_rbm_tz.jsonc",
+              "--output",
+              "element/hex20/t03_rbm_tz/t03_rbm_tz.vtk",
+              "--output-csv",
+              "element/hex20/t03_rbm_tz/t03_rbm_tz"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t03_rbm_tz/t03_rbm_tz_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_tz/t03_rbm_tz_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t03_rbm_tz/t03_rbm_tz_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_tz/t03_rbm_tz_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_rx",
+      "description": "T03 刚体运动 绕 x 无穷小转动：u=(0,-θz,θy)，θ=1e-3（全部 20 节点，全约束）；检验小应变度量下刚体转动不产生应变。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t03_rbm_rx/t03_rbm_rx.jsonc",
+          "element/hex20/t03_rbm_rx/t03_rbm_rx.vtk",
+          "element/hex20/t03_rbm_rx/t03_rbm_rx_disp.csv",
+          "element/hex20/t03_rbm_rx/t03_rbm_rx_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t03_rbm_rx/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t03_rbm_rx/t03_rbm_rx.jsonc",
+              "--output",
+              "element/hex20/t03_rbm_rx/t03_rbm_rx.vtk",
+              "--output-csv",
+              "element/hex20/t03_rbm_rx/t03_rbm_rx"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t03_rbm_rx/t03_rbm_rx_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_rx/t03_rbm_rx_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t03_rbm_rx/t03_rbm_rx_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_rx/t03_rbm_rx_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_ry",
+      "description": "T03 刚体运动 绕 y 无穷小转动：u=(θz,0,-θx)，θ=1e-3（全部 20 节点，全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t03_rbm_ry/t03_rbm_ry.jsonc",
+          "element/hex20/t03_rbm_ry/t03_rbm_ry.vtk",
+          "element/hex20/t03_rbm_ry/t03_rbm_ry_disp.csv",
+          "element/hex20/t03_rbm_ry/t03_rbm_ry_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t03_rbm_ry/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t03_rbm_ry/t03_rbm_ry.jsonc",
+              "--output",
+              "element/hex20/t03_rbm_ry/t03_rbm_ry.vtk",
+              "--output-csv",
+              "element/hex20/t03_rbm_ry/t03_rbm_ry"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t03_rbm_ry/t03_rbm_ry_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_ry/t03_rbm_ry_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t03_rbm_ry/t03_rbm_ry_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_ry/t03_rbm_ry_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_rz",
+      "description": "T03 刚体运动 绕 z 无穷小转动：u=(-θy,θx,0)，θ=1e-3（全部 20 节点，全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t03_rbm_rz/t03_rbm_rz.jsonc",
+          "element/hex20/t03_rbm_rz/t03_rbm_rz.vtk",
+          "element/hex20/t03_rbm_rz/t03_rbm_rz_disp.csv",
+          "element/hex20/t03_rbm_rz/t03_rbm_rz_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t03_rbm_rz/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t03_rbm_rz/t03_rbm_rz.jsonc",
+              "--output",
+              "element/hex20/t03_rbm_rz/t03_rbm_rz.vtk",
+              "--output-csv",
+              "element/hex20/t03_rbm_rz/t03_rbm_rz"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t03_rbm_rz/t03_rbm_rz_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_rz/t03_rbm_rz_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t03_rbm_rz/t03_rbm_rz_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_rz/t03_rbm_rz_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t04_nonuniform",
+      "description": "T04 非均匀变形：单位立方体全部 20 节点施加 u1=1e-3·yz、u2=u3=0（全约束；ηζ 双线性场在 C3D20 基下精确表示）；27 个积分点剪应变随位置变化（γxy∝z、γxz∝y），应变能非零，排除误用中心单点积分。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t04"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t04_nonuniform/t04_nonuniform.jsonc",
+          "element/hex20/t04_nonuniform/t04_nonuniform.vtk",
+          "element/hex20/t04_nonuniform/t04_nonuniform_disp.csv",
+          "element/hex20/t04_nonuniform/t04_nonuniform_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t04_nonuniform/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t04_nonuniform/t04_nonuniform.jsonc",
+              "--output",
+              "element/hex20/t04_nonuniform/t04_nonuniform.vtk",
+              "--output-csv",
+              "element/hex20/t04_nonuniform/t04_nonuniform"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t04_nonuniform/t04_nonuniform_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t04_nonuniform/t04_nonuniform_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t04_nonuniform/t04_nonuniform_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t04_nonuniform/t04_nonuniform_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t05_e11_skew",
+      "description": "T05 畸变单元 仿射斜切+常应变：斜切立方体（x+=0.3y，detJ≡1）升阶 C3D20（直边边中点），施加 u=1e-3·x（全部 20 节点，全约束）；检验坐标变换下常应变保持。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t05"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t05_e11_skew/t05_e11_skew.jsonc",
+          "element/hex20/t05_e11_skew/t05_e11_skew.vtk",
+          "element/hex20/t05_e11_skew/t05_e11_skew_disp.csv",
+          "element/hex20/t05_e11_skew/t05_e11_skew_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t05_e11_skew/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t05_e11_skew/t05_e11_skew.jsonc",
+              "--output",
+              "element/hex20/t05_e11_skew/t05_e11_skew.vtk",
+              "--output-csv",
+              "element/hex20/t05_e11_skew/t05_e11_skew"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t05_e11_skew/t05_e11_skew_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_e11_skew/t05_e11_skew_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t05_e11_skew/t05_e11_skew_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_e11_skew/t05_e11_skew_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t05_e11_warp",
+      "description": "T05 畸变单元 单节点翘曲+常应变：节点 8 内移 (0.25,0.75,0.9) 的立方体升阶 C3D20（边中点取角点平均），施加 u=1e-3·x（全部 20 节点，全约束）；二次映射 Jacobian 非常量，积分点场以 Abaqus 为参考。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t05"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t05_e11_warp/t05_e11_warp.jsonc",
+          "element/hex20/t05_e11_warp/t05_e11_warp.vtk",
+          "element/hex20/t05_e11_warp/t05_e11_warp_disp.csv",
+          "element/hex20/t05_e11_warp/t05_e11_warp_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t05_e11_warp/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t05_e11_warp/t05_e11_warp.jsonc",
+              "--output",
+              "element/hex20/t05_e11_warp/t05_e11_warp.vtk",
+              "--output-csv",
+              "element/hex20/t05_e11_warp/t05_e11_warp"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t05_e11_warp/t05_e11_warp_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_e11_warp/t05_e11_warp_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t05_e11_warp/t05_e11_warp_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_e11_warp/t05_e11_warp_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t05_nonuniform_skew",
+      "description": "T05 畸变单元 仿射斜切+非均匀：斜切立方体升阶 C3D20，施加 u1=1e-3·yz（全部 20 节点，全约束）；检验非常量场在畸变 Jacobian 下的积分点恢复。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t05"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t05_nonuniform_skew/t05_nonuniform_skew.jsonc",
+          "element/hex20/t05_nonuniform_skew/t05_nonuniform_skew.vtk",
+          "element/hex20/t05_nonuniform_skew/t05_nonuniform_skew_disp.csv",
+          "element/hex20/t05_nonuniform_skew/t05_nonuniform_skew_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t05_nonuniform_skew/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t05_nonuniform_skew/t05_nonuniform_skew.jsonc",
+              "--output",
+              "element/hex20/t05_nonuniform_skew/t05_nonuniform_skew.vtk",
+              "--output-csv",
+              "element/hex20/t05_nonuniform_skew/t05_nonuniform_skew"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t05_nonuniform_skew/t05_nonuniform_skew_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_nonuniform_skew/t05_nonuniform_skew_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t05_nonuniform_skew/t05_nonuniform_skew_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_nonuniform_skew/t05_nonuniform_skew_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t05_nonuniform_warp",
+      "description": "T05 畸变单元 单节点翘曲+非均匀：翘曲立方体升阶 C3D20，施加 u1=1e-3·yz（全部 20 节点，全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t05"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t05_nonuniform_warp/t05_nonuniform_warp.jsonc",
+          "element/hex20/t05_nonuniform_warp/t05_nonuniform_warp.vtk",
+          "element/hex20/t05_nonuniform_warp/t05_nonuniform_warp_disp.csv",
+          "element/hex20/t05_nonuniform_warp/t05_nonuniform_warp_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t05_nonuniform_warp/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t05_nonuniform_warp/t05_nonuniform_warp.jsonc",
+              "--output",
+              "element/hex20/t05_nonuniform_warp/t05_nonuniform_warp.vtk",
+              "--output-csv",
+              "element/hex20/t05_nonuniform_warp/t05_nonuniform_warp"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t05_nonuniform_warp/t05_nonuniform_warp_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_nonuniform_warp/t05_nonuniform_warp_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t05_nonuniform_warp/t05_nonuniform_warp_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_nonuniform_warp/t05_nonuniform_warp_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t06_patch",
+      "description": "T06 多单元 patch test：2×2×2 结构化网格（8 个 C3D20，共享边中点合并，扰动内部节点与中央列 ±10% 单元尺寸），仅外边界节点（角点+边中点）施加仿射位移场（ε11=1e-3+γ12=1e-3）；自由内部节点恢复解析位移，所有单元保持常应变、常应力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "regression",
+        "t06"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t06_patch/t06_patch.jsonc",
+          "element/hex20/t06_patch/t06_patch.vtk",
+          "element/hex20/t06_patch/t06_patch_disp.csv",
+          "element/hex20/t06_patch/t06_patch_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t06_patch/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t06_patch/t06_patch.jsonc",
+              "--output",
+              "element/hex20/t06_patch/t06_patch.vtk",
+              "--output-csv",
+              "element/hex20/t06_patch/t06_patch"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t06_patch/t06_patch_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t06_patch/t06_patch_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t06_patch/t06_patch_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t06_patch/t06_patch_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s1",
+      "description": "T07 面压力 S1：单位立方体 TYPE=C3D20 经 *DSLOAD 在 S1 面施加均布压力 P=100，对面（角点+边中点）全固定；检验压力方向、面编号与一致节点力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t07_dload_s1/t07_dload_s1.jsonc",
+          "element/hex20/t07_dload_s1/t07_dload_s1.vtk",
+          "element/hex20/t07_dload_s1/t07_dload_s1_disp.csv",
+          "element/hex20/t07_dload_s1/t07_dload_s1_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t07_dload_s1/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t07_dload_s1/t07_dload_s1.jsonc",
+              "--output",
+              "element/hex20/t07_dload_s1/t07_dload_s1.vtk",
+              "--output-csv",
+              "element/hex20/t07_dload_s1/t07_dload_s1"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t07_dload_s1/t07_dload_s1_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s1/t07_dload_s1_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t07_dload_s1/t07_dload_s1_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s1/t07_dload_s1_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s2",
+      "description": "T07 面压力 S2：单位立方体 TYPE=C3D20 经 *DSLOAD 在 S2 面施加均布压力 P=100，对面（角点+边中点）全固定；检验压力方向、面编号与一致节点力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t07_dload_s2/t07_dload_s2.jsonc",
+          "element/hex20/t07_dload_s2/t07_dload_s2.vtk",
+          "element/hex20/t07_dload_s2/t07_dload_s2_disp.csv",
+          "element/hex20/t07_dload_s2/t07_dload_s2_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t07_dload_s2/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t07_dload_s2/t07_dload_s2.jsonc",
+              "--output",
+              "element/hex20/t07_dload_s2/t07_dload_s2.vtk",
+              "--output-csv",
+              "element/hex20/t07_dload_s2/t07_dload_s2"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t07_dload_s2/t07_dload_s2_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s2/t07_dload_s2_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t07_dload_s2/t07_dload_s2_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s2/t07_dload_s2_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s3",
+      "description": "T07 面压力 S3：单位立方体 TYPE=C3D20 经 *DSLOAD 在 S3 面施加均布压力 P=100，对面（角点+边中点）全固定；检验压力方向、面编号与一致节点力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t07_dload_s3/t07_dload_s3.jsonc",
+          "element/hex20/t07_dload_s3/t07_dload_s3.vtk",
+          "element/hex20/t07_dload_s3/t07_dload_s3_disp.csv",
+          "element/hex20/t07_dload_s3/t07_dload_s3_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t07_dload_s3/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t07_dload_s3/t07_dload_s3.jsonc",
+              "--output",
+              "element/hex20/t07_dload_s3/t07_dload_s3.vtk",
+              "--output-csv",
+              "element/hex20/t07_dload_s3/t07_dload_s3"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t07_dload_s3/t07_dload_s3_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s3/t07_dload_s3_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t07_dload_s3/t07_dload_s3_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s3/t07_dload_s3_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s4",
+      "description": "T07 面压力 S4：单位立方体 TYPE=C3D20 经 *DSLOAD 在 S4 面施加均布压力 P=100，对面（角点+边中点）全固定；检验压力方向、面编号与一致节点力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t07_dload_s4/t07_dload_s4.jsonc",
+          "element/hex20/t07_dload_s4/t07_dload_s4.vtk",
+          "element/hex20/t07_dload_s4/t07_dload_s4_disp.csv",
+          "element/hex20/t07_dload_s4/t07_dload_s4_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t07_dload_s4/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t07_dload_s4/t07_dload_s4.jsonc",
+              "--output",
+              "element/hex20/t07_dload_s4/t07_dload_s4.vtk",
+              "--output-csv",
+              "element/hex20/t07_dload_s4/t07_dload_s4"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t07_dload_s4/t07_dload_s4_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s4/t07_dload_s4_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t07_dload_s4/t07_dload_s4_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s4/t07_dload_s4_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s5",
+      "description": "T07 面压力 S5：单位立方体 TYPE=C3D20 经 *DSLOAD 在 S5 面施加均布压力 P=100，对面（角点+边中点）全固定；检验压力方向、面编号与一致节点力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t07_dload_s5/t07_dload_s5.jsonc",
+          "element/hex20/t07_dload_s5/t07_dload_s5.vtk",
+          "element/hex20/t07_dload_s5/t07_dload_s5_disp.csv",
+          "element/hex20/t07_dload_s5/t07_dload_s5_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t07_dload_s5/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t07_dload_s5/t07_dload_s5.jsonc",
+              "--output",
+              "element/hex20/t07_dload_s5/t07_dload_s5.vtk",
+              "--output-csv",
+              "element/hex20/t07_dload_s5/t07_dload_s5"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t07_dload_s5/t07_dload_s5_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s5/t07_dload_s5_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t07_dload_s5/t07_dload_s5_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s5/t07_dload_s5_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s6",
+      "description": "T07 面压力 S6：单位立方体 TYPE=C3D20 经 *DSLOAD 在 S6 面施加均布压力 P=100，对面（角点+边中点）全固定；检验压力方向、面编号与一致节点力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t07_dload_s6/t07_dload_s6.jsonc",
+          "element/hex20/t07_dload_s6/t07_dload_s6.vtk",
+          "element/hex20/t07_dload_s6/t07_dload_s6_disp.csv",
+          "element/hex20/t07_dload_s6/t07_dload_s6_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t07_dload_s6/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t07_dload_s6/t07_dload_s6.jsonc",
+              "--output",
+              "element/hex20/t07_dload_s6/t07_dload_s6.vtk",
+              "--output-csv",
+              "element/hex20/t07_dload_s6/t07_dload_s6"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t07_dload_s6/t07_dload_s6_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s6/t07_dload_s6_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t07_dload_s6/t07_dload_s6_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s6/t07_dload_s6_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_warp",
+      "description": "T07 面压力 翘曲受载面：节点 8 内移的翘曲立方体升阶 C3D20，S2 顶面施加均布压力 P=100，底面（角点+边中点）全固定；检验翘曲面上一致节点力的计算（对照 Abaqus）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t07_dload_warp/t07_dload_warp.jsonc",
+          "element/hex20/t07_dload_warp/t07_dload_warp.vtk",
+          "element/hex20/t07_dload_warp/t07_dload_warp_disp.csv",
+          "element/hex20/t07_dload_warp/t07_dload_warp_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t07_dload_warp/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t07_dload_warp/t07_dload_warp.jsonc",
+              "--output",
+              "element/hex20/t07_dload_warp/t07_dload_warp.vtk",
+              "--output-csv",
+              "element/hex20/t07_dload_warp/t07_dload_warp"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t07_dload_warp/t07_dload_warp_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_warp/t07_dload_warp_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t07_dload_warp/t07_dload_warp_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_warp/t07_dload_warp_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t08_bend_l2",
+      "description": "T08 弯曲网格序列 粗网格：8×1×1 悬臂梁（L=8，截面 1×1）长度方向 2 个 C3D20 单元（共享边中点合并），根部全固定，端部 4 角点节点各施加 y 向力 25（总 100）；同网格对照 Abaqus C3D20，观察位移和能量收敛（后续与 l4/l8 比较）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "regression",
+        "t08"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t08_bend_l2/t08_bend_l2.jsonc",
+          "element/hex20/t08_bend_l2/t08_bend_l2.vtk",
+          "element/hex20/t08_bend_l2/t08_bend_l2_disp.csv",
+          "element/hex20/t08_bend_l2/t08_bend_l2_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t08_bend_l2/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t08_bend_l2/t08_bend_l2.jsonc",
+              "--output",
+              "element/hex20/t08_bend_l2/t08_bend_l2.vtk",
+              "--output-csv",
+              "element/hex20/t08_bend_l2/t08_bend_l2"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t08_bend_l2/t08_bend_l2_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l2/t08_bend_l2_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t08_bend_l2/t08_bend_l2_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l2/t08_bend_l2_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t08_bend_l4",
+      "description": "T08 弯曲网格序列 中网格：同悬臂梁长度方向 4 个 C3D20 单元；同网格对照 Abaqus C3D20。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "regression",
+        "t08"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t08_bend_l4/t08_bend_l4.jsonc",
+          "element/hex20/t08_bend_l4/t08_bend_l4.vtk",
+          "element/hex20/t08_bend_l4/t08_bend_l4_disp.csv",
+          "element/hex20/t08_bend_l4/t08_bend_l4_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t08_bend_l4/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t08_bend_l4/t08_bend_l4.jsonc",
+              "--output",
+              "element/hex20/t08_bend_l4/t08_bend_l4.vtk",
+              "--output-csv",
+              "element/hex20/t08_bend_l4/t08_bend_l4"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t08_bend_l4/t08_bend_l4_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l4/t08_bend_l4_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t08_bend_l4/t08_bend_l4_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l4/t08_bend_l4_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t08_bend_l8",
+      "description": "T08 弯曲网格序列 细网格：同悬臂梁长度方向 8 个 C3D20 单元；同网格对照 Abaqus C3D20，三级网格观察收敛趋势与剪切自锁程度。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "regression",
+        "t08"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "element/hex20/t08_bend_l8/t08_bend_l8.jsonc",
+          "element/hex20/t08_bend_l8/t08_bend_l8.vtk",
+          "element/hex20/t08_bend_l8/t08_bend_l8_disp.csv",
+          "element/hex20/t08_bend_l8/t08_bend_l8_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "element/hex20/t08_bend_l8/import_export.nova"
+            ],
+            "timeout": 120,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "element/hex20/t08_bend_l8/t08_bend_l8.jsonc",
+              "--output",
+              "element/hex20/t08_bend_l8/t08_bend_l8.vtk",
+              "--output-csv",
+              "element/hex20/t08_bend_l8/t08_bend_l8"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "element/hex20/t08_bend_l8/t08_bend_l8_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l8/t08_bend_l8_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "element/hex20/t08_bend_l8/t08_bend_l8_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l8/t08_bend_l8_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    }
+  ]
+}
