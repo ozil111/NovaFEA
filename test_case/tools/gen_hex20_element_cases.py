@@ -458,6 +458,19 @@ def _beam_loads(model, spec, block):
     return [("NFIX", root), ("NLOAD", tip)], bnd, cload
 
 
+def _hex20_common_tail(bnd, cload, dload):
+    """同 _common_tail，但在 PRESELECT 输出后追加显式 EVOL 请求。
+
+    `*OUTPUT, FIELD, VARIABLE = PRESELECT` 不含 EVOL（整单元变量需显式
+    请求），否则 Abaqus 提取的 elements.csv 缺 EVOL 行，与 NovaFEA 导出
+    行数不一致（见 hex8 套件 efac5cb 的同类补丁）。
+    """
+    L = list(_common_tail(bnd, cload, dload))
+    pos = L.index("*OUTPUT, HISTORY, VARIABLE = PRESELECT")
+    L[pos:pos] = ["*OUTPUT, FIELD", "*ELEMENT OUTPUT", "EVOL"]
+    return L
+
+
 def render_single_inp(case):
     L = ["*HEADING",
          f"element hex20 suite: {case['name']}",
@@ -473,7 +486,7 @@ def render_single_inp(case):
     for name, ids in case.get("nsets", []):
         L += _nset_block(name, list(ids))
     L += _material_section()
-    L += _common_tail(case["bnd"], case["cload"], case["dload"])
+    L += _hex20_common_tail(case["bnd"], case["cload"], case["dload"])
     return "\n".join(L) + "\n"
 
 
@@ -507,7 +520,7 @@ def render_block_inp(case):
             L += _nset_block(name, ids)
 
     L += _material_section()
-    L += _common_tail(bnd, cload, [])
+    L += _hex20_common_tail(bnd, cload, [])
     return "\n".join(L) + "\n"
 
 
