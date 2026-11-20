@@ -16,6 +16,7 @@
 #include "element/c3d8/C3D8StiffnessMatrix.h"
 #include "element/tet4/Tet4StiffnessMatrix.h"
 #include "element/tet10/Tet10StiffnessMatrix.h"
+#include "element/hex20/Hex20StiffnessMatrix.h"
 #include "TopologyData.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
@@ -142,13 +143,15 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             double evol = 0.0; bool valid = false; bool is_lg = false;
             int type_id = 0;
             int n_ip = 1;
-            Eigen::Matrix<double, 8, 6> stress_ip;  // row = IP (Abaqus order), col = internal Voigt
-            Eigen::Matrix<double, 8, 6> strain_ip;
+            // 容量取各单元类型积分点数最大值（C3D20 全积分 27 点）；
+            // 输出循环按 n_ip 截断，低积分点类型只写前 n_ip 行。
+            Eigen::Matrix<double, 27, 6> stress_ip;  // row = IP (Abaqus order), col = internal Voigt
+            Eigen::Matrix<double, 27, 6> strain_ip;
         };
         std::vector<ElemData> elem_data;
 
         for (const auto& [eid, entity, type_id] : sorted_elems) {
-            if (type_id != 308 && type_id != 304 && type_id != 310) continue;
+            if (type_id != 308 && type_id != 304 && type_id != 310 && type_id != 320) continue;
 
             ElemData ed;
             ed.eid = eid;
@@ -202,9 +205,16 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
 
             if (type_id == 308 && element_integration_points(registry, entity) > 1) {
                 // C3D8 全积分：8 个积分点 + EVOL
-                ed.n_ip = 8;
+                // （stress_ip/strain_ip 容量已扩为 27 行，经临时 8 行矩阵中转）
+                Eigen::Matrix<double, 8, 6> stress8;
+                Eigen::Matrix<double, 8, 6> strain8;
                 ed.valid = compute_c3d8_stress_strain_ip(registry, entity, D,
-                                                         ed.stress_ip, ed.strain_ip, ed.evol);
+                                                         stress8, strain8, ed.evol);
+                if (ed.valid) {
+                    ed.n_ip = 8;
+                    ed.stress_ip.topRows<8>() = stress8;
+                    ed.strain_ip.topRows<8>() = strain8;
+                }
             } else if (type_id == 308) {
                 ed.valid = compute_c3d8r_stress_strain(registry, entity, D,
                                                        ed.stress, ed.strain,
@@ -221,6 +231,11 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
                     ed.stress_ip.topRows<4>() = stress4;
                     ed.strain_ip.topRows<4>() = strain4;
                 }
+            } else if (type_id == 320) {
+                // 320 Hex20 (C3D20)：3×3×3 = 27 个高斯积分点 + EVOL
+                ed.n_ip = 27;
+                ed.valid = compute_hex20_stress_strain_ip(registry, entity, D,
+                                                          ed.stress_ip, ed.strain_ip, ed.evol);
             } else {
                 // 304 Tet4 (constant strain, single integration point at centroid)
                 ed.valid = compute_tet4_stress_strain(registry, entity, D,

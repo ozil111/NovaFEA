@@ -148,6 +148,27 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
     static constexpr double kGauss = 0.5773502691896258;  // 2-point Gauss
     static constexpr double kGaussWeight = 1.0;
 
+    // Abaqus C3D20 face-node tables (0-based positions into Connectivity;
+    // 4 corners in the same cycles as hex8_faces, then the 4 edge-midpoint
+    // nodes in Serendipity order m12, m23, m34, m41 relative to that corner
+    // cycle; C3D20 nodes 9..20: 9=mid(1,2), 10=mid(2,3), 11=mid(3,4),
+    // 12=mid(4,1), 13=mid(5,6), 14=mid(6,7), 15=mid(7,8), 16=mid(8,5),
+    // 17=mid(1,5), 18=mid(2,6), 19=mid(3,7), 20=mid(4,8)):
+    //   S1: corners 1-2-3-4, S2: 5-8-7-6, S3: 1-2-6-5,
+    //   S4: 2-3-7-6, S5: 3-4-8-7, S6: 4-1-5-8
+    static constexpr int hex20_faces[6][8] = {
+        {0, 1, 2, 3,  8,  9, 10, 11},   // S1: mid(1,2) mid(2,3) mid(3,4) mid(4,1)
+        {4, 7, 6, 5, 15, 14, 13, 12},   // S2: mid(5,8) mid(8,7) mid(7,6) mid(6,5)
+        {0, 1, 5, 4,  8, 17, 12, 16},   // S3: mid(1,2) mid(2,6) mid(6,5) mid(5,1)
+        {1, 2, 6, 5,  9, 18, 13, 17},   // S4: mid(2,3) mid(3,7) mid(7,6) mid(6,2)
+        {2, 3, 7, 6, 10, 19, 14, 18},   // S5: mid(3,4) mid(4,8) mid(8,7) mid(7,3)
+        {3, 0, 4, 7, 11, 16, 15, 19},   // S6: mid(4,1) mid(1,5) mid(5,8) mid(8,4)
+    };
+    // 3-point Gauss on the face (quadratic shape functions)
+    static constexpr double kFaceGaussP    = 0.77459666924148337704;  // √(3/5)
+    static constexpr double kFaceGaussPt[3] = {-kFaceGaussP, 0.0, kFaceGaussP};
+    static constexpr double kFaceGaussWt[3] = {5.0 / 9.0, 8.0 / 9.0, 5.0 / 9.0};
+
     size_t applied_faces = 0;
     for (auto [load_e, spl] : load_view.each()) {
         double scale = 1.0;
@@ -171,11 +192,12 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                 continue;
             }
             const auto& conn = registry.get<Component::Connectivity>(eit->second);
-            if (conn.nodes.size() != 8) {
+            if (conn.nodes.size() != 8 && conn.nodes.size() != 20) {
                 static bool warned_non_hex = false;
                 if (!warned_non_hex) {
-                    spdlog::warn("SurfacePressureLoad: non-hex8 element uid {} skipped "
-                                 "(only 8-node faces are supported)", elem_uid);
+                    spdlog::warn("SurfacePressureLoad: element uid {} with {} nodes skipped "
+                                 "(only 8-node and 20-node solid faces are supported)",
+                                 elem_uid, conn.nodes.size());
                     warned_non_hex = true;
                 }
                 continue;
@@ -193,6 +215,119 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                 }
                 return x;
             };
+
+            const bool need_derivative = force_derivative != nullptr && u_global != nullptr;
+
+            if (conn.nodes.size() == 20) {
+                // 20-node quadratic hex face (C3D20): 8-node serendipity face
+                // with 3x3 Gauss. Consistent nodal forces
+                //   f_a = -p * int( N_a * (dx/dxi x dx/deta) ) dxi deta
+                // Same outward-orientation logic as the hex8 path (positive
+                // pressure acts into the element, Abaqus P>0). The follower
+                // load derivative is not implemented for quadratic faces;
+                // linear static / reference-configuration pressure never
+                // requests it.
+                static bool warned_follower_hex20 = false;
+                if (need_derivative && !warned_follower_hex20) {
+                    spdlog::warn("SurfacePressureLoad: follower-load derivative not "
+                                 "implemented for 20-node elements; ignoring");
+                    warned_follower_hex20 = true;
+                }
+                const int* face_nodes = hex20_faces[face_id - 1];
+                double xc[8][3];
+                double centroid[3] = {0.0, 0.0, 0.0};
+                for (int k = 0; k < 20; ++k) {
+                    for (int d = 0; d < 3; ++d) {
+                        centroid[d] += node_coord(conn.nodes[k], d);
+                    }
+                }
+                for (int a = 0; a < 3; ++a) centroid[a] /= 20.0;
+                for (int k = 0; k < 8; ++k) {
+                    for (int d = 0; d < 3; ++d) {
+                        xc[k][d] = node_coord(conn.nodes[face_nodes[k]], d);
+                    }
+                }
+
+                // Serendipity 8-node quad shape functions and derivatives;
+                // face-node parameter coords (xi_i, eta_i) ∈ {-1,0,1} with
+                // exactly one 0 per midpoint, corner cycle order c1..c4 then
+                // mids m12, m23, m34, m41.
+                static constexpr double kFaceXi[8]  = {-1.0,  1.0,  1.0, -1.0,  0.0,  1.0,  0.0, -1.0};
+                static constexpr double kFaceEta[8] = {-1.0, -1.0,  1.0,  1.0, -1.0,  0.0,  1.0,  0.0};
+
+                double f[8][3] = {};
+                for (int ig = 0; ig < 3; ++ig) {
+                    for (int jg = 0; jg < 3; ++jg) {
+                        const double xi  = kFaceGaussPt[ig];
+                        const double eta = kFaceGaussPt[jg];
+                        const double w   = kFaceGaussWt[ig] * kFaceGaussWt[jg];
+                        double N[8], dNdxi[8], dNdeta[8];
+                        for (int a = 0; a < 8; ++a) {
+                            const double fa = kFaceXi[a];
+                            const double fb = kFaceEta[a];
+                            if (fa != 0.0 && fb != 0.0) {
+                                const double u1 = 1.0 + xi * fa;
+                                const double u2 = 1.0 + eta * fb;
+                                const double L = xi * fa + eta * fb - 1.0;
+                                N[a]      = 0.25 * u1 * u2 * L;
+                                dNdxi[a]  = 0.25 * fa * u2 * (L + u1);
+                                dNdeta[a] = 0.25 * fb * u1 * (L + u2);
+                            } else if (fa == 0.0) {
+                                N[a]      = 0.5 * (1.0 - xi * xi) * (1.0 + eta * fb);
+                                dNdxi[a]  = -xi * (1.0 + eta * fb);
+                                dNdeta[a] = 0.5 * (1.0 - xi * xi) * fb;
+                            } else {
+                                N[a]      = 0.5 * (1.0 + xi * fa) * (1.0 - eta * eta);
+                                dNdxi[a]  = 0.5 * fa * (1.0 - eta * eta);
+                                dNdeta[a] = -eta * (1.0 + xi * fa);
+                            }
+                        }
+
+                        double dx_dxi[3] = {0.0, 0.0, 0.0};
+                        double dx_deta[3] = {0.0, 0.0, 0.0};
+                        double face_center[3] = {0.0, 0.0, 0.0};
+                        for (int a = 0; a < 8; ++a) {
+                            for (int d = 0; d < 3; ++d) {
+                                dx_dxi[d]  += dNdxi[a]  * xc[a][d];
+                                dx_deta[d] += dNdeta[a] * xc[a][d];
+                                face_center[d] += 0.125 * xc[a][d];
+                            }
+                        }
+
+                        double m[3] = {
+                            dx_dxi[1] * dx_deta[2] - dx_dxi[2] * dx_deta[1],
+                            dx_dxi[2] * dx_deta[0] - dx_dxi[0] * dx_deta[2],
+                            dx_dxi[0] * dx_deta[1] - dx_dxi[1] * dx_deta[0],
+                        };
+                        // Outward check: away from the element interior.
+                        double outward[3] = {
+                            face_center[0] - centroid[0],
+                            face_center[1] - centroid[1],
+                            face_center[2] - centroid[2],
+                        };
+                        if (m[0] * outward[0] + m[1] * outward[1] + m[2] * outward[2] < 0.0) {
+                            m[0] = -m[0]; m[1] = -m[1]; m[2] = -m[2];
+                        }
+
+                        for (int a = 0; a < 8; ++a) {
+                            for (int d = 0; d < 3; ++d) {
+                                f[a][d] -= p * N[a] * m[d] * w;
+                            }
+                        }
+                    }
+                }
+
+                for (int a = 0; a < 8; ++a) {
+                    auto& ext = registry.get_or_emplace<Component::ExternalForce>(
+                        conn.nodes[face_nodes[a]], 0.0, 0.0, 0.0);
+                    ext.fx += f[a][0];
+                    ext.fy += f[a][1];
+                    ext.fz += f[a][2];
+                }
+                ++applied_faces;
+                continue;
+            }
+
             double xc[4][3];
             double centroid[3] = {0.0, 0.0, 0.0};
             for (int k = 0; k < 8; ++k) {
@@ -215,7 +350,6 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
             // independent of the per-face node ordering convention.
             double f[4][3] = {};
             double derivative[12][12] = {};
-            const bool need_derivative = force_derivative != nullptr && u_global != nullptr;
             for (int ig = 0; ig < 2; ++ig) {
                 for (int jg = 0; jg < 2; ++jg) {
                     const double xi  = ig == 0 ? -kGauss : kGauss;
