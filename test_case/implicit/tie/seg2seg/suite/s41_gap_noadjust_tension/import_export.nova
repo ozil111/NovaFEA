@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.inp
+info
+save implicit/tie/seg2seg/suite/s41_gap_noadjust_tension/s41_gap_noadjust_tension.jsonc

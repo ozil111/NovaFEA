@@ -6,11 +6,11 @@
     python test_case/tools/gen_seg2seg_tie_modal_suite.py          生成/覆盖全部用例
     python test_case/tools/gen_seg2seg_tie_modal_suite.py --check  只校验，不写入
 
-输入: contact_implicit/seg2seg/suite/ 下的 40 个线性静力用例（不含 *_lg），
+输入: implicit/tie/seg2seg/suite/ 下的 40 个线性静力用例（不含 *_lg），
 逐个读取 <case>/<case>.inp，确定性转换为模态版本。输出（路径相对 test_case/）:
-    contact_implicit/seg2seg/modal_suite/<case>/<case>_modal.inp
-    contact_implicit/seg2seg/modal_suite/<case>/import_export.nova
-    contact_implicit/seg2seg/modal_suite/validation_cases.json
+    implicit/tie/seg2seg/modal_suite/<case>/<case>_modal.inp
+    implicit/tie/seg2seg/modal_suite/<case>/import_export.nova
+    implicit/tie/seg2seg/modal_suite/validation_cases.json
 
 转换规则（模态分析建模约定）:
     1. 每个 *MATERIAL 的 *ELASTIC 数据行之后插入 *DENSITY（模态分析需要质量）。
@@ -44,8 +44,8 @@ NMODES = 6            # *FREQUENCY 请求的模态阶数
 DENSITY = 7.85e-9     # tonne/mm^3，钢的典型值（模型长度单位 mm）
 DENSITY_LINE = '%.2E,0.0' % DENSITY   # '7.85E-09,0.0'
 
-SUITE_REL = Path('contact_implicit/seg2seg/suite')
-MODAL_REL = Path('contact_implicit/seg2seg/modal_suite')
+SUITE_REL = Path('implicit/tie/seg2seg/suite')
+MODAL_REL = Path('implicit/tie/seg2seg/modal_suite')
 EXPECTED_CASES = 40
 
 STR_NL = '\n'

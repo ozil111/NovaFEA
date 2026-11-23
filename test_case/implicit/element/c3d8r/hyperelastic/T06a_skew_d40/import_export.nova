@@ -1,0 +1,4 @@
+# NovaFEA preprocessing pipeline: Abaqus inp -> NovaFEA jsonc
+import implicit/element/c3d8r/hyperelastic/T06a_skew_d40/T06a_skew_d40.inp
+info
+save implicit/element/c3d8r/hyperelastic/T06a_skew_d40/T06a_skew_d40.jsonc

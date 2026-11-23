@@ -582,7 +582,7 @@ DofMap）、几何刚度项等将在后续版本接入（摩擦与增广拉格�
 }
 ```
 
-实际测试用例可参考 `test_case/hex8_mat1_im/hex8_mat1_im.jsonc`（最小模型）。完整模型可运行 `test_case/implicit_c3d8r/T01/import_export.nova`，由原始 INP 生成 `T01_im.jsonc`。
+实际测试用例可参考 `test_case/implicit/element/hex8/legacy_implicit/hex8_mat1_im.jsonc`（最小模型）。完整模型可运行 `test_case/implicit/element/c3d8r/small_strain/T01/import_export.nova`，由原始 INP 生成 `T01_im.jsonc`。
 
 ## 使用方法
 

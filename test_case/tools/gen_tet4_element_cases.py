@@ -7,10 +7,10 @@
     python test_case/tools/gen_tet4_element_cases.py --check  只校验，不写入
 
 输出（路径相对 test_case/）:
-    element/tet4/<case>/<case>.inp
-    element/tet4/<case>/import_export.nova
-    element/tet4/validation_cases.json
-    element/tet4/test_cases.json
+    implicit/element/tet4/<case>/<case>.inp
+    implicit/element/tet4/<case>/import_export.nova
+    implicit/element/tet4/validation_cases.json
+    implicit/element/tet4/test_cases.json
 
 回归注册说明:
     test_cases.json 中的条目与 validation 用例同名（promote 流程按名匹配），
@@ -62,7 +62,7 @@ F_LOAD = 1000.0     # T01/T04 顶点节点力
 EPS_N = 1.0e-3      # T02 正应变幅值
 EPS_S = 5.0e-4      # T02 剪应变对称分量幅值（工程剪应变 1e-3）
 
-SUITE_REL = "element/tet4"
+SUITE_REL = "implicit/element/tet4"
 
 # 单位四面体（T01/T02）：底面 z=0 三节点 + 顶点
 UNIT_TET = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0))
@@ -483,7 +483,7 @@ def render_regression_case(case):
         "name": f"element_tet4_{name}",
         "description": case["desc"] + " 回归：已通过 Abaqus 验证后晋升，"
             "冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 "
-            "element/tet4/validation_cases.json。",
+            "implicit/element/tet4/validation_cases.json。",
         "tags": tags,
         "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
         "execution": {

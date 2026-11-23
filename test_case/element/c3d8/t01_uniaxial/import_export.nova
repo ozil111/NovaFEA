@@ -1,4 +1,0 @@
-# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
-import element/c3d8/t01_uniaxial/t01_uniaxial.inp
-info
-save element/c3d8/t01_uniaxial/t01_uniaxial.jsonc

@@ -1,0 +1,2512 @@
+{
+  "test_cases": [
+    {
+      "name": "element_c3d8_t00_type_c3d8",
+      "description": "T00 单元类型识别 C3D8：单位立方体 TYPE=C3D8 沿 y 单轴拉伸（横向自由，仅消除刚体运动+沙漏模态）；检验导入分派、导出 INP 类型保持 C3D8、单元应力应变各 8 个积分点。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t00"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t00_type_c3d8/t00_type_c3d8.jsonc",
+          "implicit/element/c3d8/t00_type_c3d8/t00_type_c3d8.vtk",
+          "implicit/element/c3d8/t00_type_c3d8/t00_type_c3d8_disp.csv",
+          "implicit/element/c3d8/t00_type_c3d8/t00_type_c3d8_elements.csv",
+          "implicit/element/c3d8/t00_type_c3d8/t00_type_c3d8_export.inp"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t00_type_c3d8/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t00_type_c3d8/t00_type_c3d8.jsonc",
+              "--output",
+              "implicit/element/c3d8/t00_type_c3d8/t00_type_c3d8.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t00_type_c3d8/t00_type_c3d8"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t00_type_c3d8/t00_type_c3d8_disp.csv",
+            "actual": "implicit/element/c3d8/t00_type_c3d8/t00_type_c3d8_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t00_type_c3d8/t00_type_c3d8_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t00_type_c3d8/t00_type_c3d8_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "baselines/novafea/element_c3d8_t00_type_c3d8/t00_type_c3d8_export.inp",
+            "actual": "implicit/element/c3d8/t00_type_c3d8/t00_type_c3d8_export.inp",
+            "type": "text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t00_type_c3d8r",
+      "description": "T00 单元类型识别 C3D8R 对照：同一立方体 TYPE=C3D8R（沿用 c3d8r_im_t01 已验证的约束方案，含 hgfix 沙漏固定）；C3D8R 应保持缩减积分行为（1 个积分点）且导出类型保持 C3D8R——本套件的绿灯对照。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "c3d8r",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t00"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t00_type_c3d8r/t00_type_c3d8r.jsonc",
+          "implicit/element/c3d8/t00_type_c3d8r/t00_type_c3d8r.vtk",
+          "implicit/element/c3d8/t00_type_c3d8r/t00_type_c3d8r_disp.csv",
+          "implicit/element/c3d8/t00_type_c3d8r/t00_type_c3d8r_elements.csv",
+          "implicit/element/c3d8/t00_type_c3d8r/t00_type_c3d8r_export.inp"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t00_type_c3d8r/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t00_type_c3d8r/t00_type_c3d8r.jsonc",
+              "--output",
+              "implicit/element/c3d8/t00_type_c3d8r/t00_type_c3d8r.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t00_type_c3d8r/t00_type_c3d8r"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t00_type_c3d8r/t00_type_c3d8r_disp.csv",
+            "actual": "implicit/element/c3d8/t00_type_c3d8r/t00_type_c3d8r_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t00_type_c3d8r/t00_type_c3d8r_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t00_type_c3d8r/t00_type_c3d8r_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "baselines/novafea/element_c3d8_t00_type_c3d8r/t00_type_c3d8r_export.inp",
+            "actual": "implicit/element/c3d8/t00_type_c3d8r/t00_type_c3d8r_export.inp",
+            "type": "text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t01_uniaxial",
+      "description": "T01 单单元单轴拉伸：单位立方体 TYPE=C3D8 沿 x 均匀拉伸（σ=100，横向自由），仅 6 个刚体运动约束（全部与解析解一致、无偏置；全积分无沙漏，不需要 C3D8R 的 hgfix 补丁）；检验泊松收缩、轴向位移与解析解一致。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t01"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t01_uniaxial/t01_uniaxial.jsonc",
+          "implicit/element/c3d8/t01_uniaxial/t01_uniaxial.vtk",
+          "implicit/element/c3d8/t01_uniaxial/t01_uniaxial_disp.csv",
+          "implicit/element/c3d8/t01_uniaxial/t01_uniaxial_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t01_uniaxial/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t01_uniaxial/t01_uniaxial.jsonc",
+              "--output",
+              "implicit/element/c3d8/t01_uniaxial/t01_uniaxial.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t01_uniaxial/t01_uniaxial"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t01_uniaxial/t01_uniaxial_disp.csv",
+            "actual": "implicit/element/c3d8/t01_uniaxial/t01_uniaxial_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t01_uniaxial/t01_uniaxial_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t01_uniaxial/t01_uniaxial_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t02_e11",
+      "description": "T02 单单元常应变 e11：单位立方体四节点施加线性位移场 u=1e-3·x（全约束）；检验应变恢复与材料矩阵在 8 个积分点均为常量。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t02_e11/t02_e11.jsonc",
+          "implicit/element/c3d8/t02_e11/t02_e11.vtk",
+          "implicit/element/c3d8/t02_e11/t02_e11_disp.csv",
+          "implicit/element/c3d8/t02_e11/t02_e11_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t02_e11/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t02_e11/t02_e11.jsonc",
+              "--output",
+              "implicit/element/c3d8/t02_e11/t02_e11.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t02_e11/t02_e11"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t02_e11/t02_e11_disp.csv",
+            "actual": "implicit/element/c3d8/t02_e11/t02_e11_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t02_e11/t02_e11_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t02_e11/t02_e11_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t02_e22",
+      "description": "T02 单单元常应变 e22：线性位移场 v=1e-3·y（全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t02_e22/t02_e22.jsonc",
+          "implicit/element/c3d8/t02_e22/t02_e22.vtk",
+          "implicit/element/c3d8/t02_e22/t02_e22_disp.csv",
+          "implicit/element/c3d8/t02_e22/t02_e22_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t02_e22/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t02_e22/t02_e22.jsonc",
+              "--output",
+              "implicit/element/c3d8/t02_e22/t02_e22.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t02_e22/t02_e22"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t02_e22/t02_e22_disp.csv",
+            "actual": "implicit/element/c3d8/t02_e22/t02_e22_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t02_e22/t02_e22_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t02_e22/t02_e22_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t02_e33",
+      "description": "T02 单单元常应变 e33：线性位移场 w=1e-3·z（全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t02_e33/t02_e33.jsonc",
+          "implicit/element/c3d8/t02_e33/t02_e33.vtk",
+          "implicit/element/c3d8/t02_e33/t02_e33_disp.csv",
+          "implicit/element/c3d8/t02_e33/t02_e33_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t02_e33/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t02_e33/t02_e33.jsonc",
+              "--output",
+              "implicit/element/c3d8/t02_e33/t02_e33.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t02_e33/t02_e33"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t02_e33/t02_e33_disp.csv",
+            "actual": "implicit/element/c3d8/t02_e33/t02_e33_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t02_e33/t02_e33_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t02_e33/t02_e33_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t02_e12",
+      "description": "T02 单单元常应变 e12：线性位移场 u=5e-4·y、v=5e-4·x（γxy=1e-3，全约束）；检验剪应变系数与输出顺序。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t02_e12/t02_e12.jsonc",
+          "implicit/element/c3d8/t02_e12/t02_e12.vtk",
+          "implicit/element/c3d8/t02_e12/t02_e12_disp.csv",
+          "implicit/element/c3d8/t02_e12/t02_e12_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t02_e12/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t02_e12/t02_e12.jsonc",
+              "--output",
+              "implicit/element/c3d8/t02_e12/t02_e12.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t02_e12/t02_e12"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t02_e12/t02_e12_disp.csv",
+            "actual": "implicit/element/c3d8/t02_e12/t02_e12_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t02_e12/t02_e12_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t02_e12/t02_e12_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t02_e13",
+      "description": "T02 单单元常应变 e13：线性位移场 u=5e-4·z、w=5e-4·x（γxz=1e-3，全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t02_e13/t02_e13.jsonc",
+          "implicit/element/c3d8/t02_e13/t02_e13.vtk",
+          "implicit/element/c3d8/t02_e13/t02_e13_disp.csv",
+          "implicit/element/c3d8/t02_e13/t02_e13_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t02_e13/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t02_e13/t02_e13.jsonc",
+              "--output",
+              "implicit/element/c3d8/t02_e13/t02_e13.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t02_e13/t02_e13"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t02_e13/t02_e13_disp.csv",
+            "actual": "implicit/element/c3d8/t02_e13/t02_e13_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t02_e13/t02_e13_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t02_e13/t02_e13_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t02_e23",
+      "description": "T02 单单元常应变 e23：线性位移场 v=5e-4·z、w=5e-4·y（γyz=1e-3，全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t02"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t02_e23/t02_e23.jsonc",
+          "implicit/element/c3d8/t02_e23/t02_e23.vtk",
+          "implicit/element/c3d8/t02_e23/t02_e23_disp.csv",
+          "implicit/element/c3d8/t02_e23/t02_e23_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t02_e23/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t02_e23/t02_e23.jsonc",
+              "--output",
+              "implicit/element/c3d8/t02_e23/t02_e23.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t02_e23/t02_e23"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t02_e23/t02_e23_disp.csv",
+            "actual": "implicit/element/c3d8/t02_e23/t02_e23_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t02_e23/t02_e23_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t02_e23/t02_e23_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t03_rbm_tx",
+      "description": "T03 刚体运动 x 平移：全体节点施加 u1=1e-3（全约束）；应变、应力、内力近零，刚度矩阵满足刚体零模态。单元场用严格绝对容差（atol=1e-10）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t03_rbm_tx/t03_rbm_tx.jsonc",
+          "implicit/element/c3d8/t03_rbm_tx/t03_rbm_tx.vtk",
+          "implicit/element/c3d8/t03_rbm_tx/t03_rbm_tx_disp.csv",
+          "implicit/element/c3d8/t03_rbm_tx/t03_rbm_tx_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t03_rbm_tx/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t03_rbm_tx/t03_rbm_tx.jsonc",
+              "--output",
+              "implicit/element/c3d8/t03_rbm_tx/t03_rbm_tx.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t03_rbm_tx/t03_rbm_tx"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_tx/t03_rbm_tx_disp.csv",
+            "actual": "implicit/element/c3d8/t03_rbm_tx/t03_rbm_tx_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t03_rbm_tx/t03_rbm_tx_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_tx/t03_rbm_tx_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t03_rbm_ty",
+      "description": "T03 刚体运动 y 平移：全体节点施加 u2=1e-3（全约束）；单元场近零。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t03_rbm_ty/t03_rbm_ty.jsonc",
+          "implicit/element/c3d8/t03_rbm_ty/t03_rbm_ty.vtk",
+          "implicit/element/c3d8/t03_rbm_ty/t03_rbm_ty_disp.csv",
+          "implicit/element/c3d8/t03_rbm_ty/t03_rbm_ty_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t03_rbm_ty/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t03_rbm_ty/t03_rbm_ty.jsonc",
+              "--output",
+              "implicit/element/c3d8/t03_rbm_ty/t03_rbm_ty.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t03_rbm_ty/t03_rbm_ty"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_ty/t03_rbm_ty_disp.csv",
+            "actual": "implicit/element/c3d8/t03_rbm_ty/t03_rbm_ty_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t03_rbm_ty/t03_rbm_ty_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_ty/t03_rbm_ty_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t03_rbm_tz",
+      "description": "T03 刚体运动 z 平移：全体节点施加 u3=1e-3（全约束）；单元场近零。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t03_rbm_tz/t03_rbm_tz.jsonc",
+          "implicit/element/c3d8/t03_rbm_tz/t03_rbm_tz.vtk",
+          "implicit/element/c3d8/t03_rbm_tz/t03_rbm_tz_disp.csv",
+          "implicit/element/c3d8/t03_rbm_tz/t03_rbm_tz_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t03_rbm_tz/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t03_rbm_tz/t03_rbm_tz.jsonc",
+              "--output",
+              "implicit/element/c3d8/t03_rbm_tz/t03_rbm_tz.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t03_rbm_tz/t03_rbm_tz"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_tz/t03_rbm_tz_disp.csv",
+            "actual": "implicit/element/c3d8/t03_rbm_tz/t03_rbm_tz_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t03_rbm_tz/t03_rbm_tz_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_tz/t03_rbm_tz_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t03_rbm_rx",
+      "description": "T03 刚体运动 绕 x 无穷小转动：u=(0,-θz,θy)，θ=1e-3（全约束）；检验小应变度量下刚体转动不产生应变。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t03_rbm_rx/t03_rbm_rx.jsonc",
+          "implicit/element/c3d8/t03_rbm_rx/t03_rbm_rx.vtk",
+          "implicit/element/c3d8/t03_rbm_rx/t03_rbm_rx_disp.csv",
+          "implicit/element/c3d8/t03_rbm_rx/t03_rbm_rx_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t03_rbm_rx/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t03_rbm_rx/t03_rbm_rx.jsonc",
+              "--output",
+              "implicit/element/c3d8/t03_rbm_rx/t03_rbm_rx.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t03_rbm_rx/t03_rbm_rx"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_rx/t03_rbm_rx_disp.csv",
+            "actual": "implicit/element/c3d8/t03_rbm_rx/t03_rbm_rx_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t03_rbm_rx/t03_rbm_rx_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_rx/t03_rbm_rx_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t03_rbm_ry",
+      "description": "T03 刚体运动 绕 y 无穷小转动：u=(θz,0,-θx)，θ=1e-3（全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t03_rbm_ry/t03_rbm_ry.jsonc",
+          "implicit/element/c3d8/t03_rbm_ry/t03_rbm_ry.vtk",
+          "implicit/element/c3d8/t03_rbm_ry/t03_rbm_ry_disp.csv",
+          "implicit/element/c3d8/t03_rbm_ry/t03_rbm_ry_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t03_rbm_ry/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t03_rbm_ry/t03_rbm_ry.jsonc",
+              "--output",
+              "implicit/element/c3d8/t03_rbm_ry/t03_rbm_ry.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t03_rbm_ry/t03_rbm_ry"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_ry/t03_rbm_ry_disp.csv",
+            "actual": "implicit/element/c3d8/t03_rbm_ry/t03_rbm_ry_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t03_rbm_ry/t03_rbm_ry_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_ry/t03_rbm_ry_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t03_rbm_rz",
+      "description": "T03 刚体运动 绕 z 无穷小转动：u=(-θy,θx,0)，θ=1e-3（全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t03"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t03_rbm_rz/t03_rbm_rz.jsonc",
+          "implicit/element/c3d8/t03_rbm_rz/t03_rbm_rz.vtk",
+          "implicit/element/c3d8/t03_rbm_rz/t03_rbm_rz_disp.csv",
+          "implicit/element/c3d8/t03_rbm_rz/t03_rbm_rz_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t03_rbm_rz/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t03_rbm_rz/t03_rbm_rz.jsonc",
+              "--output",
+              "implicit/element/c3d8/t03_rbm_rz/t03_rbm_rz.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t03_rbm_rz/t03_rbm_rz"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_rz/t03_rbm_rz_disp.csv",
+            "actual": "implicit/element/c3d8/t03_rbm_rz/t03_rbm_rz_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t03_rbm_rz/t03_rbm_rz_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t03_rbm_rz/t03_rbm_rz_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t04_nonuniform",
+      "description": "T04 非均匀变形：单位立方体施加 u1=1e-3·yz、u2=u3=0（全约束）；8 个积分点剪应变随位置变化（γxy∝z、γxz∝y），应变能非零，排除误用中心单点积分。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t04"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t04_nonuniform/t04_nonuniform.jsonc",
+          "implicit/element/c3d8/t04_nonuniform/t04_nonuniform.vtk",
+          "implicit/element/c3d8/t04_nonuniform/t04_nonuniform_disp.csv",
+          "implicit/element/c3d8/t04_nonuniform/t04_nonuniform_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t04_nonuniform/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t04_nonuniform/t04_nonuniform.jsonc",
+              "--output",
+              "implicit/element/c3d8/t04_nonuniform/t04_nonuniform.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t04_nonuniform/t04_nonuniform"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t04_nonuniform/t04_nonuniform_disp.csv",
+            "actual": "implicit/element/c3d8/t04_nonuniform/t04_nonuniform_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t04_nonuniform/t04_nonuniform_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t04_nonuniform/t04_nonuniform_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t05_e11_skew",
+      "description": "T05 畸变单元 仿射斜切+常应变：斜切立方体（x+=0.3y，detJ≡1）施加u=1e-3·x（全约束）；检验坐标变换下常应变保持。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t05"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t05_e11_skew/t05_e11_skew.jsonc",
+          "implicit/element/c3d8/t05_e11_skew/t05_e11_skew.vtk",
+          "implicit/element/c3d8/t05_e11_skew/t05_e11_skew_disp.csv",
+          "implicit/element/c3d8/t05_e11_skew/t05_e11_skew_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t05_e11_skew/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t05_e11_skew/t05_e11_skew.jsonc",
+              "--output",
+              "implicit/element/c3d8/t05_e11_skew/t05_e11_skew.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t05_e11_skew/t05_e11_skew"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t05_e11_skew/t05_e11_skew_disp.csv",
+            "actual": "implicit/element/c3d8/t05_e11_skew/t05_e11_skew_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t05_e11_skew/t05_e11_skew_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t05_e11_skew/t05_e11_skew_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t05_e11_warp",
+      "description": "T05 畸变单元 单节点翘曲+常应变：节点 8 内移 (0.25,0.75,0.9) 的立方体施加 u=1e-3·x（全约束）；Jacobian 非常量，积分点场以 Abaqus 为参考。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t05"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t05_e11_warp/t05_e11_warp.jsonc",
+          "implicit/element/c3d8/t05_e11_warp/t05_e11_warp.vtk",
+          "implicit/element/c3d8/t05_e11_warp/t05_e11_warp_disp.csv",
+          "implicit/element/c3d8/t05_e11_warp/t05_e11_warp_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t05_e11_warp/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t05_e11_warp/t05_e11_warp.jsonc",
+              "--output",
+              "implicit/element/c3d8/t05_e11_warp/t05_e11_warp.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t05_e11_warp/t05_e11_warp"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t05_e11_warp/t05_e11_warp_disp.csv",
+            "actual": "implicit/element/c3d8/t05_e11_warp/t05_e11_warp_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t05_e11_warp/t05_e11_warp_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t05_e11_warp/t05_e11_warp_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t05_nonuniform_skew",
+      "description": "T05 畸变单元 仿射斜切+非均匀：斜切立方体施加 u1=1e-3·yz（全约束）；检验非常量场在畸变 Jacobian 下的积分点恢复。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t05"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t05_nonuniform_skew/t05_nonuniform_skew.jsonc",
+          "implicit/element/c3d8/t05_nonuniform_skew/t05_nonuniform_skew.vtk",
+          "implicit/element/c3d8/t05_nonuniform_skew/t05_nonuniform_skew_disp.csv",
+          "implicit/element/c3d8/t05_nonuniform_skew/t05_nonuniform_skew_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t05_nonuniform_skew/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t05_nonuniform_skew/t05_nonuniform_skew.jsonc",
+              "--output",
+              "implicit/element/c3d8/t05_nonuniform_skew/t05_nonuniform_skew.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t05_nonuniform_skew/t05_nonuniform_skew"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t05_nonuniform_skew/t05_nonuniform_skew_disp.csv",
+            "actual": "implicit/element/c3d8/t05_nonuniform_skew/t05_nonuniform_skew_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t05_nonuniform_skew/t05_nonuniform_skew_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t05_nonuniform_skew/t05_nonuniform_skew_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t05_nonuniform_warp",
+      "description": "T05 畸变单元 单节点翘曲+非均匀：翘曲立方体施加 u1=1e-3·yz（全约束）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t05"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t05_nonuniform_warp/t05_nonuniform_warp.jsonc",
+          "implicit/element/c3d8/t05_nonuniform_warp/t05_nonuniform_warp.vtk",
+          "implicit/element/c3d8/t05_nonuniform_warp/t05_nonuniform_warp_disp.csv",
+          "implicit/element/c3d8/t05_nonuniform_warp/t05_nonuniform_warp_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t05_nonuniform_warp/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t05_nonuniform_warp/t05_nonuniform_warp.jsonc",
+              "--output",
+              "implicit/element/c3d8/t05_nonuniform_warp/t05_nonuniform_warp.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t05_nonuniform_warp/t05_nonuniform_warp"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t05_nonuniform_warp/t05_nonuniform_warp_disp.csv",
+            "actual": "implicit/element/c3d8/t05_nonuniform_warp/t05_nonuniform_warp_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t05_nonuniform_warp/t05_nonuniform_warp_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t05_nonuniform_warp/t05_nonuniform_warp_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t06_patch",
+      "description": "T06 多单元 patch test：2×2×2 结构化网格（8 个 C3D8，扰动内部节点与中央列 ±10% 单元尺寸），仅外边界施加仿射位移场（ε11=1e-3+γ12=1e-3）；自由内部节点恢复解析位移，所有单元保持常应变、常应力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "regression",
+        "t06"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t06_patch/t06_patch.jsonc",
+          "implicit/element/c3d8/t06_patch/t06_patch.vtk",
+          "implicit/element/c3d8/t06_patch/t06_patch_disp.csv",
+          "implicit/element/c3d8/t06_patch/t06_patch_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t06_patch/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t06_patch/t06_patch.jsonc",
+              "--output",
+              "implicit/element/c3d8/t06_patch/t06_patch.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t06_patch/t06_patch"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t06_patch/t06_patch_disp.csv",
+            "actual": "implicit/element/c3d8/t06_patch/t06_patch_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t06_patch/t06_patch_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t06_patch/t06_patch_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t07_dload_s1",
+      "description": "T07 面压力 S1：单位立方体 TYPE=C3D8 经 *DSLOAD 在 S1 面施加均布压力 P=100，对面全固定；检验压力方向、面编号与合力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t07_dload_s1/t07_dload_s1.jsonc",
+          "implicit/element/c3d8/t07_dload_s1/t07_dload_s1.vtk",
+          "implicit/element/c3d8/t07_dload_s1/t07_dload_s1_disp.csv",
+          "implicit/element/c3d8/t07_dload_s1/t07_dload_s1_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t07_dload_s1/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t07_dload_s1/t07_dload_s1.jsonc",
+              "--output",
+              "implicit/element/c3d8/t07_dload_s1/t07_dload_s1.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t07_dload_s1/t07_dload_s1"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s1/t07_dload_s1_disp.csv",
+            "actual": "implicit/element/c3d8/t07_dload_s1/t07_dload_s1_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t07_dload_s1/t07_dload_s1_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s1/t07_dload_s1_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t07_dload_s2",
+      "description": "T07 面压力 S2：单位立方体 TYPE=C3D8 经 *DSLOAD 在 S2 面施加均布压力 P=100，对面全固定；检验压力方向、面编号与合力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t07_dload_s2/t07_dload_s2.jsonc",
+          "implicit/element/c3d8/t07_dload_s2/t07_dload_s2.vtk",
+          "implicit/element/c3d8/t07_dload_s2/t07_dload_s2_disp.csv",
+          "implicit/element/c3d8/t07_dload_s2/t07_dload_s2_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t07_dload_s2/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t07_dload_s2/t07_dload_s2.jsonc",
+              "--output",
+              "implicit/element/c3d8/t07_dload_s2/t07_dload_s2.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t07_dload_s2/t07_dload_s2"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s2/t07_dload_s2_disp.csv",
+            "actual": "implicit/element/c3d8/t07_dload_s2/t07_dload_s2_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t07_dload_s2/t07_dload_s2_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s2/t07_dload_s2_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t07_dload_s3",
+      "description": "T07 面压力 S3：单位立方体 TYPE=C3D8 经 *DSLOAD 在 S3 面施加均布压力 P=100，对面全固定；检验压力方向、面编号与合力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t07_dload_s3/t07_dload_s3.jsonc",
+          "implicit/element/c3d8/t07_dload_s3/t07_dload_s3.vtk",
+          "implicit/element/c3d8/t07_dload_s3/t07_dload_s3_disp.csv",
+          "implicit/element/c3d8/t07_dload_s3/t07_dload_s3_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t07_dload_s3/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t07_dload_s3/t07_dload_s3.jsonc",
+              "--output",
+              "implicit/element/c3d8/t07_dload_s3/t07_dload_s3.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t07_dload_s3/t07_dload_s3"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s3/t07_dload_s3_disp.csv",
+            "actual": "implicit/element/c3d8/t07_dload_s3/t07_dload_s3_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t07_dload_s3/t07_dload_s3_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s3/t07_dload_s3_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t07_dload_s4",
+      "description": "T07 面压力 S4：单位立方体 TYPE=C3D8 经 *DSLOAD 在 S4 面施加均布压力 P=100，对面全固定；检验压力方向、面编号与合力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t07_dload_s4/t07_dload_s4.jsonc",
+          "implicit/element/c3d8/t07_dload_s4/t07_dload_s4.vtk",
+          "implicit/element/c3d8/t07_dload_s4/t07_dload_s4_disp.csv",
+          "implicit/element/c3d8/t07_dload_s4/t07_dload_s4_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t07_dload_s4/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t07_dload_s4/t07_dload_s4.jsonc",
+              "--output",
+              "implicit/element/c3d8/t07_dload_s4/t07_dload_s4.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t07_dload_s4/t07_dload_s4"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s4/t07_dload_s4_disp.csv",
+            "actual": "implicit/element/c3d8/t07_dload_s4/t07_dload_s4_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t07_dload_s4/t07_dload_s4_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s4/t07_dload_s4_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t07_dload_s5",
+      "description": "T07 面压力 S5：单位立方体 TYPE=C3D8 经 *DSLOAD 在 S5 面施加均布压力 P=100，对面全固定；检验压力方向、面编号与合力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t07_dload_s5/t07_dload_s5.jsonc",
+          "implicit/element/c3d8/t07_dload_s5/t07_dload_s5.vtk",
+          "implicit/element/c3d8/t07_dload_s5/t07_dload_s5_disp.csv",
+          "implicit/element/c3d8/t07_dload_s5/t07_dload_s5_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t07_dload_s5/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t07_dload_s5/t07_dload_s5.jsonc",
+              "--output",
+              "implicit/element/c3d8/t07_dload_s5/t07_dload_s5.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t07_dload_s5/t07_dload_s5"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s5/t07_dload_s5_disp.csv",
+            "actual": "implicit/element/c3d8/t07_dload_s5/t07_dload_s5_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t07_dload_s5/t07_dload_s5_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s5/t07_dload_s5_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t07_dload_s6",
+      "description": "T07 面压力 S6：单位立方体 TYPE=C3D8 经 *DSLOAD 在 S6 面施加均布压力 P=100，对面全固定；检验压力方向、面编号与合力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t07_dload_s6/t07_dload_s6.jsonc",
+          "implicit/element/c3d8/t07_dload_s6/t07_dload_s6.vtk",
+          "implicit/element/c3d8/t07_dload_s6/t07_dload_s6_disp.csv",
+          "implicit/element/c3d8/t07_dload_s6/t07_dload_s6_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t07_dload_s6/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t07_dload_s6/t07_dload_s6.jsonc",
+              "--output",
+              "implicit/element/c3d8/t07_dload_s6/t07_dload_s6.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t07_dload_s6/t07_dload_s6"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s6/t07_dload_s6_disp.csv",
+            "actual": "implicit/element/c3d8/t07_dload_s6/t07_dload_s6_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t07_dload_s6/t07_dload_s6_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_s6/t07_dload_s6_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t07_dload_warp",
+      "description": "T07 面压力 翘曲受载面：节点 8 内移的翘曲立方体在 S2 顶面施加均布压力P=100，底面全固定；检验翘曲面上等效节点力的计算（对照 Abaqus）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t07"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t07_dload_warp/t07_dload_warp.jsonc",
+          "implicit/element/c3d8/t07_dload_warp/t07_dload_warp.vtk",
+          "implicit/element/c3d8/t07_dload_warp/t07_dload_warp_disp.csv",
+          "implicit/element/c3d8/t07_dload_warp/t07_dload_warp_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t07_dload_warp/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t07_dload_warp/t07_dload_warp.jsonc",
+              "--output",
+              "implicit/element/c3d8/t07_dload_warp/t07_dload_warp.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t07_dload_warp/t07_dload_warp"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_warp/t07_dload_warp_disp.csv",
+            "actual": "implicit/element/c3d8/t07_dload_warp/t07_dload_warp_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t07_dload_warp/t07_dload_warp_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t07_dload_warp/t07_dload_warp_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t08_bend_l2",
+      "description": "T08 弯曲网格序列 粗网格：8×1×1 悬臂梁（L=8，截面 1×1）长度方向 2 个C3D8 单元，根部全固定，端部 4 节点各施加 y 向力 25（总 100）；同网格对照 Abaqus C3D8，观察位移和能量收敛（后续与 l4/l8 比较）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "regression",
+        "t08"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t08_bend_l2/t08_bend_l2.jsonc",
+          "implicit/element/c3d8/t08_bend_l2/t08_bend_l2.vtk",
+          "implicit/element/c3d8/t08_bend_l2/t08_bend_l2_disp.csv",
+          "implicit/element/c3d8/t08_bend_l2/t08_bend_l2_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t08_bend_l2/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t08_bend_l2/t08_bend_l2.jsonc",
+              "--output",
+              "implicit/element/c3d8/t08_bend_l2/t08_bend_l2.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t08_bend_l2/t08_bend_l2"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t08_bend_l2/t08_bend_l2_disp.csv",
+            "actual": "implicit/element/c3d8/t08_bend_l2/t08_bend_l2_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t08_bend_l2/t08_bend_l2_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t08_bend_l2/t08_bend_l2_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t08_bend_l4",
+      "description": "T08 弯曲网格序列 中网格：同悬臂梁长度方向 4 个 C3D8 单元；同网格对照 Abaqus C3D8。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "regression",
+        "t08"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t08_bend_l4/t08_bend_l4.jsonc",
+          "implicit/element/c3d8/t08_bend_l4/t08_bend_l4.vtk",
+          "implicit/element/c3d8/t08_bend_l4/t08_bend_l4_disp.csv",
+          "implicit/element/c3d8/t08_bend_l4/t08_bend_l4_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t08_bend_l4/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t08_bend_l4/t08_bend_l4.jsonc",
+              "--output",
+              "implicit/element/c3d8/t08_bend_l4/t08_bend_l4.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t08_bend_l4/t08_bend_l4"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t08_bend_l4/t08_bend_l4_disp.csv",
+            "actual": "implicit/element/c3d8/t08_bend_l4/t08_bend_l4_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t08_bend_l4/t08_bend_l4_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t08_bend_l4/t08_bend_l4_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t08_bend_l8",
+      "description": "T08 弯曲网格序列 细网格：同悬臂梁长度方向 8 个 C3D8 单元；同网格对照 Abaqus C3D8，三级网格观察收敛趋势与剪切自锁程度。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "regression",
+        "t08"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t08_bend_l8/t08_bend_l8.jsonc",
+          "implicit/element/c3d8/t08_bend_l8/t08_bend_l8.vtk",
+          "implicit/element/c3d8/t08_bend_l8/t08_bend_l8_disp.csv",
+          "implicit/element/c3d8/t08_bend_l8/t08_bend_l8_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t08_bend_l8/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t08_bend_l8/t08_bend_l8.jsonc",
+              "--output",
+              "implicit/element/c3d8/t08_bend_l8/t08_bend_l8.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/t08_bend_l8/t08_bend_l8"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8_t08_bend_l8/t08_bend_l8_disp.csv",
+            "actual": "implicit/element/c3d8/t08_bend_l8/t08_bend_l8_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/c3d8/t08_bend_l8/t08_bend_l8_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_t08_bend_l8/t08_bend_l8_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_t09_degenerate",
+      "description": "T09 非法几何 退化单元：节点 2 与 1、3 与 4、6 与 5、7 与 8 重合（ξ 方向整体坍缩，六面体退化为 y-z 平面内四边形，零体积）；求解器必须显式失败（返回码 1）并报告单元编号，不允许成功退出或输出 NaN。 回归：晋升自验证套件，仅检查求解器对非法几何显式失败（返回码 1）的行为，无冻结数值基准；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t09"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t09_degenerate/t09_degenerate.jsonc"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t09_degenerate/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t09_degenerate/t09_degenerate.jsonc",
+              "--output",
+              "implicit/element/c3d8/t09_degenerate/t09_degenerate.vtk"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 1
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": []
+      }
+    },
+    {
+      "name": "element_c3d8_t09_neg_jacobian",
+      "description": "T09 非法几何 负 Jacobian：规则立方体但连接顺序交换每个参数面内的 η 节点对（1,4,3,2,5,8,7,6），映射手性翻转，所有积分点 detJ<0；求解器必须显式失败（返回码 1）并报告单元编号。注：整体反转 (8,7,...,1) 为刚体旋转重排（detJ>0），几何合法，不能构造负 Jacobian。 回归：晋升自验证套件，仅检查求解器对非法几何显式失败（返回码 1）的行为，无冻结数值基准；模型与验收标准同 implicit/element/c3d8/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "regression",
+        "t09"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/t09_neg_jacobian/t09_neg_jacobian.jsonc"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8/t09_neg_jacobian/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/t09_neg_jacobian/t09_neg_jacobian.jsonc",
+              "--output",
+              "implicit/element/c3d8/t09_neg_jacobian/t09_neg_jacobian.vtk"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 1
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": []
+      }
+    }
+  ]
+}

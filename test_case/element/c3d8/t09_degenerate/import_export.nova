@@ -1,4 +1,0 @@
-# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
-import element/c3d8/t09_degenerate/t09_degenerate.inp
-info
-save element/c3d8/t09_degenerate/t09_degenerate.jsonc

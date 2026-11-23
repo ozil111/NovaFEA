@@ -1,4 +1,0 @@
-# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
-import contact_implicit/seg2seg/modal_suite/s02_match_merged_tension/s02_match_merged_tension_modal.inp
-info
-save contact_implicit/seg2seg/modal_suite/s02_match_merged_tension/s02_match_merged_tension_modal.jsonc

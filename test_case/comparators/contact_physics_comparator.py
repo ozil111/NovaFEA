@@ -50,11 +50,11 @@ intervals in seconds; ``end`` may be null (up to the last sample).
 ``window_frac`` selects rows with ``t >= frac * t_end`` (steady-state style).
 ``min_rows`` guards against degenerate windows (verdict failure).
 
-Config example (contact/test_cases.json)::
+Config example (explicit/contact/test_cases.json)::
 
     {
       "type": "contact_physics",
-      "actual": "contact/block_press_wall_contact.csv",
+      "actual": "explicit/contact/block_press_wall_contact.csv",
       "options": {
         "checks": [
           {"type": "engaged"},

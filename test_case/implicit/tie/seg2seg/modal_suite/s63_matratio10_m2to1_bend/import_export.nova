@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/seg2seg/modal_suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_modal.inp
+info
+save implicit/tie/seg2seg/modal_suite/s63_matratio10_m2to1_bend/s63_matratio10_m2to1_bend_modal.jsonc

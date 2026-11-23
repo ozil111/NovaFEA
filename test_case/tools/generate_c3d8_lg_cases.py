@@ -21,9 +21,9 @@ Conventions (design doc "范围与统一约定"):
   - Primary reference: Abaqus/Standard C3D8, same mesh/material/loading.
 
 Outputs (all under test_case/):
-  element/c3d8_lg/<case>/<case>.inp
-  element/c3d8_lg/<case>/import_export.nova
-  element/c3d8_lg/validation_cases.json
+  implicit/element/c3d8_lg/<case>/<case>.inp
+  implicit/element/c3d8_lg/<case>/import_export.nova
+  implicit/element/c3d8_lg/validation_cases.json
 """
 
 import json
@@ -36,7 +36,7 @@ CASES = []  # (case_id, description, tags, dict(meta)) in registration order
 
 HERE = Path(__file__).resolve().parent          # test_case/tools
 TEST_CASE_DIR = HERE.parent                     # test_case/
-SUITE_DIR = TEST_CASE_DIR / 'element' / 'c3d8_lg'
+SUITE_DIR = TEST_CASE_DIR / 'implicit' / 'element' / 'c3d8_lg'
 
 
 # ----------------------------------------------------------------------------
@@ -255,7 +255,7 @@ def register(case_id, desc, extra_tags, inp_text, *, nlgeom=True,
              element_fields=YES_FIELDS, output_vars=YES_OUTVARS,
              channels=YES_CHANNELS, solve_rc=0, with_abaqus=True,
              big_model=False):
-    rel = 'element/c3d8_lg/%s' % case_id
+    rel = 'implicit/element/c3d8_lg/%s' % case_id
     tags = BASE_TAGS + extra_tags
     if not nlgeom:
         tags = [t for t in tags if t != 'nlgeom' and t != 'nonlinear-static']
@@ -325,9 +325,9 @@ def write_case(case_id, inp_text):
     case_dir.mkdir(parents=True, exist_ok=True)
     (case_dir / ('%s.inp' % case_id)).write_text(inp_text, encoding='utf-8', newline='\n')
     nova = ('# NovaFEA preprocessing pipeline: Abaqus inp -> NovaFEA jsonc\n'
-            'import element/c3d8_lg/%s/%s.inp\n'
+            'import implicit/element/c3d8_lg/%s/%s.inp\n'
             'info\n'
-            'save element/c3d8_lg/%s/%s.jsonc\n') % (case_id, case_id, case_id, case_id)
+            'save implicit/element/c3d8_lg/%s/%s.jsonc\n') % (case_id, case_id, case_id, case_id)
     (case_dir / 'import_export.nova').write_text(nova, encoding='utf-8', newline='\n')
 
 

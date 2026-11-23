@@ -1,0 +1,164 @@
+{
+  "test_cases": [
+    {
+      "name": "element_c3d8_ec38sfs2",
+      "description": "Abaqus 官方单元检查算例 EC38SFS2（静水压力 + 节点力，单 C3D8）：2x2x1 单元六面均布压力 P=1000 叠加自平衡节点力，仅消除刚体运动；检验面压力方向、面编号与合力（官方解析结果见 INP 注释）。自 docs/reference_abaqus/ec38sfs2.inp 注册迁移，适配说明见 INP 头部注释（显式 ELSET、*DLOAD P1..P6 -> *DSLOAD S1..S6、删除打印请求）。Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "c3d8",
+        "element",
+        "official",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "reference"
+      ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/official/ec38sfs2/ec38sfs2.jsonc",
+          "implicit/element/c3d8/official/ec38sfs2/ec38sfs2.vtk",
+          "implicit/element/c3d8/official/ec38sfs2/ec38sfs2_disp.csv",
+          "implicit/element/c3d8/official/ec38sfs2/ec38sfs2_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8/official/ec38sfs2/ec38sfs2.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {"return_code": 0, "output_contains": ["运行完成"]}
+          },
+          {
+            "command": "{solver}",
+            "args": ["-s", "implicit/element/c3d8/official/ec38sfs2/import_export.nova"],
+            "timeout": 300,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/official/ec38sfs2/ec38sfs2.jsonc",
+              "--output",
+              "implicit/element/c3d8/official/ec38sfs2/ec38sfs2.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/official/ec38sfs2/ec38sfs2"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": ["Application finished successfully"]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d8/official/ec38sfs2/ec38sfs2_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8/official/ec38sfs2/ec38sfs2_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/element/c3d8/official/ec38sfs2/ec38sfs2_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8/official/ec38sfs2/ec38sfs2_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_ec38sfp2",
+      "description": "Abaqus 官方单元检查算例 EC38SFP2（三维 patch test，7 个 C3D8）：8 个角节点施加线性位移场（约 ε11=ε22=ε33=1e-3 加小剪切），8 个内部扰动节点自由；检验内部节点恢复解析位移、全部单元常应变常应力。自 docs/reference_abaqus/ec38sfp2.inp 注册迁移，仅保留第 1 步线性小应变 patch（NLGEOM 压力步超出当前开发范围），适配说明见 INP 头部注释。Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "c3d8",
+        "element",
+        "official",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "validation",
+        "reference"
+      ],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8/official/ec38sfp2/ec38sfp2.jsonc",
+          "implicit/element/c3d8/official/ec38sfp2/ec38sfp2.vtk",
+          "implicit/element/c3d8/official/ec38sfp2/ec38sfp2_disp.csv",
+          "implicit/element/c3d8/official/ec38sfp2/ec38sfp2_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8/official/ec38sfp2/ec38sfp2.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {"return_code": 0, "output_contains": ["运行完成"]}
+          },
+          {
+            "command": "{solver}",
+            "args": ["-s", "implicit/element/c3d8/official/ec38sfp2/import_export.nova"],
+            "timeout": 300,
+            "expected": {"return_code": 0, "output_contains": ["Application finished successfully"]}
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8/official/ec38sfp2/ec38sfp2.jsonc",
+              "--output",
+              "implicit/element/c3d8/official/ec38sfp2/ec38sfp2.vtk",
+              "--output-csv",
+              "implicit/element/c3d8/official/ec38sfp2/ec38sfp2"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": ["Application finished successfully"]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d8/official/ec38sfp2/ec38sfp2_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8/official/ec38sfp2/ec38sfp2_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/element/c3d8/official/ec38sfp2/ec38sfp2_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8/official/ec38sfp2/ec38sfp2_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {"atol": 0.01},
+              "E": {"atol": 1e-10}
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

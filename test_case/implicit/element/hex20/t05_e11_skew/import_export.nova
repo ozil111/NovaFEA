@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/element/hex20/t05_e11_skew/t05_e11_skew.inp
+info
+save implicit/element/hex20/t05_e11_skew/t05_e11_skew.jsonc

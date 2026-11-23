@@ -1,4 +1,0 @@
-# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
-import contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg.inp
-info
-save contact_implicit/seg2seg/suite/s25_pressure_m2to1_lg/s25_pressure_m2to1_lg.jsonc

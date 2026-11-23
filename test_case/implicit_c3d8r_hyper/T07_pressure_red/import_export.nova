@@ -1,2 +1,0 @@
-import implicit_c3d8r_hyper/T07_pressure_red/pressure.inp
-save implicit_c3d8r_hyper/T07_pressure_red/pressure.jsonc

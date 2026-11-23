@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/seg2seg/modal_suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_modal.inp
+info
+save implicit/tie/seg2seg/modal_suite/s60_mismatch_gap_pressure/s60_mismatch_gap_pressure_modal.jsonc

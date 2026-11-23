@@ -1,4 +1,0 @@
-# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
-import element/hex20/t03_rbm_ty/t03_rbm_ty.inp
-info
-save element/hex20/t03_rbm_ty/t03_rbm_ty.jsonc

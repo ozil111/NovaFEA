@@ -1,2 +1,0 @@
-import abaqus_T01_explicit\abaqus_T01.inp
-export_abaqus abaqus_T01_explicit\abaqus_T01_export.inp

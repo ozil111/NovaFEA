@@ -7,10 +7,10 @@
     python test_case/tools/gen_tet10_element_cases.py --check  只校验，不写入
 
 输出（路径相对 test_case/）:
-    element/tet10/<case>/<case>.inp
-    element/tet10/<case>/import_export.nova
-    element/tet10/validation_cases.json
-    element/tet10/test_cases.json
+    implicit/element/tet10/<case>/<case>.inp
+    implicit/element/tet10/<case>/import_export.nova
+    implicit/element/tet10/validation_cases.json
+    implicit/element/tet10/test_cases.json
 
 回归注册说明:
     test_cases.json 中的条目与 validation 用例同名（promote 流程按名匹配），
@@ -59,7 +59,7 @@ from gen_tet4_element_cases import (  # noqa: E402
     T02_GRADS, PATCH_FIELDS, T05_LOAD_BND,
 )
 
-SUITE_REL = "element/tet10"
+SUITE_REL = "implicit/element/tet10"
 
 # Abaqus C3D10 中边节点：全局角点标号 1..4 的边 -> 节点 5..10
 MID_EDGES = ((1, 2), (2, 3), (3, 1), (1, 4), (2, 4), (3, 4))
@@ -452,7 +452,7 @@ def render_regression_case(case):
         "name": f"element_tet10_{name}",
         "description": case["desc"] + " 回归：已通过 Abaqus 验证后晋升，"
             "冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 "
-            "element/tet10/validation_cases.json。",
+            "implicit/element/tet10/validation_cases.json。",
         "tags": tags,
         "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
         "execution": {

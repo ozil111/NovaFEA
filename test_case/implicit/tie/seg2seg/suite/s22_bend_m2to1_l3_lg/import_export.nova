@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg.inp
+info
+save implicit/tie/seg2seg/suite/s22_bend_m2to1_l3_lg/s22_bend_m2to1_l3_lg.jsonc

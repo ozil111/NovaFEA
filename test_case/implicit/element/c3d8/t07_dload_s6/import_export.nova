@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/element/c3d8/t07_dload_s6/t07_dload_s6.inp
+info
+save implicit/element/c3d8/t07_dload_s6/t07_dload_s6.jsonc

@@ -1,4 +1,0 @@
-# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
-import implicit_c3d8r/T02/T02_im.inp
-info
-save implicit_c3d8r/T02/T02_im.jsonc

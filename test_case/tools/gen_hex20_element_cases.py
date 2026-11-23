@@ -7,9 +7,9 @@
     python test_case/tools/gen_hex20_element_cases.py --check  只校验，不写入
 
 输出（路径相对 test_case/）:
-    element/hex20/<case>/<case>.inp
-    element/hex20/<case>/import_export.nova
-    element/hex20/validation_cases.json
+    implicit/element/hex20/<case>/<case>.inp
+    implicit/element/hex20/<case>/import_export.nova
+    implicit/element/hex20/validation_cases.json
 
 回归注册说明:
     本轮只生成 validation 配置（TDD 红灯：C3D20 刚度/内力/27 积分点输出尚未
@@ -69,7 +69,7 @@ from gen_c3d8_element_cases import (  # noqa: E402
     _HEX_SIGNS,
 )
 
-SUITE_REL = "element/hex20"
+SUITE_REL = "implicit/element/hex20"
 ELEM_TYPE = "C3D20"
 
 # Abaqus C3D20 中边节点：局部角点标号 1..8 的边 -> 节点 9..20
