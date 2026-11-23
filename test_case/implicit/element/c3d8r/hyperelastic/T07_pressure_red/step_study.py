@@ -25,7 +25,9 @@ def frozen_area_stretch(increments):
 
 def main():
     case = Path(__file__).resolve().parent
-    workspace = case.parents[1]
+    workspace = case
+    while workspace.name != "test_case":
+        workspace = workspace.parent
     solver = workspace.parent / "bin/Release/NovaFEA_app.exe"
     work = workspace / ".work/t07_pressure_red"
     work.mkdir(parents=True, exist_ok=True)

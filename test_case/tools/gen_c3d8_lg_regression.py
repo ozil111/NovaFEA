@@ -26,7 +26,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent          # test_case/tools
 TEST_CASE_DIR = HERE.parent                     # test_case/
-SUITE_DIR = TEST_CASE_DIR / 'element' / 'c3d8_lg'
+SUITE_DIR = TEST_CASE_DIR / 'implicit' / 'element' / 'c3d8_lg'
 
 REG_NOTE = ('回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；'
             '模型与验收标准同 implicit/element/c3d8_lg/validation_cases.json。')

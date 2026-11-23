@@ -36,7 +36,7 @@ CASES = []  # (case_id, description, tags, dict(meta)) in registration order
 
 HERE = Path(__file__).resolve().parent          # test_case/tools
 TEST_CASE_DIR = HERE.parent                     # test_case/
-SUITE_DIR = TEST_CASE_DIR / 'element' / 'c3d8_lg'
+SUITE_DIR = TEST_CASE_DIR / 'implicit' / 'element' / 'c3d8_lg'
 
 
 # ----------------------------------------------------------------------------
