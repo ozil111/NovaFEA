@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.inp
+info
+save implicit/tie/seg2seg/suite/s42_perturb_tension/s42_perturb_tension.jsonc

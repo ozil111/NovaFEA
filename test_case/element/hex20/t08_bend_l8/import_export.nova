@@ -1,4 +1,0 @@
-# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
-import element/hex20/t08_bend_l8/t08_bend_l8.inp
-info
-save element/hex20/t08_bend_l8/t08_bend_l8.jsonc

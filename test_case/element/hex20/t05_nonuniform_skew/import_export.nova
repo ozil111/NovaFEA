@@ -1,4 +1,0 @@
-# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
-import element/hex20/t05_nonuniform_skew/t05_nonuniform_skew.inp
-info
-save element/hex20/t05_nonuniform_skew/t05_nonuniform_skew.jsonc

@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg.inp
+info
+save implicit/tie/seg2seg/suite/s51_hex8slave_tet4master_tension_lg/s51_hex8slave_tet4master_tension_lg.jsonc

@@ -1,0 +1,2 @@
+import implicit/element/c3d8r/hyperelastic/T07_pressure_red/pressure.inp
+save implicit/element/c3d8r/hyperelastic/T07_pressure_red/pressure.jsonc

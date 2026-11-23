@@ -7,10 +7,10 @@
     python test_case/tools/gen_seg2seg_tie_suite.py --check  只校验，不写入
 
 输出（路径相对 test_case/）:
-    contact_implicit/seg2seg/suite/<case>/<case>.inp
-    contact_implicit/seg2seg/suite/<case>/import_export.nova
-    contact_implicit/seg2seg/suite/validation_cases.json
-    contact_implicit/seg2seg/suite/test_cases.json
+    implicit/tie/seg2seg/suite/<case>/<case>.inp
+    implicit/tie/seg2seg/suite/<case>/import_export.nova
+    implicit/tie/seg2seg/suite/validation_cases.json
+    implicit/tie/seg2seg/suite/test_cases.json
 
 模型范围（对齐 Obsidian 面面绑定开发.md「大规模测试」第一批）:
     三维小变形线弹性、平面界面、从侧完整覆盖。载荷为确定性位移场或等价节点力
@@ -63,7 +63,7 @@ TET_SPLIT_B = ((1, 2, 5, 8), (2, 5, 6, 8), (2, 6, 7, 8), (2, 3, 7, 8),
 # Abaqus C3D4 面定义: S1=1-2-3, S2=1-4-2, S3=2-4-3, S4=3-4-1
 TET_FACES = ((1, 2, 3), (1, 4, 2), (2, 4, 3), (3, 4, 1))
 
-SUITE_REL = "contact_implicit/seg2seg/suite"
+SUITE_REL = "implicit/tie/seg2seg/suite"
 
 
 def fmt(v):
@@ -589,7 +589,7 @@ def render_case_json(case):
 
 
 def render_regression_json(case):
-    """回归条目（同 element/tet4 模式）：.nova 管线再生 jsonc + 求解，
+    """回归条目（同 implicit/element/tet4 模式）：.nova 管线再生 jsonc + 求解，
     与冻结的 NovaFEA 基线（baselines/novafea/）数值回归。用例名必须与
     validation 条目一致——validate_solver.py 的 promote() 按名字对应。"""
     name = case["name"]
@@ -605,7 +605,7 @@ def render_regression_json(case):
         "name": case_name,
         "description": case["desc"] + " 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出"
                      "（位移/单元 CSV）作数值回归；模型与验收标准同"
-                     " contact_implicit/seg2seg/suite/validation_cases.json。",
+                     " implicit/tie/seg2seg/suite/validation_cases.json。",
         "tags": tags,
         "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
         "execution": {

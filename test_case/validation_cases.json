@@ -11,13 +11,13 @@
       ],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": ["abaqus_T01_explicit/abaqus_T01_export.inp"],
+        "outputs": ["io/abaqus_inp/abaqus_T01_export.inp"],
         "steps": [
           {
             "command": "{solver}",
             "args": [
               "-s",
-              "abaqus_T01_explicit/import_export.nova"
+              "io/abaqus_inp/import_export.nova"
             ],
             "timeout": 120,
             "expected": {
@@ -30,8 +30,8 @@
             "command": "{python}",
             "args": [
               "-s",
-              "abaqus_T01_explicit/run_abaqus.py",
-              "abaqus_T01_explicit/abaqus_T01_export.inp"
+              "io/abaqus_inp/run_abaqus.py",
+              "io/abaqus_inp/abaqus_T01_export.inp"
             ],
             "timeout": 120,
             "expected": {
@@ -54,13 +54,13 @@
       ],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": ["abaqus_T01_explicit/abaqus_T01_implicit_export.inp"],
+        "outputs": ["io/abaqus_inp/abaqus_T01_implicit_export.inp"],
         "steps": [
           {
             "command": "{solver}",
             "args": [
               "-s",
-              "abaqus_T01_explicit/import_export_implicit.nova"
+              "io/abaqus_inp/import_export_implicit.nova"
             ],
             "timeout": 120,
             "expected": {
@@ -73,8 +73,8 @@
             "command": "{python}",
             "args": [
               "-s",
-              "abaqus_T01_explicit/run_abaqus.py",
-              "abaqus_T01_explicit/abaqus_T01_implicit_export.inp"
+              "io/abaqus_inp/run_abaqus.py",
+              "io/abaqus_inp/abaqus_T01_implicit_export.inp"
             ],
             "timeout": 120,
             "expected": {
@@ -90,14 +90,14 @@
       "tags": [
         "implicit"
       ],
-      "import": "implicit_c3d8r/validation_cases.json"
+      "import": "implicit/element/c3d8r/small_strain/validation_cases.json"
     },
     {
       "tags": [
         "nlgeom",
         "implicit"
       ],
-      "import": "implicit_c3d8r_lg/validation_cases.json"
+      "import": "implicit/element/c3d8r/large_deformation/validation_cases.json"
     },
     {
       "tags": [
@@ -105,43 +105,43 @@
         "implicit",
         "hyperelastic"
       ],
-      "import": "implicit_c3d8r_hyper/validation_cases.json"
+      "import": "implicit/element/c3d8r/hyperelastic/validation_cases.json"
     },
     {
       "tags": ["tet4", "element"],
-      "import": "element/tet4/validation_cases.json"
+      "import": "implicit/element/tet4/validation_cases.json"
     },
     {
       "tags": ["tet10", "element"],
-      "import": "element/tet10/validation_cases.json"
+      "import": "implicit/element/tet10/validation_cases.json"
     },
     {
       "tags": ["c3d8", "element"],
-      "import": "element/c3d8/validation_cases.json"
+      "import": "implicit/element/c3d8/validation_cases.json"
     },
     {
       "tags": ["c3d8", "official"],
-      "import": "element/c3d8/official/validation_cases.json"
+      "import": "implicit/element/c3d8/official/validation_cases.json"
     },
     {
       "tags": ["c3d8", "element", "nlgeom"],
-      "import": "element/c3d8_lg/validation_cases.json"
+      "import": "implicit/element/c3d8_lg/validation_cases.json"
     },
     {
       "tags": ["hex20", "element"],
-      "import": "element/hex20/validation_cases.json"
+      "import": "implicit/element/hex20/validation_cases.json"
     },
     {
       "tags":["tie"],
-      "import":"contact_implicit/seg2seg/validation_cases.json"
+      "import":"implicit/tie/seg2seg/validation_cases.json"
     },
     {
       "tags":["tie", "suite"],
-      "import":"contact_implicit/seg2seg/suite/validation_cases.json"
+      "import":"implicit/tie/seg2seg/suite/validation_cases.json"
     },
     {
       "tags":["tie", "suite", "modal"],
-      "import":"contact_implicit/seg2seg/modal_suite/validation_cases.json"
+      "import":"implicit/tie/seg2seg/modal_suite/validation_cases.json"
     }
   ]
 }

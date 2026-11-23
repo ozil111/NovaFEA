@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/seg2seg/suite/s03_match_shear_x/s03_match_shear_x.inp
+info
+save implicit/tie/seg2seg/suite/s03_match_shear_x/s03_match_shear_x.jsonc

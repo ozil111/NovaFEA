@@ -11,15 +11,15 @@
       ],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": ["tet4_mat1_im/tet4_mat1_im.vtk"],
+        "outputs": ["implicit/element/tet4/legacy_implicit/tet4_mat1_im.vtk"],
         "steps": [
           {
             "command": "{solver}",
             "args": [
               "-i",
-              "tet4_mat1_im/tet4_mat1_im.jsonc",
+              "implicit/element/tet4/legacy_implicit/tet4_mat1_im.jsonc",
               "--output",
-              "tet4_mat1_im/tet4_mat1_im.vtk"
+              "implicit/element/tet4/legacy_implicit/tet4_mat1_im.vtk"
             ],
             "timeout": 60,
             "expected": {
@@ -33,7 +33,7 @@
       "expected": {
         "compare_files": [
           {
-            "actual": "tet4_mat1_im/tet4_mat1_im.vtk",
+            "actual": "implicit/element/tet4/legacy_implicit/tet4_mat1_im.vtk",
             "baseline": "baselines/novafea/tet4_mat1_im/tet4_mat1_im.vtk",
             "type": "text"
           }
@@ -50,13 +50,13 @@
       ],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": ["abaqus_T01_explicit/abaqus_T01_export.inp"],
+        "outputs": ["io/abaqus_inp/abaqus_T01_export.inp"],
         "steps": [
           {
             "command": "{solver}",
             "args": [
               "-s",
-              "abaqus_T01_explicit/import_export.nova"
+              "io/abaqus_inp/import_export.nova"
             ],
             "timeout": 120,
             "expected": {
@@ -70,7 +70,7 @@
       "expected": {
         "compare_files": [
           {
-            "actual": "abaqus_T01_explicit/abaqus_T01_export.inp",
+            "actual": "io/abaqus_inp/abaqus_T01_export.inp",
             "baseline": "baselines/novafea/abaqus_parser_t01_explicit/abaqus_T01_export.inp",
             "type": "text"
           }
@@ -87,13 +87,13 @@
       ],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": ["abaqus_T01_explicit/abaqus_T01_implicit_export.inp"],
+        "outputs": ["io/abaqus_inp/abaqus_T01_implicit_export.inp"],
         "steps": [
           {
             "command": "{solver}",
             "args": [
               "-s",
-              "abaqus_T01_explicit/import_export_implicit.nova"
+              "io/abaqus_inp/import_export_implicit.nova"
             ],
             "timeout": 120,
             "expected": {
@@ -107,7 +107,7 @@
       "expected": {
         "compare_files": [
           {
-            "actual": "abaqus_T01_explicit/abaqus_T01_implicit_export.inp",
+            "actual": "io/abaqus_inp/abaqus_T01_implicit_export.inp",
             "baseline": "baselines/novafea/abaqus_parser_t01_implicit/abaqus_T01_implicit_export.inp",
             "type": "text"
           }
@@ -118,14 +118,14 @@
       "tags": [
         "implicit"
       ],
-      "import": "implicit_c3d8r/test_cases.json"
+      "import": "implicit/element/c3d8r/small_strain/test_cases.json"
     },
     {
       "tags": [
         "implicit",
         "nlgeom"
       ],
-      "import": "implicit_c3d8r_lg/test_cases.json"
+      "import": "implicit/element/c3d8r/large_deformation/test_cases.json"
     },
     {
       "tags": [
@@ -133,7 +133,7 @@
         "nlgeom",
         "hyperelastic"
       ],
-      "import": "implicit_c3d8r_hyper/test_cases.json"
+      "import": "implicit/element/c3d8r/hyperelastic/test_cases.json"
     },
     {
       "tags": [
@@ -141,28 +141,28 @@
         "hyperelastic",
         "material-fitting"
       ],
-      "import": "implicit_c3d8r_hyper_fit/test_cases.json"
+      "import": "implicit/element/c3d8r/hyperelastic_fit/test_cases.json"
     },
     {
       "tags": [
         "tet4",
         "element"
       ],
-      "import": "element/tet4/test_cases.json"
+      "import": "implicit/element/tet4/test_cases.json"
     },
     {
       "tags": [
         "tet10",
         "element"
       ],
-      "import": "element/tet10/test_cases.json"
+      "import": "implicit/element/tet10/test_cases.json"
     },
     {
       "tags": [
         "c3d8",
         "element"
       ],
-      "import": "element/c3d8/test_cases.json"
+      "import": "implicit/element/c3d8/test_cases.json"
     },
     {
       "tags": [
@@ -170,7 +170,7 @@
         "element",
         "official"
       ],
-      "import": "element/c3d8/official/test_cases.json"
+      "import": "implicit/element/c3d8/official/test_cases.json"
     },
     {
       "tags": [
@@ -178,14 +178,14 @@
         "element",
         "nlgeom"
       ],
-      "import": "element/c3d8_lg/test_cases.json"
+      "import": "implicit/element/c3d8_lg/test_cases.json"
     },
     {
       "tags": [
         "hex20",
         "element"
       ],
-      "import": "element/hex20/test_cases.json"
+      "import": "implicit/element/hex20/test_cases.json"
     },
     {
       "tags": [
@@ -198,21 +198,21 @@
         "contact",
         "explicit"
       ],
-      "import": "contact/test_cases.json"
+      "import": "explicit/contact/test_cases.json"
     },
     {
       "tags": [
         "contact",
         "implicit"
       ],
-      "import": "contact_implicit/test_cases.json"
+      "import": "implicit/contact/test_cases.json"
     },
     {
       "tags": [
         "tie",
         "suite"
       ],
-      "import": "contact_implicit/seg2seg/suite/test_cases.json"
+      "import": "implicit/tie/seg2seg/suite/test_cases.json"
     },
     {
       "tags": [
@@ -220,7 +220,7 @@
         "suite",
         "modal"
       ],
-      "import": "contact_implicit/seg2seg/modal_suite/test_cases.json"
+      "import": "implicit/tie/seg2seg/modal_suite/test_cases.json"
     },
     {
       "tags": [
@@ -228,7 +228,7 @@
         "mortar",
         "implicit"
       ],
-      "import": "contact_mortar/test_cases.json"
+      "import": "implicit/contact/mortar/test_cases.json"
     }
   ]
 }

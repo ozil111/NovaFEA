@@ -1,0 +1,4 @@
+# NovaFEA preprocessing pipeline: Abaqus inp -> NovaFEA jsonc
+import implicit/element/c3d8r/hyperelastic/T05c_warp_t50/T05c_warp_t50.inp
+info
+save implicit/element/c3d8r/hyperelastic/T05c_warp_t50/T05c_warp_t50.jsonc

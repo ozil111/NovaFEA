@@ -1,0 +1,4 @@
+# NovaFEA preprocessing pipeline: Abaqus inp -> NovaFEA jsonc
+import implicit/element/c3d8r/large_deformation/T05_LG/T05_LG.inp
+info
+save implicit/element/c3d8r/large_deformation/T05_LG/T05_LG.jsonc

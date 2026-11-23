@@ -1,4 +1,0 @@
-# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
-import element/hex20/t06_patch/t06_patch.inp
-info
-save element/hex20/t06_patch/t06_patch.jsonc

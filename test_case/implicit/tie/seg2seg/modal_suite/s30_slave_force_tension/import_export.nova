@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/seg2seg/modal_suite/s30_slave_force_tension/s30_slave_force_tension_modal.inp
+info
+save implicit/tie/seg2seg/modal_suite/s30_slave_force_tension/s30_slave_force_tension_modal.jsonc

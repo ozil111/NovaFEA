@@ -1,0 +1,2 @@
+import io/abaqus_inp/abaqus_T01.inp
+export_abaqus io/abaqus_inp/abaqus_T01_export.inp

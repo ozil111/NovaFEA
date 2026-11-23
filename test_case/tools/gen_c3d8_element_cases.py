@@ -13,10 +13,10 @@
                                                        t00_type_c3d8r 期望 TYPE=C3D8R）。
 
 输出（路径相对 test_case/）:
-    element/c3d8/<case>/<case>.inp
-    element/c3d8/<case>/import_export.nova
-    element/c3d8/validation_cases.json
-    （--derive-export-baseline 时另写 element/c3d8/t00_*/<case>_expected_export.inp，
+    implicit/element/c3d8/<case>/<case>.inp
+    implicit/element/c3d8/<case>/import_export.nova
+    implicit/element/c3d8/validation_cases.json
+    （--derive-export-baseline 时另写 implicit/element/c3d8/t00_*/<case>_expected_export.inp，
      该基线来自当前求解器导出结果，不参与 --check 校验）
 
 回归注册说明:
@@ -73,7 +73,7 @@ ALPHA = 1.0e-3      # T04 非均匀场系数（ux=αyz）
 P_LOAD = 100.0      # T07 面压力
 F_TIP = 25.0        # T08 悬臂端每个节点 y 向力（总 100）
 
-SUITE_REL = "element/c3d8"
+SUITE_REL = "implicit/element/c3d8"
 
 # 单位立方体（Abaqus C3D8 节点顺序：底面逆时针，顶面同序）
 CUBE = ((0.0, 0.0, 0.0), (1.0, 0.0, 0.0), (1.0, 1.0, 0.0), (0.0, 1.0, 0.0),

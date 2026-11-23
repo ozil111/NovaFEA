@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """Generate the C3D8 large-deformation regression suite from the validation suite.
 
-Reads element/c3d8_lg/validation_cases.json and derives
-element/c3d8_lg/test_cases.json for the frozen-baseline regression
+Reads implicit/element/c3d8_lg/validation_cases.json and derives
+implicit/element/c3d8_lg/test_cases.json for the frozen-baseline regression
 (docs/testing.md "开发阶段验证与基准晋升"):
 
   - Drop the live Abaqus benchmark step (`tools/run_abaqus_benchmark.py`);
@@ -29,7 +29,7 @@ TEST_CASE_DIR = HERE.parent                     # test_case/
 SUITE_DIR = TEST_CASE_DIR / 'element' / 'c3d8_lg'
 
 REG_NOTE = ('回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；'
-            '模型与验收标准同 element/c3d8_lg/validation_cases.json。')
+            '模型与验收标准同 implicit/element/c3d8_lg/validation_cases.json。')
 REGRESSION_TOLERANCE = {'rtol': 1e-05, 'atol': 1e-08}
 
 
@@ -41,7 +41,7 @@ def is_abaqus_step(step):
 
 def regression_compare(spec, case_name):
     actual = spec['actual']
-    # "./element/c3d8_lg/<dir>/<base>_abaqus_disp.csv" -> frozen NovaFEA output.
+    # "./implicit/element/c3d8_lg/<dir>/<base>_abaqus_disp.csv" -> frozen NovaFEA output.
     stem = Path(actual).name                       # <base>_disp.csv / <base>_elements.csv
     baseline = f"baselines/novafea/{case_name}/{stem}"
     if spec.get('type') == 'element_fields':
