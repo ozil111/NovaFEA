@@ -140,6 +140,10 @@
       "import":"implicit/tie/seg2seg/suite/validation_cases.json"
     },
     {
+      "tags":["tie", "suite", "tie_2nd"],
+      "import":"implicit/tie/seg2seg/suite2nd/validation_cases.json"
+    },
+    {
       "tags":["tie", "suite", "modal"],
       "import":"implicit/tie/seg2seg/modal_suite/validation_cases.json"
     }
