@@ -25,6 +25,8 @@
 #endif
 
 #include <array>
+#include <algorithm>
+#include <vector>
 
 namespace nonlinearstatic {
 
@@ -41,6 +43,45 @@ inline void mark_dofs_from_string(
         static_cast<char>((mask & Component::DOF_MASK_Z) ? 1 : 0)
     };
 }
+
+#if defined(NOVA_PARDISO)
+// PardisoLDLT 符号分析缓存：稀疏模式不变时跨迭代复用 phase 11（METIS
+// 排序 + 符号分解），每次求解仅重做 phase 22 数值分解。模式指纹 =
+// outer/inner 索引逐元素相等（含行列数与非零数）；不匹配时重新
+// analyzePattern，失败/回退链行为与无缓存版本一致。
+// lg09_mesh200 采样：每 Newton 迭代重建求解器使串行符号分析约占 1/5
+// wall。solve_reduced 仅从 Newton 主线程串行调用，缓存无并发访问。
+struct PardisoSymbolCache {
+    bool has_pattern = false;
+    int rows = -1;
+    std::vector<int> outer;
+    std::vector<int> inner;
+    Eigen::PardisoLDLT<AssemblySystem::SparseMatrix> solver;
+};
+
+bool pardiso_pattern_matches(const PardisoSymbolCache& cache,
+                              const AssemblySystem::SparseMatrix& K) {
+    if (!cache.has_pattern || cache.rows != static_cast<int>(K.rows())) {
+        return false;
+    }
+    const auto outer_size = K.outerSize() + 1;
+    const auto nnz = K.nonZeros();
+    if (static_cast<decltype(outer_size)>(cache.outer.size()) != outer_size) {
+        return false;
+    }
+    if (static_cast<decltype(nnz)>(cache.inner.size()) != nnz) return false;
+    return std::equal(cache.outer.begin(), cache.outer.end(), K.outerIndexPtr())
+        && std::equal(cache.inner.begin(), cache.inner.end(), K.innerIndexPtr());
+}
+
+void pardiso_store_pattern(PardisoSymbolCache& cache,
+                           const AssemblySystem::SparseMatrix& K) {
+    cache.rows = static_cast<int>(K.rows());
+    cache.outer.assign(K.outerIndexPtr(), K.outerIndexPtr() + K.outerSize() + 1);
+    cache.inner.assign(K.innerIndexPtr(), K.innerIndexPtr() + K.nonZeros());
+    cache.has_pattern = true;
+}
+#endif
 
 }  // namespace
 
@@ -157,8 +198,9 @@ Eigen::VectorXd build_force_vector_at(entt::registry& registry, int ndof, double
 // mortar 接触和跟随压力切线可非对称; LDLT 只读下三角会静默对称化,
 // 必须直接走 SparseLU。NOVA_PARDISO 时对称路径先试 MKL PardisoLDLT
 // (mtype=-2, 带主元对称不定 LDLT, METIS 排序 + 多线程数值分解; lg09_mesh200
-// 采样显示单线程 SimplicialLDLT 数值分解占 55% wall, 为主要热点), 失败
-// 回退原链; 非对称路径 SparseLU 前先试 PardisoLU (多线程直接法),
+// 采样显示单线程 SimplicialLDLT 数值分解占 55% wall, 为主要热点),
+// 符号分析（phase 11）按稀疏模式指纹跨调用复用，失败回退原链;
+// 非对称路径 SparseLU 前先试 PardisoLU (多线程直接法),
 // 失败回退 SparseLU。
 bool solve_reduced(const AssemblySystem::SparseMatrix& Kff,
                    const Eigen::VectorXd& rhs, Eigen::VectorXd& uf,
@@ -166,15 +208,34 @@ bool solve_reduced(const AssemblySystem::SparseMatrix& Kff,
     if (!nonsymmetric) {
 #if defined(NOVA_PARDISO)
         {
-            Eigen::PardisoLDLT<AssemblySystem::SparseMatrix> pardiso_ldlt;
-            pardiso_ldlt.compute(Kff);
-            if (pardiso_ldlt.info() == Eigen::Success) {
-                uf = pardiso_ldlt.solve(rhs);
-                if (pardiso_ldlt.info() == Eigen::Success) return true;
+            // 符号分析按稀疏模式指纹跨调用复用（模式不变时 METIS 排序 +
+            // 符号分解只做一次）；数值分解与回代每调用重做。
+            static PardisoSymbolCache cache;
+            bool analysis_ok = false;
+            if (pardiso_pattern_matches(cache, Kff)) {
+                analysis_ok = true;
+            } else {
+                cache.has_pattern = false;
+                cache.solver.analyzePattern(Kff);
+                if (cache.solver.info() == Eigen::Success) {
+                    pardiso_store_pattern(cache, Kff);
+                    analysis_ok = true;
+                }
             }
-            spdlog::warn("  solve: PardisoLDLT failed (info={}); "
-                         "falling back to SimplicialLDLT",
-                         static_cast<int>(pardiso_ldlt.info()));
+            if (analysis_ok) {
+                cache.solver.factorize(Kff);
+                if (cache.solver.info() == Eigen::Success) {
+                    uf = cache.solver.solve(rhs);
+                    if (cache.solver.info() == Eigen::Success) return true;
+                }
+                spdlog::warn("  solve: PardisoLDLT failed (info={}); "
+                             "falling back to SimplicialLDLT",
+                             static_cast<int>(cache.solver.info()));
+            } else {
+                spdlog::warn("  solve: PardisoLDLT analyzePattern failed (info={}); "
+                             "falling back to SimplicialLDLT",
+                             static_cast<int>(cache.solver.info()));
+            }
         }
 #endif
         Eigen::SimplicialLDLT<AssemblySystem::SparseMatrix> ldlt;
