@@ -354,7 +354,7 @@ std::vector<FaceKey> TopologySystems::get_face_nodes_quadratic(
         {nodes[0], nodes[1], nodes[5], nodes[4],
          nodes[8], nodes[17], nodes[12], nodes[16]},   // 前面 1-2-6-5
         {nodes[3], nodes[2], nodes[6], nodes[7],
-         nodes[9], nodes[18], nodes[13], nodes[19]},   // 后面 3-4-8-7
+         nodes[10], nodes[18], nodes[14], nodes[19]},  // 后面 3-4-8-7
         {nodes[0], nodes[3], nodes[7], nodes[4],
          nodes[11], nodes[19], nodes[15], nodes[16]},  // 左面 4-1-5-8
         {nodes[1], nodes[2], nodes[6], nodes[5],

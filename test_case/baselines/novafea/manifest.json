@@ -2412,6 +2412,14 @@
     "baselines/novafea/seg2seg_tie_s06_m2to1_swap_tension_2nd/s06_m2to1_swap_tension_2nd_elements.csv": {
       "sha256": "37de05ec79ffd099f06769cf8409873b3b4196457c64356ea61078d4bf5d9b66",
       "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s50_back_face_tension_2nd/s50_back_face_tension_2nd_disp.csv": {
+      "sha256": "8f46a4ca77626516563c9bad505552c66eb80506966e1907bd772dbdda774e6c",
+      "validation_record": "docs/validation/20261124T070431175753Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s50_back_face_tension_2nd/s50_back_face_tension_2nd_elements.csv": {
+      "sha256": "a800b5ae6031a946a098b37ff840971a79c2722e91a80bcceb4172783b714723",
+      "validation_record": "docs/validation/20261124T070431175753Z.json"
     }
   }
 }

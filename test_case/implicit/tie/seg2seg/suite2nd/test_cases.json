@@ -475,6 +475,85 @@
       }
     },
     {
+      "name": "seg2seg_tie_s50_back_face_tension_2nd",
+      "description": "W4 局部背面界面匹配拉伸（C3D20）：与 s01 同一 4×4×2 匹配网格与载荷，但单元局部节点序绕 ξ 轴旋转 90°（det=+1，几何不变），使界面成为主侧 S5、从侧 S3；覆盖 C3D20 背面（Abaqus S5）的二阶面节点提取（4 角点 + mid(3,4)/mid(7,8) 两条边中点）。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/tie/seg2seg/suite2nd/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "tie_2nd",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite2nd/s50_back_face_tension_2nd/s50_back_face_tension_2nd.jsonc",
+          "implicit/tie/seg2seg/suite2nd/s50_back_face_tension_2nd/s50_back_face_tension_2nd.vtk",
+          "implicit/tie/seg2seg/suite2nd/s50_back_face_tension_2nd/s50_back_face_tension_2nd_disp.csv",
+          "implicit/tie/seg2seg/suite2nd/s50_back_face_tension_2nd/s50_back_face_tension_2nd_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite2nd/s50_back_face_tension_2nd/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite2nd/s50_back_face_tension_2nd/s50_back_face_tension_2nd.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite2nd/s50_back_face_tension_2nd/s50_back_face_tension_2nd.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite2nd/s50_back_face_tension_2nd/s50_back_face_tension_2nd"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/suite2nd/s50_back_face_tension_2nd/s50_back_face_tension_2nd_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s50_back_face_tension_2nd/s50_back_face_tension_2nd_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/tie/seg2seg/suite2nd/s50_back_face_tension_2nd/s50_back_face_tension_2nd_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s50_back_face_tension_2nd/s50_back_face_tension_2nd_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
       "name": "seg2seg_tie_s48_tet_m2to1_tension_2nd",
       "description": "W3 tet 不匹配网格 2:1 拉伸（C3D10）：主侧 2×2×2（剖分 A），从侧 4×4×4（剖分 B），两侧尺寸与三角剖分均不同。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/tie/seg2seg/suite2nd/validation_cases.json。",
       "tags": [

@@ -16,7 +16,7 @@
 测试方案评审第 1、2 批）:
     线弹性、NLGEOM=NO、平面界面、零初始间隙、ADJUST=NO、TYPE=SURFACE TO
     SURFACE。载荷为顶面指定位移拉伸（不含 *CLOAD 一致节点力，压力用例
-    属后续批次）。首批 8 个用例（一阶来源 -> 二阶单元）:
+    属后续批次）。9 个用例（一阶来源 -> 二阶单元 + 背面局部面编号）:
         S01 -> s01_match_tension_2nd          C3D20 匹配网格拉伸
         S02 -> s02_match_merged_tension_2nd   C3D20 合并节点对照（无 *TIE，
                                               界面共享角点+边中点）
@@ -26,6 +26,7 @@
         S47 -> s47_tet_match_merged_tension_2nd  C3D10 合并节点对照
         S48 -> s48_tet_m2to1_tension_2nd      C3D10 2:1 不匹配拉伸
         S49 -> s49_tet_m2to1_swap_tension_2nd C3D10 2:1 主从互换拉伸
+        S50 -> s50_back_face_tension_2nd      C3D20 局部背面（S5）界面匹配拉伸
 
 升阶说明:
     一阶块体复用 gen_seg2seg_tie_suite.py 的 build_block；hex8 -> C3D20 与
@@ -58,7 +59,9 @@ from gen_seg2seg_tie_suite import (  # noqa: E402
     Model, build_block, fmt, D, U_LOAD, TET_FACES,
     _elset_block, _nset_block, _surface_block,
 )
-from gen_hex20_element_cases import raise_block as raise_hex_block  # noqa: E402
+from gen_hex20_element_cases import (  # noqa: E402
+    HEX20_MID_EDGES, assert_valid_hex20, raise_block as raise_hex_block,
+)
 from gen_tet10_element_cases import raise_block as raise_tet_block  # noqa: E402
 
 SUITE_REL = "implicit/tie/seg2seg/suite2nd"
@@ -110,6 +113,84 @@ def raise_block_2nd(model, block):
             if prev != gid:
                 raise AssertionError(f"边 {key} 中点归属冲突: {prev} vs {gid}")
     return conn, edge_mid
+
+
+# C3D20 局部自然坐标（角点 1..8 + 边中点 9..20，与 Abaqus 局部顺序一致，
+# 与 Hex20StiffnessMatrix.h / gen_hex20_element_cases.py 的节点定义相同）。
+HEX20_LOCAL_NATURAL = (
+    (-1, -1, -1), (1, -1, -1), (1, 1, -1), (-1, 1, -1),
+    (-1, -1, 1), (1, -1, 1), (1, 1, 1), (-1, 1, 1),
+    (0, -1, -1), (1, 0, -1), (0, 1, -1), (-1, 0, -1),
+    (0, -1, 1), (1, 0, 1), (0, 1, 1), (-1, 0, 1),
+    (-1, -1, 0), (1, -1, 0), (1, 1, 0), (-1, 1, 0),
+)
+
+
+def hex20_back_face_perm():
+    """把叠层方向从局部 ζ 换到局部 η 的 C3D20 节点置换。
+
+    参考单元绕 ξ 轴旋转 90°：(ξ, η, ζ) -> (ξ, ζ, -η)，det = +1，所以只改
+    局部面编号、不改单元手性（Jacobian 仍为正）。三个面因此换成:
+        旧 ζ=1（叠层顶面，原 S2）-> 新 η=1 面（S5）
+        旧 ζ=0（叠层底面，原 S1）-> 新 η=0 面（S3）
+    返回 perm，perm[新局部序号(0-based)] = 旧局部序号(0-based)。
+    """
+    old_index = {c: i for i, c in enumerate(HEX20_LOCAL_NATURAL)}
+    perm = []
+    for (xi, eta, zeta) in HEX20_LOCAL_NATURAL:
+        # 新坐标 (xi, eta, zeta) 对应旧坐标 (xi, -zeta, eta)
+        perm.append(old_index[(xi, -zeta, eta)])
+    if sorted(perm) != list(range(20)):
+        raise AssertionError("C3D20 back face 置换不是一一映射")
+    return perm
+
+
+# 背面用例的局部界面面（0-based）：角点 4 个 + 按同一环序的 4 个边中点。
+#   S5 = 角点 3,2,6,7 (Abaqus 4-3-7-8) + mid(3,2)=10 mid(2,6)=18
+#        mid(6,7)=14 mid(7,3)=19
+#   S3 = 角点 0,1,5,4 (Abaqus 1-2-6-5) + mid(0,1)=8 mid(1,5)=17
+#        mid(5,4)=12 mid(4,0)=16
+_BACK_FACE_LOCAL = {
+    "S3": (0, 1, 5, 4, 8, 17, 12, 16),
+    "S5": (3, 2, 6, 7, 10, 18, 14, 19),
+}
+
+
+def check_back_face_conn(model, conn, zf, tag, face):
+    """背面用例自检：置换后的 C3D20 连接仍正 Jacobian、边中点仍按局部边
+    定义，且界面层单元的局部 face 面（4 角点 + 4 边中点）恰为 z=zf 平面上
+    的 8 个节点。face 为 "S5"（叠层顶面）或 "S3"（叠层底面）。"""
+    # assert_valid_hex20 按 gid-1 下标取坐标（与 gen_hex20_element_cases 一致）
+    coords = [None] * max(model.nodes)
+    for gid, p in model.nodes.items():
+        coords[gid - 1] = p
+    eps = 1e-7
+    local = _BACK_FACE_LOCAL[face]
+    interface_elems = 0
+    for eid, gids in conn.items():
+        assert_valid_hex20(coords, gids, f"{tag} 单元 {eid}")
+        corners = gids[:8]
+        for k, (a, b) in enumerate(HEX20_MID_EDGES):
+            pa = model.nodes[corners[a - 1]]
+            pb = model.nodes[corners[b - 1]]
+            expect = ((pa[0] + pb[0]) / 2.0, (pa[1] + pb[1]) / 2.0,
+                      (pa[2] + pb[2]) / 2.0)
+            if model.nodes[gids[8 + k]] != expect:
+                raise AssertionError(
+                    f"{tag} 单元 {eid}: 边中点 {gids[8 + k]} 不是局部边 "
+                    f"({a},{b}) 的中点")
+        on = {g for g in gids if abs(model.nodes[g][2] - zf) <= eps}
+        if not on:
+            continue  # 非界面层单元
+        interface_elems += 1
+        if len(on) != 8:
+            raise AssertionError(
+                f"{tag} 单元 {eid}: 界面平面节点数 {len(on)} != 8")
+        if on != {gids[i] for i in local}:
+            raise AssertionError(
+                f"{tag} 单元 {eid}: 界面节点不在局部 {face} 面上")
+    if not interface_elems:
+        raise AssertionError(f"{tag}: 没有落在 z={zf} 界面上的单元")
 
 
 def _face_mid_nodes(conn_eid, edge_mid, corner_triple):
@@ -226,17 +307,34 @@ def assemble(case):
                           f"ETOP{tag}")
         conn_bot, em_bot = raise_block_2nd(model, bot)
         conn_top, em_top = raise_block_2nd(model, top)
+        if case.get("back_face"):
+            # 界面改用局部背面（S5）：只重排单元局部节点序，几何坐标不动。
+            if bot["etype"] != "hex" or top["etype"] != "hex":
+                raise AssertionError("背面用例仅支持 C3D20（hex 块体）")
+            perm = hex20_back_face_perm()
+            conn_bot = {eid: [g[p] for p in perm]
+                        for eid, g in conn_bot.items()}
+            conn_top = {eid: [g[p] for p in perm]
+                        for eid, g in conn_top.items()}
+            check_back_face_conn(model, conn_bot, bot["z1"], f"EBOT{tag}", "S5")
+            check_back_face_conn(model, conn_top, top["z0"], f"ETOP{tag}", "S3")
         conn_all = {}
         conn_all.update(conn_bot)
         conn_all.update(conn_top)
+        master_faces = interface_faces_2nd(model, bot, conn_bot, em_bot, "top")
+        slave_faces = interface_faces_2nd(model, top, conn_top, em_top,
+                                          "bottom")
+        if case.get("back_face"):
+            # 置换后叠层顶/底面分别成为局部 η=1 面（S5）与 η=0 面（S3）。
+            relabel = {"S1": "S3", "S2": "S5"}
+            master_faces = [(eid, relabel[lab]) for eid, lab in master_faces]
+            slave_faces = [(eid, relabel[lab]) for eid, lab in slave_faces]
         assemblies.append({
             "tag": tag, "bot": bot, "top": top, "load": load,
             "tie_name": f"TIE-{idx + 1}",
             "conn_bot": conn_bot, "conn_top": conn_top,
-            "master_faces": interface_faces_2nd(model, bot, conn_bot, em_bot,
-                                                "top"),
-            "slave_faces": interface_faces_2nd(model, top, conn_top, em_top,
-                                               "bottom"),
+            "master_faces": master_faces,
+            "slave_faces": slave_faces,
             "nfix": layer_nodes_2nd(model, bot, conn_bot, bot["z0"]),
             "nload": layer_nodes_2nd(model, top, conn_top, top["z1"]),
         })
@@ -500,7 +598,7 @@ def render_regression_json(case):
 
 
 # ---------------------------------------------------------------------------
-# 用例表（首批 8 个，评审第 1、2 批）
+# 用例表（评审第 1、2 批 8 个 + 背面局部面编号回归 1 个）
 # ---------------------------------------------------------------------------
 def C(name, wave, desc, bot, top, value=U_LOAD):
     load = dict(kind="tension", value=value)
@@ -537,6 +635,14 @@ CASES = [
               "载荷；区分单元误差与绑定误差。",
          merged=D(4, 4, 4, etype="tet", split="A"),
          load=dict(kind="tension", value=U_LOAD)),
+    dict(name="s50_back_face_tension_2nd", wave="w4",
+         desc="W4 局部背面界面匹配拉伸（C3D20）：与 s01 同一 4×4×2 匹配网格与"
+              "载荷，但单元局部节点序绕 ξ 轴旋转 90°（det=+1，几何不变），"
+              "使界面成为主侧 S5、从侧 S3；覆盖 C3D20 背面（Abaqus S5）的二阶"
+              "面节点提取（4 角点 + mid(3,4)/mid(7,8) 两条边中点）。",
+         pairs=[(D(4, 4, 2), D(4, 4, 2),
+                 dict(kind="tension", value=U_LOAD))],
+         back_face=True),
     C("s48_tet_m2to1_tension_2nd", "w3",
       "W3 tet 不匹配网格 2:1 拉伸（C3D10）：主侧 2×2×2（剖分 A），从侧 "
       "4×4×4（剖分 B），两侧尺寸与三角剖分均不同。",
