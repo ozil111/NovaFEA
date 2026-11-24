@@ -532,19 +532,35 @@ bool quadratic_sample_points(const TieFacet& f,
         return true;
     }
     if (f.nnodes == 8) {
-        // Same 7x7 parent points identified for the linear Q4 branch, with the
-        // surface Jacobian of the Q8 map: w = 4|J(q)|/49.
-        const double scale = std::sqrt(3.0) / 2.0;
-        samples.reserve(49);
-        for (int j = 0; j < 7; ++j) {
-            for (int i = 0; i < 7; ++i) {
-                const mortar::Vec2 xi(scale * (i - 3) / 3.0,
-                                      scale * (j - 3) / 3.0);
+        // Q8 rule identified from the native S06 trace (abaqus-research/
+        // evidence/2026-11-24-s06-q8-tie): one 9x9 tensor-product set per
+        // slave facet, one-direction coordinates a/4 * {-4,...,4} with
+        // a = 0.9151720125482872, interior weight 1 and end-point weight
+        // 0.8604001506614454. Point weights carry the Q8 surface Jacobian,
+        //   w_q = 4|J(q)| / S^2 * o_i * o_j,   S = sum of the 1-d weights,
+        // so sum_q w_q is the facet area when |J| is constant. The mass
+        // matrix, node integrals, dual basis and slave-master coupling all
+        // use this same rule; it reproduces the measured 21x65 S06 Abaqus
+        // matrix to 9.89e-15. The generation formula of a and o is unknown.
+        constexpr double kEndCoord = 0.9151720125482872;   // 1-d end coordinate
+        constexpr double kEndWeight = 0.8604001506614454;  // end / interior ratio
+        double od[9];
+        double osum = 0.0;
+        for (int i = 0; i < 9; ++i) {
+            od[i] = (i == 0 || i == 8) ? kEndWeight : 1.0;
+            osum += od[i];
+        }
+        const double scale = 4.0 / (osum * osum);
+        samples.reserve(81);
+        for (int j = 0; j < 9; ++j) {
+            for (int i = 0; i < 9; ++i) {
+                const mortar::Vec2 xi(kEndCoord * (i - 4) / 4.0,
+                                      kEndCoord * (j - 4) / 4.0);
                 double jac = 0.0;
                 if (!tie_facet_jacobian(f, xi, jac)) {
                     return false;
                 }
-                samples.emplace_back(xi, 4.0 * jac / 49.0);
+                samples.emplace_back(xi, scale * od[i] * od[j] * jac);
             }
         }
         return true;
@@ -729,7 +745,7 @@ TieWeights assemble_tie_weights(
     // coefficient of u_mB,d in the constraint for u_A,c (pre-normalization).
     std::unordered_map<int, std::map<int, Eigen::Matrix3d>> n_offset;
     // Nonlinear retained-gap samples (equal_weight branch, gap > 0): per
-    // slave node, one entry per 49/28-point sample for the deformed-normal
+    // slave node, one entry per 81/28-point sample for the deformed-normal
     // gap-rotation term (NLGEOM; see TieMortar.h GapRotationSampleT).
     std::unordered_map<int, std::vector<GapRotationSample<int>>> n_gap_samples;
     // Geometric node areas (equal_weight branch only): sum_q w_q N_A(q),

@@ -132,15 +132,20 @@ bool build_dual_basis(const TieFacet& f, Eigen::Matrix<double, 8, 8>& a,
                       Eigen::Matrix<double, 8, 1>* diag = nullptr);
 
 /**
- * @brief Sample rule of a quadratic tie facet (T6: 28 points, Q8: 7x7)
+ * @brief Sample rule of a quadratic tie facet (T6: 28 points, Q8: 9x9)
  * @details Point q: parent coordinates xi_q and physical weight w_q such that
  *          sum_q w_q N_A(q) is the facet's node integral and sum_q w_q its
- *          area. The point sets are the ones identified for the LINEAR facets
- *          (28-point triangle rule / 7x7 quad points, see the S49/S06 evidence
- *          in abaqus-research), evaluated with the quadratic shape functions:
- *          T6 uses w = A/28, Q8 uses w = 4|J(q)|/49. Applied to the quadratic
- *          mass matrix as well (discrete dual basis), the rule is exactly
- *          biorthogonal to itself, so a conforming interface reproduces W = I.
+ *          area. T6 reuses the 28-point triangles identified for the LINEAR
+ *          facets (S49 evidence), evaluated with the quadratic shape
+ *          functions, w = A/28. Q8 uses the rule identified from the native
+ *          S06 trace (abaqus-research/evidence/2026-11-24-s06-q8-tie): 9x9
+ *          tensor-product points at a/4 * {-4,...,4} per direction with
+ *          a = 0.9151720125482872, interior weight 1 and end-point weight
+ *          0.8604001506614454, point weights 4|J(q)|/S^2 * o_i * o_j
+ *          (constant A/81-like scaling for flat facets). Applied to the
+ *          quadratic mass matrix as well (discrete dual basis), the rule is
+ *          exactly biorthogonal to itself, so a conforming interface
+ *          reproduces W = I.
  * @return false when the facet is not quadratic (see assemble_tie_weights)
  */
 bool quadratic_sample_points(const TieFacet& f, std::vector<std::pair<mortar::Vec2, double>>& samples);
@@ -425,7 +430,7 @@ TieWeights assemble_tie_weights(
  *          through the exact integrator above (identical numerics). Quadratic
  *          facets (nnodes 6 or 8) require equal_weight = true and are
  *          integrated by sampling only:
- *            - slave T6/Q8: the identified 28 / 7x7 point sets evaluated with
+ *            - slave T6/Q8: the identified 28 / 9x9 point sets evaluated with
  *              the quadratic shape functions
  *            - dual basis and node areas from the same discrete rule
  *            - master interpolation follows the master facet's own type

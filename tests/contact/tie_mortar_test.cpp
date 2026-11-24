@@ -38,6 +38,7 @@
 #include "TieMortarData.h"
 #include "s49_triangle28_fixture.h"
 #include "s06_quad49_fixture.h"
+#include "s06_q8_fixture.h"
 #include "s42_general_quad_fixture.h"
 #include "s51_equal_weight_fixture.h"
 #include "s41_gap_fixture.h"
@@ -2297,6 +2298,68 @@ TEST(TieQuadWeights, CoarseQ8SlaveAgainstRefinedMasterKeepsPartitionOfUnity) {
         for (double weight : row.weights) sum += weight;
         EXPECT_NEAR(sum, 1.0, 1e-12) << "slave " << row.slave;
         EXPECT_GT(row.masters.size(), 1u) << "slave " << row.slave;
+    }
+}
+
+// Q8 slave sampling identified from the native S06 trace
+// (abaqus-research/evidence/2026-11-24-s06-q8-tie): 9x9 tensor-product points
+// at a/4 * {-4,...,4} per direction with a = 0.9151720125482872, interior
+// weight 1 and end-point weight 0.8604001506614454, discrete dual basis from
+// the same rule and node-integral normalization. The assembled weights must
+// reproduce the measured 21x65 Abaqus mapping (reconstruction error 9.89e-15).
+TEST(TieQuadWeights, Quad81MatchesIndependentlyMeasuredS06) {
+    const auto nodes = s06q8fixture::nodes();
+    const auto sf = s06q8fixture::slave_faces();
+    const auto mf = s06q8fixture::master_faces();
+    auto facets = [&](const auto& faces) {
+        std::vector<tiemortar::TieFacet> result;
+        for (const auto& conn : faces) {
+            tiemortar::TieFacet f;
+            f.nnodes = 8;
+            for (int i = 0; i < 8; ++i) {
+                f.x[static_cast<size_t>(i)] =
+                    nodes.at(conn[static_cast<size_t>(i)]);
+            }
+            result.push_back(f);
+        }
+        return result;
+    };
+    const auto w = tiemortar::assemble_tie_weights(facets(sf), sf, facets(mf),
+                                                   mf, 7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    EXPECT_TRUE(w.untied.empty());
+    ASSERT_EQ(w.rows.size(), s06q8fixture::slave_ids.size());
+    for (const auto& row : w.rows) {
+        const auto si = std::find(s06q8fixture::slave_ids.begin(),
+                                  s06q8fixture::slave_ids.end(), row.slave);
+        ASSERT_NE(si, s06q8fixture::slave_ids.end());
+        const auto index = static_cast<size_t>(si - s06q8fixture::slave_ids.begin());
+        std::map<int, double> actual;
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            actual[row.masters[j]] = row.weights[j];
+        }
+        for (size_t j = 0; j < s06q8fixture::master_ids.size(); ++j) {
+            EXPECT_NEAR(actual[s06q8fixture::master_ids[j]],
+                        s06q8fixture::weights[index][j], 1e-12)
+                << "slave=" << row.slave
+                << " master=" << s06q8fixture::master_ids[j];
+        }
+    }
+    // Sampling a shared master edge must not count it twice.
+    auto reversed = mf;
+    std::reverse(reversed.begin(), reversed.end());
+    const auto reordered = tiemortar::assemble_tie_weights(
+        facets(sf), sf, facets(reversed), reversed, 7, 0.0, true);
+    ASSERT_TRUE(reordered.error.empty()) << reordered.error;
+    ASSERT_EQ(reordered.rows.size(), w.rows.size());
+    for (size_t i = 0; i < w.rows.size(); ++i) {
+        EXPECT_EQ(reordered.rows[i].slave, w.rows[i].slave);
+        EXPECT_EQ(reordered.rows[i].masters, w.rows[i].masters);
+        ASSERT_EQ(reordered.rows[i].weights.size(), w.rows[i].weights.size());
+        for (size_t j = 0; j < w.rows[i].weights.size(); ++j) {
+            EXPECT_NEAR(reordered.rows[i].weights[j], w.rows[i].weights[j],
+                        1e-12);
+        }
     }
 }
 
