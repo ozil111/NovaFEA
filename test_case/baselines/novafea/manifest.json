@@ -2348,6 +2348,70 @@
     "baselines/novafea/element_hex20_t08_bend_l8/t08_bend_l8_elements.csv": {
       "sha256": "6376951647a8176b62232dc11a3ccc4892b868999f89cae636d4ab8ccdcc3edc",
       "validation_record": "docs/validation/20261120T015143932204Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s01_match_tension_2nd/s01_match_tension_2nd_disp.csv": {
+      "sha256": "5ab77c4dac4575a4f27cb77cbb017efd15d5cd96be60dcba3a765f7688a8f5dd",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s01_match_tension_2nd/s01_match_tension_2nd_elements.csv": {
+      "sha256": "88b710f53a08bc192c2a64825bd38bc7e49ccb48e147b199b478ab549d58213d",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s48_tet_m2to1_tension_2nd/s48_tet_m2to1_tension_2nd_disp.csv": {
+      "sha256": "7aaf8e74d44468e04d2b86e3240a29af7186e291750b9800ea231d9567b42b7c",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s48_tet_m2to1_tension_2nd/s48_tet_m2to1_tension_2nd_elements.csv": {
+      "sha256": "c4310113ab43f55bc94c76131842ca25076380e96ec2c124a22c04300f8cbf7b",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s02_match_merged_tension_2nd/s02_match_merged_tension_2nd_disp.csv": {
+      "sha256": "0ef369119f6022f08e2c5e5070a587ab22e745d7353e6937086b42b5775a3f5e",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s02_match_merged_tension_2nd/s02_match_merged_tension_2nd_elements.csv": {
+      "sha256": "04e5961a5e015ea7422509838ee2b76a5458a978fa845c801e8c2d4bfc144152",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s49_tet_m2to1_swap_tension_2nd/s49_tet_m2to1_swap_tension_2nd_disp.csv": {
+      "sha256": "ae690a133559c38693cd5a45c09f52307b93c43145b0c77d48fa599ad27153d7",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s49_tet_m2to1_swap_tension_2nd/s49_tet_m2to1_swap_tension_2nd_elements.csv": {
+      "sha256": "14f5fb09440b82b56648d1dd7a77273d4a197ed9cff7471c085ec40c79699875",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s47_tet_match_merged_tension_2nd/s47_tet_match_merged_tension_2nd_disp.csv": {
+      "sha256": "c5af36fc1df1d9530da6b276e35d7e9ad72cd788ea8f2a72293d5dea94b60b18",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s47_tet_match_merged_tension_2nd/s47_tet_match_merged_tension_2nd_elements.csv": {
+      "sha256": "421eb4af69457249a1eb6744c2ce2c1b830ae94bfb0cc5cff19427a0e488443b",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s46_tet_match_tension_2nd/s46_tet_match_tension_2nd_disp.csv": {
+      "sha256": "917048f67dacb8c327706094283eeacf997918397c7fc6cdecde73ed1a110044",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s46_tet_match_tension_2nd/s46_tet_match_tension_2nd_elements.csv": {
+      "sha256": "fd44156afbd7de8849121cf7a90744f2ca8132107103b2b37bc7e66ed5ba151d",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s05_m2to1_tension_2nd/s05_m2to1_tension_2nd_disp.csv": {
+      "sha256": "40627783768f67591fc334a7783eee4ecbee41df468a07a1edcb78efdc74bd2e",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s05_m2to1_tension_2nd/s05_m2to1_tension_2nd_elements.csv": {
+      "sha256": "8d0d53427bfc4767945c97e3e99c6a994a9c3549f3d1307ecdc85d36d5283684",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s06_m2to1_swap_tension_2nd/s06_m2to1_swap_tension_2nd_disp.csv": {
+      "sha256": "22eae5732246b7dfa4caea66a568fbc95751055d7154443031bf238e0975d464",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s06_m2to1_swap_tension_2nd/s06_m2to1_swap_tension_2nd_elements.csv": {
+      "sha256": "37de05ec79ffd099f06769cf8409873b3b4196457c64356ea61078d4bf5d9b66",
+      "validation_record": "docs/validation/20261124T062622358531Z.json"
     }
   }
 }

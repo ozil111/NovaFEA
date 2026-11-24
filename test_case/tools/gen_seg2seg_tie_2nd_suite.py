@@ -10,6 +10,7 @@
     implicit/tie/seg2seg/suite2nd/<case>/<case>.inp
     implicit/tie/seg2seg/suite2nd/<case>/import_export.nova
     implicit/tie/seg2seg/suite2nd/validation_cases.json
+    implicit/tie/seg2seg/suite2nd/test_cases.json
 
 模型范围（对齐 Obsidian novafea2026112302_开发线弹性小变形二阶单元面面绑定接触.md
 测试方案评审第 1、2 批）:
@@ -39,9 +40,12 @@ TDD 红灯说明:
     TieMortar 当前的面参数化与 dual 基仅支持 T3/Q4，面节点接口固定四项；
     二阶用例的 NovaFEA 求解步骤预期失败，红/绿结果本身作为二阶绑定开发的
     输入。若求解意外退出成功，还需核对绑定节点集合（尤其从面边中点）再
-    判定。本轮只生成 validation 配置；实现完成、Abaqus 验证全绿并通过
-    --promote-baseline 晋升之前，参照 gen_tet10_element_cases.py 补回归
-    条目并挂入根 test_cases.json。
+    判定。
+
+回归注册说明:
+    test_cases.json 中的条目与 validation 用例同名（promote 流程按名匹配），
+    指向 baselines/novafea/seg2seg_tie_<case>/ 下由 --promote-baseline 冻结
+    的 NovaFEA 输出；数值回归容差 rtol=1e-5、atol=1e-8（项目回归惯例）。
 """
 
 import argparse
@@ -435,6 +439,66 @@ def render_case_json(case):
     }
 
 
+def render_regression_json(case):
+    """回归条目（同 suite/ 与 implicit/element/tet4 模式）：.nova 管线再生
+    jsonc + 求解，与冻结的 NovaFEA 基线（baselines/novafea/）数值回归。
+    用例名必须与 validation 条目一致——validate_solver.py 的 promote() 按名字对应。"""
+    name = case["name"]
+    stem = f"{SUITE_REL}/{name}/{name}"
+    case_name = f"seg2seg_tie_{name}"
+    return {
+        "name": case_name,
+        "description": case["desc"] + " 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出"
+                     "（位移/单元 CSV）作数值回归；模型与验收标准同"
+                     " implicit/tie/seg2seg/suite2nd/validation_cases.json。",
+        "tags": ["seg2seg", "tie", "implicit", "linear-static",
+                 "regression", "suite", "tie_2nd", case["wave"]],
+        "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+        "execution": {
+            "outputs": [f"{stem}.jsonc", f"{stem}.vtk",
+                        f"{stem}_disp.csv", f"{stem}_elements.csv"],
+            "steps": [
+                {
+                    "command": "{solver}",
+                    "args": ["-s", f"{SUITE_REL}/{name}/import_export.nova"],
+                    "timeout": 300,
+                    "expected": {"return_code": 0,
+                                 "output_contains": ["Application finished successfully"]},
+                },
+                {
+                    "command": "{solver}",
+                    "args": ["-i", f"{stem}.jsonc", "--output", f"{stem}.vtk",
+                             "--output-csv", stem],
+                    "timeout": 900,
+                    "expected": {
+                        "return_code": 0,
+                        "output_contains": ["Application finished successfully"],
+                        "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z",
+                    },
+                },
+            ],
+        },
+        "expected": {
+            "compare_files": [
+                {
+                    "actual": f"{stem}_disp.csv",
+                    "baseline": f"baselines/novafea/{case_name}/{name}_disp.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+                {
+                    "actual": f"{stem}_elements.csv",
+                    "baseline": f"baselines/novafea/{case_name}/{name}_elements.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+            ],
+        },
+    }
+
+
 # ---------------------------------------------------------------------------
 # 用例表（首批 8 个，评审第 1、2 批）
 # ---------------------------------------------------------------------------
@@ -495,7 +559,8 @@ def generate_case(case):
     inp = render_inp(case, model, info)
     nova = render_nova(case["name"])
     entry = render_case_json(case)
-    return inp, nova, entry
+    regression = render_regression_json(case)
+    return inp, nova, entry, regression
 
 
 def main(argv=None):
@@ -511,10 +576,12 @@ def main(argv=None):
         suite_dir.mkdir(parents=True, exist_ok=True)
 
     entries = []
+    regression_entries = []
     drift = []
     for case in CASES:
-        inp, nova, entry = generate_case(case)
+        inp, nova, entry, regression = generate_case(case)
         entries.append(entry)
+        regression_entries.append(regression)
         case_dir = suite_dir / case["name"]
         targets = {
             case_dir / f"{case['name']}.inp": inp,
@@ -528,15 +595,20 @@ def main(argv=None):
                 case_dir.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8", newline="\n")
 
-    config_text = json.dumps({"test_cases": entries}, ensure_ascii=False,
-                             indent=2) + "\n"
-    config_path = suite_dir / "validation_cases.json"
-    if args.check:
-        if not config_path.is_file() or \
-                config_path.read_text(encoding="utf-8") != config_text:
-            drift.append(config_path.relative_to(args.root).as_posix())
-    else:
-        config_path.write_text(config_text, encoding="utf-8", newline="\n")
+    configs = {
+        "validation_cases.json": entries,
+        "test_cases.json": regression_entries,
+    }
+    for filename, payload in configs.items():
+        config_text = json.dumps({"test_cases": payload}, ensure_ascii=False,
+                                 indent=2) + "\n"
+        config_path = suite_dir / filename
+        if args.check:
+            if not config_path.is_file() or \
+                    config_path.read_text(encoding="utf-8") != config_text:
+                drift.append(config_path.relative_to(args.root).as_posix())
+        else:
+            config_path.write_text(config_text, encoding="utf-8", newline="\n")
 
     if args.check:
         if drift:
@@ -547,7 +619,7 @@ def main(argv=None):
         print(f"check 通过: {len(CASES)} 个用例与配置一致")
         return 0
     print(f"生成 {len(CASES)} 个用例 -> {suite_dir}")
-    print("配置 -> validation_cases.json")
+    print("配置 -> validation_cases.json, test_cases.json")
     return 0
 
 
