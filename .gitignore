@@ -4,7 +4,9 @@ build
 repomix.config.json
 repomix-output.txt
 logs
-.vscode
+/.vscode/*
+!/.vscode/settings.json
+/compile_commands.json
 result
 iotools
 *.pkl

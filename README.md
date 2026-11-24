@@ -60,6 +60,12 @@ python run_build_and_test.py [OPTIONS]
 python run_build_and_test.py --build --itest
 ```
 
+### VS Code 与 clangd
+
+把当前 worktree 根目录作为 VS Code 文件夹打开。安装 clangd 和 CMake Tools 扩展，选择 Ninja 预设（Windows 可用 `default` 或 `release`，Linux 可用 `linux`）。CMake Tools 配置成功后会将当前 worktree 的 `compile_commands.json` 复制到根目录，clangd 会自动读取。首次配置需要先准备好 vcpkg 依赖。
+
+如果用命令行配置，也可以将当前 worktree 构建目录里的 `compile_commands.json` 复制到该 worktree 根目录。
+
 ## 测试框架
 
 基于 `symtest-cli`，默认回归无需安装 Abaqus；开发阶段保留显式选择的 Abaqus 验证。Python 依赖及版本统一以 [requirements.txt](requirements.txt) 为准，本地和 CI 使用同一安装入口。
