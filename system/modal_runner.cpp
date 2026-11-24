@@ -348,8 +348,8 @@ void run_modal_solver(DataContext& data_context) {
         TopologySystems::extract_topology(registry);
     }
 
-    // 5) Lumped mass (diagonal). Uniform element-mass distribution, same as
-    //    the explicit path; Abaqus-level element lumping is a later refinement.
+    // 5) Lumped mass (diagonal). Same element lumping as the explicit path:
+    //    row sums of the consistent mass matrix (Abaqus convention).
     MassSystem::compute_lumped_mass(registry);
     const AssemblySystem::SparseMatrix M_full = build_diagonal_mass(registry, dof_map, ndof);
     const double total_mass = M_full.diagonal().sum();

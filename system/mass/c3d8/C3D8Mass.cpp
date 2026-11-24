@@ -121,6 +121,34 @@ namespace {
         
         return J.determinant();
     }
+
+    // Helper function: Consistent-mass row sums of a hex8 element,
+    //   S_i = integral over the element of N_i dV,
+    // evaluated with 2x2x2 Gauss quadrature (unit weights). Lumping the
+    // consistent mass matrix by row sum gives node i the mass rho*S_i, which is
+    // what Abaqus reports; sum_i S_i = element volume.
+    void compute_row_sum_shares(const Eigen::Matrix<double, 8, 3>& coords,
+                                double* S) {
+        constexpr double kGaussPoint = 0.57735026918962576450914878050196;  // 1/sqrt(3)
+        const double points[2] = {-kGaussPoint, kGaussPoint};
+
+        for (int i = 0; i < 8; ++i) {
+            S[i] = 0.0;
+        }
+
+        for (const double xi : points) {
+            for (const double eta : points) {
+                for (const double zeta : points) {
+                    double N[8];
+                    shape_function_8node(xi, eta, zeta, N);
+                    const double det_j = compute_jacobian_det(coords, xi, eta, zeta);
+                    for (int i = 0; i < 8; ++i) {
+                        S[i] += det_j * N[i];
+                    }
+                }
+            }
+        }
+    }
 }
 
 bool compute_c3d8_mass(entt::registry& registry, entt::entity element_entity, int n_integration_points) {
@@ -226,13 +254,31 @@ bool compute_c3d8_mass(entt::registry& registry, entt::entity element_entity, in
 
     // Calculate element mass
     double element_mass = rho * VOL;
-    
-    // Distribute mass uniformly to 8 nodes
-    double nodal_mass = element_mass / 8.0;
+
+    // Distribute mass by row-sum lumping of the consistent mass matrix, as
+    // Abaqus does: node i receives rho * integral(N_i dV). Affine
+    // (undistorted) hexes give exactly rho*V/8, so the uniform rule only
+    // differs on distorted elements. Shares are normalised to the element mass
+    // so that sum(m_i) = rho*V is preserved.
+    double row_sum[8];
+    compute_row_sum_shares(coords, row_sum);
+    double row_sum_total = 0.0;
+    for (int i = 0; i < 8; ++i) {
+        row_sum_total += row_sum[i];
+    }
+    if (!(row_sum_total > 0.0) || !std::isfinite(row_sum_total)) {
+        spdlog::warn("Invalid row-sum mass shares (sum = {:.6e}); "
+                     "using uniform distribution.", row_sum_total);
+        for (int i = 0; i < 8; ++i) {
+            row_sum[i] = 1.0;
+        }
+        row_sum_total = 8.0;
+    }
 
     // Accumulate mass to nodes
     for (size_t i = 0; i < 8; ++i) {
         entt::entity node_entity = connectivity.nodes[i];
+        const double nodal_mass = element_mass * row_sum[i] / row_sum_total;
         if (!registry.all_of<Component::Mass>(node_entity)) {
             registry.emplace<Component::Mass>(node_entity, nodal_mass);
         } else {
