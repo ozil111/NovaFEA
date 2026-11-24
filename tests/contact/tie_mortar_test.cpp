@@ -39,6 +39,7 @@
 #include "s49_triangle28_fixture.h"
 #include "s06_quad49_fixture.h"
 #include "s06_q8_fixture.h"
+#include "s48_t6_fixture.h"
 #include "s42_general_quad_fixture.h"
 #include "s51_equal_weight_fixture.h"
 #include "s41_gap_fixture.h"
@@ -2374,4 +2375,89 @@ TEST(TieQuadWeights, QuadraticFacetRejectsTheOverlapBranch) {
     const auto w = tiemortar::assemble_tie_weights({slave}, {slave_ids}, {slave},
                                                    {master_ids}, 7, 0.0, false);
     EXPECT_FALSE(w.error.empty());
+}
+
+// T6 slave sampling identified from the native S48 trace
+// (abaqus-research/evidence/2026-11-24-s48-t6-native): 45 points on the
+// barycentric lattice a + h*(i,j,k), i+j+k = 8, with
+// a = 0.03973296322692676, h = (1-3a)/8 and relative weights 1 (interior),
+// 0.8392314238328508 (edge) and 0.7154010781638953 (corner), scaled so that
+// the point weights sum to the facet area.
+TEST(TieQuadFacet, T6RuleMatchesNativeLattice) {
+    const auto facet = tri6_facet(0, 0, 1, 0);
+    std::vector<std::pair<Vec2, double>> samples;
+    ASSERT_TRUE(tiemortar::quadratic_sample_points(facet, samples));
+    ASSERT_EQ(samples.size(), 45u);
+    constexpr double a = 0.03973296322692676;
+    int interior = 0;
+    int edge = 0;
+    int corner = 0;
+    double weight_sum = 0.0;
+    double first_moment = 0.0;
+    double second_moment = 0.0;
+    for (const auto& sample : samples) {
+        const double L1 = 1.0 - sample.first.x() - sample.first.y();
+        const int zeros = (std::abs(sample.first.x() - a) < 1e-12 ? 1 : 0) +
+                          (std::abs(sample.first.y() - a) < 1e-12 ? 1 : 0) +
+                          (std::abs(L1 - a) < 1e-12 ? 1 : 0);
+        interior += (zeros == 0) ? 1 : 0;
+        edge += (zeros == 1) ? 1 : 0;
+        corner += (zeros == 2) ? 1 : 0;
+        weight_sum += sample.second;
+        first_moment += sample.second * L1;
+        second_moment += sample.second * L1 * L1;
+    }
+    EXPECT_EQ(interior, 21);
+    EXPECT_EQ(edge, 21);
+    EXPECT_EQ(corner, 3);
+    // tri6_facet(0,0,1,0) has area A = 1/2 and a constant |J| = 2A = 1.
+    EXPECT_NEAR(weight_sum, 0.5, 1e-15);
+    EXPECT_NEAR(first_moment, 0.5 / 3.0, 1e-15);
+    // The identified weights preserve the second moment only to ~4e-11 of the
+    // facet area; that measured residual is not tightened into the assertion.
+    EXPECT_NEAR(second_moment, 0.5 / 6.0, 1e-10);
+}
+
+// The assembled T6 weights must reproduce the measured 81x25 S48 mapping
+// (reconstruction error 1.11e-15, source abaqus-research/evidence/
+// 2026-11-24-s48-t6-tie).
+TEST(TieQuadWeights, T6_45MatchesIndependentlyMeasuredS48) {
+    const auto nodes = s48t6fixture::nodes();
+    const auto sf = s48t6fixture::slave_faces();
+    const auto mf = s48t6fixture::master_faces();
+    auto facets = [&](const auto& faces) {
+        std::vector<tiemortar::TieFacet> result;
+        for (const auto& conn : faces) {
+            tiemortar::TieFacet f;
+            f.nnodes = 6;
+            for (int i = 0; i < 6; ++i) {
+                f.x[static_cast<size_t>(i)] =
+                    nodes.at(conn[static_cast<size_t>(i)]);
+            }
+            result.push_back(f);
+        }
+        return result;
+    };
+    const auto w = tiemortar::assemble_tie_weights(facets(sf), sf, facets(mf),
+                                                   mf, 7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    EXPECT_TRUE(w.untied.empty());
+    ASSERT_EQ(w.rows.size(), s48t6fixture::slave_ids.size());
+    for (const auto& row : w.rows) {
+        const auto si = std::find(s48t6fixture::slave_ids.begin(),
+                                  s48t6fixture::slave_ids.end(), row.slave);
+        ASSERT_NE(si, s48t6fixture::slave_ids.end());
+        const auto index =
+            static_cast<size_t>(si - s48t6fixture::slave_ids.begin());
+        std::map<int, double> actual;
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            actual[row.masters[j]] = row.weights[j];
+        }
+        for (size_t j = 0; j < s48t6fixture::master_ids.size(); ++j) {
+            EXPECT_NEAR(actual[s48t6fixture::master_ids[j]],
+                        s48t6fixture::weights[index][j], 1e-12)
+                << "slave=" << row.slave
+                << " master=" << s48t6fixture::master_ids[j];
+        }
+    }
 }

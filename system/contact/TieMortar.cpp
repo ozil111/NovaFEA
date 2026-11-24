@@ -513,20 +513,51 @@ bool quadratic_sample_points(const TieFacet& f,
                              std::vector<std::pair<mortar::Vec2, double>>& samples) {
     samples.clear();
     if (f.nnodes == 6) {
-        // Same 28-point equal-weight triangle set identified for the linear
-        // T3 branch (alpha = sqrt(2/3)), evaluated with the T6 shapes.
-        const double area =
-            0.5 * (f.x[1] - f.x[0]).cross(f.x[2] - f.x[0]).norm();
-        if (!(area > 0.0)) {
-            return false;
+        // T6 rule identified from the native S48 trace (abaqus-research/
+        // evidence/2026-11-24-s48-t6-native, reproduced by
+        // investigations/surface-tie-weights/analyze_t6_s48.py): 45 points on
+        // the barycentric lattice a + h*(i,j,k), i+j+k = 8, non-negative
+        // integers, a = 0.03973296322692676 and h = (1-3a)/8. Relative
+        // weights: interior 1, edge (one zero index) 0.8392314238328508,
+        // corner (two zero indices) 0.7154010781638953. Point weights are
+        //   w_q = |J(q)| / (2 * S_rel) * r_q,   S_rel = sum of the r_q,
+        // so sum_q w_q is the facet area when the in-plane |J| is constant
+        // (|J| = 2A on a flat facet). The mass matrix, node integrals, dual
+        // basis, gap samples and slave-node normalization all use this same
+        // rule; it reproduces the measured 81x25 S48 Abaqus mapping to
+        // 1.1e-15. The generation formula of a and of the three relative
+        // weights is unknown. Unlike the linear 28-point set, this rule
+        // integrates the second moment only to ~4e-11 of the facet area, so
+        // the T6 corner node integral is a small nonzero value rather than
+        // an exact zero; build_dual_basis falls back to the positive mass
+        // diagonal for it.
+        constexpr double kA = 0.03973296322692676;
+        constexpr double kH = (1.0 - 3.0 * kA) / 8.0;
+        constexpr double kEdgeWeight = 0.8392314238328508;
+        constexpr double kCornerWeight = 0.7154010781638953;
+        auto relative_weight = [](int zeros) {
+            return zeros == 2 ? kCornerWeight
+                              : (zeros == 1 ? kEdgeWeight : 1.0);
+        };
+        double rsum = 0.0;
+        for (int j = 0; j <= 8; ++j) {
+            for (int i = 0; i <= 8 - j; ++i) {
+                const int k = 8 - i - j;
+                rsum += relative_weight((i == 0) + (j == 0) + (k == 0));
+            }
         }
-        const double alpha = std::sqrt(2.0 / 3.0);
-        samples.reserve(28);
-        for (int j = 0; j <= 6; ++j) {
-            for (int i = 0; i <= 6 - j; ++i) {
-                const double L2 = (1.0 - alpha) / 3.0 + alpha * i / 6.0;
-                const double L3 = (1.0 - alpha) / 3.0 + alpha * j / 6.0;
-                samples.emplace_back(mortar::Vec2(L2, L3), area / 28.0);
+        samples.reserve(45);
+        for (int j = 0; j <= 8; ++j) {
+            for (int i = 0; i <= 8 - j; ++i) {
+                const int k = 8 - i - j;
+                const double rel =
+                    relative_weight((i == 0) + (j == 0) + (k == 0));
+                const mortar::Vec2 xi(kA + kH * i, kA + kH * j);
+                double jac = 0.0;
+                if (!tie_facet_jacobian(f, xi, jac)) {
+                    return false;
+                }
+                samples.emplace_back(xi, 0.5 * jac * rel / rsum);
             }
         }
         return true;
@@ -745,7 +776,7 @@ TieWeights assemble_tie_weights(
     // coefficient of u_mB,d in the constraint for u_A,c (pre-normalization).
     std::unordered_map<int, std::map<int, Eigen::Matrix3d>> n_offset;
     // Nonlinear retained-gap samples (equal_weight branch, gap > 0): per
-    // slave node, one entry per 81/28-point sample for the deformed-normal
+    // slave node, one entry per 81/45-point sample for the deformed-normal
     // gap-rotation term (NLGEOM; see TieMortar.h GapRotationSampleT).
     std::unordered_map<int, std::vector<GapRotationSample<int>>> n_gap_samples;
     // Geometric node areas (equal_weight branch only): sum_q w_q N_A(q),

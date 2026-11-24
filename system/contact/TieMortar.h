@@ -132,12 +132,18 @@ bool build_dual_basis(const TieFacet& f, Eigen::Matrix<double, 8, 8>& a,
                       Eigen::Matrix<double, 8, 1>* diag = nullptr);
 
 /**
- * @brief Sample rule of a quadratic tie facet (T6: 28 points, Q8: 9x9)
+ * @brief Sample rule of a quadratic tie facet (T6: 45 points, Q8: 9x9)
  * @details Point q: parent coordinates xi_q and physical weight w_q such that
- *          sum_q w_q N_A(q) is the facet's node integral and sum_q w_q its
- *          area. T6 reuses the 28-point triangles identified for the LINEAR
- *          facets (S49 evidence), evaluated with the quadratic shape
- *          functions, w = A/28. Q8 uses the rule identified from the native
+ *          sum_q w_q N_A(q) is the facet's discrete node integral and
+ *          sum_q w_q its area. T6 uses the rule identified from the native
+ *          S48 trace (abaqus-research/evidence/2026-11-24-s48-t6-native): 45
+ *          points on the barycentric lattice a + h*(i,j,k), i+j+k = 8, with
+ *          a = 0.03973296322692676, h = (1-3a)/8 and relative weights 1
+ *          (interior), 0.8392314238328508 (edge) and 0.7154010781638953
+ *          (corner), scaled so that sum_q w_q equals the facet area. This
+ *          rule integrates the second moment only to ~4e-11 of the area, so
+ *          the T6 corner node integral is small but nonzero. Q8 uses the rule
+ *          identified from the native
  *          S06 trace (abaqus-research/evidence/2026-11-24-s06-q8-tie): 9x9
  *          tensor-product points at a/4 * {-4,...,4} per direction with
  *          a = 0.9151720125482872, interior weight 1 and end-point weight
@@ -405,8 +411,9 @@ struct TieWeights {
  *        integration) must not be rejected by the screen. Pass the tie
  *        position tolerance (0 = touching boxes only, exact for zero-gap
  *        interfaces).
- * @param equal_weight  use 28 equal-weight points on each triangular slave
- *        facet or 49 on each planar quad slave facet with bilinear-Jacobian
+ * @param equal_weight  use 28 equal-weight points on each linear triangular
+ *        slave facet, the identified 45 points on each T6 slave facet, or 49
+ *        on each planar linear quad slave facet with bilinear-Jacobian
  *        point weights 4|J(q)|/49 (constant A/49 for parallelograms); master
  *        interpolation follows its own facet type (T3, parallelogram Q4, or
  *        general planar Q4 by Newton inversion of its own bilinear map).
@@ -430,7 +437,7 @@ TieWeights assemble_tie_weights(
  *          through the exact integrator above (identical numerics). Quadratic
  *          facets (nnodes 6 or 8) require equal_weight = true and are
  *          integrated by sampling only:
- *            - slave T6/Q8: the identified 28 / 9x9 point sets evaluated with
+ *            - slave T6/Q8: the identified 45 / 9x9 point sets evaluated with
  *              the quadratic shape functions
  *            - dual basis and node areas from the same discrete rule
  *            - master interpolation follows the master facet's own type
