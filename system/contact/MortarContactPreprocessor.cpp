@@ -34,7 +34,10 @@ ContactSurfaceData::Face orient_face_outward(entt::registry& registry,
                                              const TieFace& tf) {
     ContactSurfaceData::Face f;
     f.nnodes = tf.nnodes;
-    f.nodes = tf.nodes;
+    // Mortar contact requests corner faces only (<= 4 nodes).
+    for (int i = 0; i < f.nnodes; ++i) {
+        f.nodes[static_cast<size_t>(i)] = tf.nodes[static_cast<size_t>(i)];
+    }
     f.parent_element = tf.parent_element;
     f.owner_surface = -1;
     f.body = -1;
@@ -219,7 +222,10 @@ bool ContactPreprocessor::build_mortar_surfaces(entt::registry& registry) {
         for (const TieFace& tf : master_filtered) {
             ContactSurfaceData::Face f;
             f.nnodes = tf.nnodes;
-            f.nodes = tf.nodes;
+            for (int i = 0; i < f.nnodes; ++i) {
+                f.nodes[static_cast<size_t>(i)] =
+                    tf.nodes[static_cast<size_t>(i)];
+            }
             f.parent_element = tf.parent_element;
             f.owner_surface = -1;
             f.body = -1;

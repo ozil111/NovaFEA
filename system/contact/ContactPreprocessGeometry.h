@@ -23,8 +23,11 @@
 namespace contact_preprocess {
 
 // One exterior face of an eleset, element-local node ordering.
+// Second-order solids (C3D10/C3D20) may carry their edge midnodes
+// (T6: 6 nodes, Q8: 8 nodes) when the caller requests them; the first
+// three entries are always the corner triple used for orientation/geometry.
 struct TieFace {
-    std::array<entt::entity, 4> nodes{};
+    std::array<entt::entity, 8> nodes{};
     int nnodes = 0;
     entt::entity parent_element = entt::null;
 };
@@ -32,10 +35,14 @@ struct TieFace {
 // Extract all exterior faces (shared by exactly one element) of an eleset.
 // With a non-empty (element, Abaqus face id) selection, return exactly the
 // selected faces instead (bypassing the exterior-face test).
+// include_mids = true fills second-order faces with their edge midnodes
+// (Q8/T6); false keeps the corner-only faces of get_faces_from_element
+// (penalty tie and mortar contact keep the linear geometry path).
 std::vector<TieFace> extract_exterior_faces(entt::registry& registry,
                                             TopologyData& topology,
                                             entt::entity eleset_entity,
-                                            const std::vector<std::pair<entt::entity, int>>& selection = {});
+                                            const std::vector<std::pair<entt::entity, int>>& selection = {},
+                                            bool include_mids = false);
 
 // Reference-configuration position of a node as an Eigen vector.
 Eigen::Vector3d node_pos(entt::registry& registry, entt::entity node);

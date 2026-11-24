@@ -24,6 +24,7 @@
 #include <cmath>
 #include <map>
 #include <random>
+#include <tuple>
 #include <vector>
 
 #include <Eigen/Dense>
@@ -2088,4 +2089,226 @@ TEST(TiePatchTest, MatchedGridTiedMatchesMergedModel) {
                 << "tied node " << n << " comp " << c;
         }
     }
+}
+
+// ===========================================================================
+// Quadratic tie facets (T6 / Q8, C3D10 / C3D20 surfaces)
+// ===========================================================================
+
+namespace {
+
+tiemortar::TieFacet quad8_facet(double x0, double y0, double x1, double y1,
+                                double z) {
+    tiemortar::TieFacet f;
+    f.nnodes = 8;
+    const double xm = 0.5 * (x0 + x1);
+    const double ym = 0.5 * (y0 + y1);
+    f.x[0] = Vec3(x0, y0, z);
+    f.x[1] = Vec3(x1, y0, z);
+    f.x[2] = Vec3(x1, y1, z);
+    f.x[3] = Vec3(x0, y1, z);
+    f.x[4] = Vec3(xm, y0, z);
+    f.x[5] = Vec3(x1, ym, z);
+    f.x[6] = Vec3(xm, y1, z);
+    f.x[7] = Vec3(x0, ym, z);
+    return f;
+}
+
+tiemortar::TieFacet tri6_facet(double x0, double y0, double h, double z) {
+    tiemortar::TieFacet f;
+    f.nnodes = 6;
+    f.x[0] = Vec3(x0, y0, z);
+    f.x[1] = Vec3(x0 + h, y0, z);
+    f.x[2] = Vec3(x0, y0 + h, z);
+    f.x[3] = Vec3(x0 + 0.5 * h, y0, z);
+    f.x[4] = Vec3(x0 + 0.5 * h, y0 + 0.5 * h, z);
+    f.x[5] = Vec3(x0, y0 + 0.5 * h, z);
+    return f;
+}
+
+// Parent-domain coordinates of the T6/Q8 nodes (same ordering as the facets).
+std::vector<Vec2> quad8_parent_nodes() {
+    return {Vec2(-1, -1), Vec2(1, -1), Vec2(1, 1), Vec2(-1, 1),
+            Vec2(0, -1), Vec2(1, 0), Vec2(0, 1), Vec2(-1, 0)};
+}
+
+std::vector<Vec2> tri6_parent_nodes() {
+    return {Vec2(0, 0), Vec2(1, 0), Vec2(0, 1),
+            Vec2(0.5, 0), Vec2(0.5, 0.5), Vec2(0, 0.5)};
+}
+
+}  // namespace
+
+TEST(TieQuadFacet, ShapeFunctionsAreNodalAndPartitionUnity) {
+    const auto q8 = quad8_facet(0, 0, 1, 1, 0);
+    const auto t6 = tri6_facet(0, 0, 1, 0);
+    for (const auto& [facet, parents] :
+         std::vector<std::pair<tiemortar::TieFacet, std::vector<Vec2>>>{
+             {q8, quad8_parent_nodes()}, {t6, tri6_parent_nodes()}}) {
+        double N[8];
+        for (int a = 0; a < facet.nnodes; ++a) {
+            tiemortar::tie_facet_shape(facet, parents[static_cast<size_t>(a)], N);
+            for (int b = 0; b < facet.nnodes; ++b) {
+                EXPECT_NEAR(N[b], a == b ? 1.0 : 0.0, 1e-14)
+                    << "nnodes " << facet.nnodes << " node " << a;
+            }
+        }
+        // Interior samples: partition of unity.
+        for (const Vec2& xi : {Vec2(0.1, 0.2), Vec2(-0.3, 0.4), Vec2(0.25, 0.25)}) {
+            double sum = 0.0;
+            tiemortar::tie_facet_shape(facet, xi, N);
+            for (int b = 0; b < facet.nnodes; ++b) sum += N[b];
+            EXPECT_NEAR(sum, 1.0, 1e-13) << "nnodes " << facet.nnodes;
+        }
+        // Gradient of the partition of unity vanishes.
+        Vec2 dN[8];
+        tiemortar::tie_facet_shape_grad(facet, Vec2(0.1, 0.2), dN);
+        Vec2 gsum = Vec2::Zero();
+        for (int b = 0; b < facet.nnodes; ++b) gsum += dN[b];
+        EXPECT_NEAR(gsum.norm(), 0.0, 1e-13) << "nnodes " << facet.nnodes;
+    }
+}
+
+TEST(TieQuadFacet, DiscreteDualBasisIsBiorthogonalForItsOwnRule) {
+    for (const auto& facet : {quad8_facet(-1, 2, 3, 5, 1.5), tri6_facet(1, -2, 2, 0)}) {
+        Eigen::Matrix<double, 8, 8> a;
+        Eigen::Matrix<double, 8, 1> diag;
+        ASSERT_TRUE(tiemortar::build_dual_basis(facet, a, &diag));
+        std::vector<std::pair<Vec2, double>> samples;
+        ASSERT_TRUE(tiemortar::quadratic_sample_points(facet, samples));
+        Eigen::MatrixXd mass = Eigen::MatrixXd::Zero(facet.nnodes, facet.nnodes);
+        for (const auto& s : samples) {
+            double N[8];
+            tiemortar::tie_facet_shape(facet, s.first, N);
+            for (int c = 0; c < facet.nnodes; ++c) {
+                for (int b = 0; b < facet.nnodes; ++b) {
+                    mass(c, b) += s.second * N[c] * N[b];
+                }
+            }
+        }
+        // int N_hat_A N_B == delta_AB v_A with N_hat_A = sum_C a_AC N_C.
+        for (int A = 0; A < facet.nnodes; ++A) {
+            for (int B = 0; B < facet.nnodes; ++B) {
+                double value = 0.0;
+                for (int C = 0; C < facet.nnodes; ++C) {
+                    value += a(A, C) * mass(C, B);
+                }
+                const double expected = (A == B) ? diag[A] : 0.0;
+                EXPECT_NEAR(value, expected, 1e-12 * std::abs(diag[A]) + 1e-16)
+                    << "nnodes " << facet.nnodes << " A " << A << " B " << B;
+            }
+        }
+        // The Q8 corner node integral is negative; the T6 corner one is zero
+        // and must fall back to the positive mass diagonal.
+        EXPECT_GT(std::abs(diag[0]), 0.0);
+    }
+}
+
+TEST(TieQuadWeights, ConformingQ8IsIdentityOnEveryNode) {
+    const auto slave = quad8_facet(0, 0, 1, 1, 0);
+    const auto master = quad8_facet(0, 0, 1, 1, 0);
+    std::array<int, 8> slave_ids{};
+    std::array<int, 8> master_ids{};
+    for (int i = 0; i < 8; ++i) {
+        slave_ids[static_cast<size_t>(i)] = i;
+        master_ids[static_cast<size_t>(i)] = 8 + i;
+    }
+    const auto w = tiemortar::assemble_tie_weights({slave}, {slave_ids}, {master},
+                                                   {master_ids}, 7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    EXPECT_TRUE(w.untied.empty());
+    ASSERT_EQ(w.rows.size(), 8u);
+    for (const auto& row : w.rows) {
+        ASSERT_EQ(row.masters.size(), 1u) << "slave " << row.slave;
+        EXPECT_EQ(row.masters[0], row.slave + 8);
+        EXPECT_NEAR(row.weights[0], 1.0, 1e-12);
+    }
+}
+
+TEST(TieQuadWeights, ConformingT6IsIdentityOnEveryNode) {
+    const auto slave = tri6_facet(0, 0, 1, 0);
+    const auto master = tri6_facet(0, 0, 1, 0);
+    std::array<int, 8> slave_ids{};
+    std::array<int, 8> master_ids{};
+    for (int i = 0; i < 6; ++i) {
+        slave_ids[static_cast<size_t>(i)] = i;
+        master_ids[static_cast<size_t>(i)] = 6 + i;
+    }
+    const auto w = tiemortar::assemble_tie_weights({slave}, {slave_ids}, {master},
+                                                   {master_ids}, 7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    EXPECT_TRUE(w.untied.empty());
+    ASSERT_EQ(w.rows.size(), 6u);
+    for (const auto& row : w.rows) {
+        ASSERT_EQ(row.masters.size(), 1u) << "slave " << row.slave;
+        EXPECT_EQ(row.masters[0], row.slave + 6);
+        EXPECT_NEAR(row.weights[0], 1.0, 1e-12);
+    }
+}
+
+TEST(TieQuadWeights, CoarseQ8SlaveAgainstRefinedMasterKeepsPartitionOfUnity) {
+    // Slave: one Q8 facet over [0,1]^2. Master: 2x2 Q8 mesh with shared nodes
+    // (2:1 refinement), non-matching interface.
+    const auto slave = quad8_facet(0, 0, 1, 1, 0);
+    std::array<int, 8> slave_ids{};
+    for (int i = 0; i < 8; ++i) {
+        slave_ids[static_cast<size_t>(i)] = i;
+    }
+
+    std::map<std::tuple<long long, long long>, int> interned;
+    auto intern = [&](double x, double y) {
+        const auto key = std::make_tuple(
+            static_cast<long long>(std::llround(x * 1e9)),
+            static_cast<long long>(std::llround(y * 1e9)));
+        auto it = interned.find(key);
+        if (it != interned.end()) {
+            return it->second;
+        }
+        const int id = 100 + static_cast<int>(interned.size());
+        interned.emplace(key, id);
+        return id;
+    };
+
+    std::vector<tiemortar::TieFacet> master_facets;
+    std::vector<std::array<int, 8>> master_nodes;
+    for (int j = 0; j < 2; ++j) {
+        for (int i = 0; i < 2; ++i) {
+            const double x0 = 0.5 * i;
+            const double y0 = 0.5 * j;
+            const auto f = quad8_facet(x0, y0, x0 + 0.5, y0 + 0.5, 0);
+            std::array<int, 8> ids{};
+            for (int a = 0; a < 8; ++a) {
+                ids[static_cast<size_t>(a)] = intern(f.x[static_cast<size_t>(a)].x(),
+                                                     f.x[static_cast<size_t>(a)].y());
+            }
+            master_facets.push_back(f);
+            master_nodes.push_back(ids);
+        }
+    }
+
+    const auto w = tiemortar::assemble_tie_weights({slave}, {slave_ids},
+                                                   master_facets, master_nodes,
+                                                   7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    EXPECT_TRUE(w.untied.empty());
+    ASSERT_EQ(w.rows.size(), 8u);
+    for (const auto& row : w.rows) {
+        double sum = 0.0;
+        for (double weight : row.weights) sum += weight;
+        EXPECT_NEAR(sum, 1.0, 1e-12) << "slave " << row.slave;
+        EXPECT_GT(row.masters.size(), 1u) << "slave " << row.slave;
+    }
+}
+
+TEST(TieQuadWeights, QuadraticFacetRejectsTheOverlapBranch) {
+    const auto slave = quad8_facet(0, 0, 1, 1, 0);
+    std::array<int, 8> slave_ids{};
+    std::array<int, 8> master_ids{};
+    for (int i = 0; i < 8; ++i) {
+        slave_ids[static_cast<size_t>(i)] = i;
+        master_ids[static_cast<size_t>(i)] = 8 + i;
+    }
+    const auto w = tiemortar::assemble_tie_weights({slave}, {slave_ids}, {slave},
+                                                   {master_ids}, 7, 0.0, false);
+    EXPECT_FALSE(w.error.empty());
 }

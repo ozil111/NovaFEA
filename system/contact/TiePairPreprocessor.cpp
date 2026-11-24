@@ -159,7 +159,11 @@ bool ContactPreprocessor::build_tie_pairs(entt::registry& registry) {
         auto as_contact_face = [](const TieFace& tf) {
             ContactSurfaceData::Face f;
             f.nnodes = tf.nnodes;
-            f.nodes = tf.nodes;
+            // The penalty path requests corner faces only (<= 4 nodes).
+            for (int i = 0; i < f.nnodes; ++i) {
+                f.nodes[static_cast<size_t>(i)] =
+                    tf.nodes[static_cast<size_t>(i)];
+            }
             f.parent_element = tf.parent_element;
             f.owner_surface = -1;
             f.body = -1;

@@ -19,7 +19,8 @@ namespace contact_preprocess {
 std::vector<TieFace> extract_exterior_faces(entt::registry& registry,
                                             TopologyData& topology,
                                             entt::entity eleset_entity,
-                                            const std::vector<std::pair<entt::entity, int>>& selection) {
+                                            const std::vector<std::pair<entt::entity, int>>& selection,
+                                            bool include_mids) {
     std::vector<TieFace> faces;
     if (!registry.all_of<Component::ElementSetMembers>(eleset_entity)) {
         return faces;
@@ -43,6 +44,20 @@ std::vector<TieFace> extract_exterior_faces(entt::registry& registry,
             elem_faces = TopologySystems::get_faces_from_element(node_ids, etype);
         } catch (const std::exception&) {
             continue;  // unknown element type: no faces
+        }
+        // Full face node lists (edge midnodes included for C3D10/C3D20) in the
+        // same local face order: the corner entries stay identical, so the
+        // selection/topology tests below keep using the corner face.
+        std::vector<FaceKey> full_faces;
+        if (include_mids) {
+            try {
+                full_faces = TopologySystems::get_face_nodes_quadratic(node_ids, etype);
+            } catch (const std::exception&) {
+                full_faces.clear();
+            }
+            if (full_faces.size() != elem_faces.size()) {
+                full_faces.clear();  // fall back to corner faces
+            }
         }
         std::unordered_map<NodeID, entt::entity> id_to_entity;
         id_to_entity.reserve(conn.size());
@@ -74,11 +89,16 @@ std::vector<TieFace> extract_exterior_faces(entt::registry& registry,
             if (selection.empty() && topology.face_to_elements[fid_it->second].size() != 1) {
                 continue;  // interior face
             }
+            const FaceKey& out_nodes =
+                full_faces.empty() ? face_nodes : full_faces[local];
+            if (out_nodes.size() < 3 || out_nodes.size() > 8) {
+                continue;
+            }
             TieFace face;
-            face.nnodes = static_cast<int>(face_nodes.size());
+            face.nnodes = static_cast<int>(out_nodes.size());
             bool resolved = true;
             for (int i = 0; i < face.nnodes; ++i) {
-                auto it = id_to_entity.find(face_nodes[static_cast<size_t>(i)]);
+                auto it = id_to_entity.find(out_nodes[static_cast<size_t>(i)]);
                 if (it == id_to_entity.end()) { resolved = false; break; }
                 face.nodes[static_cast<size_t>(i)] = it->second;
             }
@@ -141,10 +161,11 @@ Eigen::Vector3d face_outward_normal(entt::registry& registry,
         return Eigen::Vector3d::Zero();
     }
     n /= area2;
-    const Eigen::Vector3d face_centroid =
-        (a + b + c + (face.nnodes == 4 ? node_pos(registry, face.nodes[3])
-                                       : Eigen::Vector3d::Zero())) /
-        static_cast<double>(face.nnodes);
+    Eigen::Vector3d face_centroid = Eigen::Vector3d::Zero();
+    for (int i = 0; i < face.nnodes; ++i) {
+        face_centroid += node_pos(registry, face.nodes[static_cast<size_t>(i)]);
+    }
+    face_centroid /= static_cast<double>(face.nnodes);
     Eigen::Vector3d elem_centroid = Eigen::Vector3d::Zero();
     const auto& conn =
         registry.get<Component::Connectivity>(face.parent_element).nodes;
