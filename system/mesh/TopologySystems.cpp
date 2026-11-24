@@ -309,3 +309,55 @@ std::vector<FaceKey> TopologySystems::get_faces_from_element(
     spdlog::warn("Warning: Node count mismatch for element type {}", element_type);
     return {};
 }
+
+// -------------------------------------------------------------------
+// **辅助函数: 完整面节点 (二阶实体含边中点, Abaqus 面定义)**
+// -------------------------------------------------------------------
+// 局部面序与 get_faces_from_element 完全一致，因此两者可按同一索引配对：
+//   面 k 的前若干项 = get_faces_from_element 的角点面，
+//   随后是按该角点序排列的边中点。
+std::vector<FaceKey> TopologySystems::get_face_nodes_quadratic(
+    const std::vector<NodeID>& nodes, int element_type) {
+
+    // 一阶/非实体单元: 面节点即角点，直接复用角点表。
+    if (element_type != 310 && element_type != 320) {
+        return get_faces_from_element(nodes, element_type);
+    }
+
+    if (element_type == 310) {  // C3D10 / T6
+        // 边中点 (0-based): 4=mid(0,1) 5=mid(1,2) 6=mid(0,2)
+        //                  7=mid(0,3) 8=mid(1,3) 9=mid(2,3)
+        if (nodes.size() != 10) {
+            spdlog::warn("Warning: Node count mismatch for element type 310");
+            return {};
+        }
+        return {
+            {nodes[0], nodes[1], nodes[2], nodes[4], nodes[5], nodes[6]},  // 123
+            {nodes[0], nodes[3], nodes[1], nodes[7], nodes[8], nodes[4]},  // 142
+            {nodes[1], nodes[3], nodes[2], nodes[8], nodes[9], nodes[5]},  // 243
+            {nodes[2], nodes[3], nodes[0], nodes[9], nodes[7], nodes[6]}   // 341
+        };
+    }
+
+    // C3D20 / Q8。边中点 (0-based): 8=mid(0,1) 9=mid(1,2) 10=mid(2,3)
+    // 11=mid(0,3)（底面）, 12..15 对应顶面, 16=mid(0,4) 17=mid(1,5)
+    // 18=mid(2,6) 19=mid(3,7)（竖边）。
+    if (nodes.size() != 20) {
+        spdlog::warn("Warning: Node count mismatch for element type 320");
+        return {};
+    }
+    return {
+        {nodes[0], nodes[1], nodes[2], nodes[3],
+         nodes[8], nodes[9], nodes[10], nodes[11]},   // 底面 1-2-3-4
+        {nodes[4], nodes[5], nodes[6], nodes[7],
+         nodes[12], nodes[13], nodes[14], nodes[15]},  // 顶面 5-6-7-8
+        {nodes[0], nodes[1], nodes[5], nodes[4],
+         nodes[8], nodes[17], nodes[12], nodes[16]},   // 前面 1-2-6-5
+        {nodes[3], nodes[2], nodes[6], nodes[7],
+         nodes[10], nodes[18], nodes[14], nodes[19]},  // 后面 3-4-8-7
+        {nodes[0], nodes[3], nodes[7], nodes[4],
+         nodes[11], nodes[19], nodes[15], nodes[16]},  // 左面 4-1-5-8
+        {nodes[1], nodes[2], nodes[6], nodes[5],
+         nodes[9], nodes[18], nodes[13], nodes[17]}    // 右面 2-3-7-6
+    };
+}

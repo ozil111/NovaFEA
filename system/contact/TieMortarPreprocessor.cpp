@@ -87,10 +87,10 @@ bool valid_tie_element_geometry(std::vector<Eigen::Vector3d> x) {
 // Interface facets + node ids in one integer space (slave ids first, then
 // master ids; deterministic first-appearance order).
 struct TieMortarInterface {
-    std::vector<mortar::Facet> slave_facets;
-    std::vector<std::array<int, 4>> slave_nodes;
-    std::vector<mortar::Facet> master_facets;
-    std::vector<std::array<int, 4>> master_nodes;
+    std::vector<tiemortar::TieFacet> slave_facets;
+    std::vector<std::array<int, 8>> slave_nodes;
+    std::vector<tiemortar::TieFacet> master_facets;
+    std::vector<std::array<int, 8>> master_nodes;
     std::vector<entt::entity> id_to_entity;
     std::unordered_map<entt::entity, int> entity_to_id;
 };
@@ -120,14 +120,15 @@ bool collect_interface_facets(entt::registry& registry,
         return id;
     };
     auto push_facet = [&](const TieFace& face,
-                          std::vector<mortar::Facet>& facets,
-                          std::vector<std::array<int, 4>>& nodes) {
-        mortar::Facet f;
+                          std::vector<tiemortar::TieFacet>& facets,
+                          std::vector<std::array<int, 8>>& nodes) {
+        tiemortar::TieFacet f;
         f.nnodes = face.nnodes;
-        std::array<int, 4> ids{};
+        std::array<int, 8> ids{};
         for (int i = 0; i < face.nnodes; ++i) {
-            f.x[static_cast<size_t>(i)] = node_pos(registry, face.nodes[static_cast<size_t>(i)]);
-            ids[static_cast<size_t>(i)] = intern(face.nodes[static_cast<size_t>(i)]);
+            const entt::entity node = face.nodes[static_cast<size_t>(i)];
+            f.x[static_cast<size_t>(i)] = node_pos(registry, node);
+            ids[static_cast<size_t>(i)] = intern(node);
         }
         facets.push_back(f);
         nodes.push_back(ids);
@@ -231,7 +232,7 @@ void materialize_tie_rows(entt::registry& registry,
                     sample.dn1[static_cast<size_t>(b)] = gs.dn1[static_cast<size_t>(b)];
                     sample.dn2[static_cast<size_t>(b)] = gs.dn2[static_cast<size_t>(b)];
                 }
-                for (size_t b = static_cast<size_t>(gs.nmaster); b < 4; ++b) {
+                for (size_t b = static_cast<size_t>(gs.nmaster); b < 8; ++b) {
                     sample.master_nodes[b] = entt::null;
                 }
                 sample.beta = gs.beta;
@@ -241,10 +242,10 @@ void materialize_tie_rows(entt::registry& registry,
             }
         }
         data.rows.push_back(std::move(r));
-        if (row.diag_mass > 0.0) {
+        if (std::abs(row.diag_mass) > 0.0) {
             data.max_offdiag_mass_ratio =
                 std::max(data.max_offdiag_mass_ratio,
-                         row.offdiag_mass / row.diag_mass);
+                         row.offdiag_mass / std::abs(row.diag_mass));
         }
     }
     if (data.max_offdiag_mass_ratio > 1e-6) {
@@ -422,7 +423,8 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
         data.ctid = cid.value;
 
         const std::vector<TieFace> master_faces =
-            extract_exterior_faces(registry, topology, tie.master_eleset, tie.master_faces);
+            extract_exterior_faces(registry, topology, tie.master_eleset,
+                                   tie.master_faces, true);
         if (master_faces.empty()) {
             spdlog::error("Tie {}: master eleset produced no exterior faces "
                           "(empty eleset, no solid elements or no boundary faces).",
@@ -430,7 +432,8 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
             return false;
         }
         const std::vector<TieFace> slave_faces =
-            extract_exterior_faces(registry, topology, tie.slave_eleset, tie.slave_faces);
+            extract_exterior_faces(registry, topology, tie.slave_eleset,
+                                   tie.slave_faces, true);
         if (slave_faces.empty()) {
             spdlog::error("Tie {}: slave eleset produced no exterior faces.",
                           cid.value);

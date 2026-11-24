@@ -52,6 +52,47 @@ namespace tiemortar {
 using mortar::Facet;
 
 // ---------------------------------------------------------------------------
+// Tie facet geometry (linear T3/Q4 + quadratic T6/Q8)
+// ---------------------------------------------------------------------------
+
+/**
+ * @brief One tie interface facet: up to 8 nodes (linear T3/Q4 or quadratic
+ *        T6/Q8 face of a C3D10/C3D20 solid).
+ * @details Kept separate from mortar::Facet so the verified linear contact /
+ *          penalty-tie geometry kernel (fixed 4-node facets) is untouched.
+ *          Parent parameterizations:
+ *            - nnodes 3/6: T3/T6, corners at (0,0),(1,0),(0,1); T6 midnodes
+ *              at (0.5,0),(0.5,0.5),(0,0.5)
+ *            - nnodes 4/8: Q4/Q8, corners at (-1,-1),(1,-1),(1,1),(-1,1);
+ *              Q8 midnodes at (0,-1),(1,0),(0,1),(-1,0)
+ *          Node order is the element face order (corners first, then the
+ *          edge midnodes in the same cyclic order).
+ */
+struct TieFacet {
+    std::array<mortar::Vec3, 8> x{};
+    int nnodes = 4;
+};
+
+/**
+ * @brief Center point and center normal of a tie facet (orientation from the
+ *        node ordering: right-hand rule w.r.t. the CCW corner loop).
+ * @return false for a degenerate (zero-area) facet.
+ */
+bool tie_facet_plane(const TieFacet& f, mortar::Vec3& x0, mortar::Vec3& n);
+
+/**
+ * @brief Tie facet shape functions at parent coordinates (T3/Q4/T6/Q8).
+ * @details Unused entries beyond nnodes are zeroed.
+ */
+void tie_facet_shape(const TieFacet& f, const mortar::Vec2& xi, double N[8]);
+
+/**
+ * @brief Tie facet shape function derivatives dN/d(xi, eta).
+ */
+void tie_facet_shape_grad(const TieFacet& f, const mortar::Vec2& xi,
+                          mortar::Vec2 dN[8]);
+
+// ---------------------------------------------------------------------------
 // Dual basis (Section 3.2, Eqs. 18-20)
 // ---------------------------------------------------------------------------
 
@@ -67,6 +108,53 @@ using mortar::Facet;
  * @return false for degenerate facets (zero area / singular mass matrix)
  */
 bool build_dual_basis(const Facet& f, Eigen::Matrix4d& a);
+
+/**
+ * @brief Per-facet dual basis of a tie facet from its own sampling rule
+ * @details Quadratic facets (T6/Q8) use a DISCRETE dual basis: the mass
+ *          matrix m_CB = sum_q w_q N_C N_B and node areas d_A = sum_q w_q N_A
+ *          are integrated with the same sample rule (quadratic_sample_points)
+ *          that later supplies the slave-master coupling. Biorthogonality
+ *          int N_hat_A N_B = delta_AB d_A therefore holds exactly for the
+ *          discrete rule, which makes a conforming (matching) interface
+ *          reproduce W = I up to round-off. Linear facets keep the analytic
+ *          build_dual_basis(Facet, Matrix4d) path unchanged.
+ *          Quadratic shapes with a vanishing (T6 corner: int N_A = 0) or
+ *          non-positive (Q8 corner: int N_A = -A/12) node integral keep their
+ *          node integral when it is nonzero; a vanishing one falls back to the
+ *          sampled diagonal m_AA > 0 so the dual basis stays invertible. The
+ *          scaling cancels in W = m^-1 B, so it changes no weights; the
+ *          caller must still use the SAME vector to normalize (diag_mass).
+ * @param diag  optional out: the per-node normalization v_A actually used
+ * @return false for a degenerate facet (non-positive area / singular mass)
+ */
+bool build_dual_basis(const TieFacet& f, Eigen::Matrix<double, 8, 8>& a,
+                      Eigen::Matrix<double, 8, 1>* diag = nullptr);
+
+/**
+ * @brief Sample rule of a quadratic tie facet (T6: 45 points, Q8: 9x9)
+ * @details Point q: parent coordinates xi_q and physical weight w_q such that
+ *          sum_q w_q N_A(q) is the facet's discrete node integral and
+ *          sum_q w_q its area. T6 uses the rule identified from the native
+ *          S48 trace (abaqus-research/evidence/2026-11-24-s48-t6-native): 45
+ *          points on the barycentric lattice a + h*(i,j,k), i+j+k = 8, with
+ *          a = 0.03973296322692676, h = (1-3a)/8 and relative weights 1
+ *          (interior), 0.8392314238328508 (edge) and 0.7154010781638953
+ *          (corner), scaled so that sum_q w_q equals the facet area. This
+ *          rule integrates the second moment only to ~4e-11 of the area, so
+ *          the T6 corner node integral is small but nonzero. Q8 uses the rule
+ *          identified from the native
+ *          S06 trace (abaqus-research/evidence/2026-11-24-s06-q8-tie): 9x9
+ *          tensor-product points at a/4 * {-4,...,4} per direction with
+ *          a = 0.9151720125482872, interior weight 1 and end-point weight
+ *          0.8604001506614454, point weights 4|J(q)|/S^2 * o_i * o_j
+ *          (constant A/81-like scaling for flat facets). Applied to the
+ *          quadratic mass matrix as well (discrete dual basis), the rule is
+ *          exactly biorthogonal to itself, so a conforming interface
+ *          reproduces W = I.
+ * @return false when the facet is not quadratic (see assemble_tie_weights)
+ */
+bool quadratic_sample_points(const TieFacet& f, std::vector<std::pair<mortar::Vec2, double>>& samples);
 
 // ---------------------------------------------------------------------------
 // Nonlinear retained-gap coupling (NLGEOM, equal_weight, ADJUST=NO)
@@ -88,10 +176,10 @@ bool build_dual_basis(const Facet& f, Eigen::Matrix4d& a);
  */
 template <typename IdT>
 struct GapRotationSampleT {
-    std::array<IdT, 4> master_nodes{};  ///< covering master facet nodes
-    int nmaster = 0;                    ///< active master node count (3 or 4)
-    std::array<double, 4> dn1{};        ///< dN_B/dxi1 along e1 (reference)
-    std::array<double, 4> dn2{};        ///< dN_B/dxi2 along e2 (reference)
+    std::array<IdT, 8> master_nodes{};  ///< covering master facet nodes
+    int nmaster = 0;                    ///< active master node count (3/4/6/8)
+    std::array<double, 8> dn1{};        ///< dN_B/dxi1 along e1 (reference)
+    std::array<double, 8> dn2{};        ///< dN_B/dxi2 along e2 (reference)
     double beta = 0.0;                  ///< w_q * Nhat_A * gap * sigma (raw)
     mortar::Vec3 e1 = mortar::Vec3::Zero();  ///< reference in-plane direction
     mortar::Vec3 e2 = mortar::Vec3::Zero();  ///< reference in-plane direction
@@ -281,7 +369,7 @@ struct TieWeightRow {
     /// for the overlap branch (no coupling is assembled there).
     std::vector<int> offset_masters;        ///< coupling master nodes, sorted ascending
     std::vector<Eigen::Matrix3d> offset_weights;  ///< [c][d] coefficient, parallel to offset_masters
-    double diag_mass = 0.0;            ///< D_AA = int N_A dGamma (overlap-assembled; sample-accumulated node area in the equal-weight branch)
+    double diag_mass = 0.0;            ///< D_AA = int N_A dGamma (overlap-assembled; sample-accumulated node area in the equal-weight branch; NEGATIVE for a Q8 serendipity corner, which the n2 / D_A normalization cancels)
     double offdiag_mass = 0.0;         ///< sum |dual n1 off-diagonals| (coverage diagnostic)
     /**
      * Deformed-normal gap-rotation samples (NLGEOM form of the offset
@@ -323,8 +411,9 @@ struct TieWeights {
  *        integration) must not be rejected by the screen. Pass the tie
  *        position tolerance (0 = touching boxes only, exact for zero-gap
  *        interfaces).
- * @param equal_weight  use 28 equal-weight points on each triangular slave
- *        facet or 49 on each planar quad slave facet with bilinear-Jacobian
+ * @param equal_weight  use 28 equal-weight points on each linear triangular
+ *        slave facet, the identified 45 points on each T6 slave facet, or 49
+ *        on each planar linear quad slave facet with bilinear-Jacobian
  *        point weights 4|J(q)|/49 (constant A/49 for parallelograms); master
  *        interpolation follows its own facet type (T3, parallelogram Q4, or
  *        general planar Q4 by Newton inversion of its own bilinear map).
@@ -338,6 +427,31 @@ TieWeights assemble_tie_weights(
     const std::vector<std::array<int, 4>>& slave_nodes,   // facet-local node ids, -1 padded
     const std::vector<Facet>& master_facets,
     const std::vector<std::array<int, 4>>& master_nodes,
+    int n_gauss = 7,
+    double screen_tolerance = 0.0,
+    bool equal_weight = false);
+
+/**
+ * @brief Same weight assembly over tie facets (linear or quadratic)
+ * @details Linear facets (nnodes <= 4) are converted to mortar::Facet and run
+ *          through the exact integrator above (identical numerics). Quadratic
+ *          facets (nnodes 6 or 8) require equal_weight = true and are
+ *          integrated by sampling only:
+ *            - slave T6/Q8: the identified 45 / 9x9 point sets evaluated with
+ *              the quadratic shape functions
+ *            - dual basis and node areas from the same discrete rule
+ *            - master interpolation follows the master facet's own type
+ *              (T3/Q4 as before, T6/Q8 by Newton inversion)
+ *          The overlap (clip + Gauss-Radau) branch has no quadratic facet
+ *          support and returns an explicit error instead of degrading to the
+ *          corner faces.
+ * @param slave_nodes / master_nodes  facet-local node ids, indexed to nnodes
+ */
+TieWeights assemble_tie_weights(
+    const std::vector<TieFacet>& slave_facets,
+    const std::vector<std::array<int, 8>>& slave_nodes,
+    const std::vector<TieFacet>& master_facets,
+    const std::vector<std::array<int, 8>>& master_nodes,
     int n_gauss = 7,
     double screen_tolerance = 0.0,
     bool equal_weight = false);

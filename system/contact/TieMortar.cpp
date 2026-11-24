@@ -45,6 +45,25 @@ BBox facet_bbox(const Facet& f) {
     return b;
 }
 
+BBox tie_facet_bbox(const TieFacet& f) {
+    BBox b;
+    for (int i = 0; i < f.nnodes; ++i) {
+        b.lo = b.lo.cwiseMin(f.x[static_cast<size_t>(i)]);
+        b.hi = b.hi.cwiseMax(f.x[static_cast<size_t>(i)]);
+    }
+    return b;
+}
+
+// Linear-facet view of a tie facet (only valid for nnodes <= 4).
+Facet to_linear_facet(const TieFacet& f) {
+    Facet g;
+    g.nnodes = f.nnodes;
+    for (int i = 0; i < f.nnodes; ++i) {
+        g.x[static_cast<size_t>(i)] = f.x[static_cast<size_t>(i)];
+    }
+    return g;
+}
+
 // True when two AABBs overlap (touching counts as overlapping so that
 // edge-adjacent facets still enter the exact clipping screen).
 bool bbox_overlap(const BBox& a, const BBox& b) {
@@ -226,7 +245,359 @@ bool projected_master_shape(const Facet& m, const mortar::Vec3& x,
     return true;
 }
 
+// Tie-facet version of projected_master_shape: linear facets delegate to the
+// verified routine (identical numerics); T6/Q8 facets invert their own map by
+// Newton iterations in the slave plane (curved edges included).
+bool projected_master_shape_quad(const TieFacet& m, const mortar::Vec3& x,
+                                 const mortar::Vec3& origin,
+                                 const mortar::Vec3& normal, double N[8],
+                                 mortar::Vec3 grad[8] = nullptr) {
+    if (m.nnodes <= 4) {
+        const Facet g = to_linear_facet(m);
+        double N4[4] = {};
+        mortar::Vec3 g4[4];
+        if (!projected_master_shape(g, x, origin, normal, N4,
+                                    grad != nullptr ? g4 : nullptr)) {
+            return false;
+        }
+        for (int i = 0; i < 8; ++i) {
+            N[i] = (i < 4) ? N4[i] : 0.0;
+            if (grad != nullptr) {
+                if (i < 4) {
+                    grad[i] = g4[i];
+                } else {
+                    grad[i].setZero();
+                }
+            }
+        }
+        return true;
+    }
+    if (m.nnodes != 6 && m.nnodes != 8) {
+        return false;
+    }
+    mortar::Vec3 p[8];
+    for (int i = 0; i < m.nnodes; ++i) {
+        p[i] = m.x[static_cast<size_t>(i)] -
+               normal * normal.dot(m.x[static_cast<size_t>(i)] - origin);
+    }
+    // In-plane frame for the Newton solve (same reconstruction as the
+    // general-quad branch above).
+    mortar::Vec3 e1 = p[2] - p[0];
+    e1 -= normal * normal.dot(e1);
+    const double len = e1.norm();
+    if (len <= 0.0) return false;
+    e1 /= len;
+    const mortar::Vec3 e2 = normal.cross(e1);
+    double qa[8], qb[8];
+    for (int i = 0; i < m.nnodes; ++i) {
+        const mortar::Vec3 d = p[i] - origin;
+        qa[i] = d.dot(e1);
+        qb[i] = d.dot(e2);
+    }
+    const mortar::Vec3 dx = x - origin;
+    const double X = dx.dot(e1);
+    const double Y = dx.dot(e2);
+    double u = (m.nnodes == 6) ? 1.0 / 3.0 : 0.0;
+    double v = (m.nnodes == 6) ? 1.0 / 3.0 : 0.0;
+    for (int it = 0; it < 25; ++it) {
+        double ni[8];
+        mortar::Vec2 dN[8];
+        tie_facet_shape(m, mortar::Vec2(u, v), ni);
+        tie_facet_shape_grad(m, mortar::Vec2(u, v), dN);
+        double rx = -X, ry = -Y;
+        double j11 = 0.0, j12 = 0.0, j21 = 0.0, j22 = 0.0;
+        for (int i = 0; i < m.nnodes; ++i) {
+            rx += ni[i] * qa[i];
+            ry += ni[i] * qb[i];
+            j11 += dN[i].x() * qa[i];
+            j12 += dN[i].y() * qa[i];
+            j21 += dN[i].x() * qb[i];
+            j22 += dN[i].y() * qb[i];
+        }
+        const double jdet = j11 * j22 - j12 * j21;
+        if (!std::isfinite(jdet) || jdet == 0.0) return false;
+        const double du = (j22 * rx - j12 * ry) / jdet;
+        const double dv = (j11 * ry - j21 * rx) / jdet;
+        if (!std::isfinite(du) || !std::isfinite(dv)) return false;
+        u -= du;
+        v -= dv;
+        if (!std::isfinite(u) || !std::isfinite(v)) return false;
+        if (std::abs(du) + std::abs(dv) < 1e-14) break;
+    }
+    if (m.nnodes == 6) {
+        if (!(u >= -1e-10 && v >= -1e-10 && u + v <= 1.0 + 1e-10)) return false;
+    } else if (!(std::abs(u) <= 1.0 + 1e-10 && std::abs(v) <= 1.0 + 1e-10)) {
+        return false;
+    }
+    tie_facet_shape(m, mortar::Vec2(u, v), N);
+    if (grad == nullptr) {
+        return true;
+    }
+    mortar::Vec2 dNg[8];
+    tie_facet_shape_grad(m, mortar::Vec2(u, v), dNg);
+    mortar::Vec3 eu = mortar::Vec3::Zero();
+    mortar::Vec3 ev = mortar::Vec3::Zero();
+    for (int i = 0; i < m.nnodes; ++i) {
+        eu += dNg[i].x() * p[i];
+        ev += dNg[i].y() * p[i];
+    }
+    const double d00 = eu.dot(eu), d01 = eu.dot(ev), d11 = ev.dot(ev);
+    const double det = d00 * d11 - d01 * d01;
+    if (det <= 1e-24 * d00 * d11) return false;
+    for (int B = 0; B < m.nnodes; ++B) {
+        const double a = (d11 * dNg[B].x() - d01 * dNg[B].y()) / det;
+        const double b = (d00 * dNg[B].y() - d01 * dNg[B].x()) / det;
+        grad[B] = a * eu + b * ev;
+    }
+    for (int B = m.nnodes; B < 8; ++B) {
+        grad[B].setZero();
+    }
+    return true;
+}
+
 }  // namespace
+
+// ---------------------------------------------------------------------------
+// Tie facet geometry (T3/Q4/T6/Q8)
+// ---------------------------------------------------------------------------
+
+void tie_facet_shape(const TieFacet& f, const mortar::Vec2& xi, double N[8]) {
+    for (int i = 0; i < 8; ++i) N[i] = 0.0;
+    const double s = xi.x();
+    const double t = xi.y();
+    if (f.nnodes == 3) {
+        N[0] = 1.0 - s - t;
+        N[1] = s;
+        N[2] = t;
+        return;
+    }
+    if (f.nnodes == 4) {
+        N[0] = 0.25 * (1.0 - s) * (1.0 - t);
+        N[1] = 0.25 * (1.0 + s) * (1.0 - t);
+        N[2] = 0.25 * (1.0 + s) * (1.0 + t);
+        N[3] = 0.25 * (1.0 - s) * (1.0 + t);
+        return;
+    }
+    if (f.nnodes == 6) {
+        // T6: barycentric corners L1 = 1 - s - t, L2 = s, L3 = t;
+        // midnodes at (0.5,0), (0.5,0.5), (0,0.5).
+        const double L1 = 1.0 - s - t;
+        const double L2 = s;
+        const double L3 = t;
+        N[0] = L1 * (2.0 * L1 - 1.0);
+        N[1] = L2 * (2.0 * L2 - 1.0);
+        N[2] = L3 * (2.0 * L3 - 1.0);
+        N[3] = 4.0 * L1 * L2;
+        N[4] = 4.0 * L2 * L3;
+        N[5] = 4.0 * L3 * L1;
+        return;
+    }
+    if (f.nnodes == 8) {
+        // Q8 serendipity: corners at (-1,-1),(1,-1),(1,1),(-1,1);
+        // midnodes at (0,-1),(1,0),(0,1),(-1,0).
+        static constexpr double cs[4] = {-1.0, 1.0, 1.0, -1.0};
+        static constexpr double ct[4] = {-1.0, -1.0, 1.0, 1.0};
+        for (int i = 0; i < 4; ++i) {
+            N[i] = 0.25 * (1.0 + cs[i] * s) * (1.0 + ct[i] * t) *
+                   (cs[i] * s + ct[i] * t - 1.0);
+        }
+        N[4] = 0.5 * (1.0 - s * s) * (1.0 - t);
+        N[5] = 0.5 * (1.0 + s) * (1.0 - t * t);
+        N[6] = 0.5 * (1.0 - s * s) * (1.0 + t);
+        N[7] = 0.5 * (1.0 - s) * (1.0 - t * t);
+    }
+}
+
+void tie_facet_shape_grad(const TieFacet& f, const mortar::Vec2& xi,
+                          mortar::Vec2 dN[8]) {
+    for (int i = 0; i < 8; ++i) dN[i].setZero();
+    const double s = xi.x();
+    const double t = xi.y();
+    if (f.nnodes == 3) {
+        dN[0] = mortar::Vec2(-1.0, -1.0);
+        dN[1] = mortar::Vec2(1.0, 0.0);
+        dN[2] = mortar::Vec2(0.0, 1.0);
+        return;
+    }
+    if (f.nnodes == 4) {
+        dN[0] = mortar::Vec2(-0.25 * (1.0 - t), -0.25 * (1.0 - s));
+        dN[1] = mortar::Vec2(0.25 * (1.0 - t), -0.25 * (1.0 + s));
+        dN[2] = mortar::Vec2(0.25 * (1.0 + t), 0.25 * (1.0 + s));
+        dN[3] = mortar::Vec2(-0.25 * (1.0 + t), 0.25 * (1.0 - s));
+        return;
+    }
+    if (f.nnodes == 6) {
+        const double L1 = 1.0 - s - t;
+        const double L2 = s;
+        const double L3 = t;
+        const mortar::Vec2 dL1(-1.0, -1.0);
+        const mortar::Vec2 dL2(1.0, 0.0);
+        const mortar::Vec2 dL3(0.0, 1.0);
+        dN[0] = (4.0 * L1 - 1.0) * dL1;
+        dN[1] = (4.0 * L2 - 1.0) * dL2;
+        dN[2] = (4.0 * L3 - 1.0) * dL3;
+        dN[3] = 4.0 * (L2 * dL1 + L1 * dL2);
+        dN[4] = 4.0 * (L3 * dL2 + L2 * dL3);
+        dN[5] = 4.0 * (L1 * dL3 + L3 * dL1);
+        return;
+    }
+    if (f.nnodes == 8) {
+        static constexpr double cs[4] = {-1.0, 1.0, 1.0, -1.0};
+        static constexpr double ct[4] = {-1.0, -1.0, 1.0, 1.0};
+        for (int i = 0; i < 4; ++i) {
+            dN[i] = mortar::Vec2(
+                0.25 * cs[i] * (1.0 + ct[i] * t) *
+                    (2.0 * cs[i] * s + ct[i] * t),
+                0.25 * ct[i] * (1.0 + cs[i] * s) *
+                    (cs[i] * s + 2.0 * ct[i] * t));
+        }
+        dN[4] = mortar::Vec2(-s * (1.0 - t), -0.5 * (1.0 - s * s));
+        dN[5] = mortar::Vec2(0.5 * (1.0 - t * t), -(1.0 + s) * t);
+        dN[6] = mortar::Vec2(-s * (1.0 + t), 0.5 * (1.0 - s * s));
+        dN[7] = mortar::Vec2(-0.5 * (1.0 - t * t), -(1.0 - s) * t);
+    }
+}
+
+bool tie_facet_plane(const TieFacet& f, mortar::Vec3& x0, mortar::Vec3& n) {
+    int nn = f.nnodes;
+    if (nn != 3 && nn != 4 && nn != 6 && nn != 8) {
+        return false;
+    }
+    // Center of the parent domain (0,0) for corners/bilinear quads and the
+    // triangle centroid for T6.
+    const mortar::Vec2 center = (nn == 6) ? mortar::Vec2(1.0 / 3.0, 1.0 / 3.0)
+                                         : mortar::Vec2(0.0, 0.0);
+    double N[8];
+    mortar::Vec2 dN[8];
+    tie_facet_shape(f, center, N);
+    tie_facet_shape_grad(f, center, dN);
+    x0 = mortar::Vec3::Zero();
+    mortar::Vec3 t = mortar::Vec3::Zero();
+    mortar::Vec3 s = mortar::Vec3::Zero();
+    for (int a = 0; a < nn; ++a) {
+        x0 += N[a] * f.x[static_cast<size_t>(a)];
+        t += dN[a].x() * f.x[static_cast<size_t>(a)];
+        s += dN[a].y() * f.x[static_cast<size_t>(a)];
+    }
+    n = t.cross(s);
+    const double len = n.norm();
+    if (!(len > 1.0e-300) || !std::isfinite(len)) {
+        return false;
+    }
+    n /= len;
+    return true;
+}
+
+namespace {
+
+// Surface Jacobian |x_xi x x_eta| of a tie facet at parent coordinates.
+bool tie_facet_jacobian(const TieFacet& f, const mortar::Vec2& xi,
+                        double& jac) {
+    double N[8];
+    mortar::Vec2 dN[8];
+    tie_facet_shape(f, xi, N);
+    tie_facet_shape_grad(f, xi, dN);
+    mortar::Vec3 t = mortar::Vec3::Zero();
+    mortar::Vec3 s = mortar::Vec3::Zero();
+    for (int a = 0; a < f.nnodes; ++a) {
+        t += dN[a].x() * f.x[static_cast<size_t>(a)];
+        s += dN[a].y() * f.x[static_cast<size_t>(a)];
+    }
+    jac = t.cross(s).norm();
+    return jac > 0.0 && std::isfinite(jac);
+}
+
+}  // namespace
+
+bool quadratic_sample_points(const TieFacet& f,
+                             std::vector<std::pair<mortar::Vec2, double>>& samples) {
+    samples.clear();
+    if (f.nnodes == 6) {
+        // T6 rule identified from the native S48 trace (abaqus-research/
+        // evidence/2026-11-24-s48-t6-native, reproduced by
+        // investigations/surface-tie-weights/analyze_t6_s48.py): 45 points on
+        // the barycentric lattice a + h*(i,j,k), i+j+k = 8, non-negative
+        // integers, a = 0.03973296322692676 and h = (1-3a)/8. Relative
+        // weights: interior 1, edge (one zero index) 0.8392314238328508,
+        // corner (two zero indices) 0.7154010781638953. Point weights are
+        //   w_q = |J(q)| / (2 * S_rel) * r_q,   S_rel = sum of the r_q,
+        // so sum_q w_q is the facet area when the in-plane |J| is constant
+        // (|J| = 2A on a flat facet). The mass matrix, node integrals, dual
+        // basis, gap samples and slave-node normalization all use this same
+        // rule; it reproduces the measured 81x25 S48 Abaqus mapping to
+        // 1.1e-15. The generation formula of a and of the three relative
+        // weights is unknown. Unlike the linear 28-point set, this rule
+        // integrates the second moment only to ~4e-11 of the facet area, so
+        // the T6 corner node integral is a small nonzero value rather than
+        // an exact zero; build_dual_basis falls back to the positive mass
+        // diagonal for it.
+        constexpr double kA = 0.03973296322692676;
+        constexpr double kH = (1.0 - 3.0 * kA) / 8.0;
+        constexpr double kEdgeWeight = 0.8392314238328508;
+        constexpr double kCornerWeight = 0.7154010781638953;
+        auto relative_weight = [](int zeros) {
+            return zeros == 2 ? kCornerWeight
+                              : (zeros == 1 ? kEdgeWeight : 1.0);
+        };
+        double rsum = 0.0;
+        for (int j = 0; j <= 8; ++j) {
+            for (int i = 0; i <= 8 - j; ++i) {
+                const int k = 8 - i - j;
+                rsum += relative_weight((i == 0) + (j == 0) + (k == 0));
+            }
+        }
+        samples.reserve(45);
+        for (int j = 0; j <= 8; ++j) {
+            for (int i = 0; i <= 8 - j; ++i) {
+                const int k = 8 - i - j;
+                const double rel =
+                    relative_weight((i == 0) + (j == 0) + (k == 0));
+                const mortar::Vec2 xi(kA + kH * i, kA + kH * j);
+                double jac = 0.0;
+                if (!tie_facet_jacobian(f, xi, jac)) {
+                    return false;
+                }
+                samples.emplace_back(xi, 0.5 * jac * rel / rsum);
+            }
+        }
+        return true;
+    }
+    if (f.nnodes == 8) {
+        // Q8 rule identified from the native S06 trace (abaqus-research/
+        // evidence/2026-11-24-s06-q8-tie): one 9x9 tensor-product set per
+        // slave facet, one-direction coordinates a/4 * {-4,...,4} with
+        // a = 0.9151720125482872, interior weight 1 and end-point weight
+        // 0.8604001506614454. Point weights carry the Q8 surface Jacobian,
+        //   w_q = 4|J(q)| / S^2 * o_i * o_j,   S = sum of the 1-d weights,
+        // so sum_q w_q is the facet area when |J| is constant. The mass
+        // matrix, node integrals, dual basis and slave-master coupling all
+        // use this same rule; it reproduces the measured 21x65 S06 Abaqus
+        // matrix to 9.89e-15. The generation formula of a and o is unknown.
+        constexpr double kEndCoord = 0.9151720125482872;   // 1-d end coordinate
+        constexpr double kEndWeight = 0.8604001506614454;  // end / interior ratio
+        double od[9];
+        double osum = 0.0;
+        for (int i = 0; i < 9; ++i) {
+            od[i] = (i == 0 || i == 8) ? kEndWeight : 1.0;
+            osum += od[i];
+        }
+        const double scale = 4.0 / (osum * osum);
+        samples.reserve(81);
+        for (int j = 0; j < 9; ++j) {
+            for (int i = 0; i < 9; ++i) {
+                const mortar::Vec2 xi(kEndCoord * (i - 4) / 4.0,
+                                      kEndCoord * (j - 4) / 4.0);
+                double jac = 0.0;
+                if (!tie_facet_jacobian(f, xi, jac)) {
+                    return false;
+                }
+                samples.emplace_back(xi, scale * od[i] * od[j] * jac);
+            }
+        }
+        return true;
+    }
+    return false;  // not a quadratic facet
+}
 
 // ---------------------------------------------------------------------------
 // Dual basis (Eqs. 18-20)
@@ -311,15 +682,82 @@ bool build_dual_basis(const Facet& f, Eigen::Matrix4d& a) {
     return true;
 }
 
+bool build_dual_basis(const TieFacet& f, Eigen::Matrix<double, 8, 8>& a,
+                      Eigen::Matrix<double, 8, 1>* diag) {
+    a.setZero();
+    if (f.nnodes <= 4) {
+        // Linear facets keep the analytic/2x2-Gauss dual basis.
+        const Facet g = to_linear_facet(f);
+        Eigen::Matrix4d a4;
+        if (!build_dual_basis(g, a4)) {
+            return false;
+        }
+        a.topLeftCorner(f.nnodes, f.nnodes) =
+            a4.topLeftCorner(f.nnodes, f.nnodes);
+        if (diag != nullptr) {
+            diag->setZero();  // linear normalization is supplied by the caller
+        }
+        return true;
+    }
+    std::vector<std::pair<mortar::Vec2, double>> samples;
+    if (!quadratic_sample_points(f, samples)) {
+        return false;
+    }
+    // Discrete dual basis: mass matrix and node areas from the SAME rule that
+    // supplies the slave-master coupling, so
+    //   sum_q w_q N_hat_A N_B = delta_AB v_A
+    // holds exactly for that rule and a conforming interface reproduces W = I.
+    const int nn = f.nnodes;
+    Eigen::MatrixXd m = Eigen::MatrixXd::Zero(nn, nn);
+    Eigen::VectorXd d = Eigen::VectorXd::Zero(nn);
+    double area = 0.0;
+    for (const auto& s : samples) {
+        double N[8];
+        tie_facet_shape(f, s.first, N);
+        for (int c = 0; c < nn; ++c) {
+            for (int b = 0; b < nn; ++b) {
+                m(c, b) += s.second * N[c] * N[b];
+            }
+            d[c] += s.second * N[c];
+        }
+        area += s.second;
+    }
+    if (!(area > 0.0) || !m.allFinite()) {
+        return false;
+    }
+    Eigen::FullPivLU<Eigen::MatrixXd> lu(m);
+    lu.setThreshold(kMassEps);
+    if (lu.rank() != nn) {
+        return false;
+    }
+    // Normalization v_A: the node integral, except for shapes whose integral
+    // vanishes (T6 corner: int L(2L-1) = 0), which fall back to the positive
+    // sampled diagonal m_AA so the dual row is not identically zero.
+    Eigen::VectorXd v = d;
+    for (int c = 0; c < nn; ++c) {
+        if (std::abs(d[c]) <= 1e-10 * area) {
+            v[c] = m(c, c);
+        }
+    }
+    a.topLeftCorner(nn, nn) = v.asDiagonal() * lu.inverse();  // Eq. 19
+    if (diag != nullptr) {
+        diag->setZero();
+        for (int c = 0; c < nn; ++c) {
+            (*diag)[c] = v[c];
+        }
+    }
+    return true;
+}
+
 // ---------------------------------------------------------------------------
 // Weight assembly (Eqs. 5-8 + 18-22)
 // ---------------------------------------------------------------------------
 
 TieWeights assemble_tie_weights(
-    const std::vector<Facet>& slave_facets,
-    const std::vector<std::array<int, 4>>& slave_nodes,
-    const std::vector<Facet>& master_facets,
-    const std::vector<std::array<int, 4>>& master_nodes,
+    const std::vector<TieFacet>& slave_facets,
+    const std::vector<std::array<int, 8>>& slave_nodes,
+    const std::vector<TieFacet>& master_facets,
+    const std::vector<std::array<int, 8>>& master_nodes,
     int n_gauss,
     double screen_tolerance,
     bool equal_weight) {
@@ -338,7 +776,7 @@ TieWeights assemble_tie_weights(
     // coefficient of u_mB,d in the constraint for u_A,c (pre-normalization).
     std::unordered_map<int, std::map<int, Eigen::Matrix3d>> n_offset;
     // Nonlinear retained-gap samples (equal_weight branch, gap > 0): per
-    // slave node, one entry per 49/28-point sample for the deformed-normal
+    // slave node, one entry per 81/45-point sample for the deformed-normal
     // gap-rotation term (NLGEOM; see TieMortar.h GapRotationSampleT).
     std::unordered_map<int, std::vector<GapRotationSample<int>>> n_gap_samples;
     // Geometric node areas (equal_weight branch only): sum_q w_q N_A(q),
@@ -346,21 +784,25 @@ TieWeights assemble_tie_weights(
     std::unordered_map<int, double> sampling_area;
 
     std::vector<BBox> master_bbox(master_facets.size());
+    std::vector<mortar::Vec3> master_plane_origin(master_facets.size());
+    std::vector<mortar::Vec3> master_plane_normal(master_facets.size());
     for (size_t l = 0; l < master_facets.size(); ++l) {
-        master_bbox[l] = facet_bbox(master_facets[l]);
+        master_bbox[l] = tie_facet_bbox(master_facets[l]);
         if (screen_tolerance > 0.0) {
             const mortar::Vec3 pad =
                 mortar::Vec3::Constant(screen_tolerance);
             master_bbox[l].lo -= pad;
             master_bbox[l].hi += pad;
         }
+        tie_facet_plane(master_facets[l], master_plane_origin[l],
+                        master_plane_normal[l]);
     }
 
     // Coverage scale for the degenerate-mass threshold.
     double area_scale = 0.0;
-    for (const Facet& f : slave_facets) {
+    for (const TieFacet& f : slave_facets) {
         mortar::Vec3 x0, n;
-        if (mortar::facet_plane(f, x0, n)) {
+        if (tie_facet_plane(f, x0, n)) {
             for (int i = 0; i < f.nnodes; ++i) {
                 area_scale = std::max(
                     area_scale,
@@ -374,30 +816,196 @@ TieWeights assemble_tie_weights(
     const double mass_eps = kMassEps * std::max(area_scale, 1e-30);
 
     for (size_t k = 0; k < slave_facets.size(); ++k) {
-        const Facet& fk = slave_facets[k];
+        const TieFacet& fk_t = slave_facets[k];
+        const BBox bk = tie_facet_bbox(fk_t);
+
+        // -------------------------------------------------------------------
+        // Quadratic slave facets (T6/Q8): equal-weight sampling only.
+        // -------------------------------------------------------------------
+        if (fk_t.nnodes > 4) {
+            if (!equal_weight) {
+                result.error =
+                    "quadratic tie facets (T6/Q8) require equal_weight "
+                    "integration; the overlap branch supports linear facets only";
+                return result;
+            }
+            Eigen::Matrix<double, 8, 8> a;
+            Eigen::Matrix<double, 8, 1> facet_diag;
+            std::vector<std::pair<mortar::Vec2, double>> samples;
+            mortar::Vec3 origin, normal;
+            if (!build_dual_basis(fk_t, a, &facet_diag) ||
+                !quadratic_sample_points(fk_t, samples) ||
+                !tie_facet_plane(fk_t, origin, normal)) {
+                result.degenerate_facets.push_back(k);
+                continue;
+            }
+            double area = 0.0;
+            for (const auto& s : samples) {
+                area += s.second;
+            }
+            if (!(area > mass_eps)) {
+                result.degenerate_facets.push_back(k);
+                continue;
+            }
+            // Normalization actually used by the dual transform (node integral,
+            // or the positive mass diagonal for T6 corners).
+            for (int A = 0; A < fk_t.nnodes; ++A) {
+                sampling_area[slave_nodes[k][static_cast<size_t>(A)]] +=
+                    facet_diag[A];
+            }
+            // Deterministic in-plane reference directions of the interface
+            // plane (same construction as the linear sampling branch).
+            mortar::Vec3 e1, e2;
+            {
+                int axis = 0;
+                for (int d = 1; d < 3; ++d) {
+                    if (std::abs(normal[static_cast<ptrdiff_t>(d)]) <
+                        std::abs(normal[static_cast<ptrdiff_t>(axis)])) {
+                        axis = d;
+                    }
+                }
+                e1 = mortar::Vec3::Zero();
+                e1[static_cast<ptrdiff_t>(axis)] = 1.0;
+                e1 -= normal * normal.dot(e1);
+                e1.normalize();
+                e2 = normal.cross(e1);
+            }
+            double covered_area = 0.0;
+            for (const auto& sample : samples) {
+                const double w = sample.second;
+                double Ns[8];
+                tie_facet_shape(fk_t, sample.first, Ns);
+                mortar::Vec3 x = mortar::Vec3::Zero();
+                for (int A = 0; A < fk_t.nnodes; ++A) {
+                    x += Ns[A] * fk_t.x[static_cast<size_t>(A)];
+                }
+                bool found = false;
+                for (size_t l = 0; l < master_facets.size() && !found; ++l) {
+                    if (!bbox_overlap(bk, master_bbox[l])) {
+                        continue;
+                    }
+                    const TieFacet& m = master_facets[l];
+                    if (std::abs(normal.dot(master_plane_normal[l])) <
+                        1.0 - 1e-10) {
+                        result.error =
+                            "equal_weight requires parallel planar facets";
+                        return result;
+                    }
+                    double Nm[8];
+                    mortar::Vec3 gm[8];
+                    if (!projected_master_shape_quad(m, x, origin, normal, Nm,
+                                                     gm)) {
+                        continue;
+                    }
+                    // Retained master->slave plane gap (zero for touching
+                    // facets): same coupling as the linear sampling branch.
+                    const double h = normal.dot(m.x[0] - origin);
+                    const double gap = std::abs(h);
+                    const mortar::Vec3 n_ms = (h <= 0.0) ? normal : -normal;
+                    for (int A = 0; A < fk_t.nnodes; ++A) {
+                        const int sA =
+                            slave_nodes[k][static_cast<size_t>(A)];
+                        double nhat = 0.0;
+                        for (int C = 0; C < fk_t.nnodes; ++C) {
+                            nhat += a(A, C) * Ns[C];
+                        }
+                        for (int B = 0; B < m.nnodes; ++B) {
+                            n2[sA][master_nodes[l][static_cast<size_t>(B)]] +=
+                                w * nhat * Nm[B];
+                        }
+                        if (gap > 0.0) {
+                            auto& rowmap = n_offset[sA];
+                            for (int B = 0; B < m.nnodes; ++B) {
+                                const int mB =
+                                    master_nodes[l][static_cast<size_t>(B)];
+                                auto it = rowmap.find(mB);
+                                if (it == rowmap.end()) {
+                                    it = rowmap
+                                             .emplace(mB,
+                                                      Eigen::Matrix3d::Zero())
+                                             .first;
+                                }
+                                for (int c = 0; c < 3; ++c) {
+                                    for (int d = 0; d < 3; ++d) {
+                                        it->second(c, d) +=
+                                            w * nhat * (-gap) * gm[B](c) *
+                                            n_ms(d);
+                                    }
+                                }
+                            }
+                            GapRotationSample<int> gs;
+                            gs.nmaster = m.nnodes;
+                            for (int B = 0; B < m.nnodes; ++B) {
+                                gs.master_nodes[static_cast<size_t>(B)] =
+                                    master_nodes[l][static_cast<size_t>(B)];
+                                gs.dn1[static_cast<size_t>(B)] =
+                                    gm[B].dot(e1);
+                                gs.dn2[static_cast<size_t>(B)] =
+                                    gm[B].dot(e2);
+                            }
+                            gs.beta = w * nhat * gap *
+                                      ((h <= 0.0) ? 1.0 : -1.0);
+                            gs.e1 = e1;
+                            gs.e2 = e2;
+                            n_gap_samples[sA].push_back(std::move(gs));
+                        }
+                    }
+                    found = true;
+                    covered_area += w;  // do not count shared edges twice
+                }
+                if (!found) {
+                    result.error = "equal_weight sample has no master facet";
+                    return result;
+                }
+            }
+            if (std::abs(covered_area - area) > 1e-7 * area) {
+                result.error =
+                    "equal_weight requires complete, non-overlapping slave coverage";
+                return result;
+            }
+            continue;
+        }
+
+        // -------------------------------------------------------------------
+        // Linear slave facets (T3/Q4): overlap integration (unchanged).
+        // -------------------------------------------------------------------
+        const Facet fk = to_linear_facet(fk_t);
         Eigen::Matrix4d a;
         if (!build_dual_basis(fk, a)) {
             result.degenerate_facets.push_back(k);
             continue;
         }
-        const BBox bk = facet_bbox(fk);
         double covered_area = 0.0;
+        bool all_linear_masters = true;
 
         for (size_t l = 0; l < master_facets.size(); ++l) {
             if (!bbox_overlap(bk, master_bbox[l])) {
                 continue;  // rough screen (§2.2 step i-ii)
             }
+            if (master_facets[l].nnodes > 4) {
+                all_linear_masters = false;  // clip coverage undefined
+                if (!equal_weight) {
+                    result.error =
+                        "quadratic master facets (T6/Q8) require equal_weight "
+                        "integration; the overlap branch supports linear facets only";
+                    return result;
+                }
+            }
+            // Overlap integration is a linear-facet kernel; a quadratic master
+            // keeps its own (sampling) interpolation in the equal-weight branch.
+            const Facet m_lin = master_facets[l].nnodes <= 4
+                                    ? to_linear_facet(master_facets[l])
+                                    : Facet{};
             mortar::PairWeights pw;
-            if (!mortar::integrate_segment_pair(fk, master_facets[l],
-                                                n_gauss, pw)) {
+            if (master_facets[l].nnodes > 4) {
+                pw = mortar::PairWeights{};  // no clip integral for Q8/T6
+            } else if (!mortar::integrate_segment_pair(fk, m_lin, n_gauss, pw)) {
                 continue;  // no (or degenerate) overlap
             }
             if (equal_weight) {
-                mortar::Vec3 xs, ns, xm, nm;
-                const Facet& m = master_facets[l];
+                mortar::Vec3 xs, ns;
                 if (!mortar::facet_plane(fk, xs, ns) ||
-                    !mortar::facet_plane(m, xm, nm) ||
-                    std::abs(ns.dot(nm)) < 1.0 - 1e-10) {
+                    std::abs(ns.dot(master_plane_normal[l])) < 1.0 - 1e-10) {
                     result.error = "equal_weight requires parallel planar facets";
                     return result;
                 }
@@ -437,7 +1045,11 @@ TieWeights assemble_tie_weights(
             const double area = triangle ?
                 0.5 * (fk.x[1] - fk.x[0]).cross(fk.x[2] - fk.x[0]).norm() :
                 quad_area(fk);
-            if (std::abs(covered_area - area) > 1e-7 * area) {
+            // Clip-based completeness is only defined for linear master faces;
+            // with a quadratic master every sample must find one of its facets
+            // (accumulate_sample enforces that).
+            if (all_linear_masters &&
+                std::abs(covered_area - area) > 1e-7 * area) {
                 result.error = "equal_weight requires complete, non-overlapping slave coverage";
                 return result;
             }
@@ -468,10 +1080,10 @@ TieWeights assemble_tie_weights(
                 }
                 for (size_t l = 0; l < master_facets.size(); ++l) {
                     if (!bbox_overlap(bk, master_bbox[l])) continue;
-                    const Facet& m = master_facets[l];
-                    double Nm[4] = {};
-                    mortar::Vec3 gm[4];
-                    if (!projected_master_shape(m, x, origin, normal, Nm, gm)) continue;
+                    const TieFacet& m = master_facets[l];
+                    double Nm[8] = {};
+                    mortar::Vec3 gm[8];
+                    if (!projected_master_shape_quad(m, x, origin, normal, Nm, gm)) continue;
                     // Retained master->slave plane gap along the master->slave
                     // normal (zero for touching facets): a master-surface
                     // rotation drags the retained gap vector with the surface
@@ -580,7 +1192,11 @@ TieWeights assemble_tie_weights(
                     diag = ia->second;
                 }
             }
-            if (diag <= mass_eps) {
+            // |D_A| guards degenerate coverage. The sign is kept: a Q8
+            // serendipity corner has D_A = -A/12 (the midnodes carry +A/3),
+            // which is a valid dual normalization (the sign cancels in
+            // n2 / D_A), so only the magnitude decides "untied".
+            if (std::abs(diag) <= mass_eps) {
                 result.untied.push_back(s);  // no coverage of this node's support
                 continue;
             }
@@ -594,9 +1210,12 @@ TieWeights assemble_tie_weights(
                     }
                 }
             }
+            // Thresholds use |D_A|: a Q8 corner has a negative D_A and a signed
+            // threshold would keep every round-off entry of its row.
+            const double weight_tol = kWeightEps * std::abs(diag);
             if (it2 != n2.end()) {
                 for (const auto& [m, v] : it2->second) {  // std::map: masters sorted
-                    if (std::abs(v) > kWeightEps * diag) {
+                    if (std::abs(v) > weight_tol) {
                         row.masters.push_back(m);
                         row.weights.push_back(v / diag);  // Eq. 22
                     }
@@ -605,7 +1224,7 @@ TieWeights assemble_tie_weights(
             auto ito = n_offset.find(s);
             if (ito != n_offset.end()) {
                 for (const auto& [m, M] : ito->second) {  // std::map: sorted
-                    if (M.cwiseAbs().maxCoeff() > kWeightEps * diag) {
+                    if (M.cwiseAbs().maxCoeff() > weight_tol) {
                         row.offset_masters.push_back(m);
                         row.offset_weights.push_back(M / diag);  // same D_A as Eq. 22
                     }
@@ -622,6 +1241,49 @@ TieWeights assemble_tie_weights(
         }
     }
     return result;
+}
+
+// Linear-facet entry point (kept for the existing contact/tie callers and
+// tests): all facets are promoted to tie facets and run through the same
+// assembly, so the linear numerics are unchanged.
+TieWeights assemble_tie_weights(
+    const std::vector<Facet>& slave_facets,
+    const std::vector<std::array<int, 4>>& slave_nodes,
+    const std::vector<Facet>& master_facets,
+    const std::vector<std::array<int, 4>>& master_nodes,
+    int n_gauss,
+    double screen_tolerance,
+    bool equal_weight) {
+    auto promote_facets = [](const std::vector<Facet>& in) {
+        std::vector<TieFacet> out;
+        out.reserve(in.size());
+        for (const Facet& f : in) {
+            TieFacet g;
+            g.nnodes = f.nnodes;
+            for (int i = 0; i < f.nnodes; ++i) {
+                g.x[static_cast<size_t>(i)] = f.x[static_cast<size_t>(i)];
+            }
+            out.push_back(g);
+        }
+        return out;
+    };
+    auto promote_nodes = [](const std::vector<std::array<int, 4>>& in) {
+        std::vector<std::array<int, 8>> out;
+        out.reserve(in.size());
+        for (const auto& ids : in) {
+            std::array<int, 8> wide{};
+            for (size_t i = 0; i < ids.size(); ++i) {
+                wide[i] = ids[i];
+            }
+            out.push_back(wide);
+        }
+        return out;
+    };
+    return assemble_tie_weights(promote_facets(slave_facets),
+                                promote_nodes(slave_nodes),
+                                promote_facets(master_facets),
+                                promote_nodes(master_nodes), n_gauss,
+                                screen_tolerance, equal_weight);
 }
 
 // ---------------------------------------------------------------------------

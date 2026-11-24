@@ -48,4 +48,20 @@ public:
         const std::vector<NodeID>& element_nodes,
         int element_type
     );
+
+    /**
+     * @brief 辅助函数：按与 get_faces_from_element 相同的局部面序返回完整面节点
+     * @details 二阶实体（C3D10/C3D20）返回含边中点的面：C3D20 每面 8 节点
+     *          （Q8），C3D10 每面 6 节点（T6），节点序为 Abaqus 面定义
+     *          （4/3 个角点在前，随后是按当前角点序的边中点）。其余单元类型
+     *          与 get_faces_from_element 相同（仅角点）。
+     *          该函数只服务于需要完整面插值的系统（如双 mortar Tie），
+     *          拓扑连通性仍使用角点面键。
+     * @return 每个面的节点 ID 列表（保持单元局部面节点序）；类型或节点数
+     *         不匹配时返回空列表
+     */
+    static std::vector<FaceKey> get_face_nodes_quadratic(
+        const std::vector<NodeID>& element_nodes,
+        int element_type
+    );
 };

@@ -218,6 +218,14 @@
       "tags": [
         "tie",
         "suite",
+        "tie_2nd"
+      ],
+      "import": "implicit/tie/seg2seg/suite2nd/test_cases.json"
+    },
+    {
+      "tags": [
+        "tie",
+        "suite",
         "modal"
       ],
       "import": "implicit/tie/seg2seg/modal_suite/test_cases.json"

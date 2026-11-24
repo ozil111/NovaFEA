@@ -20,10 +20,10 @@
  *        Master node entities instead of algorithm ids.
  */
 struct TieGapSample {
-    std::array<entt::entity, 4> master_nodes{};
+    std::array<entt::entity, 8> master_nodes{};
     int nmaster = 0;
-    std::array<double, 4> dn1{};
-    std::array<double, 4> dn2{};
+    std::array<double, 8> dn1{};
+    std::array<double, 8> dn2{};
     double beta = 0.0;
     Eigen::Vector3d e1 = Eigen::Vector3d::Zero();
     Eigen::Vector3d e2 = Eigen::Vector3d::Zero();
