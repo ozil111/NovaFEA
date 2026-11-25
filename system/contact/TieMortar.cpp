@@ -251,7 +251,8 @@ bool projected_master_shape(const Facet& m, const mortar::Vec3& x,
 bool projected_master_shape_quad(const TieFacet& m, const mortar::Vec3& x,
                                  const mortar::Vec3& origin,
                                  const mortar::Vec3& normal, double N[8],
-                                 mortar::Vec3 grad[8] = nullptr) {
+                                 mortar::Vec3 grad[8] = nullptr,
+                                 mortar::Vec2* xi_out = nullptr) {
     if (m.nnodes <= 4) {
         const Facet g = to_linear_facet(m);
         double N4[4] = {};
@@ -330,6 +331,7 @@ bool projected_master_shape_quad(const TieFacet& m, const mortar::Vec3& x,
         return false;
     }
     tie_facet_shape(m, mortar::Vec2(u, v), N);
+    if (xi_out != nullptr) *xi_out = mortar::Vec2(u, v);
     if (grad == nullptr) {
         return true;
     }
@@ -352,6 +354,42 @@ bool projected_master_shape_quad(const TieFacet& m, const mortar::Vec3& x,
     for (int B = m.nnodes; B < 8; ++B) {
         grad[B].setZero();
     }
+    return true;
+}
+
+// Retained-gap coupling of a Q8 master uses the bilinear gradient of its four
+// corner nodes (S55 identification): the scalar interpolation stays Q8, but
+// the master-normal -> slave-tangential coupling follows the Q4 corner map
+// evaluated at the same projected parent coordinates. Midnode gradients are
+// zero; a degenerate corner map falls back to the caller's Q8 gradient.
+bool q8_corner_gap_gradient(const TieFacet& m, const mortar::Vec2& xi,
+                            const mortar::Vec3& origin,
+                            const mortar::Vec3& normal,
+                            mortar::Vec3 grad[8]) {
+    TieFacet q4;
+    q4.nnodes = 4;
+    for (int i = 0; i < 4; ++i) {
+        q4.x[static_cast<size_t>(i)] =
+            m.x[static_cast<size_t>(i)] -
+            normal * normal.dot(m.x[static_cast<size_t>(i)] - origin);
+    }
+    mortar::Vec2 dN[4];
+    tie_facet_shape_grad(q4, xi, dN);
+    mortar::Vec3 eu = mortar::Vec3::Zero();
+    mortar::Vec3 ev = mortar::Vec3::Zero();
+    for (int i = 0; i < 4; ++i) {
+        eu += dN[i].x() * q4.x[static_cast<size_t>(i)];
+        ev += dN[i].y() * q4.x[static_cast<size_t>(i)];
+    }
+    const double d00 = eu.dot(eu), d01 = eu.dot(ev), d11 = ev.dot(ev);
+    const double det = d00 * d11 - d01 * d01;
+    if (!(det > 1e-24 * d00 * d11) || !std::isfinite(det)) return false;
+    for (int B = 0; B < 4; ++B) {
+        const double a = (d11 * dN[B].x() - d01 * dN[B].y()) / det;
+        const double b = (d00 * dN[B].y() - d01 * dN[B].x()) / det;
+        grad[B] = a * eu + b * ev;
+    }
+    for (int B = 4; B < 8; ++B) grad[B].setZero();
     return true;
 }
 
@@ -893,12 +931,21 @@ TieWeights assemble_tie_weights(
                     }
                     double Nm[8];
                     mortar::Vec3 gm[8];
+                    mortar::Vec2 xi = mortar::Vec2::Zero();
                     if (!projected_master_shape_quad(m, x, origin, normal, Nm,
-                                                     gm)) {
+                                                     gm, &xi)) {
                         continue;
                     }
                     // Retained master->slave plane gap (zero for touching
-                    // facets): same coupling as the linear sampling branch.
+                    // facets): Q8 masters use the four-corner Q4 gradient for
+                    // the coupling while Nm stays Q8 (S55); other facet types
+                    // keep their own interpolation and gradient.
+                    mortar::Vec3 gap_gm[8] = {};
+                    if (!(m.nnodes == 8 &&
+                          q8_corner_gap_gradient(m, xi, origin, normal,
+                                                 gap_gm))) {
+                        for (int B = 0; B < m.nnodes; ++B) gap_gm[B] = gm[B];
+                    }
                     const double h = normal.dot(m.x[0] - origin);
                     const double gap = std::abs(h);
                     const mortar::Vec3 n_ms = (h <= 0.0) ? normal : -normal;
@@ -928,7 +975,7 @@ TieWeights assemble_tie_weights(
                                 for (int c = 0; c < 3; ++c) {
                                     for (int d = 0; d < 3; ++d) {
                                         it->second(c, d) +=
-                                            w * nhat * (-gap) * gm[B](c) *
+                                            w * nhat * (-gap) * gap_gm[B](c) *
                                             n_ms(d);
                                     }
                                 }
@@ -939,9 +986,9 @@ TieWeights assemble_tie_weights(
                                 gs.master_nodes[static_cast<size_t>(B)] =
                                     master_nodes[l][static_cast<size_t>(B)];
                                 gs.dn1[static_cast<size_t>(B)] =
-                                    gm[B].dot(e1);
+                                    gap_gm[B].dot(e1);
                                 gs.dn2[static_cast<size_t>(B)] =
-                                    gm[B].dot(e2);
+                                    gap_gm[B].dot(e2);
                             }
                             gs.beta = w * nhat * gap *
                                       ((h <= 0.0) ? 1.0 : -1.0);
@@ -1083,12 +1130,21 @@ TieWeights assemble_tie_weights(
                     const TieFacet& m = master_facets[l];
                     double Nm[8] = {};
                     mortar::Vec3 gm[8];
-                    if (!projected_master_shape_quad(m, x, origin, normal, Nm, gm)) continue;
+                    mortar::Vec2 xi = mortar::Vec2::Zero();
+                    if (!projected_master_shape_quad(m, x, origin, normal, Nm,
+                                                     gm, &xi)) continue;
                     // Retained master->slave plane gap along the master->slave
                     // normal (zero for touching facets): a master-surface
                     // rotation drags the retained gap vector with the surface
                     // normal, so the constraint gains a tangential term
-                    // -g * grad N_B (outer) n_ms (s41 candidate).
+                    // -g * grad N_B (outer) n_ms (s41 candidate). Q8 masters
+                    // use the four-corner Q4 gradient (S55); Nm stays Q8.
+                    mortar::Vec3 gap_gm[8] = {};
+                    if (!(m.nnodes == 8 &&
+                          q8_corner_gap_gradient(m, xi, origin, normal,
+                                                 gap_gm))) {
+                        for (int B = 0; B < m.nnodes; ++B) gap_gm[B] = gm[B];
+                    }
                     const double h = normal.dot(m.x[0] - origin);
                     const double gap = std::abs(h);
                     const mortar::Vec3 n_ms = (h <= 0.0) ? normal : -normal;
@@ -1109,7 +1165,7 @@ TieWeights assemble_tie_weights(
                                 for (int c = 0; c < 3; ++c) {
                                     for (int d = 0; d < 3; ++d) {
                                         it->second(c, d) +=
-                                            weight * nhat * (-gap) * gm[B](c) * n_ms(d);
+                                            weight * nhat * (-gap) * gap_gm[B](c) * n_ms(d);
                                     }
                                 }
                             }
@@ -1121,8 +1177,8 @@ TieWeights assemble_tie_weights(
                             for (int B = 0; B < m.nnodes; ++B) {
                                 gs.master_nodes[static_cast<size_t>(B)] =
                                     master_nodes[l][static_cast<size_t>(B)];
-                                gs.dn1[static_cast<size_t>(B)] = gm[B].dot(e1);
-                                gs.dn2[static_cast<size_t>(B)] = gm[B].dot(e2);
+                                gs.dn1[static_cast<size_t>(B)] = gap_gm[B].dot(e1);
+                                gs.dn2[static_cast<size_t>(B)] = gap_gm[B].dot(e2);
                             }
                             gs.beta = weight * nhat * gap *
                                       ((h <= 0.0) ? 1.0 : -1.0);

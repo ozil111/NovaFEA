@@ -51,6 +51,7 @@ namespace {
 using mortar::Facet;
 using mortar::Vec2;
 using mortar::Vec3;
+using tiemortar::TieFacet;
 using tiemortar::TieRow;
 using tiemortar::TieWeights;
 
@@ -979,6 +980,102 @@ TEST(TieWeights, ZeroGapInterfaceHasNoNormalRotationCoupling) {
     for (const auto& row : w.rows) {
         EXPECT_TRUE(row.offset_masters.empty());
         EXPECT_TRUE(row.offset_weights.empty());
+    }
+}
+
+TEST(TieWeights, QuadraticMasterGapUsesCornerGradient) {
+    // Conforming Q8 interface with a retained normal gap. S55: the scalar
+    // interpolation stays Q8, but the master-normal -> slave-tangential
+    // coupling follows the Q4 bilinear map of the four master corners.
+    const double g = 0.05;
+    const double alpha = 1e-3;
+    auto q8_rect = [](double z) {
+        TieFacet f;
+        f.nnodes = 8;
+        f.x[0] = Vec3(-0.5, -0.5, z);
+        f.x[1] = Vec3( 0.5, -0.5, z);
+        f.x[2] = Vec3( 0.5,  0.5, z);
+        f.x[3] = Vec3(-0.5,  0.5, z);
+        f.x[4] = Vec3( 0.0, -0.5, z);
+        f.x[5] = Vec3( 0.5,  0.0, z);
+        f.x[6] = Vec3( 0.0,  0.5, z);
+        f.x[7] = Vec3(-0.5,  0.0, z);
+        return f;
+    };
+    const TieFacet sl = q8_rect(g);
+    const TieFacet ma = q8_rect(0.0);
+    const std::array<int, 8> sids = {0, 1, 2, 3, 4, 5, 6, 7};
+    const std::array<int, 8> mids = {8, 9, 10, 11, 12, 13, 14, 15};
+    const auto w = tiemortar::assemble_tie_weights({sl}, {sids}, {ma}, {mids},
+                                                   7, 0.1, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 8u);
+    std::vector<Vec3> xyz(16);
+    for (int i = 0; i < 8; ++i) {
+        xyz[static_cast<size_t>(i)] = sl.x[static_cast<size_t>(i)];
+        xyz[static_cast<size_t>(8 + i)] = ma.x[static_cast<size_t>(i)];
+    }
+    auto offset = [](const tiemortar::TieWeightRow& r,
+                     int id) -> const Eigen::Matrix3d* {
+        for (size_t i = 0; i < r.offset_masters.size(); ++i) {
+            if (r.offset_masters[i] == id) return &r.offset_weights[i];
+        }
+        return nullptr;
+    };
+    for (const auto& row : w.rows) {
+        // Linear normal field: -g * grad(u3) reproduces -g * alpha for both
+        // the Q8 and the corner-Q4 gradient (the original S55 probe).
+        Vec3 u_lin = Vec3::Zero();
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            const Vec3& xm = xyz[static_cast<size_t>(row.masters[j])];
+            u_lin += row.weights[j] * Vec3(0.0, 0.0, alpha * xm.x());
+        }
+        for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+            const Vec3& xm = xyz[static_cast<size_t>(row.offset_masters[j])];
+            u_lin += row.offset_weights[j] *
+                     Vec3(0.0, 0.0, alpha * xm.x());
+        }
+        EXPECT_NEAR(u_lin.x(), -g * alpha, 1e-12)
+            << "slave=" << row.slave;
+        EXPECT_NEAR(u_lin.z(), alpha * xyz[static_cast<size_t>(row.slave)].x(),
+                    1e-12)
+            << "slave=" << row.slave;
+    }
+    const tiemortar::TieWeightRow* corner_row = nullptr;
+    for (const auto& row : w.rows) {
+        if (row.slave == 0) corner_row = &row;
+    }
+    ASSERT_NE(corner_row, nullptr);
+    // Quadratic normal field: the corner-Q4 map is constant x^2 = 0.25 on
+    // this symmetric facet, so the corner's u1 is zero. The Q8 gradient of
+    // the same field would produce +g * alpha instead.
+    Vec3 u_quad = Vec3::Zero();
+    for (size_t j = 0; j < corner_row->masters.size(); ++j) {
+        const Vec3& xm = xyz[static_cast<size_t>(corner_row->masters[j])];
+        u_quad += corner_row->weights[j] *
+                  Vec3(0.0, 0.0, alpha * xm.x() * xm.x());
+    }
+    for (size_t j = 0; j < corner_row->offset_masters.size(); ++j) {
+        const Vec3& xm =
+            xyz[static_cast<size_t>(corner_row->offset_masters[j])];
+        u_quad += corner_row->offset_weights[j] *
+                  Vec3(0.0, 0.0, alpha * xm.x() * xm.x());
+    }
+    EXPECT_NEAR(u_quad.x(), 0.0, 1e-12);
+    EXPECT_NEAR(u_quad.z(), alpha * 0.25, 1e-12);
+    const Eigen::Matrix3d* h8 = offset(*corner_row, 8);
+    ASSERT_NE(h8, nullptr);
+    EXPECT_NEAR((*h8)(0, 2), g, 1e-12);  // -g * dN_corner/dx = 0.05
+    EXPECT_EQ(offset(*corner_row, 12), nullptr);  // no midside gradient
+    std::unordered_map<int, Vec3> zero_u;
+    for (int id : mids) zero_u.emplace(id, Vec3::Zero());
+    std::unordered_map<int, Eigen::Matrix3d> jh;
+    tiemortar::gap_rotation_jacobian(corner_row->gap_samples, zero_u, jh);
+    ASSERT_EQ(jh.count(8), 1u);
+    for (int c = 0; c < 3; ++c) {
+        for (int d = 0; d < 3; ++d) {
+            EXPECT_NEAR(jh.at(8)(c, d), (*h8)(c, d), 1e-12);
+        }
     }
 }
 
