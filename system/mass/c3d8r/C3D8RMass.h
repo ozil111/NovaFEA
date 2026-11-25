@@ -18,7 +18,8 @@
  * @details
  *   - Gets material density from LinearElasticParams
  *   - Computes element volume using B-bar method
- *   - Distributes element mass (rho * V) uniformly to 8 nodes
+ *   - Distributes element mass by row-sum lumping of the consistent mass
+ *     matrix (Abaqus convention, see compute_c3d8_mass)
  *   - Accumulates mass in Component::Mass for each node
  */
 bool compute_c3d8r_mass(entt::registry& registry, entt::entity element_entity);

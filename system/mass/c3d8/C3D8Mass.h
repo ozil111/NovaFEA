@@ -21,7 +21,10 @@
  *   - For n_integration_points > 1: Uses Gaussian integration (full integration) - TODO: Not yet implemented
  *   - Gets material density from LinearElasticParams
  *   - Computes element volume
- *   - Distributes element mass (rho * V) uniformly to 8 nodes
+ *   - Distributes element mass by row-sum lumping of the consistent mass
+ *     matrix (Abaqus convention): m_i = rho * integral of N_i dV over 2x2x2
+ *     Gauss points, normalised so that sum(m_i) = rho * V. Undistorted hexes
+ *     give rho * V / 8.
  *   - Accumulates mass in Component::Mass for each node
  */
 bool compute_c3d8_mass(entt::registry& registry, entt::entity element_entity, int n_integration_points);
