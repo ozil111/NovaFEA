@@ -28,6 +28,16 @@
         S49 -> s49_tet_m2to1_swap_tension_2nd C3D10 2:1 主从互换拉伸
         S50 -> s50_back_face_tension_2nd      C3D20 局部背面（S5）界面匹配拉伸
 
+扩展批（Obsidian novafea2026112402，tag tie_2nd_ext，只注册
+validation，不写回归、不晋升基线）:
+    s51_q8_pressure_2nd        S06 网格，顶面压力 1000 的二阶一致节点力
+    s52_t6_pressure_2nd        S48 网格，同样的压力
+    s53_q8_perturb_2nd         S42 扰动网格，顶面 u3=1e-3·x/L
+    s53_q8_flat_bend_2nd       s53 的零扰动弯曲对照
+    s54_t6_unequal_area_2nd    S48 从体不等间距，面积比 1:3，拉伸
+    s55_q8_gap_noadjust_2nd    S05 上块上移 0.05，ADJUST=NO，弯曲
+    s56_t6_gap_noadjust_2nd    S48 同样的间隙与弯曲
+
 升阶说明:
     一阶块体复用 gen_seg2seg_tie_suite.py 的 build_block；hex8 -> C3D20 与
     tet4 -> C3D10 升阶复用 gen_hex20_element_cases.py / gen_tet10_element_cases.py
@@ -47,17 +57,20 @@ TDD 红灯说明:
     test_cases.json 中的条目与 validation 用例同名（promote 流程按名匹配），
     指向 baselines/novafea/seg2seg_tie_<case>/ 下由 --promote-baseline 冻结
     的 NovaFEA 输出；数值回归容差 rtol=1e-5、atol=1e-8（项目回归惯例）。
+    扩展批（ext=True）只写入 validation_cases.json。对比仍是红灯时不晋升，
+    因此不生成缺少冻结基线的回归条目。
 """
 
 import argparse
 import json
+import math
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_seg2seg_tie_suite import (  # noqa: E402
     Model, build_block, fmt, D, U_LOAD, TET_FACES,
-    _elset_block, _nset_block, _surface_block,
+    _elset_block, _nset_block, _surface_block, _signed_volume,
 )
 from gen_hex20_element_cases import (  # noqa: E402
     HEX20_MID_EDGES, assert_valid_hex20, raise_block as raise_hex_block,
@@ -281,6 +294,352 @@ def check_coverage_2nd(model, info):
 
 
 # ---------------------------------------------------------------------------
+# 二阶面几何、一致节点力与扩展批自检
+# ---------------------------------------------------------------------------
+# 3 点 Gauss（[-1, 1]），精确到 5 次；仿射 Q8 的二次形函数由此精确积分。
+_GAUSS3 = (
+    (-math.sqrt(0.6), 5.0 / 9.0),
+    (0.0, 8.0 / 9.0),
+    (math.sqrt(0.6), 5.0 / 9.0),
+)
+# 参考三角形（面积 1/2）上的 3 点公式，精确到 2 次。
+_TRI2 = (
+    (2.0 / 3.0, 1.0 / 6.0, 1.0 / 6.0, 1.0 / 6.0),
+    (1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0, 1.0 / 6.0),
+    (1.0 / 6.0, 1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0),
+)
+_Q8_NAT = ((-1, -1), (1, -1), (1, 1), (-1, 1),
+           (0, -1), (1, 0), (0, 1), (-1, 0))
+# C3D20 局部面节点（0-based）：角点按面环，随后是同一环序的边中点。
+_HEX_FACE_INDEX = {
+    "S1": (0, 1, 2, 3, 8, 9, 10, 11),
+    "S2": (4, 5, 6, 7, 12, 13, 14, 15),
+}
+# C3D10 边中点下标：局部角点对 -> conn 下标（节点 5..10）。
+_TET_MID_INDEX = {}
+for _i, (_a, _b) in enumerate(((1, 2), (2, 3), (3, 1), (1, 4), (2, 4), (3, 4))):
+    _TET_MID_INDEX[(_a, _b)] = 4 + _i
+    _TET_MID_INDEX[(_b, _a)] = 4 + _i
+
+P_PRESS = 1000.0
+GAP_EXT = 0.05
+TIE_TOL_EXT = 0.10
+# 归一化合力 / 力矩的生成器阈值（相对 pA 与 pAL）。
+_LOAD_RTOL = 1e-6
+# 仿射面形函数权重（∫N dA / A）相对解析值的绝对差。
+_WEIGHT_ATOL = 1e-12
+
+
+def retarget_structured_x(model, block, fracs):
+    """升阶前按 ξ 分界重排块体每一层角点的 x。fracs 覆盖 i=0..nx，严格递增，首尾为 0 与 1。"""
+    nx = block["nx"]
+    if len(fracs) != nx + 1:
+        raise AssertionError(f"x 分界数 {len(fracs)} != {nx + 1}")
+    if any(fracs[i] >= fracs[i + 1] for i in range(nx)):
+        raise AssertionError("x 分界必须严格递增")
+    if abs(fracs[0]) > 1e-15 or abs(fracs[-1] - 1.0) > 1e-15:
+        raise AssertionError("x 分界须从 0 到 1")
+    x0 = model.nodes[block["grid"][(0, 0, 0)]][0]
+    x1 = model.nodes[block["grid"][(nx, 0, 0)]][0]
+    for i, frac in enumerate(fracs):
+        x_new = x0 + (x1 - x0) * frac
+        for k in range(block["nz"] + 1):
+            for j in range(block["ny"] + 1):
+                gid = block["grid"][(i, j, k)]
+                _, y, z = model.nodes[gid]
+                model.nodes[gid] = (x_new, y, z)
+
+
+def hex_face_nodes(gids, label):
+    return [gids[i] for i in _HEX_FACE_INDEX[label]]
+
+
+def tet_face_nodes(gids, face):
+    """face 为 TET_FACES 的 1-based 角点三元组。返回 3 角点 + 3 边中点。"""
+    corners = [gids[c - 1] for c in face]
+    mids = [gids[_TET_MID_INDEX[(face[i], face[(i + 1) % 3])]]
+            for i in range(3)]
+    return corners + mids
+
+
+def faces_on_plane(model, block, conn, zf, tol=1e-8):
+    """落在 z=zf 上的二阶面。返回 [(eid, label, nodes)]，nodes 为角点+边中点。"""
+    out = []
+    for eid in block["eids"]:
+        gids = conn[eid]
+        if block["etype"] == "hex":
+            candidates = (("S1", hex_face_nodes(gids, "S1")),
+                          ("S2", hex_face_nodes(gids, "S2")))
+        else:
+            candidates = ((f"S{i + 1}", tet_face_nodes(gids, face))
+                          for i, face in enumerate(TET_FACES))
+        for label, nodes in candidates:
+            if all(abs(model.nodes[g][2] - zf) <= tol for g in nodes):
+                out.append((eid, label, nodes))
+    if not out:
+        raise AssertionError(f"z={zf} 上没有二阶面")
+    return out
+
+
+def _coords_table(model):
+    coords = [None] * max(model.nodes)
+    for gid, point in model.nodes.items():
+        coords[gid - 1] = point
+    return coords
+
+
+def check_element_jacobians(model, info):
+    """二阶单元在积分点（hex）或角点体积（tet）上的 Jacobian 为正。"""
+    coords = _coords_table(model)
+    if info["kind"] == "merged":
+        blocks = [(info["block"], info["conn"])]
+    else:
+        blocks = [(asm["bot"], asm["conn_bot"]) for asm in info["assemblies"]]
+        blocks += [(asm["top"], asm["conn_top"]) for asm in info["assemblies"]]
+    for block, conn in blocks:
+        if block["etype"] == "hex":
+            for eid, gids in conn.items():
+                assert_valid_hex20(coords, gids, f"单元 {eid}")
+        else:
+            for eid, gids in conn.items():
+                if _signed_volume(model, gids[:4]) <= 0.0:
+                    raise AssertionError(f"单元 {eid}: 角点体积非正")
+
+
+def q8_shape(xi, eta):
+    """8 节点面形函数及其对 (ξ, η) 的导数。节点序与 _Q8_NAT 一致。"""
+    n = [0.0] * 8
+    dxi = [0.0] * 8
+    deta = [0.0] * 8
+    for i, (xi_i, eta_i) in enumerate(_Q8_NAT):
+        if xi_i != 0 and eta_i != 0:
+            a = 1.0 + xi_i * xi
+            b = 1.0 + eta_i * eta
+            c = xi_i * xi + eta_i * eta - 1.0
+            n[i] = 0.25 * a * b * c
+            dxi[i] = 0.25 * xi_i * b * (c + a)
+            deta[i] = 0.25 * eta_i * a * (c + b)
+        elif xi_i == 0:
+            n[i] = 0.5 * (1.0 - xi * xi) * (1.0 + eta_i * eta)
+            dxi[i] = -xi * (1.0 + eta_i * eta)
+            deta[i] = 0.5 * (1.0 - xi * xi) * eta_i
+        else:
+            n[i] = 0.5 * (1.0 - eta * eta) * (1.0 + xi_i * xi)
+            dxi[i] = 0.5 * (1.0 - eta * eta) * xi_i
+            deta[i] = -eta * (1.0 + xi_i * xi)
+    return n, dxi, deta
+
+
+def t6_shape(l1, l2, l3):
+    """6 节点三角形形函数。L3 = 1-L1-L2，导数对 (L1, L2)。"""
+    n = [l1 * (2.0 * l1 - 1.0), l2 * (2.0 * l2 - 1.0), l3 * (2.0 * l3 - 1.0),
+         4.0 * l1 * l2, 4.0 * l2 * l3, 4.0 * l3 * l1]
+    dl1 = [4.0 * l1 - 1.0, 0.0, -(4.0 * l3 - 1.0),
+           4.0 * l2, -4.0 * l2, 4.0 * (l3 - l1)]
+    dl2 = [0.0, 4.0 * l2 - 1.0, -(4.0 * l3 - 1.0),
+           4.0 * l1, 4.0 * (l3 - l2), -4.0 * l1]
+    return n, dl1, dl2
+
+
+def _orient_t6(nodes, pts):
+    """把直边 T6 调成从 +z 看为逆时针。返回 (nodes, pts, 还原下标)。"""
+    ax = pts[1][0] - pts[0][0]
+    ay = pts[1][1] - pts[0][1]
+    bx = pts[2][0] - pts[0][0]
+    by = pts[2][1] - pts[0][1]
+    if ax * by - ay * bx > 0.0:
+        return nodes, pts, None
+    perm = (0, 2, 1, 5, 4, 3)
+    return ([nodes[i] for i in perm], [pts[i] for i in perm], perm)
+
+
+def integrate_face(model, kind, nodes):
+    """面内积分 ∫ N_i dA。返回 (area, weights)。面法向取 +z，det 必须为正。"""
+    pts = [model.nodes[g] for g in nodes]
+    restore = None
+    if kind == "t6":
+        nodes, pts, restore = _orient_t6(nodes, pts)
+    nnode = 8 if kind == "q8" else 6
+    weights = [0.0] * nnode
+    area = 0.0
+    if kind == "q8":
+        samples = ((xi, eta, wx * wy)
+                   for xi, wx in _GAUSS3 for eta, wy in _GAUSS3)
+        for xi, eta, wref in samples:
+            n, dxi, deta = q8_shape(xi, eta)
+            rx = ry = sx = sy = 0.0
+            for i in range(8):
+                x, y, _ = pts[i]
+                rx += dxi[i] * x
+                ry += dxi[i] * y
+                sx += deta[i] * x
+                sy += deta[i] * y
+            det = rx * sy - ry * sx
+            if det <= 0.0:
+                raise AssertionError(f"Q8 面 Jacobian 非正 ({det})")
+            scale = det * wref
+            area += scale
+            for i in range(8):
+                weights[i] += n[i] * scale
+    else:
+        for l1, l2, l3, wref in _TRI2:
+            n, dl1, dl2 = t6_shape(l1, l2, l3)
+            rx = ry = sx = sy = 0.0
+            for i in range(6):
+                x, y, _ = pts[i]
+                rx += dl1[i] * x
+                ry += dl1[i] * y
+                sx += dl2[i] * x
+                sy += dl2[i] * y
+            det = rx * sy - ry * sx
+            if det <= 0.0:
+                raise AssertionError(f"T6 面 Jacobian 非正 ({det})")
+            scale = det * wref
+            area += scale
+            for i in range(6):
+                weights[i] += n[i] * scale
+    if restore is not None:
+        original = [0.0] * 6
+        for new_i, old_i in enumerate(restore):
+            original[old_i] = weights[new_i]
+        weights = original
+    return area, weights
+
+
+def check_affine_weights(kind, area, weights, tag):
+    """规则仿射面：Q8 角点 -1/12、边中点 1/3；T6 角点 0、边中点 1/3。"""
+    if kind == "q8":
+        expect = [-1.0 / 12.0] * 4 + [1.0 / 3.0] * 4
+    else:
+        expect = [0.0, 0.0, 0.0, 1.0 / 3.0, 1.0 / 3.0, 1.0 / 3.0]
+    for got, exp in zip(weights, expect):
+        if abs(got / area - exp) > _WEIGHT_ATOL:
+            raise AssertionError(
+                f"{tag}: 权重 {got / area} != {exp}")
+
+
+def top_face_consistent_loads(model, block, conn, pressure):
+    """顶面 ∫ N_i (-p n) dA，n = +e_z。返回 gid -> Fz，并核对合力与形心力矩。"""
+    faces = faces_on_plane(model, block, conn, block["z1"])
+    forces = {}
+    total_area = 0.0
+    cx = cy = cz = 0.0
+    for eid, label, nodes in faces:
+        kind = "q8" if len(nodes) == 8 else "t6"
+        area, weights = integrate_face(model, kind, nodes)
+        check_affine_weights(kind, area, weights, f"单元 {eid} {label}")
+        total_area += area
+        ncorn = 4 if kind == "q8" else 3
+        corners = [model.nodes[g] for g in nodes[:ncorn]]
+        gx = sum(p[0] for p in corners) / ncorn
+        gy = sum(p[1] for p in corners) / ncorn
+        cx += gx * area
+        cy += gy * area
+        cz += model.nodes[nodes[0]][2] * area
+        for gid, weight in zip(nodes, weights):
+            forces[gid] = forces.get(gid, 0.0) + (-pressure * weight)
+    cx /= total_area
+    cy /= total_area
+    cz /= total_area
+    load = pressure * total_area
+    fz = sum(forces.values())
+    mx = my = 0.0
+    for gid, fzi in forces.items():
+        x, y, _ = model.nodes[gid]
+        mx += (y - cy) * fzi
+        my += -(x - cx) * fzi
+    length = 1.0
+    if (abs(fz + load) > _LOAD_RTOL * load
+            or abs(mx) > _LOAD_RTOL * load * length
+            or abs(my) > _LOAD_RTOL * load * length):
+        raise AssertionError(
+            f"压力合力/力矩未闭合: Fz={fz} (期望 {-load}), "
+            f"M=({mx}, {my})，形心=({cx}, {cy}, {cz})")
+    return forces
+
+
+def _triangle_area(model, a, b, c):
+    pa, pb, pc = (model.nodes[g] for g in (a, b, c))
+    ax, ay, az = (pb[i] - pa[i] for i in range(3))
+    bx, by, bz = (pc[i] - pa[i] for i in range(3))
+    cx = ay * bz - az * by
+    cy = az * bx - ax * bz
+    cz = ax * by - ay * bx
+    return 0.5 * math.sqrt(cx * cx + cy * cy + cz * cz)
+
+
+def check_extension_geometry(case, model, info):
+    """扩展批与既有用例共用的几何自检；数量和面积比只在用例声明时启用。"""
+    check_element_jacobians(model, info)
+    if info["kind"] != "pairs" or case.get("back_face"):
+        return
+    gap = case.get("gap", 0.0)
+    for asm in info["assemblies"]:
+        bot, top = asm["bot"], asm["top"]
+        if abs((top["z0"] - bot["z1"]) - gap) > 1e-12:
+            raise AssertionError("从体积的界面间隙与用例声明不一致")
+        grid_bot = set(bot["grid"].values())
+        grid_top = set(top["grid"].values())
+        if not any(g not in grid_bot for g in asm["nfix"]):
+            raise AssertionError("NFIX 缺少边中点")
+        if not any(g not in grid_top for g in asm["nload"]):
+            raise AssertionError("NLOAD 缺少边中点")
+        for block, conn, side, stored in (
+                (bot, asm["conn_bot"], "top", asm["master_faces"]),
+                (top, asm["conn_top"], "bottom", asm["slave_faces"])):
+            zf = block["z1"] if side == "top" else block["z0"]
+            faces = faces_on_plane(model, block, conn, zf)
+            if {(eid, label) for eid, label, _ in faces} != set(stored):
+                raise AssertionError("二阶局部面号与界面面片不一致")
+            nodes = set()
+            for _, _, fnodes in faces:
+                nodes.update(fnodes)
+            layer = set(layer_nodes_2nd(model, block, conn, zf))
+            if nodes != layer:
+                raise AssertionError("面连接重建的节点集合与层节点不一致")
+        if asm["load"]["kind"] == "pressure":
+            top_face_consistent_loads(model, asm["top"], asm["conn_top"],
+                                      asm["load"]["value"])
+        slave_faces = faces_on_plane(model, top, asm["conn_top"], top["z0"])
+        slave_nodes = set()
+        for _, _, fnodes in slave_faces:
+            slave_nodes.update(fnodes)
+        expect_n = case.get("expect_slave_nodes")
+        if expect_n is not None and len(slave_nodes) != expect_n:
+            raise AssertionError(
+                f"从节点数 {len(slave_nodes)} != {expect_n}")
+        if case.get("expect_slave_corners") is not None:
+            corners = [g for g in slave_nodes if g in grid_top]
+            mids = [g for g in slave_nodes if g not in grid_top]
+            if (len(corners) != case["expect_slave_corners"]
+                    or len(mids) != case["expect_slave_mids"]):
+                raise AssertionError(
+                    f"从节点角点/边中点 {len(corners)}/{len(mids)} "
+                    f"!= {case['expect_slave_corners']}/"
+                    f"{case['expect_slave_mids']}")
+        ratio = case.get("area_ratio")
+        if ratio is not None:
+            _check_area_ratio(model, top, slave_faces, ratio)
+
+
+def _check_area_ratio(model, block, faces, ratio):
+    """从面三角形面积取两个值，比值等于声明的面积比；交界上同时有角点和边中点。"""
+    areas = [_triangle_area(model, *nodes[:3]) for _, _, nodes in faces]
+    small, large = min(areas), max(areas)
+    if small <= 0.0 or abs(large / small - ratio) > 1e-9:
+        raise AssertionError(f"从面面积比 {large / small} != {ratio}")
+    band_of = {}
+    for area, (_, _, nodes) in zip(areas, faces):
+        band = 0 if abs(area - small) <= abs(area - large) else 1
+        for gid in nodes:
+            band_of.setdefault(gid, set()).add(band)
+    shared = [gid for gid, bands in band_of.items() if len(bands) == 2]
+    grid = set(block["grid"].values())
+    if not any(g in grid for g in shared) or not any(g not in grid for g in shared):
+        raise AssertionError("不同面积面片的交界缺少角点或边中点")
+
+
+# ---------------------------------------------------------------------------
 # 用例装配
 # ---------------------------------------------------------------------------
 def assemble(case):
@@ -300,11 +659,12 @@ def assemble(case):
         gap = case.get("gap", 0.0)
         h_bot = bot_spec.get("H", 1.0)
         h_top = top_spec.get("H", 1.0)
-        if gap:
-            raise AssertionError("二阶套件首批不含间隙用例")
         bot = build_block(model, bot_spec, 0.0, h_bot, f"EBOT{tag}")
         top = build_block(model, top_spec, h_bot + gap, h_bot + gap + h_top,
                           f"ETOP{tag}")
+        if case.get("top_x_fracs"):
+            # 先移动角点，再升阶；共享边中点由 raise_block 按边去重。
+            retarget_structured_x(model, top, case["top_x_fracs"])
         conn_bot, em_bot = raise_block_2nd(model, bot)
         conn_top, em_top = raise_block_2nd(model, top)
         if case.get("back_face"):
@@ -353,6 +713,50 @@ def _elem_lines(eid, gids):
     return [f"{eid}," + ",".join(str(g) for g in gids)]
 
 
+_CLOAD_ATOL = 1e-9
+
+
+def _boundary_and_cload(case, model, info):
+    """返回 (*BOUNDARY 数据行, *CLOAD 数据行)。
+
+    tension 仍按节点集施加统一 u3。bend 按每个顶面节点的真实 x 写
+    u3 = value·x/L。pressure 用二阶面形函数积分，略去数值上为零的角点力。
+    """
+    bnd = ["NFIX,1,3,0.0"]
+    cload = []
+    if info["kind"] == "merged":
+        load = case["load"]
+        if load["kind"] != "tension":
+            raise ValueError(f"合并节点对照仅支持 tension: {load['kind']}")
+        bnd.append(f"NLOAD,3,3,{fmt(load['value'])}")
+        return bnd, cload
+    for asm in info["assemblies"]:
+        load = asm["load"]
+        kind, nset = load["kind"], f"NLOAD{asm['tag']}"
+        if kind == "tension":
+            bnd.append(f"{nset},3,3,{fmt(load['value'])}")
+        elif kind == "bend":
+            length = load.get("length", 1.0)
+            values = []
+            for gid in asm["nload"]:
+                u3 = load["value"] * model.nodes[gid][0] / length
+                values.append(u3)
+                bnd.append(f"{gid},3,3,{fmt(u3)}")
+            if not values or not (min(values) < 0.0 < max(values)):
+                raise AssertionError(f"{case['name']}: 弯曲载荷顶面两端位移未异号")
+        elif kind == "pressure":
+            forces = top_face_consistent_loads(
+                model, asm["top"], asm["conn_top"], load["value"])
+            for gid in sorted(forces):
+                fz = forces[gid]
+                if abs(fz) <= _CLOAD_ATOL:
+                    continue
+                cload.append(f"{gid},3,{fmt(fz)}")
+        else:
+            raise ValueError(f"未知载荷类型: {kind}")
+    return bnd, cload
+
+
 def render_inp(case, model, info):
     L = []
     L.append("*HEADING")
@@ -399,8 +803,14 @@ def render_inp(case, model, info):
             L += _surface_block("SURFSLAVE", asm["slave_faces"], tag)
         for asm in info["assemblies"]:
             tag = asm["tag"]
-            kw = [f"*TIE, NAME = {asm['tie_name']}",
-                  "ADJUST=NO", "NO ROTATION", "TYPE=SURFACE TO SURFACE"]
+            kw = [f"*TIE, NAME = {asm['tie_name']}"]
+            gap = case.get("gap", 0.0)
+            if gap > 0.0:
+                tol = case.get("position_tolerance")
+                if tol is None or tol < gap:
+                    raise AssertionError("间隙用例需要不小于间隙的 POSITION TOLERANCE")
+                kw.append(f"POSITION TOLERANCE = {fmt(tol)}")
+            kw += ["ADJUST=NO", "NO ROTATION", "TYPE=SURFACE TO SURFACE"]
             L.append(",".join(kw))
             L.append(f"SURFSLAVE{tag},SURFMASTER{tag}")
 
@@ -435,25 +845,17 @@ def render_inp(case, model, info):
         L.append(f"*SOLID SECTION, ELSET={elset}, MATERIAL={mat}")
         L.append(",")
 
-    # 载荷与边界（首批仅顶面 u3 拉伸）
-    bnd = []
-    if info["kind"] == "merged":
-        loads = [(case["load"], "NLOAD")]
-        bnd.append("NFIX,1,3,0.0")
-    else:
-        loads = [(asm["load"], f"NLOAD{asm['tag']}")
-                 for asm in info["assemblies"]]
-        bnd.append("NFIX,1,3,0.0")
-    for load, nset in loads:
-        if load["kind"] != "tension":
-            raise ValueError(f"二阶套件首批仅支持 tension 载荷: {load['kind']}")
-        bnd.append(f"{nset},3,3,{fmt(load['value'])}")
+    # 载荷与边界
+    bnd, cload = _boundary_and_cload(case, model, info)
 
     L.append("*STEP, NAME = Step-1, NLGEOM = NO")
     L.append("*STATIC")
     L.append("1.0,1.0")
     L.append("*BOUNDARY")
     L += bnd
+    if cload:
+        L.append("*CLOAD")
+        L += cload
     L.append("*OUTPUT, FIELD, VARIABLE = PRESELECT")
     # 显式请求 EVOL：PRESELECT 不含单元体积，而基准 _elements.csv 输出 EVOL 行
     L.append("*OUTPUT, FIELD")
@@ -482,7 +884,8 @@ def render_case_json(case):
         "name": f"seg2seg_tie_{name}",
         "description": case["desc"] + " Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
         "tags": ["seg2seg", "tie", "implicit", "linear-static",
-                 "validation", "suite", "tie_2nd", case["wave"]],
+                 "validation", "suite", "tie_2nd", case["wave"]]
+                + (["tie_2nd_ext"] if case.get("ext") else []),
         "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
         "execution": {
             "outputs": [f"{stem}.jsonc", f"{stem}.vtk",
@@ -600,10 +1003,13 @@ def render_regression_json(case):
 # ---------------------------------------------------------------------------
 # 用例表（评审第 1、2 批 8 个 + 背面局部面编号回归 1 个）
 # ---------------------------------------------------------------------------
-def C(name, wave, desc, bot, top, value=U_LOAD):
-    load = dict(kind="tension", value=value)
+def C(name, wave, desc, bot, top, value=U_LOAD, **kw):
+    kind = kw.pop("kind", "tension")
+    load = dict(kind=kind, value=value)
+    if kind == "bend":
+        load["length"] = kw.pop("bend_length", 1.0)
     return dict(name=name, wave=wave, desc=desc,
-                pairs=[(bot, top, load)])
+                pairs=[(bot, top, load)], **kw)
 
 
 CASES = [
@@ -653,6 +1059,48 @@ CASES = [
       "从侧 2×2×2（剖分 B）粗。",
       D(4, 4, 4, etype="tet", split="A"),
       D(2, 2, 2, etype="tet", split="B")),
+
+    # 扩展批：只注册 validation（ext=True）。几何自检必须通过；与 Abaqus
+    # 的位移/单元场对比仍允许失败，不写回归条目。
+    C("s51_q8_pressure_2nd", "ext",
+      "扩展批 Q8 压力（C3D20）：复用 S06 粗从细主，顶面均布压力 1000 按二阶"
+      "面形函数积分成一致节点力，去掉顶面规定位移。",
+      D(4, 4, 4), D(2, 2, 2), P_PRESS, kind="pressure", ext=True),
+    C("s52_t6_pressure_2nd", "ext",
+      "扩展批 T6 压力（C3D10）：复用 S48 细从粗主、不同三角剖分，顶面压力 "
+      "1000 的二阶一致节点力。规则平面上角点载荷为零，边中点承担面载荷。",
+      D(2, 2, 2, etype="tet", split="A"),
+      D(4, 4, 4, etype="tet", split="B"), P_PRESS, kind="pressure", ext=True,
+      expect_slave_nodes=81, expect_slave_corners=25, expect_slave_mids=56),
+    C("s53_q8_perturb_2nd", "ext",
+      "扩展批 Q8 面内扰动弯曲（C3D20）：主侧 6×6×2、足印 1.2×1.2、种子 1，"
+      "从侧 4×4×2、足印 1×1、种子 2，扰动 4%。顶面 u3=1e-3·x/L。",
+      D(6, 6, 2, Lx=1.2, Ly=1.2, jitter=0.04, seed=1),
+      D(4, 4, 2, jitter=0.04, seed=2), 1.0e-3, kind="bend", ext=True),
+    C("s53_q8_flat_bend_2nd", "ext",
+      "扩展批 Q8 零扰动弯曲对照（C3D20）：与 s53 相同的网格密度、足印和弯曲"
+      "载荷，界面角点不扰动。",
+      D(6, 6, 2, Lx=1.2, Ly=1.2), D(4, 4, 2), 1.0e-3, kind="bend", ext=True),
+    C("s54_t6_unequal_area_2nd", "ext",
+      "扩展批 T6 不等面积从面（C3D10）：复用 S48 主网格与拉伸。升阶前把从体"
+      "各层横向分界改为 (0, 0.125, 0.5, 0.625, 1)，从面面积比 1:3。",
+      D(2, 2, 2, etype="tet", split="A"),
+      D(4, 4, 4, etype="tet", split="B"), ext=True,
+      top_x_fracs=(0.0, 0.125, 0.5, 0.625, 1.0),
+      expect_slave_nodes=81, expect_slave_corners=25, expect_slave_mids=56,
+      area_ratio=3.0),
+    C("s55_q8_gap_noadjust_2nd", "ext",
+      "扩展批 Q8 保留间隙（C3D20）：复用 S05，上块沿 +z 平移 0.05，"
+      "POSITION TOLERANCE=0.10，ADJUST=NO。顶面 u3=1e-3·x/L。",
+      D(2, 2, 2), D(4, 4, 4), 1.0e-3, kind="bend", ext=True,
+      gap=GAP_EXT, position_tolerance=TIE_TOL_EXT),
+    C("s56_t6_gap_noadjust_2nd", "ext",
+      "扩展批 T6 保留间隙（C3D10）：复用 S48，上块沿 +z 平移 0.05，"
+      "POSITION TOLERANCE=0.10，ADJUST=NO。顶面 u3=1e-3·x/L。",
+      D(2, 2, 2, etype="tet", split="A"),
+      D(4, 4, 4, etype="tet", split="B"), 1.0e-3, kind="bend", ext=True,
+      gap=GAP_EXT, position_tolerance=TIE_TOL_EXT,
+      expect_slave_nodes=81, expect_slave_corners=25, expect_slave_mids=56),
 ]
 
 
@@ -662,10 +1110,11 @@ CASES = [
 def generate_case(case):
     model, info = assemble(case)
     check_coverage_2nd(model, info)
+    check_extension_geometry(case, model, info)
     inp = render_inp(case, model, info)
     nova = render_nova(case["name"])
     entry = render_case_json(case)
-    regression = render_regression_json(case)
+    regression = None if case.get("ext") else render_regression_json(case)
     return inp, nova, entry, regression
 
 
@@ -687,7 +1136,8 @@ def main(argv=None):
     for case in CASES:
         inp, nova, entry, regression = generate_case(case)
         entries.append(entry)
-        regression_entries.append(regression)
+        if regression is not None:
+            regression_entries.append(regression)
         case_dir = suite_dir / case["name"]
         targets = {
             case_dir / f"{case['name']}.inp": inp,
