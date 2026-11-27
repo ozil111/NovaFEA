@@ -357,39 +357,43 @@ bool projected_master_shape_quad(const TieFacet& m, const mortar::Vec3& x,
     return true;
 }
 
-// Retained-gap coupling of a Q8 master uses the bilinear gradient of its four
-// corner nodes (S55 identification): the scalar interpolation stays Q8, but
-// the master-normal -> slave-tangential coupling follows the Q4 corner map
-// evaluated at the same projected parent coordinates. Midnode gradients are
-// zero; a degenerate corner map falls back to the caller's Q8 gradient.
-bool q8_corner_gap_gradient(const TieFacet& m, const mortar::Vec2& xi,
-                            const mortar::Vec3& origin,
-                            const mortar::Vec3& normal,
-                            mortar::Vec3 grad[8]) {
-    TieFacet q4;
-    q4.nnodes = 4;
-    for (int i = 0; i < 4; ++i) {
-        q4.x[static_cast<size_t>(i)] =
+// Retained-gap coupling of a quadratic master uses the linear gradient of its
+// corner nodes (S55 for Q8, S56 for T6): the scalar interpolation keeps the
+// native rule, but the master-normal -> slave-tangential coupling follows the
+// corner map evaluated at the same projected parent coordinates — the
+// four-corner Q4 bilinear map for Q8, the three-corner T3 constant map for T6.
+// Midnode gradients are zero; a degenerate corner map falls back to the
+// caller's quadratic gradient.
+bool facet_corner_gap_gradient(const TieFacet& m, const mortar::Vec2& xi,
+                               const mortar::Vec3& origin,
+                               const mortar::Vec3& normal,
+                               mortar::Vec3 grad[8]) {
+    if (m.nnodes != 6 && m.nnodes != 8) return false;
+    const int ncorner = (m.nnodes == 6) ? 3 : 4;
+    TieFacet c;
+    c.nnodes = ncorner;
+    for (int i = 0; i < ncorner; ++i) {
+        c.x[static_cast<size_t>(i)] =
             m.x[static_cast<size_t>(i)] -
             normal * normal.dot(m.x[static_cast<size_t>(i)] - origin);
     }
-    mortar::Vec2 dN[4];
-    tie_facet_shape_grad(q4, xi, dN);
+    mortar::Vec2 dN[8];
+    tie_facet_shape_grad(c, xi, dN);
     mortar::Vec3 eu = mortar::Vec3::Zero();
     mortar::Vec3 ev = mortar::Vec3::Zero();
-    for (int i = 0; i < 4; ++i) {
-        eu += dN[i].x() * q4.x[static_cast<size_t>(i)];
-        ev += dN[i].y() * q4.x[static_cast<size_t>(i)];
+    for (int i = 0; i < ncorner; ++i) {
+        eu += dN[i].x() * c.x[static_cast<size_t>(i)];
+        ev += dN[i].y() * c.x[static_cast<size_t>(i)];
     }
     const double d00 = eu.dot(eu), d01 = eu.dot(ev), d11 = ev.dot(ev);
     const double det = d00 * d11 - d01 * d01;
     if (!(det > 1e-24 * d00 * d11) || !std::isfinite(det)) return false;
-    for (int B = 0; B < 4; ++B) {
+    for (int B = 0; B < ncorner; ++B) {
         const double a = (d11 * dN[B].x() - d01 * dN[B].y()) / det;
         const double b = (d00 * dN[B].y() - d01 * dN[B].x()) / det;
         grad[B] = a * eu + b * ev;
     }
-    for (int B = 4; B < 8; ++B) grad[B].setZero();
+    for (int B = ncorner; B < 8; ++B) grad[B].setZero();
     return true;
 }
 
@@ -937,13 +941,13 @@ TieWeights assemble_tie_weights(
                         continue;
                     }
                     // Retained master->slave plane gap (zero for touching
-                    // facets): Q8 masters use the four-corner Q4 gradient for
-                    // the coupling while Nm stays Q8 (S55); other facet types
-                    // keep their own interpolation and gradient.
+                    // facets): quadratic masters use their corner-node linear
+                    // gradient for the coupling while Nm stays quadratic
+                    // (Q8 -> Q4 corners, S55; T6 -> T3 corners, S56); other
+                    // facet types keep their own interpolation and gradient.
                     mortar::Vec3 gap_gm[8] = {};
-                    if (!(m.nnodes == 8 &&
-                          q8_corner_gap_gradient(m, xi, origin, normal,
-                                                 gap_gm))) {
+                    if (!facet_corner_gap_gradient(m, xi, origin, normal,
+                                                   gap_gm)) {
                         for (int B = 0; B < m.nnodes; ++B) gap_gm[B] = gm[B];
                     }
                     const double h = normal.dot(m.x[0] - origin);
@@ -1137,12 +1141,12 @@ TieWeights assemble_tie_weights(
                     // normal (zero for touching facets): a master-surface
                     // rotation drags the retained gap vector with the surface
                     // normal, so the constraint gains a tangential term
-                    // -g * grad N_B (outer) n_ms (s41 candidate). Q8 masters
-                    // use the four-corner Q4 gradient (S55); Nm stays Q8.
+                    // -g * grad N_B (outer) n_ms (s41 candidate). Quadratic
+                    // masters use their corner-node linear gradient (Q8 -> Q4
+                    // corners, S55; T6 -> T3 corners, S56); Nm stays quadratic.
                     mortar::Vec3 gap_gm[8] = {};
-                    if (!(m.nnodes == 8 &&
-                          q8_corner_gap_gradient(m, xi, origin, normal,
-                                                 gap_gm))) {
+                    if (!facet_corner_gap_gradient(m, xi, origin, normal,
+                                                   gap_gm)) {
                         for (int B = 0; B < m.nnodes; ++B) gap_gm[B] = gm[B];
                     }
                     const double h = normal.dot(m.x[0] - origin);

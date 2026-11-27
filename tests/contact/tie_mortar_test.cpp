@@ -1079,10 +1079,91 @@ TEST(TieWeights, QuadraticMasterGapUsesCornerGradient) {
     }
 }
 
+TEST(TieWeights, QuadraticMasterGapUsesCornerGradientT6) {
+    // Same identification as the Q8 case, for a T6 master (S56): the scalar
+    // interpolation stays T6, but the master-normal -> slave-tangential
+    // coupling follows the constant T3 map of the three master corners.
+    const double g = 0.05;
+    const double alpha = 1e-3;
+    auto t6_tri = [](double z) {
+        TieFacet f;
+        f.nnodes = 6;
+        f.x[0] = Vec3(0.0, 0.0, z);
+        f.x[1] = Vec3(1.0, 0.0, z);
+        f.x[2] = Vec3(0.0, 1.0, z);
+        f.x[3] = Vec3(0.5, 0.0, z);
+        f.x[4] = Vec3(0.5, 0.5, z);
+        f.x[5] = Vec3(0.0, 0.5, z);
+        return f;
+    };
+    const TieFacet sl = t6_tri(g);
+    const TieFacet ma = t6_tri(0.0);
+    const std::array<int, 8> sids = {0, 1, 2, 3, 4, 5, -1, -1};
+    const std::array<int, 8> mids = {8, 9, 10, 11, 12, 13, -1, -1};
+    const auto w = tiemortar::assemble_tie_weights({sl}, {sids}, {ma}, {mids},
+                                                   7, 0.1, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 6u);
+    std::vector<Vec3> xyz(14);
+    for (int i = 0; i < 6; ++i) {
+        xyz[static_cast<size_t>(i)] = sl.x[static_cast<size_t>(i)];
+        xyz[static_cast<size_t>(8 + i)] = ma.x[static_cast<size_t>(i)];
+    }
+    auto offset = [](const tiemortar::TieWeightRow& r,
+                     int id) -> const Eigen::Matrix3d* {
+        for (size_t i = 0; i < r.offset_masters.size(); ++i) {
+            if (r.offset_masters[i] == id) return &r.offset_weights[i];
+        }
+        return nullptr;
+    };
+    for (const auto& row : w.rows) {
+        // Linear normal field: both the T6 and the corner-T3 gradient give
+        // -g * alpha, so this only checks the assembled row is consistent.
+        Vec3 u_lin = Vec3::Zero();
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            const Vec3& xm = xyz[static_cast<size_t>(row.masters[j])];
+            u_lin += row.weights[j] * Vec3(0.0, 0.0, alpha * xm.x());
+        }
+        for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+            const Vec3& xm = xyz[static_cast<size_t>(row.offset_masters[j])];
+            u_lin += row.offset_weights[j] * Vec3(0.0, 0.0, alpha * xm.x());
+        }
+        EXPECT_NEAR(u_lin.x(), -g * alpha, 1e-12) << "slave=" << row.slave;
+        EXPECT_NEAR(u_lin.z(), alpha * xyz[static_cast<size_t>(row.slave)].x(),
+                    1e-12)
+            << "slave=" << row.slave;
+    }
+    const tiemortar::TieWeightRow* corner_row = nullptr;
+    for (const auto& row : w.rows) {
+        if (row.slave == 0) corner_row = &row;
+    }
+    ASSERT_NE(corner_row, nullptr);
+    // Quadratic normal field: the constant T3 map of x^2 has gradient 1, so
+    // the corner keeps -g * alpha. The T6 gradient of the same field vanishes
+    // at this corner and would give 0.
+    Vec3 u_quad = Vec3::Zero();
+    for (size_t j = 0; j < corner_row->masters.size(); ++j) {
+        const Vec3& xm = xyz[static_cast<size_t>(corner_row->masters[j])];
+        u_quad += corner_row->weights[j] *
+                  Vec3(0.0, 0.0, alpha * xm.x() * xm.x());
+    }
+    for (size_t j = 0; j < corner_row->offset_masters.size(); ++j) {
+        const Vec3& xm =
+            xyz[static_cast<size_t>(corner_row->offset_masters[j])];
+        u_quad += corner_row->offset_weights[j] *
+                  Vec3(0.0, 0.0, alpha * xm.x() * xm.x());
+    }
+    EXPECT_NEAR(u_quad.x(), -g * alpha, 1e-12);
+    EXPECT_NEAR(u_quad.z(), 0.0, 1e-12);
+    const Eigen::Matrix3d* h8 = offset(*corner_row, 8);
+    ASSERT_NE(h8, nullptr);
+    EXPECT_NEAR((*h8)(0, 2), g, 1e-12);  // -g * dN_corner/dx = 0.05
+    EXPECT_EQ(offset(*corner_row, 11), nullptr);  // no midside gradient
+}
+
 // ---------------------------------------------------------------------------
 // Nonlinear retained-gap coupling (NLGEOM deformed-normal form)
 // ---------------------------------------------------------------------------
-
 // Helper: gap-rotation samples of the s41 fixture rows plus the master
 // displacement lookup by fixture node id.
 struct S41GapRows {
