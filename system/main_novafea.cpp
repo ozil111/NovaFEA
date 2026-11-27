@@ -10,7 +10,7 @@
  *   - Batch mode   (-i): parse -> solve -> export results
  *   - Script mode  (-s): model-preparation commands only
  *     (import / save / export_abaqus / json_apply / info).
- *     Interactive editing and Simdroid workflows live in simdroid_tool.
+ *     Interactive editing and Simdroid workflows live in novafea_pre.
  */
 #include <spdlog/spdlog.h>
 #include "spdlog/sinks/basic_file_sink.h"
@@ -256,7 +256,7 @@ int run_solver_script(const std::string& script_file_path) {
         } else {
             spdlog::error("Unknown command '{}'. NovaFEA_app script mode supports: "
                           "import, json_apply, save, export_abaqus, info, quit/exit. "
-                          "Model-editing commands require simdroid_tool.", command);
+                          "Model-editing commands require novafea_pre.", command);
         }
     }
     spdlog::info("Script execution finished. {} lines processed.", line_num);
@@ -517,9 +517,9 @@ int main(int argc, char* argv[]) {
             return 1;
         }
     } else {
-        // No mode requested: interactive/model-editing workflows live in simdroid_tool.
+        // No mode requested: interactive/model-editing workflows live in novafea_pre.
         print_help();
-        spdlog::info("Nothing to do. Interactive model editing requires simdroid_tool.");
+        spdlog::info("Nothing to do. Interactive model editing requires novafea_pre.");
     }
 
     spdlog::info("Application finished successfully.");

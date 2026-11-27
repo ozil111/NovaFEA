@@ -222,7 +222,7 @@ if(OpenMP_CXX_FOUND)
     endif()
 endif()
 
-# --- Batch solver executable (no ftxui; model-editing tools live in simdroid-tool repo) ---
+# --- Batch solver executable (no ftxui; model-editing tools live in novafea-pre repo) ---
 add_executable(NovaFEA_app
     ${CMAKE_SOURCE_DIR}/system/main_novafea.cpp
 )

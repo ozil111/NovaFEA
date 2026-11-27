@@ -4,7 +4,7 @@ NovaFEA 是一个现代、高性能的有限元分析引擎。本手册介绍可
 
 **相关文档**：
 - [JSON 格式参考](./json_format_reference.md) —— JSON 输入文件格式详细定义
-- 交互式模型检查/编辑命令已迁至 **simdroid-tool** 仓库（`simdroid_tool`），其命令文档随该仓库维护
+- 交互式模型检查/编辑命令已迁至 **novafea-pre** 仓库（`novafea_pre`），其命令文档随该仓库维护
 
 ---
 
@@ -17,7 +17,7 @@ NovaFEA 是一个现代、高性能的有限元分析引擎。本手册介绍可
 | 1 | 脚本模式 | `--script` / `-s <file>` | 模型准备流水线（import/save/export_abaqus/info/json_apply） |
 | 2 | 批处理模式 | `--input-file` / `-i <file>` | 直接求解、解析输入文件并运行求解器 |
 
-交互式模型编辑（TUI）、Simdroid 导入/删除/缩减/回写等命令已拆分至 simdroid-tool 仓库，不在 `NovaFEA_app` 中。
+交互式模型编辑（TUI）、Simdroid 导入/删除/缩减/回写等命令已拆分至 novafea-pre 仓库，不在 `NovaFEA_app` 中。
 
 若同时指定了 `--script` 和 `--input-file`，脚本模式优先执行。
 
@@ -130,7 +130,7 @@ NovaFEA_app -s basic_mesh_workflow.nova
 
 - **日志可见**：每条命令执行前会打印 `[script:行号]> 命令内容`，便于定位
 - **正常退出**：`quit` / `exit` 或文件末尾都会正常退出
-- **命令集**：`NovaFEA_app` 脚本模式支持模型准备命令：`import` / `save` / `export_abaqus` / `json_apply` / `info` / `quit`；模型编辑命令见 simdroid-tool 仓库
+- **命令集**：`NovaFEA_app` 脚本模式支持模型准备命令：`import` / `save` / `export_abaqus` / `json_apply` / `info` / `quit`；模型编辑命令见 novafea-pre 仓库
 
 ### 脚本模式用于回归测试
 
@@ -157,7 +157,7 @@ diff test/output/regression_out.inp test/golden/regression_out.inp
 
 ## 5. 交互模式（已迁出）
 
-交互式模型编辑（FTXUI 终端界面）与 Simdroid 模型工作流命令已拆分至 **simdroid-tool** 仓库。`NovaFEA_app` 不带参数启动时仅打印帮助信息。
+交互式模型编辑（FTXUI 终端界面）与 Simdroid 模型工作流命令已拆分至 **novafea-pre** 仓库。`NovaFEA_app` 不带参数启动时仅打印帮助信息。
 
 ---
 
@@ -173,7 +173,7 @@ diff test/output/regression_out.inp test/golden/regression_out.inp
 | 信息 | `info` |
 | 其他 | `quit` / `exit` |
 
-以下命令已迁至 simdroid-tool 仓库：`import_simdroid`、`export_simdroid`、`list_parts`、`delete_part`、`graph`、`remesh_plan`、`remesh_generate`、`validate_constraints`、`list_constraint_warnings`、节点/单元/集合编辑、`set_material`、`set_section`、`panel`、`build_topology`、`list_bodies`、`show_body`。
+以下命令已迁至 novafea-pre 仓库：`import_simdroid`、`export_simdroid`、`list_parts`、`delete_part`、`graph`、`remesh_plan`、`remesh_generate`、`validate_constraints`、`list_constraint_warnings`、节点/单元/集合编辑、`set_material`、`set_section`、`panel`、`build_topology`、`list_bodies`、`show_body`。
 
 ---
 
