@@ -397,6 +397,139 @@ bool facet_corner_gap_gradient(const TieFacet& m, const mortar::Vec2& xi,
     return true;
 }
 
+
+// Order in which the intersection reads the six master nodes: corners
+// (2,1,0) and midsides (12,01,20).
+constexpr int kT6SolvePerm[6] = {1, 2, 0, 4, 5, 3};
+// Order in which the sample point and its tangents accumulate the slave nodes.
+constexpr int kT6SamplePerm[6] = {2, 1, 0, 4, 3, 5};
+// T6 n=9 lattice: point (i,j) sits at (a + i h, a + j h).
+constexpr double kT6RuleA = 0.03973296322692681;
+constexpr double kT6RuleH = (1.0 - 3.0 * kT6RuleA) / 8.0;
+
+double tie_distance(const mortar::Vec3& a, const mortar::Vec3& b) {
+    const double dx = a.x() - b.x();
+    const double dy = a.y() - b.y();
+    const double dz = a.z() - b.z();
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+// Normalization used by the S56 chain (fma -> correctly rounded, matching the
+// reference's explicit fma call).
+mortar::Vec3 tie_normalize_fma(const mortar::Vec3& v) {
+    const double inv = 1.0 / std::sqrt(std::fma(
+                                 v.z(), v.z(),
+                                 std::fma(v.x(), v.x(), v.y() * v.y())));
+    return v * inv;
+}
+
+// Single-seed line/T6 intersection (t6_single_seed.py) plus the signed
+// projection distance of the sample used for the candidate comparison.
+bool t6_projection_distance(const TieFacet& m, const mortar::Vec3& q,
+                            const mortar::Vec3& normal, double& distance) {
+    std::array<mortar::Vec3, 6> p{};
+    for (int k = 0; k < 6; ++k) {
+        p[static_cast<size_t>(k)] =
+            m.x[static_cast<size_t>(kT6SolvePerm[k])];
+    }
+    double length = std::numeric_limits<double>::infinity();
+    static constexpr int ea[3] = {0, 1, 2};
+    static constexpr int eb[3] = {1, 2, 0};
+    static constexpr int em[3] = {3, 4, 5};
+    for (int e = 0; e < 3; ++e) {
+        const double l =
+            tie_distance(p[static_cast<size_t>(ea[e])],
+                         p[static_cast<size_t>(em[e])]) +
+            tie_distance(p[static_cast<size_t>(em[e])],
+                         p[static_cast<size_t>(eb[e])]);
+        if (l < length) length = l;
+    }
+    const double tolerance = 1e-10;
+    mortar::Vec3 qq = q;
+    mortar::Vec3 d = normal;
+    if (std::abs(d.x()) > 0.10000000149011612) {
+        qq = mortar::Vec3(q.y(), q.z(), q.x());  // (y,z,x)
+        d = mortar::Vec3(d.y(), d.z(), d.x());
+        for (auto& n : p) {
+            n = mortar::Vec3(n.y(), n.z(), n.x());
+        }
+    } else if (std::abs(d.y()) > 0.10000000149011612) {
+        qq = mortar::Vec3(q.x(), q.z(), q.y());  // (x,z,y)
+        d = mortar::Vec3(d.x(), d.z(), d.y());
+        for (auto& n : p) {
+            n = mortar::Vec3(n.x(), n.z(), n.y());
+        }
+    }
+    if (d.z() == 0.0) return false;
+    const double rx = d.x() / d.z();
+    const double ry = d.y() / d.z();
+    const double x0 = (qq.z() - p[0].z()) * rx - qq.x() + p[0].x();
+    const double y0 = (qq.z() - p[0].z()) * ry - qq.y() + p[0].y();
+    const double x1 = (p[0].z() - p[1].z()) * rx - p[0].x() + p[1].x();
+    const double x2 = (p[0].z() - p[2].z()) * rx - p[0].x() + p[2].x();
+    const double y1 = (p[0].z() - p[1].z()) * ry - p[0].y() + p[1].y();
+    const double y2 = (p[0].z() - p[2].z()) * ry - p[0].y() + p[2].y();
+    const double determinant = x1 * y2 - x2 * y1;
+    double u = -((y2 * x0 - x2 * y0) / determinant);
+    double v = -((y1 * x0 - x1 * y0) / determinant);
+    if (u < -2.22e-16 || v <= -2.22e-16 || (1.0 - u) - v < -2.22e-16) {
+        u = 1.0 / 3.0;
+        v = 1.0 / 3.0;
+    }
+    double xs[6], ys[6];
+    for (int i = 0; i < 6; ++i) {
+        xs[i] = p[static_cast<size_t>(i)].x() - rx * p[static_cast<size_t>(i)].z();
+        ys[i] = p[static_cast<size_t>(i)].y() - ry * p[static_cast<size_t>(i)].z();
+    }
+    const double a0 = (qq.z() - p[0].z()) * rx - qq.x() + p[0].x();
+    const double b0 = (qq.z() - p[0].z()) * ry - qq.y() + p[0].y();
+    const double a1 = -(xs[1] + xs[0] * 3.0) + xs[3] * 4.0;
+    const double a2 = -(xs[0] * 3.0 + xs[2]) + xs[5] * 4.0;
+    const double a3 = ((xs[0] * 4.0 - xs[3] * 4.0) + xs[4] * 4.0) - xs[5] * 4.0;
+    const double a4 = (xs[1] * 2.0 + xs[0] * 2.0) - xs[3] * 4.0;
+    const double a5 = (xs[0] * 2.0 + xs[2] * 2.0) - xs[5] * 4.0;
+    const double b1 = -(ys[1] + ys[0] * 3.0) + ys[3] * 4.0;
+    const double b2 = -(ys[0] * 3.0 + ys[2]) + ys[5] * 4.0;
+    const double b3 = ((ys[0] * 4.0 - ys[3] * 4.0) + ys[4] * 4.0) - ys[5] * 4.0;
+    const double b4 = (ys[1] * 2.0 + ys[0] * 2.0) - ys[3] * 4.0;
+    const double b5 = (ys[0] * 2.0 + ys[2] * 2.0) - ys[5] * 4.0;
+    double f = a1 * u + a0 + a2 * v + a3 * u * v + a4 * u * u + a5 * v * v;
+    double g = b1 * u + b0 + b2 * v + u * v * b3 + u * u * b4 + v * v * b5;
+    int iteration = 0;
+    while (std::sqrt(f * f + g * g) > length * 1e-10 && iteration < 13) {
+        const double j11 = v * a3 + a1 + (a4 + a4) * u;
+        const double j12 = u * a3 + a2 + (a5 + a5) * v;
+        const double j21 = v * b3 + b1 + (b4 + b4) * u;
+        const double j22 = u * b3 + b2 + (b5 + b5) * v;
+        const double inv = 1.0 / (j11 * j22 - j12 * j21);
+        u = u - (j22 * f - j12 * g) * inv;
+        v = v - inv * (-f * j21 + g * j11);
+        f = a1 * u + a0 + a2 * v + a3 * u * v + a4 * u * u + a5 * v * v;
+        g = b1 * u + b0 + b2 * v + u * v * b3 + u * u * b4 + v * v * b5;
+        ++iteration;
+    }
+    if (!(u >= -2 * tolerance && v > -2 * tolerance &&
+          (1.0 - u) - v >= -2 * tolerance && iteration < 13)) {
+        return false;
+    }
+    const double t = (1.0 - u) - v;
+    const double sh[6] = {(t + t) * (t - 0.5),
+                          (u - 0.5) * (2.0 * u),
+                          (v - 0.5) * (2.0 * v),
+                          u * (4.0 * t),
+                          v * (4.0 * u),
+                          t * (4.0 * v)};
+    mortar::Vec3 position = mortar::Vec3::Zero();
+    for (int k = 0; k < 6; ++k) {
+        position += sh[k] * p[static_cast<size_t>(k)];
+    }
+    const double t0 = (position.x() - q.x()) * normal.x();
+    const double t1 = (position.y() - q.y()) * normal.y();
+    const double t2 = (position.z() - q.z()) * normal.z();
+    distance = -((t0 + t1) + t2);
+    return true;
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -559,7 +692,7 @@ bool quadratic_sample_points(const TieFacet& f,
         // evidence/2026-11-24-s48-t6-native, reproduced by
         // investigations/surface-tie-weights/analyze_t6_s48.py): 45 points on
         // the barycentric lattice a + h*(i,j,k), i+j+k = 8, non-negative
-        // integers, a = 0.03973296322692676 and h = (1-3a)/8. Relative
+        // integers, a = 0.03973296322692681 and h = (1-3a)/8. Relative
         // weights: interior 1, edge (one zero index) 0.8392314238328508,
         // corner (two zero indices) 0.7154010781638953. Point weights are
         //   w_q = |J(q)| / (2 * S_rel) * r_q,   S_rel = sum of the r_q,
@@ -573,8 +706,8 @@ bool quadratic_sample_points(const TieFacet& f,
         // the T6 corner node integral is a small nonzero value rather than
         // an exact zero; build_dual_basis falls back to the positive mass
         // diagonal for it.
-        constexpr double kA = 0.03973296322692676;
-        constexpr double kH = (1.0 - 3.0 * kA) / 8.0;
+        constexpr double kA = kT6RuleA;
+        constexpr double kH = kT6RuleH;
         constexpr double kEdgeWeight = 0.8392314238328508;
         constexpr double kCornerWeight = 0.7154010781638953;
         auto relative_weight = [](int zeros) {
@@ -917,15 +1050,172 @@ TieWeights assemble_tie_weights(
                 const double w = sample.second;
                 double Ns[8];
                 tie_facet_shape(fk_t, sample.first, Ns);
+
                 mortar::Vec3 x = mortar::Vec3::Zero();
-                for (int A = 0; A < fk_t.nnodes; ++A) {
-                    x += Ns[A] * fk_t.x[static_cast<size_t>(A)];
-                }
-                bool found = false;
-                for (size_t l = 0; l < master_facets.size() && !found; ++l) {
-                    if (!bbox_overlap(bk, master_bbox[l])) {
-                        continue;
+                if (fk_t.nnodes == 6) {
+                    // Research parameters of the same physical point:
+                    // (u,v) = (s, a + j' h) with j' = 8 - i - j, evaluated
+                    // from the lattice so the permuted sum reproduces the
+                    // reference point bit for bit (deriving v = 1-s-t is one
+                    // ULP off and changes shared-edge choices).
+                    const double s = sample.first.x();
+                    const int li = static_cast<int>(
+                        std::lround((s - kT6RuleA) / kT6RuleH));
+                    const int lj = static_cast<int>(
+                        std::lround((sample.first.y() - kT6RuleA) / kT6RuleH));
+                    const double v =
+                        kT6RuleA + static_cast<double>(8 - li - lj) * kT6RuleH;
+                    const double tg = (1.0 - s) - v;
+                    const double sh[6] = {(tg + tg) * (tg - 0.5),
+                                          (s - 0.5) * (2.0 * s),
+                                          (v - 0.5) * (2.0 * v),
+                                          s * (4.0 * tg),
+                                          v * (4.0 * s),
+                                          tg * (4.0 * v)};
+                    for (int k = 0; k < 6; ++k) {
+                        x += sh[k] *
+                             fk_t.x[static_cast<size_t>(kT6SamplePerm[k])];
                     }
+                } else {
+                    for (int A = 0; A < fk_t.nnodes; ++A) {
+                        x += Ns[A] * fk_t.x[static_cast<size_t>(A)];
+                    }
+                }
+
+                bool use_distance = false;
+                if (fk_t.nnodes == 6) {
+                    for (size_t l = 0; l < master_facets.size(); ++l) {
+                        if (!bbox_overlap(bk, master_bbox[l])) {
+                            continue;
+                        }
+                        use_distance = std::abs(
+                                           normal.dot(master_facets[l].x[0] -
+                                                      origin)) > 0.0;
+                        break;
+                    }
+                }
+                size_t chosen = master_facets.size();
+                double chosen_dist = 0.0;
+                if (use_distance) {
+                    const double u = sample.first.x();
+                    const int li = static_cast<int>(
+                        std::lround((u - kT6RuleA) / kT6RuleH));
+                    const int lj = static_cast<int>(
+                        std::lround((sample.first.y() - kT6RuleA) / kT6RuleH));
+                    const double v =
+                        kT6RuleA + static_cast<double>(8 - li - lj) * kT6RuleH;
+                    const double tg = (1.0 - u) - v;
+                    const double du[6] = {1.0 - 4.0 * tg,
+                                          4.0 * u - 1.0,
+                                          0.0,
+                                          ((1.0 - 2.0 * u) - v) * 4.0,
+                                          4.0 * v,
+                                          -4.0 * v};
+                    const double dv[6] = {1.0 - 4.0 * tg,
+                                          0.0,
+                                          4.0 * v - 1.0,
+                                          -4.0 * u,
+                                          4.0 * u,
+                                          ((1.0 - u) - 2.0 * v) * 4.0};
+                    mortar::Vec3 tu = mortar::Vec3::Zero();
+                    mortar::Vec3 tv = mortar::Vec3::Zero();
+                    for (int k = 0; k < 6; ++k) {
+                        const mortar::Vec3& p =
+                            fk_t.x[static_cast<size_t>(kT6SamplePerm[k])];
+                        tu += du[k] * p;
+                        tv += dv[k] * p;
+                    }
+                    mortar::Vec3 dir = tie_normalize_fma(tu.cross(tv));
+                    // Candidate screen of the reference chain: the sample must
+                    // fall inside the in-plane bounding box of the facet with a
+                    // 0.5e-6 margin. The plane coordinates (e1,e2) equal (x,y)
+                    // for the S56 interface, so the screen reproduces the
+                    // reference candidate list (and therefore the per-candidate
+                    // direction renormalization below).
+                    const double qa = (x - origin).dot(e1);
+                    const double qb = (x - origin).dot(e2);
+                    for (size_t l = 0; l < master_facets.size(); ++l) {
+                        double lo1 = std::numeric_limits<double>::infinity();
+                        double hi1 = -std::numeric_limits<double>::infinity();
+                        double lo2 = lo1;
+                        double hi2 = hi1;
+                        for (int k = 0; k < master_facets[l].nnodes; ++k) {
+                            const mortar::Vec3 d =
+                                master_facets[l].x[static_cast<size_t>(k)] -
+                                origin;
+                            const double a = d.dot(e1);
+                            const double b = d.dot(e2);
+                            lo1 = std::min(lo1, a);
+                            hi1 = std::max(hi1, a);
+                            lo2 = std::min(lo2, b);
+                            hi2 = std::max(hi2, b);
+                        }
+                        if (!(qa >= lo1 - 0.5e-6 && qa <= hi1 + 0.5e-6 &&
+                              qb >= lo2 - 0.5e-6 && qb <= hi2 + 0.5e-6)) {
+                            continue;
+                        }
+                        const TieFacet& ml = master_facets[l];
+                        if (ml.nnodes != 6) {
+                            use_distance = false;
+                            chosen = master_facets.size();
+                            break;
+                        }
+                        if (std::abs(normal.dot(master_plane_normal[l])) <
+                            1.0 - 1e-10) {
+                            result.error =
+                                "equal_weight requires parallel planar facets";
+                            return result;
+                        }
+                        const mortar::Vec3 cand_normal = tie_normalize_fma(dir);
+                        double dist = 0.0;
+                        const bool ok =
+                            t6_projection_distance(ml, x, cand_normal, dist);
+                        dir = tie_normalize_fma(dir);
+                        if (!ok) {
+                            continue;
+                        }
+                        if (chosen == master_facets.size() ||
+                            std::abs(chosen_dist) > 2.22e-16 + std::abs(dist)) {
+                            chosen = l;
+                            chosen_dist = dist;
+                        } else if (std::abs(std::abs(chosen_dist) -
+                                            std::abs(dist)) <= 2.22e-16 &&
+                                   chosen_dist < 0.0 && dist > 0.0) {
+                            chosen = l;
+                            chosen_dist = dist;
+                        }
+                    }
+                }
+                if (!use_distance) {
+                    for (size_t l = 0; l < master_facets.size(); ++l) {
+                        if (!bbox_overlap(bk, master_bbox[l])) {
+                            continue;
+                        }
+                        const TieFacet& ml = master_facets[l];
+                        if (std::abs(normal.dot(master_plane_normal[l])) <
+                            1.0 - 1e-10) {
+                            result.error =
+                                "equal_weight requires parallel planar facets";
+                            return result;
+                        }
+                        double Nm_test[8];
+                        mortar::Vec3 gm_test[8];
+                        mortar::Vec2 xi_test = mortar::Vec2::Zero();
+                        if (!projected_master_shape_quad(
+                                ml, x, origin, normal, Nm_test, gm_test,
+                                &xi_test)) {
+                            continue;
+                        }
+                        chosen = l;
+                        break;
+                    }
+                }
+                if (chosen == master_facets.size()) {
+                    result.error = "equal_weight sample has no master facet";
+                    return result;
+                }
+                {
+                    const size_t l = chosen;
                     const TieFacet& m = master_facets[l];
                     if (std::abs(normal.dot(master_plane_normal[l])) <
                         1.0 - 1e-10) {
@@ -938,7 +1228,10 @@ TieWeights assemble_tie_weights(
                     mortar::Vec2 xi = mortar::Vec2::Zero();
                     if (!projected_master_shape_quad(m, x, origin, normal, Nm,
                                                      gm, &xi)) {
-                        continue;
+                        result.error =
+                            "equal_weight sample cannot be projected onto the "
+                            "selected master facet";
+                        return result;
                     }
                     // Retained master->slave plane gap (zero for touching
                     // facets): quadratic masters use their corner-node linear
@@ -1001,13 +1294,8 @@ TieWeights assemble_tie_weights(
                             n_gap_samples[sA].push_back(std::move(gs));
                         }
                     }
-                    found = true;
-                    covered_area += w;  // do not count shared edges twice
                 }
-                if (!found) {
-                    result.error = "equal_weight sample has no master facet";
-                    return result;
-                }
+                covered_area += w;  // do not count shared edges twice
             }
             if (std::abs(covered_area - area) > 1e-7 * area) {
                 result.error =

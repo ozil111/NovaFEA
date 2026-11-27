@@ -58,6 +58,35 @@ std::vector<TieFace> extract_exterior_faces(entt::registry& registry,
             if (full_faces.size() != elem_faces.size()) {
                 full_faces.clear();  // fall back to corner faces
             }
+
+            if (!full_faces.empty() && etype == 310 && node_ids.size() == 10) {
+                static constexpr int kMids[6][2] = {{0, 1}, {1, 2}, {0, 2},
+                                                    {0, 3}, {1, 3}, {2, 3}};
+                static constexpr int kCorners[4][3] = {{0, 1, 2},
+                                                       {0, 3, 1},
+                                                       {1, 3, 2},
+                                                       {2, 3, 0}};
+                for (size_t local = 0; local < full_faces.size(); ++local) {
+                    int c[3] = {kCorners[local][0], kCorners[local][1],
+                                kCorners[local][2]};
+                    std::sort(c, c + 3);
+                    auto mid = [&](int a, int b) {
+                        const int lo = std::min(a, b);
+                        const int hi = std::max(a, b);
+                        for (int m = 0; m < 6; ++m) {
+                            if (kMids[m][0] == lo && kMids[m][1] == hi) {
+                                return node_ids[static_cast<size_t>(4 + m)];
+                            }
+                        }
+                        return NodeID{};
+                    };
+                    full_faces[local] = FaceKey{node_ids[static_cast<size_t>(c[0])],
+                                                node_ids[static_cast<size_t>(c[1])],
+                                                node_ids[static_cast<size_t>(c[2])],
+                                                mid(c[0], c[1]), mid(c[1], c[2]),
+                                                mid(c[2], c[0])};
+                }
+            }
         }
         std::unordered_map<NodeID, entt::entity> id_to_entity;
         id_to_entity.reserve(conn.size());

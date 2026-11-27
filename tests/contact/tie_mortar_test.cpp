@@ -2558,7 +2558,7 @@ TEST(TieQuadWeights, QuadraticFacetRejectsTheOverlapBranch) {
 // T6 slave sampling identified from the native S48 trace
 // (abaqus-research/evidence/2026-11-24-s48-t6-native): 45 points on the
 // barycentric lattice a + h*(i,j,k), i+j+k = 8, with
-// a = 0.03973296322692676, h = (1-3a)/8 and relative weights 1 (interior),
+// a = 0.03973296322692681, h = (1-3a)/8 and relative weights 1 (interior),
 // 0.8392314238328508 (edge) and 0.7154010781638953 (corner), scaled so that
 // the point weights sum to the facet area.
 TEST(TieQuadFacet, T6RuleMatchesNativeLattice) {
@@ -2566,7 +2566,7 @@ TEST(TieQuadFacet, T6RuleMatchesNativeLattice) {
     std::vector<std::pair<Vec2, double>> samples;
     ASSERT_TRUE(tiemortar::quadratic_sample_points(facet, samples));
     ASSERT_EQ(samples.size(), 45u);
-    constexpr double a = 0.03973296322692676;
+    constexpr double a = 0.03973296322692681;
     int interior = 0;
     int edge = 0;
     int corner = 0;

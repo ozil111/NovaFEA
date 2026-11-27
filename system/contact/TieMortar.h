@@ -138,7 +138,7 @@ bool build_dual_basis(const TieFacet& f, Eigen::Matrix<double, 8, 8>& a,
  *          sum_q w_q its area. T6 uses the rule identified from the native
  *          S48 trace (abaqus-research/evidence/2026-11-24-s48-t6-native): 45
  *          points on the barycentric lattice a + h*(i,j,k), i+j+k = 8, with
- *          a = 0.03973296322692676, h = (1-3a)/8 and relative weights 1
+ *          a = 0.03973296322692681, h = (1-3a)/8 and relative weights 1
  *          (interior), 0.8392314238328508 (edge) and 0.7154010781638953
  *          (corner), scaled so that sum_q w_q equals the facet area. This
  *          rule integrates the second moment only to ~4e-11 of the area, so
