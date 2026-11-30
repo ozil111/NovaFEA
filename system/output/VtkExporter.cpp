@@ -12,6 +12,7 @@
 #include "components/material_components.h"
 #include "components/property_components.h"
 #include "TopologyData.h"
+#include "state/StateManager.h"
 #include "element/tet4/Tet4StiffnessMatrix.h"
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
 #include "element/c3d8/C3D8StiffnessMatrix.h"
@@ -128,18 +129,20 @@ const char* strain_comp_name(int c) {
 
 // Compute stress/strain for all cells in the same iteration order the cells
 // are written. Supported: Tet4 (304) and Hex8 (308).
-//   - Hex8 (308) / Tet4 (304) with a committed C3D8LGState (NLGEOM path):
-//     output the committed Cauchy stress / log strain (UEL svars 7:12 / 1:6
-//     semantics).
-//   - Hex8 (308) with a committed C3D8FullLGState (C3D8 full-integration
+//   - Hex8 (308) with an accepted C3D8FullLGState (C3D8 full-integration
 //     NLGEOM path): per-IP history at the 8 Gauss points; the single-value
 //     arrays hold the Gauss-point mean.
+//   - Hex8 (308) / Tet4 (304) with an accepted C3D8LGState (NLGEOM path):
+//     output the accepted Cauchy stress / log strain (UEL svars 7:12 / 1:6
+//     semantics).
 //   - Hex8 (308) full integration (C3D8, IntegrationPoints > 1): per-IP
 //     field at the 8 Gauss points; the single-value arrays hold the
 //     Gauss-point mean.
 //   - Hex8R (308) small-strain fallback: B-bar uniform-strain recovery
 //     (volume-averaged gradients, uel_implicit.for stress recovery).
 //   - Tet4 (304): constant-strain recovery from current-configuration B.
+// Element histories are read from the accepted solver state by element UID
+// (docs/state.md), never from ad-hoc registry components.
 // Unsupported types / lookup failures yield invalid entries (written as zeros).
 std::vector<ElementCellData> compute_element_cell_data(
     const entt::registry& registry,
@@ -157,41 +160,57 @@ std::vector<ElementCellData> compute_element_cell_data(
         ? registry.ctx().get<std::unique_ptr<TopologyData>>().get()
         : nullptr;
 
+    const state::StateManager* manager = state::StateManager::find(registry);
+    const state::AcceptedState* solver_state =
+        manager == nullptr ? nullptr : &manager->accepted();
+
     for (auto cell_entity : cell_view) {
         ElementCellData cd;
         const auto& etype = cell_view.get<Component::ElementType>(cell_entity);
         const bool is_tet4  = etype.type_id == 304;
         const bool is_hex8r = etype.type_id == 308;
-        if ((is_tet4 || is_hex8r) &&
-            registry.all_of<Component::C3D8LGState>(cell_entity)) {
-            // NLGEOM: stress is a history quantity (Hughes-Winget rotated
-            // Cauchy stress); it cannot be recomputed from B*u, so read the
-            // committed element state directly (same as CsvExporter).
-            const auto& st = registry.get<Component::C3D8LGState>(cell_entity);
-            for (int c = 0; c < 6; ++c) {
-                cd.stress[c] = st.stress[c];
-                cd.strain[c] = st.le_strain[c];
-            }
-            cd.valid = true;
-        } else if (is_hex8r &&
-                   registry.all_of<Component::C3D8FullLGState>(cell_entity)) {
+        const int eid = registry.all_of<Component::ElementUid>(cell_entity)
+            ? registry.get<Component::ElementUid>(cell_entity).value
+            : -1;
+
+        if (is_hex8r && solver_state != nullptr) {
             // C3D8 full-integration NLGEOM: per-IP history state; the
             // single-value arrays hold the Gauss-point mean (same
             // convention as the small-strain C3D8 per-IP field).
-            const auto& st = registry.get<Component::C3D8FullLGState>(cell_entity);
-            for (int ip = 0; ip < 8; ++ip) {
-                for (int c = 0; c < 6; ++c) {
-                    cd.stress_ip(ip, c) = st.stress[ip][c];
-                    cd.strain_ip(ip, c) = st.le_strain[ip][c];
+            const Component::C3D8FullLGState* full = solver_state->full_history(eid);
+            if (full != nullptr) {
+                for (int ip = 0; ip < 8; ++ip) {
+                    for (int c = 0; c < 6; ++c) {
+                        cd.stress_ip(ip, c) = full->stress[ip][c];
+                        cd.strain_ip(ip, c) = full->le_strain[ip][c];
+                    }
                 }
+                cd.n_ip = 8;
+                cd.stress = cd.stress_ip.colwise().mean().transpose();
+                cd.strain = cd.strain_ip.colwise().mean().transpose();
+                cd.valid = true;
+                cells.push_back(cd);
+                continue;
             }
-            cd.n_ip = 8;
-            cd.stress = cd.stress_ip.colwise().mean().transpose();
-            cd.strain = cd.strain_ip.colwise().mean().transpose();
-            cd.valid = true;
-        } else if ((is_tet4 || is_hex8r) && topology != nullptr) {
-            const bool has_uid = registry.all_of<Component::ElementUid>(cell_entity);
-            const int eid = has_uid ? registry.get<Component::ElementUid>(cell_entity).value : -1;
+        }
+
+        if ((is_tet4 || is_hex8r) && solver_state != nullptr) {
+            // NLGEOM: stress is a history quantity (Hughes-Winget rotated
+            // Cauchy stress); it cannot be recomputed from B*u, so read the
+            // accepted element state directly (same as CsvExporter).
+            const Component::C3D8LGState* reduced = solver_state->reduced_history(eid);
+            if (reduced != nullptr) {
+                for (int c = 0; c < 6; ++c) {
+                    cd.stress[c] = reduced->stress[c];
+                    cd.strain[c] = reduced->le_strain[c];
+                }
+                cd.valid = true;
+                cells.push_back(cd);
+                continue;
+            }
+        }
+
+        if ((is_tet4 || is_hex8r) && topology != nullptr) {
             if (eid >= 0 && static_cast<size_t>(eid) < topology->element_uid_to_material_map.size()) {
                 entt::entity mat_entity = topology->element_uid_to_material_map[static_cast<size_t>(eid)];
                 if (mat_entity != entt::null && registry.all_of<Component::LinearElasticMatrix>(mat_entity)) {
