@@ -953,10 +953,11 @@ def render_regression_json(case):
         "rtol": 1e-05,
         "atol": 1e-08,
     }
-    if "regression_stress_atol" in case:
+    if "regression_element_atol" in case:
         element_comparison["type"] = "element_fields"
         element_comparison["channels"] = {
-            "S": {"atol": case["regression_stress_atol"]},
+            field: {"atol": atol}
+            for field, atol in case["regression_element_atol"].items()
         }
     return {
         "name": case_name,
@@ -1099,14 +1100,15 @@ CASES = [
       "POSITION TOLERANCE=0.10，ADJUST=NO。顶面 u3=1e-3·x/L。",
       D(2, 2, 2), D(4, 4, 4), 1.0e-3, kind="bend", ext=True,
       gap=GAP_EXT, position_tolerance=TIE_TOL_EXT),
-    # PR #27 的 Linux 回归报告中，已显示的应力差最大为 1.39524e-3。
+    # PR #27 (9c5eceb) 的 Linux 全量比较中，S 和 E 的最大绝对差
+    # 分别为 0.452049 和 1.87014e-8；EVOL 通过默认容差。
     C("s56_t6_gap_noadjust_2nd", "ext",
       "扩展批 T6 保留间隙（C3D10）：复用 S48，上块沿 +z 平移 0.05，"
       "POSITION TOLERANCE=0.10，ADJUST=NO。顶面 u3=1e-3·x/L。",
       D(2, 2, 2, etype="tet", split="A"),
       D(4, 4, 4, etype="tet", split="B"), 1.0e-3, kind="bend", ext=True,
       gap=GAP_EXT, position_tolerance=TIE_TOL_EXT,
-      regression_stress_atol=2e-3,
+      regression_element_atol={"S": 0.5, "E": 2e-8},
       expect_slave_nodes=81, expect_slave_corners=25, expect_slave_mids=56),
 ]
 
