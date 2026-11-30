@@ -28,8 +28,7 @@
         S49 -> s49_tet_m2to1_swap_tension_2nd C3D10 2:1 主从互换拉伸
         S50 -> s50_back_face_tension_2nd      C3D20 局部背面（S5）界面匹配拉伸
 
-扩展批（Obsidian novafea2026112402，tag tie_2nd_ext，只注册
-validation，不写回归、不晋升基线）:
+扩展批（Obsidian novafea2026112402，tag tie_2nd_ext）:
     s51_q8_pressure_2nd        S06 网格，顶面压力 1000 的二阶一致节点力
     s52_t6_pressure_2nd        S48 网格，同样的压力
     s53_q8_perturb_2nd         S42 扰动网格，顶面 u3=1e-3·x/L
@@ -57,8 +56,8 @@ TDD 红灯说明:
     test_cases.json 中的条目与 validation 用例同名（promote 流程按名匹配），
     指向 baselines/novafea/seg2seg_tie_<case>/ 下由 --promote-baseline 冻结
     的 NovaFEA 输出；数值回归容差 rtol=1e-5、atol=1e-8（项目回归惯例）。
-    扩展批（ext=True）只写入 validation_cases.json。对比仍是红灯时不晋升，
-    因此不生成缺少冻结基线的回归条目。
+    扩展批（ext=True）在 Abaqus 对照转绿灯后同样生成回归条目并晋升基线；
+    对比仍是红灯时不晋升。
 """
 
 import argparse
@@ -1060,8 +1059,8 @@ CASES = [
       D(4, 4, 4, etype="tet", split="A"),
       D(2, 2, 2, etype="tet", split="B")),
 
-    # 扩展批：只注册 validation（ext=True）。几何自检必须通过；与 Abaqus
-    # 的位移/单元场对比仍允许失败，不写回归条目。
+    # 扩展批：几何自检必须通过；与 Abaqus 的位移/单元场对比通过后补回归
+    # 条目并晋升冻结基线（2026-11-27 六例全部转绿）。
     C("s51_q8_pressure_2nd", "ext",
       "扩展批 Q8 压力（C3D20）：复用 S06 粗从细主，顶面均布压力 1000 按二阶"
       "面形函数积分成一致节点力，去掉顶面规定位移。",
@@ -1114,7 +1113,7 @@ def generate_case(case):
     inp = render_inp(case, model, info)
     nova = render_nova(case["name"])
     entry = render_case_json(case)
-    regression = None if case.get("ext") else render_regression_json(case)
+    regression = render_regression_json(case)
     return inp, nova, entry, regression
 
 
