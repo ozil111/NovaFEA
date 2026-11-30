@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd.inp
+info
+save implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd.jsonc

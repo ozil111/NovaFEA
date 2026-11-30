@@ -854,6 +854,678 @@
           }
         ]
       }
+    },
+    {
+      "name": "seg2seg_tie_s51_q8_pressure_2nd",
+      "description": "扩展批 Q8 压力（C3D20）：复用 S06 粗从细主，顶面均布压力 1000 按二阶面形函数积分成一致节点力，去掉顶面规定位移。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "tie_2nd",
+        "ext",
+        "tie_2nd_ext"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd.jsonc",
+          "implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd.vtk",
+          "implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd_disp.csv",
+          "implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd_abaqus_disp.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd_abaqus_elements.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s51_q8_pressure_2nd/s51_q8_pressure_2nd_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s52_t6_pressure_2nd",
+      "description": "扩展批 T6 压力（C3D10）：复用 S48 细从粗主、不同三角剖分，顶面压力 1000 的二阶一致节点力。规则平面上角点载荷为零，边中点承担面载荷。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "tie_2nd",
+        "ext",
+        "tie_2nd_ext"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd.jsonc",
+          "implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd.vtk",
+          "implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd_disp.csv",
+          "implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd_abaqus_disp.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd_abaqus_elements.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s52_t6_pressure_2nd/s52_t6_pressure_2nd_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s53_q8_perturb_2nd",
+      "description": "扩展批 Q8 面内扰动弯曲（C3D20）：主侧 6×6×2、足印 1.2×1.2、种子 1，从侧 4×4×2、足印 1×1、种子 2，扰动 4%。顶面 u3=1e-3·x/L。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "tie_2nd",
+        "ext",
+        "tie_2nd_ext"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd.jsonc",
+          "implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd.vtk",
+          "implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd_disp.csv",
+          "implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd_abaqus_disp.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd_abaqus_elements.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s53_q8_perturb_2nd/s53_q8_perturb_2nd_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s53_q8_flat_bend_2nd",
+      "description": "扩展批 Q8 零扰动弯曲对照（C3D20）：与 s53 相同的网格密度、足印和弯曲载荷，界面角点不扰动。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "tie_2nd",
+        "ext",
+        "tie_2nd_ext"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd.jsonc",
+          "implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd.vtk",
+          "implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd_disp.csv",
+          "implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd_abaqus_disp.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd_abaqus_elements.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s53_q8_flat_bend_2nd/s53_q8_flat_bend_2nd_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s54_t6_unequal_area_2nd",
+      "description": "扩展批 T6 不等面积从面（C3D10）：复用 S48 主网格与拉伸。升阶前把从体各层横向分界改为 (0, 0.125, 0.5, 0.625, 1)，从面面积比 1:3。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "tie_2nd",
+        "ext",
+        "tie_2nd_ext"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd.jsonc",
+          "implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd.vtk",
+          "implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd_disp.csv",
+          "implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd_abaqus_disp.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd_abaqus_elements.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s54_t6_unequal_area_2nd/s54_t6_unequal_area_2nd_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s55_q8_gap_noadjust_2nd",
+      "description": "扩展批 Q8 保留间隙（C3D20）：复用 S05，上块沿 +z 平移 0.05，POSITION TOLERANCE=0.10，ADJUST=NO。顶面 u3=1e-3·x/L。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "tie_2nd",
+        "ext",
+        "tie_2nd_ext"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd.jsonc",
+          "implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd.vtk",
+          "implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd_disp.csv",
+          "implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd_abaqus_disp.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd_abaqus_elements.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s55_q8_gap_noadjust_2nd/s55_q8_gap_noadjust_2nd_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s56_t6_gap_noadjust_2nd",
+      "description": "扩展批 T6 保留间隙（C3D10）：复用 S48，上块沿 +z 平移 0.05，POSITION TOLERANCE=0.10，ADJUST=NO。顶面 u3=1e-3·x/L。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "tie_2nd",
+        "ext",
+        "tie_2nd_ext"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd.jsonc",
+          "implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd.vtk",
+          "implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd_disp.csv",
+          "implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd_abaqus_disp.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd_abaqus_elements.csv",
+            "actual": "./implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
     }
   ]
 }

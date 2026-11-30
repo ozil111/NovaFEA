@@ -51,6 +51,7 @@ namespace {
 using mortar::Facet;
 using mortar::Vec2;
 using mortar::Vec3;
+using tiemortar::TieFacet;
 using tiemortar::TieRow;
 using tiemortar::TieWeights;
 
@@ -982,10 +983,283 @@ TEST(TieWeights, ZeroGapInterfaceHasNoNormalRotationCoupling) {
     }
 }
 
+TEST(TieWeights, QuadraticMasterGapUsesCornerGradient) {
+    // Conforming Q8 interface with a retained normal gap. S55: the scalar
+    // interpolation stays Q8, but the master-normal -> slave-tangential
+    // coupling follows the Q4 bilinear map of the four master corners.
+    const double g = 0.05;
+    const double alpha = 1e-3;
+    auto q8_rect = [](double z) {
+        TieFacet f;
+        f.nnodes = 8;
+        f.x[0] = Vec3(-0.5, -0.5, z);
+        f.x[1] = Vec3( 0.5, -0.5, z);
+        f.x[2] = Vec3( 0.5,  0.5, z);
+        f.x[3] = Vec3(-0.5,  0.5, z);
+        f.x[4] = Vec3( 0.0, -0.5, z);
+        f.x[5] = Vec3( 0.5,  0.0, z);
+        f.x[6] = Vec3( 0.0,  0.5, z);
+        f.x[7] = Vec3(-0.5,  0.0, z);
+        return f;
+    };
+    const TieFacet sl = q8_rect(g);
+    const TieFacet ma = q8_rect(0.0);
+    const std::array<int, 8> sids = {0, 1, 2, 3, 4, 5, 6, 7};
+    const std::array<int, 8> mids = {8, 9, 10, 11, 12, 13, 14, 15};
+    const auto w = tiemortar::assemble_tie_weights({sl}, {sids}, {ma}, {mids},
+                                                   7, 0.1, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 8u);
+    std::vector<Vec3> xyz(16);
+    for (int i = 0; i < 8; ++i) {
+        xyz[static_cast<size_t>(i)] = sl.x[static_cast<size_t>(i)];
+        xyz[static_cast<size_t>(8 + i)] = ma.x[static_cast<size_t>(i)];
+    }
+    auto offset = [](const tiemortar::TieWeightRow& r,
+                     int id) -> const Eigen::Matrix3d* {
+        for (size_t i = 0; i < r.offset_masters.size(); ++i) {
+            if (r.offset_masters[i] == id) return &r.offset_weights[i];
+        }
+        return nullptr;
+    };
+    for (const auto& row : w.rows) {
+        // Linear normal field: -g * grad(u3) reproduces -g * alpha for both
+        // the Q8 and the corner-Q4 gradient (the original S55 probe).
+        Vec3 u_lin = Vec3::Zero();
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            const Vec3& xm = xyz[static_cast<size_t>(row.masters[j])];
+            u_lin += row.weights[j] * Vec3(0.0, 0.0, alpha * xm.x());
+        }
+        for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+            const Vec3& xm = xyz[static_cast<size_t>(row.offset_masters[j])];
+            u_lin += row.offset_weights[j] *
+                     Vec3(0.0, 0.0, alpha * xm.x());
+        }
+        EXPECT_NEAR(u_lin.x(), -g * alpha, 1e-12)
+            << "slave=" << row.slave;
+        EXPECT_NEAR(u_lin.z(), alpha * xyz[static_cast<size_t>(row.slave)].x(),
+                    1e-12)
+            << "slave=" << row.slave;
+    }
+    const tiemortar::TieWeightRow* corner_row = nullptr;
+    for (const auto& row : w.rows) {
+        if (row.slave == 0) corner_row = &row;
+    }
+    ASSERT_NE(corner_row, nullptr);
+    // Quadratic normal field: the corner-Q4 map is constant x^2 = 0.25 on
+    // this symmetric facet, so the corner's u1 is zero. The Q8 gradient of
+    // the same field would produce +g * alpha instead.
+    Vec3 u_quad = Vec3::Zero();
+    for (size_t j = 0; j < corner_row->masters.size(); ++j) {
+        const Vec3& xm = xyz[static_cast<size_t>(corner_row->masters[j])];
+        u_quad += corner_row->weights[j] *
+                  Vec3(0.0, 0.0, alpha * xm.x() * xm.x());
+    }
+    for (size_t j = 0; j < corner_row->offset_masters.size(); ++j) {
+        const Vec3& xm =
+            xyz[static_cast<size_t>(corner_row->offset_masters[j])];
+        u_quad += corner_row->offset_weights[j] *
+                  Vec3(0.0, 0.0, alpha * xm.x() * xm.x());
+    }
+    EXPECT_NEAR(u_quad.x(), 0.0, 1e-12);
+    EXPECT_NEAR(u_quad.z(), alpha * 0.25, 1e-12);
+    const Eigen::Matrix3d* h8 = offset(*corner_row, 8);
+    ASSERT_NE(h8, nullptr);
+    EXPECT_NEAR((*h8)(0, 2), g, 1e-12);  // -g * dN_corner/dx = 0.05
+    EXPECT_EQ(offset(*corner_row, 12), nullptr);  // no midside gradient
+    std::unordered_map<int, Vec3> zero_u;
+    for (int id : mids) zero_u.emplace(id, Vec3::Zero());
+    std::unordered_map<int, Eigen::Matrix3d> jh;
+    tiemortar::gap_rotation_jacobian(corner_row->gap_samples, zero_u, jh);
+    ASSERT_EQ(jh.count(8), 1u);
+    for (int c = 0; c < 3; ++c) {
+        for (int d = 0; d < 3; ++d) {
+            EXPECT_NEAR(jh.at(8)(c, d), (*h8)(c, d), 1e-12);
+        }
+    }
+}
+
+TEST(TieWeights, QuadraticMasterGapUsesCornerGradientT6) {
+    // Same identification as the Q8 case, for a T6 master (S56): the scalar
+    // interpolation stays T6, but the master-normal -> slave-tangential
+    // coupling follows the constant T3 map of the three master corners.
+    const double g = 0.05;
+    const double alpha = 1e-3;
+    auto t6_tri = [](double z) {
+        TieFacet f;
+        f.nnodes = 6;
+        f.x[0] = Vec3(0.0, 0.0, z);
+        f.x[1] = Vec3(1.0, 0.0, z);
+        f.x[2] = Vec3(0.0, 1.0, z);
+        f.x[3] = Vec3(0.5, 0.0, z);
+        f.x[4] = Vec3(0.5, 0.5, z);
+        f.x[5] = Vec3(0.0, 0.5, z);
+        return f;
+    };
+    const TieFacet sl = t6_tri(g);
+    const TieFacet ma = t6_tri(0.0);
+    const std::array<int, 8> sids = {0, 1, 2, 3, 4, 5, -1, -1};
+    const std::array<int, 8> mids = {8, 9, 10, 11, 12, 13, -1, -1};
+    const auto w = tiemortar::assemble_tie_weights({sl}, {sids}, {ma}, {mids},
+                                                   7, 0.1, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 6u);
+    std::vector<Vec3> xyz(14);
+    for (int i = 0; i < 6; ++i) {
+        xyz[static_cast<size_t>(i)] = sl.x[static_cast<size_t>(i)];
+        xyz[static_cast<size_t>(8 + i)] = ma.x[static_cast<size_t>(i)];
+    }
+    auto offset = [](const tiemortar::TieWeightRow& r,
+                     int id) -> const Eigen::Matrix3d* {
+        for (size_t i = 0; i < r.offset_masters.size(); ++i) {
+            if (r.offset_masters[i] == id) return &r.offset_weights[i];
+        }
+        return nullptr;
+    };
+    for (const auto& row : w.rows) {
+        // Linear normal field: both the T6 and the corner-T3 gradient give
+        // -g * alpha, so this only checks the assembled row is consistent.
+        Vec3 u_lin = Vec3::Zero();
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            const Vec3& xm = xyz[static_cast<size_t>(row.masters[j])];
+            u_lin += row.weights[j] * Vec3(0.0, 0.0, alpha * xm.x());
+        }
+        for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+            const Vec3& xm = xyz[static_cast<size_t>(row.offset_masters[j])];
+            u_lin += row.offset_weights[j] * Vec3(0.0, 0.0, alpha * xm.x());
+        }
+        EXPECT_NEAR(u_lin.x(), -g * alpha, 1e-12) << "slave=" << row.slave;
+        EXPECT_NEAR(u_lin.z(), alpha * xyz[static_cast<size_t>(row.slave)].x(),
+                    1e-12)
+            << "slave=" << row.slave;
+    }
+    const tiemortar::TieWeightRow* corner_row = nullptr;
+    for (const auto& row : w.rows) {
+        if (row.slave == 0) corner_row = &row;
+    }
+    ASSERT_NE(corner_row, nullptr);
+    // Quadratic normal field: the constant T3 map of x^2 has gradient 1, so
+    // the corner keeps -g * alpha. The T6 gradient of the same field vanishes
+    // at this corner and would give 0.
+    Vec3 u_quad = Vec3::Zero();
+    for (size_t j = 0; j < corner_row->masters.size(); ++j) {
+        const Vec3& xm = xyz[static_cast<size_t>(corner_row->masters[j])];
+        u_quad += corner_row->weights[j] *
+                  Vec3(0.0, 0.0, alpha * xm.x() * xm.x());
+    }
+    for (size_t j = 0; j < corner_row->offset_masters.size(); ++j) {
+        const Vec3& xm =
+            xyz[static_cast<size_t>(corner_row->offset_masters[j])];
+        u_quad += corner_row->offset_weights[j] *
+                  Vec3(0.0, 0.0, alpha * xm.x() * xm.x());
+    }
+    EXPECT_NEAR(u_quad.x(), -g * alpha, 1e-12);
+    EXPECT_NEAR(u_quad.z(), 0.0, 1e-12);
+    const Eigen::Matrix3d* h8 = offset(*corner_row, 8);
+    ASSERT_NE(h8, nullptr);
+    EXPECT_NEAR((*h8)(0, 2), g, 1e-12);  // -g * dN_corner/dx = 0.05
+    EXPECT_EQ(offset(*corner_row, 11), nullptr);  // no midside gradient
+}
+
+TEST(TieWeights, SlantedT6CandidateSelectionIsTranslationInvariant) {
+    // |n.x| = 0.6 > 0.1 makes the T6 intersection permute its nodes to
+    // (y,z,x). The signed projection distance ranked by the candidate loop is
+    // a dot product in the model frame (t6_single_seed.py reconstructs it from
+    // the unpermuted nodes), so an identical interface translated in space
+    // must keep the same master facet: otherwise the distance is biased by
+    // q . (n - swap(n)) and the farther parallel master can win.
+    const Vec3 n(0.6, 0.0, 0.8);
+    const Vec3 e1(0.8, 0.0, -0.6);  // n . e1 = 0, e1 x e2 = n
+    const Vec3 e2(0.0, 1.0, 0.0);
+    auto tri = [&](const Vec3& o) {
+        TieFacet f;
+        f.nnodes = 6;
+        f.x[0] = o;
+        f.x[1] = o + 1e-3 * e1;
+        f.x[2] = o + 1e-3 * e2;
+        f.x[3] = o + 0.5e-3 * e1;
+        f.x[4] = o + 0.5e-3 * (e1 + e2);
+        f.x[5] = o + 0.5e-3 * e2;
+        return f;
+    };
+    // Two parallel masters cover the whole slave projection: 0.02 behind and
+    // 0.10 behind. Both fit the 0.2 screen, so only the gap ranking decides.
+    auto run = [&](const Vec3& at) {
+        const std::array<int, 8> sids = {0, 1, 2, 3, 4, 5, -1, -1};
+        const std::array<int, 8> near_ids = {8, 9, 10, 11, 12, 13, -1, -1};
+        const std::array<int, 8> far_ids = {16, 17, 18, 19, 20, 21, -1, -1};
+        return tiemortar::assemble_tie_weights(
+            {tri(at)}, {sids}, {tri(at - 0.02 * n), tri(at - 0.10 * n)},
+            {near_ids, far_ids}, 7, 0.2, true);
+    };
+    const TieWeights w_a = run(Vec3(1.0, 0.0, 0.0));
+    const TieWeights w_b = run(Vec3(-1.0, 0.0, 0.0));
+    ASSERT_TRUE(w_a.error.empty()) << w_a.error;
+    ASSERT_TRUE(w_b.error.empty()) << w_b.error;
+    auto coupling = [](const TieWeights& w) {
+        std::map<std::pair<int, int>, double> out;
+        for (const auto& row : w.rows) {
+            for (size_t j = 0; j < row.masters.size(); ++j) {
+                out[{row.slave, row.masters[j]}] += row.weights[j];
+            }
+            for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+                out[{row.slave, row.offset_masters[j]}] +=
+                    row.offset_weights[j].norm();
+            }
+        }
+        return out;
+    };
+    const auto ca = coupling(w_a);
+    const auto cb = coupling(w_b);
+    ASSERT_FALSE(ca.empty());
+    ASSERT_EQ(ca.size(), cb.size());
+    for (const auto& [key, value] : ca) {
+        EXPECT_GE(key.second, 8) << "farther master " << key.second
+                                 << " selected";
+        EXPECT_LT(key.second, 14) << "farther master " << key.second
+                                  << " selected";
+        const auto it = cb.find(key);
+        ASSERT_NE(it, cb.end()) << "master " << key.second;
+        EXPECT_NEAR(value, it->second, 1e-9) << "master " << key.second;
+    }
+}
+
+TEST(TieWeights, T6DistantParallelMasterDoesNotCompleteCoverage) {
+    // The slave triangle is tiled by a nearby master (gap 0.05) on its left
+    // part and a distant parallel master (gap 0.35) on its right part. The
+    // distant facet is outside the padded 3D screen, so the right-hand samples
+    // have no candidate and the interface must be rejected; without the screen
+    // they are tied across a gap far beyond the tolerance and the coverage
+    // check reports a complete interface.
+    auto t6 = [](const Vec3& a, const Vec3& b, const Vec3& c) {
+        TieFacet f;
+        f.nnodes = 6;
+        f.x[0] = a;
+        f.x[1] = b;
+        f.x[2] = c;
+        f.x[3] = 0.5 * (a + b);
+        f.x[4] = 0.5 * (b + c);
+        f.x[5] = 0.5 * (c + a);
+        return f;
+    };
+    const TieFacet sl = t6(Vec3(0.0, 0.0, 0.05), Vec3(1.0, 0.0, 0.05),
+                           Vec3(0.0, 1.0, 0.05));
+    const TieFacet near_m = t6(Vec3(0.0, 0.0, 0.0), Vec3(0.6, 0.0, 0.0),
+                               Vec3(0.0, 1.0, 0.0));
+    const TieFacet far_m = t6(Vec3(0.6, 0.0, -0.3), Vec3(1.0, 0.0, -0.3),
+                              Vec3(0.0, 1.0, -0.3));
+    const std::array<int, 8> sids = {0, 1, 2, 3, 4, 5, -1, -1};
+    const std::array<int, 8> near_ids = {8, 9, 10, 11, 12, 13, -1, -1};
+    const std::array<int, 8> far_ids = {16, 17, 18, 19, 20, 21, -1, -1};
+    const auto w = tiemortar::assemble_tie_weights(
+        {sl}, {sids}, {near_m, far_m}, {near_ids, far_ids}, 7, 0.1, true);
+    EXPECT_FALSE(w.error.empty());
+    EXPECT_EQ(w.error, "equal_weight sample has no master facet");
+}
+
 // ---------------------------------------------------------------------------
 // Nonlinear retained-gap coupling (NLGEOM deformed-normal form)
 // ---------------------------------------------------------------------------
-
 // Helper: gap-rotation samples of the s41 fixture rows plus the master
 // displacement lookup by fixture node id.
 struct S41GapRows {
@@ -2380,7 +2654,7 @@ TEST(TieQuadWeights, QuadraticFacetRejectsTheOverlapBranch) {
 // T6 slave sampling identified from the native S48 trace
 // (abaqus-research/evidence/2026-11-24-s48-t6-native): 45 points on the
 // barycentric lattice a + h*(i,j,k), i+j+k = 8, with
-// a = 0.03973296322692676, h = (1-3a)/8 and relative weights 1 (interior),
+// a = 0.03973296322692681, h = (1-3a)/8 and relative weights 1 (interior),
 // 0.8392314238328508 (edge) and 0.7154010781638953 (corner), scaled so that
 // the point weights sum to the facet area.
 TEST(TieQuadFacet, T6RuleMatchesNativeLattice) {
@@ -2388,7 +2662,7 @@ TEST(TieQuadFacet, T6RuleMatchesNativeLattice) {
     std::vector<std::pair<Vec2, double>> samples;
     ASSERT_TRUE(tiemortar::quadratic_sample_points(facet, samples));
     ASSERT_EQ(samples.size(), 45u);
-    constexpr double a = 0.03973296322692676;
+    constexpr double a = 0.03973296322692681;
     int interior = 0;
     int edge = 0;
     int corner = 0;

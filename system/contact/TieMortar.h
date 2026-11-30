@@ -138,7 +138,7 @@ bool build_dual_basis(const TieFacet& f, Eigen::Matrix<double, 8, 8>& a,
  *          sum_q w_q its area. T6 uses the rule identified from the native
  *          S48 trace (abaqus-research/evidence/2026-11-24-s48-t6-native): 45
  *          points on the barycentric lattice a + h*(i,j,k), i+j+k = 8, with
- *          a = 0.03973296322692676, h = (1-3a)/8 and relative weights 1
+ *          a = 0.03973296322692681, h = (1-3a)/8 and relative weights 1
  *          (interior), 0.8392314238328508 (edge) and 0.7154010781638953
  *          (corner), scaled so that sum_q w_q equals the facet area. This
  *          rule integrates the second moment only to ~4e-11 of the area, so
@@ -169,10 +169,11 @@ bool quadratic_sample_points(const TieFacet& f, std::vector<std::pair<mortar::Ve
  *            h_A(u)  += beta * (n_c(u) - n_ref),  n_ref = normalize(e1 x e2)
  *          with beta_q = w_q * Nhat_A(q) * gap_q * sigma_q (row emission
  *          divides by D_A). e1/e2 span the reference interface plane
- * orthonormally, dn_iB = grad N_B . e_i at the sample's master projection,
- * and sigma_q = +/-1 fixes n_ms = sigma * n_c(0), so the first-order
- * expansion of h reproduces the fixed offset_weights exactly. IdT is the
- * node-id type (int at assembly, entt::entity in materialized data).
+ * orthonormally, dn_iB = grad N_B . e_i at the sample's master projection
+ * (with the same Q8-corner-Q4 gradient choice as offset_weights), and
+ * sigma_q = +/-1 fixes n_ms = sigma * n_c(0), so the first-order expansion
+ * of h reproduces the fixed offset_weights exactly. IdT is the node-id type
+ * (int at assembly, entt::entity in materialized data).
  */
 template <typename IdT>
 struct GapRotationSampleT {
@@ -365,8 +366,13 @@ struct TieWeightRow {
     /// basis and D_A normalization as W):
     ///   offset_weights[i] = -g * P_A,B_i,  P_AB = D_A^-1 sum_q w_q N_hat_A
     ///                       * grad_parallel N_B (outer) n_{m->s}
-    /// where g is the local master->slave plane gap. Empty for zero gap and
-    /// for the overlap branch (no coupling is assembled there).
+    /// where g is the local master->slave plane gap. The scalar N_B follows
+    /// the master facet type, but grad_parallel N_B of a Q8 master is taken
+    /// from its four corner nodes' Q4 bilinear map at the projected parent
+    /// coordinates (S55 identification); the midside gradients are zero.
+    /// T6 masters likewise take the constant gradient of their three corners
+    /// (T3 map, S56), with zero midside gradients.
+    /// Empty for zero gap and for the overlap branch (no coupling there).
     std::vector<int> offset_masters;        ///< coupling master nodes, sorted ascending
     std::vector<Eigen::Matrix3d> offset_weights;  ///< [c][d] coefficient, parallel to offset_masters
     double diag_mass = 0.0;            ///< D_AA = int N_A dGamma (overlap-assembled; sample-accumulated node area in the equal-weight branch; NEGATIVE for a Q8 serendipity corner, which the n2 / D_A normalization cancels)
