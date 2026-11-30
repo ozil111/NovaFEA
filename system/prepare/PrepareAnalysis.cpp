@@ -13,6 +13,9 @@
 #include "DataContext.h"
 #include "ModelDiagnostics.h"
 #include "TopologyData.h"
+#include "components/analysis_component.h"
+#include "components/contact_components.h"
+#include "components/load_components.h"
 #include "components/material_components.h"
 #include "components/mesh_components.h"
 #include "components/property_components.h"
@@ -189,26 +192,23 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         // Element -> material binding (built from Part / MaterialBinding).
         bool has_linear = false;
         bool has_hyper = false;
+        entt::entity material_entity = entt::null;
         if (registry.all_of<Component::ElementUid>(element)) {
             const int uid = registry.get<Component::ElementUid>(element).value;
             if (uid >= 0 &&
                 static_cast<std::size_t>(uid) < topology.element_uid_to_material_map.size()) {
-                const entt::entity material =
+                material_entity =
                     topology.element_uid_to_material_map[static_cast<std::size_t>(uid)];
-                if (material != entt::null && registry.valid(material)) {
-                    has_linear = registry.all_of<Component::LinearElasticParams>(material);
+                if (material_entity != entt::null && registry.valid(material_entity)) {
+                    has_linear = registry.all_of<Component::LinearElasticParams>(material_entity);
                     has_hyper =
-                        registry.all_of<Component::ReducedPolynomialParams>(material);
+                        registry.all_of<Component::ReducedPolynomialParams>(material_entity);
                 }
             }
         }
 
         std::string capability_why;
-        // The explicit path still dispatches through its own transitional code
-        // (no SolvePlan consumer yet); identity and parse diagnostics are
-        // enforced, capability enforcement is deferred with that migration.
-        if (analysis != formulation::AnalysisKind::Explicit &&
-            !formulation::check(*definition, analysis, has_linear, has_hyper,
+        if (!formulation::check(*definition, analysis, has_linear, has_hyper,
                                 &capability_why)) {
             ++reported;
             if (reported <= kMaxReportedIssues) {
@@ -233,6 +233,30 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
                 : true;
         binding.derived_legacy = derived_from_legacy;
         binding.source = element_source(registry, element);
+        // Discrete-problem binding: material and the kernel selected for it.
+        // Assembly consumes this instead of re-deriving the choice.
+        binding.material.material = material_entity;
+        binding.material.linear_elastic = has_linear;
+        binding.material.hyperelastic = has_hyper;
+        binding.nonlinear_kernel =
+            formulation::nonlinear_kernel_for(*definition, has_hyper);
+        binding.stiffness_kernel = definition->stiffness;
+        binding.mass_kernel = definition->mass;
+        binding.force_kernel = definition->internal_force;
+        if (analysis == formulation::AnalysisKind::NonlinearStatic &&
+            binding.nonlinear_kernel == formulation::NonlinearKernel::None) {
+            ++reported;
+            if (reported <= kMaxReportedIssues) {
+                const std::string line =
+                    "prepare: " + element_label(registry, element) + " (" +
+                    element_source(registry, element) + ", formulation '" +
+                    definition->name + "') declares residual/tangent capabilities but "
+                    "binds no nonlinear kernel";
+                spdlog::error("{}", line);
+                result.errors.push_back(line);
+            }
+            continue;
+        }
         plan.element_index[element] = plan.elements.size();
         plan.elements.push_back(std::move(binding));
 
@@ -252,6 +276,89 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         spdlog::error("{}", more);
         result.errors.push_back(more);
     }
+
+    // 5) 约束/接触家族: 分析声明它能应用什么 (P6)。不能应用的组合在装配前
+    //    拒绝, 而不是让装配静默跳过 (P1: 影响物理含义的省略必须诊断)。
+    plan.support.tie = (analysis != formulation::AnalysisKind::Explicit);
+    plan.support.general_contact =
+        (analysis == formulation::AnalysisKind::NonlinearStatic ||
+         analysis == formulation::AnalysisKind::Explicit);
+    plan.support.mortar_contact =
+        (analysis == formulation::AnalysisKind::NonlinearStatic);
+
+    auto contact_label = [&registry](entt::entity entity) {
+        std::string label = "contact";
+        if (registry.all_of<Component::ContactID>(entity)) {
+            label += " ctid " + std::to_string(registry.get<Component::ContactID>(entity).value);
+        }
+        return label;
+    };
+
+    auto reject_contact = [&](entt::entity entity, const char* family,
+                              const char* implemented) {
+        const std::string line =
+            "prepare: " + contact_label(entity) + " is declared as " + family +
+            " contact, which " + formulation::analysis_name(analysis) +
+            " cannot apply (implemented: " + implemented +
+            "); remove the definition or choose an analysis that supports it";
+        spdlog::error("{}", line);
+        result.errors.push_back(line);
+    };
+
+    for (auto entity : registry.view<Component::ContactID>()) {
+        if (registry.all_of<Component::ContactGeneral>(entity)) {
+            if (plan.support.general_contact) {
+                plan.general_contact.entries.push_back(contact_label(entity) + ": general");
+            } else {
+                reject_contact(entity, "general", "nonlinear static, explicit");
+            }
+        } else if (registry.all_of<Component::ContactTie>(entity)) {
+            if (plan.support.tie) {
+                const auto& tie = registry.get<Component::ContactTie>(entity);
+                plan.tie.entries.push_back(contact_label(entity) +
+                                           (tie.mortar_elimination ? ": tie (mortar)"
+                                                                    : ": tie (penalty)"));
+            } else {
+                reject_contact(entity, "tie", "linear static, nonlinear static, modal");
+            }
+        } else if (registry.all_of<Component::ContactMortar>(entity)) {
+            if (plan.support.mortar_contact) {
+                plan.mortar_contact.entries.push_back(contact_label(entity) + ": mortar");
+            } else {
+                reject_contact(entity, "mortar", "nonlinear static");
+            }
+        } else {
+            const std::string line =
+                "prepare: " + contact_label(entity) +
+                " has no contact type (general/tie/mortar); the definition has no "
+                "assembled contribution";
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+        }
+    }
+    plan.tie.count = plan.tie.entries.size();
+    plan.general_contact.count = plan.general_contact.entries.size();
+    plan.mortar_contact.count = plan.mortar_contact.entries.size();
+
+    // 6) 服务载荷与指定位移: 记录进入离散问题的家族与数量 (可读说明的来源)。
+    {
+        std::size_t count = 0;
+        for (auto entity : registry.view<Component::BoundarySPC>()) {
+            (void)entity;
+            ++count;
+        }
+        plan.spc.count = count;
+    }
+    auto collect_loads = [&](ContributionBinding& target, auto view) {
+        for (auto entity : view) {
+            (void)entity;
+            target.entries.push_back("declared load");
+        }
+        target.count = target.entries.size();
+    };
+    collect_loads(plan.nodal_loads, registry.view<Component::NodalLoad>());
+    collect_loads(plan.pressure_loads, registry.view<Component::SurfacePressureLoad>());
+    collect_loads(plan.base_acceleration, registry.view<Component::BaseAccelerationLoad>());
 
     if (!result.errors.empty()) {
         spdlog::error("PrepareAnalysis: {} problem(s); analysis and result export aborted.",
@@ -281,6 +388,40 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         spdlog::info("{}", line);
         plan.summary.push_back(line);
     }
+
+    // 离散问题的约束/载荷绑定 (可读说明: 本次分析实际会兑现什么)。
+    auto summarize = [&plan](const char* label, const ContributionBinding& binding) {
+        std::string line =
+            "  " + std::string(label) + ": " + std::to_string(binding.count) +
+            " definition(s)";
+        for (const auto& entry : binding.entries) line += "; " + entry;
+        spdlog::info("{}", line);
+        plan.summary.push_back(line);
+    };
+    {
+        // 本构绑定: 每个单元的准备结果已记录材料实体与内核, 这里按材料家族汇总。
+        std::map<std::string, std::size_t> families;
+        for (const auto& binding : plan.elements) {
+            const char* family = binding.material.hyperelastic ? "hyperelastic"
+                                 : binding.material.linear_elastic ? "linear elastic"
+                                                                   : "unbound";
+            families[family] += 1;
+        }
+        for (const auto& [family, count] : families) {
+            const std::string line =
+                "  material: " + family + " for " + std::to_string(count) +
+                " element(s)";
+            spdlog::info("{}", line);
+            plan.summary.push_back(line);
+        }
+    }
+    summarize("SPC", plan.spc);
+    summarize("tie", plan.tie);
+    summarize("general contact", plan.general_contact);
+    summarize("mortar contact", plan.mortar_contact);
+    summarize("nodal loads", plan.nodal_loads);
+    summarize("surface pressures", plan.pressure_loads);
+    summarize("base acceleration", plan.base_acceleration);
 
     registry.ctx().emplace<SolvePlan>(std::move(plan));
     result.ok = true;

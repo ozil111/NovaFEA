@@ -235,6 +235,7 @@ int node_states_active(const std::vector<mortar_asm::NodeState>& ns);
 }  // namespace
 
 bool ImplicitMortarContact::assemble_mortar(entt::registry& registry,
+                                            const MortarStateCollection& states,
                                             const Eigen::VectorXd& u,
                                             Eigen::VectorXd* F_int,
                                             std::vector<AssemblySystem::Triplet>* triplets) {
@@ -248,13 +249,12 @@ bool ImplicitMortarContact::assemble_mortar(entt::registry& registry,
     }
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
-    const auto* states = registry.ctx().find<MortarStateCollection>();
 
     // Serial loop in materialized order: bitwise reproducible (P7).
     for (size_t ci = 0; ci < collection->contacts.size(); ++ci) {
         const MortarSurfaceData& msd = collection->contacts[ci];
         ContactContext ctx;
-        if (!build_context(registry, msd, u, dof_map, ndof, states, ci, ctx)) {
+        if (!build_context(registry, msd, u, dof_map, ndof, &states, ci, ctx)) {
             spdlog::error("ImplicitMortarContact: context build failed for "
                           "mortar contact {}.", msd.ctid);
             return false;
@@ -335,17 +335,14 @@ bool ImplicitMortarContact::assemble_mortar(entt::registry& registry,
 }
 
 double ImplicitMortarContact::alm_augment_mortar(entt::registry& registry,
+                                                 MortarStateCollection& states,
                                                  const Eigen::VectorXd& u) {
     const auto* collection = registry.ctx().find<MortarSurfaceCollection>();
     if (collection == nullptr || collection->contacts.empty()) {
         return 0.0;
     }
-    auto* states = registry.ctx().find<MortarStateCollection>();
-    if (states == nullptr) {
-        return 0.0;
-    }
-    if (states->per_contact.size() < collection->contacts.size()) {
-        states->resize_for(collection->contacts.size());
+    if (states.per_contact.size() < collection->contacts.size()) {
+        states.resize_for(collection->contacts.size());
     }
     if (!registry.ctx().contains<DofMap>()) {
         return 0.0;
@@ -360,7 +357,7 @@ double ImplicitMortarContact::alm_augment_mortar(entt::registry& registry,
             continue;
         }
         ContactContext ctx;
-        if (!build_context(registry, msd, u, dof_map, ndof, states, ci, ctx)) {
+        if (!build_context(registry, msd, u, dof_map, ndof, &states, ci, ctx)) {
             spdlog::error("ImplicitMortarContact: context build failed during "
                           "ALM augmentation (contact {}).", msd.ctid);
             return 0.0;
@@ -378,7 +375,7 @@ double ImplicitMortarContact::alm_augment_mortar(entt::registry& registry,
                 continue;  // untouched band nodes must not drive the loop
             }
             const entt::entity n = msd.slave_nodes[static_cast<size_t>(i)];
-            MortarNodeState& s = states->per_contact[ci][n];
+            MortarNodeState& s = states.per_contact[ci][n];
             // Signed-gap update: penetrating pairs (g_n < 0) raise lambda,
             // opening pairs reduce it toward zero (never tensile). The update
             // base is the EFFECTIVE multiplier (staged trial, else committed)
@@ -396,17 +393,14 @@ double ImplicitMortarContact::alm_augment_mortar(entt::registry& registry,
 }
 
 void ImplicitMortarContact::commit_mortar_state(entt::registry& registry,
+                                                MortarStateCollection& states,
                                                 const Eigen::VectorXd& u) {
     const auto* collection = registry.ctx().find<MortarSurfaceCollection>();
     if (collection == nullptr || collection->contacts.empty()) {
         return;
     }
-    auto* states = registry.ctx().find<MortarStateCollection>();
-    if (states == nullptr) {
-        return;
-    }
-    if (states->per_contact.size() < collection->contacts.size()) {
-        states->resize_for(collection->contacts.size());
+    if (states.per_contact.size() < collection->contacts.size()) {
+        states.resize_for(collection->contacts.size());
     }
     if (!registry.ctx().contains<DofMap>()) {
         return;
@@ -420,7 +414,7 @@ void ImplicitMortarContact::commit_mortar_state(entt::registry& registry,
             continue;
         }
         ContactContext ctx;
-        if (!build_context(registry, msd, u, dof_map, ndof, states, ci, ctx)) {
+        if (!build_context(registry, msd, u, dof_map, ndof, &states, ci, ctx)) {
             return;
         }
         std::vector<Vec3> f1;
@@ -440,7 +434,7 @@ void ImplicitMortarContact::commit_mortar_state(entt::registry& registry,
         }
         for (int i = 0; i < ctx.problem.n_slave; ++i) {
             const entt::entity n = msd.slave_nodes[static_cast<size_t>(i)];
-            MortarNodeState& s = states->per_contact[ci][n];
+            MortarNodeState& s = states.per_contact[ci][n];
             if (engaged.contains(n) && s.trial_valid) {
                 s.lambda = s.lambda_trial;
             }
@@ -454,8 +448,8 @@ void ImplicitMortarContact::commit_mortar_state(entt::registry& registry,
 }
 
 bool ImplicitMortarContact::evaluate_mortar_diagnostics(
-    entt::registry& registry, const Eigen::VectorXd& u, int surface_offset,
-    ContactDiagnostics& diag) {
+    entt::registry& registry, const MortarStateCollection& states,
+    const Eigen::VectorXd& u, int surface_offset, ContactDiagnostics& diag) {
     const auto* collection = registry.ctx().find<MortarSurfaceCollection>();
     if (collection == nullptr || collection->contacts.empty()) {
         return true;
@@ -465,7 +459,6 @@ bool ImplicitMortarContact::evaluate_mortar_diagnostics(
     }
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
-    const auto* states = registry.ctx().find<MortarStateCollection>();
 
     // Two surfaces per mortar contact (non-mortar + mortar), appended after
     // the general-contact surfaces.
@@ -475,7 +468,7 @@ bool ImplicitMortarContact::evaluate_mortar_diagnostics(
     for (size_t ci = 0; ci < collection->contacts.size(); ++ci) {
         const MortarSurfaceData& msd = collection->contacts[ci];
         ContactContext ctx;
-        if (!build_context(registry, msd, u, dof_map, ndof, states, ci, ctx)) {
+        if (!build_context(registry, msd, u, dof_map, ndof, &states, ci, ctx)) {
             return false;
         }
         std::vector<Vec3> f1;

@@ -38,7 +38,7 @@ formulation::StiffnessKernel resolve_stiffness_kernel(const entt::registry& regi
             if (error_msg) *error_msg = "element is not bound in the prepared solve plan";
             return formulation::StiffnessKernel::None;
         }
-        return binding->definition->stiffness;
+        return binding->stiffness_kernel;
     }
 
     std::string why;

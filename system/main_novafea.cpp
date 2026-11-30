@@ -30,6 +30,7 @@
 #include "modal_runner.h"                 // Modal (*FREQUENCY) solver logic
 #include "prepare/PrepareAnalysis.h"      // Formulation binding / capability checks
 #include "element/FormulationRegistry.h"  // AnalysisKind + capability definitions
+#include "state/StateManager.h"           // Accepted/trial state (--explain)
 #include <algorithm>
 #include <exception>
 #include <iostream>
@@ -64,6 +65,7 @@ static void print_help() {
     std::cout << "  --export, -e <file>        Export preprocessed mesh (.json/.jsonc)" << std::endl;
     std::cout << "  --output, -o <file>        Output result file (.vtk)" << std::endl;
     std::cout << "  --output-csv <prefix>      Output CSV results with given prefix (<prefix>_disp.csv, <prefix>_elements.csv)" << std::endl;
+    std::cout << "  --explain                  Print the prepared discrete problem (formulations, materials, constraints, contacts, loads) and exit" << std::endl;
     std::cout << "  --output-file <file>       [deprecated] Alias for --export (.json/.jsonc)" << std::endl;
     std::cout << "  --log-level, -l <level>    Set log level (trace, debug, info, warn, error, critical)" << std::endl;
     std::cout << "  --log-directory, -d <path> Set log file path" << std::endl;
@@ -276,6 +278,7 @@ int main(int argc, char* argv[]) {
     std::string output_result_path;
     std::string output_csv_prefix;
     std::string script_file_path;
+    bool explain_only = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -379,6 +382,8 @@ int main(int argc, char* argv[]) {
                 std::cerr << "Error: --output-csv requires a prefix argument" << std::endl;
                 return 1;
             }
+        } else if (arg == "--explain") {
+            explain_only = true;
         } else {
             std::cerr << "Unknown argument: " << arg << std::endl;
             std::cerr << "Use --help or -h for usage information" << std::endl;
@@ -482,6 +487,38 @@ int main(int argc, char* argv[]) {
                 if (!prepared.ok) {
                     spdlog::error("Analysis preparation failed; no solve or result export was performed.");
                     return 1;
+                }
+
+                if (explain_only) {
+                    // Readable analysis description through the normal entry:
+                    // what this analysis will actually solve, traced from the
+                    // input objects (docs/state.md, "可读说明").
+                    const prepare::SolvePlan* plan = prepare::plan(data_context.registry);
+                    std::cout << "analysis: "
+                              << formulation::analysis_name(kind) << "\n";
+                    std::cout << "required capabilities: "
+                              << formulation::capabilities_text(
+                                     formulation::required_capabilities(kind))
+                              << "\n";
+                    std::cout << "elements bound: "
+                              << (plan == nullptr ? 0 : plan->elements.size()) << "\n";
+                    if (plan != nullptr) {
+                        for (const auto& line : plan->summary) {
+                            std::cout << line << "\n";
+                        }
+                    }
+                    const state::StateManager* solver_state =
+                        state::StateManager::find(data_context.registry);
+                    std::cout << "state: accepted time "
+                              << (solver_state == nullptr
+                                      ? 0.0
+                                      : solver_state->accepted().time)
+                              << ", increment "
+                              << (solver_state == nullptr
+                                      ? 0
+                                      : solver_state->accepted().increment)
+                              << "\n";
+                    return 0;
                 }
 
                 if (kind == formulation::AnalysisKind::Explicit) {

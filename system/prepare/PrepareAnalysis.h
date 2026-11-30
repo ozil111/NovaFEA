@@ -35,6 +35,13 @@ struct DataContext;
  */
 namespace prepare {
 
+/// Material bound to an element, resolved during preparation.
+struct MaterialBinding {
+    entt::entity material = entt::null;
+    bool linear_elastic = false;
+    bool hyperelastic = false;
+};
+
 struct ElementBinding {
     entt::entity element = entt::null;
     const formulation::Definition* definition = nullptr;
@@ -43,6 +50,26 @@ struct ElementBinding {
     /// IntegrationPoints representation (no explicit identity in the input).
     bool derived_legacy = false;
     std::string source;  ///< input location, e.g. "*ELEMENT,TYPE=C3D8 (line 42)"
+    /// Discrete-problem binding consumed by assembly: the material and the
+    /// kernel selected for it. Assembly must not re-derive these.
+    MaterialBinding material;
+    formulation::NonlinearKernel nonlinear_kernel = formulation::NonlinearKernel::None;
+    formulation::StiffnessKernel stiffness_kernel = formulation::StiffnessKernel::None;
+    formulation::MassKernel mass_kernel = formulation::MassKernel::None;
+    formulation::ForceKernel force_kernel = formulation::ForceKernel::None;
+};
+
+/// One family of model declarations entering the discrete problem.
+struct ContributionBinding {
+    std::size_t count = 0;
+    std::vector<std::string> entries;  ///< human-readable, one per definition
+};
+
+/// Which constraint families an analysis can actually apply.
+struct ConstraintSupport {
+    bool tie = false;
+    bool general_contact = false;
+    bool mortar_contact = false;
 };
 
 struct SolvePlan {
@@ -52,6 +79,17 @@ struct SolvePlan {
     std::unordered_map<entt::entity, std::size_t> element_index;
     /// Human-readable selection summary (one line per distinct formulation).
     std::vector<std::string> summary;
+
+    // Discrete contributions bound before assembly (P6): what the analysis
+    // will actually apply, and service loads/constraints that enter it.
+    ConstraintSupport support;
+    ContributionBinding spc;
+    ContributionBinding tie;
+    ContributionBinding general_contact;
+    ContributionBinding mortar_contact;
+    ContributionBinding nodal_loads;
+    ContributionBinding pressure_loads;
+    ContributionBinding base_acceleration;
 
     const ElementBinding* binding(entt::entity element) const {
         const auto it = element_index.find(element);

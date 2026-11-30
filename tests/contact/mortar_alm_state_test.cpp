@@ -26,6 +26,7 @@
 #include "contact/ContactPreprocessor.h"
 #include "components/mesh_components.h"
 #include "DofMap.h"
+#include "state/StateManager.h"
 
 namespace {
 
@@ -37,6 +38,7 @@ constexpr double kLambda = 400.0;
 // The parent tet gives h = 1, so kappa = e_ref = 200.
 struct Case {
     entt::registry registry;
+    MortarStateCollection states;  // 状态层拥有的历史 (此处由测试直接持有)
     entt::entity slave[4];
     entt::entity master[4];
 };
@@ -94,7 +96,7 @@ Case make_case(double slave_z) {
     }
     dof_map.num_total_dofs = 24;
 
-    auto& states = c.registry.ctx().emplace<MortarStateCollection>();
+    auto& states = c.states;
     states.resize_for(1);
     return c;
 }
@@ -105,7 +107,7 @@ void stage_converged_trial(Case& c) {
     s.lambda_trial = kLambda;    // staged by the previous outer augmentation
     s.trial_valid = true;
     for (int i = 0; i < 4; ++i) {
-        c.registry.ctx().get<MortarStateCollection>().per_contact[0][c.slave[i]] = s;
+        c.states.per_contact[0][c.slave[i]] = s;
     }
 }
 
@@ -116,10 +118,10 @@ TEST(MortarAlmState, ZeroGapPreservesStagedTrialMultiplier) {
     stage_converged_trial(c);
 
     const Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
-    const double corr = ImplicitMortarContact::alm_augment_mortar(c.registry, u);
+    const double corr = ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u);
 
     EXPECT_NEAR(corr, 0.0, 1.0e-9);
-    const auto& per_node = c.registry.ctx().get<MortarStateCollection>().per_contact[0];
+    const auto& per_node = c.states.per_contact[0];
     for (int i = 0; i < 4; ++i) {
         const MortarNodeState& s = per_node.at(c.slave[i]);
         EXPECT_TRUE(s.trial_valid);
@@ -141,11 +143,11 @@ TEST(MortarAlmState, CorrectionMeasuredFromEffectiveMultiplier) {
     stage_converged_trial(c);
 
     const Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
-    const double corr = ImplicitMortarContact::alm_augment_mortar(c.registry, u);
+    const double corr = ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u);
 
     constexpr double kExpected = -kEref * kGap;  // kappa * |g_n| = 0.05
     EXPECT_NEAR(corr, kExpected, 1.0e-9);
-    const auto& per_node = c.registry.ctx().get<MortarStateCollection>().per_contact[0];
+    const auto& per_node = c.states.per_contact[0];
     for (int i = 0; i < 4; ++i) {
         const MortarNodeState& s = per_node.at(c.slave[i]);
         EXPECT_TRUE(s.trial_valid);
@@ -160,11 +162,11 @@ TEST(MortarAlmState, TrialAugmentationDoesNotTouchAcceptedState) {
     Case c = make_case(kPen);
 
     const Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
-    const double first = ImplicitMortarContact::alm_augment_mortar(c.registry, u);
+    const double first = ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u);
     EXPECT_GT(first, 0.0);
 
     auto read_states = [&c]() {
-        return c.registry.ctx().get<MortarStateCollection>().per_contact[0];
+        return c.states.per_contact[0];
     };
     for (int i = 0; i < 4; ++i) {
         const MortarNodeState& s = read_states().at(c.slave[i]);
@@ -174,19 +176,70 @@ TEST(MortarAlmState, TrialAugmentationDoesNotTouchAcceptedState) {
     }
 
     // Second trial evaluation (increment still not accepted).
-    ImplicitMortarContact::alm_augment_mortar(c.registry, u);
+    ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u);
     for (int i = 0; i < 4; ++i) {
         const MortarNodeState& s = read_states().at(c.slave[i]);
         EXPECT_NEAR(s.lambda, 0.0, 1.0e-12) << "rejected trial polluted accepted state";
     }
 
     // Accepting the increment promotes the staged multiplier exactly once.
-    ImplicitMortarContact::commit_mortar_state(c.registry, u);
+    ImplicitMortarContact::commit_mortar_state(c.registry, c.states, u);
     for (int i = 0; i < 4; ++i) {
         const MortarNodeState& s = read_states().at(c.slave[i]);
         EXPECT_GT(s.lambda, 0.0);
         EXPECT_FALSE(s.trial_valid);
         EXPECT_NEAR(s.lambda_trial, 0.0, 1.0e-12);
+    }
+}
+
+// 增量被拒绝 (cutback) 时, 整个试算对象被丢弃: 为已被放弃的目标暂存的乘子
+// 不进入下一次尝试。这是「ALM 增广 -> Newton 失败 -> cutback -> 新目标」
+// 的检查点 (docs/state.md 生命周期)。
+TEST(MortarAlmState, CutbackDiscardsStagedMultiplier) {
+    constexpr double kPen = 1.0e-3;
+    Case c = make_case(kPen);
+
+    state::StateManager& manager = state::StateManager::register_in(c.registry);
+    manager.bind(24, 0, 1);
+
+    const Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
+    state::AcceptedState& trial = manager.begin_trial();
+    const double corr =
+        ImplicitMortarContact::alm_augment_mortar(c.registry, trial.mortar, u);
+    EXPECT_GT(corr, 0.0);
+    ASSERT_FALSE(trial.mortar.per_contact[0].empty());
+    EXPECT_TRUE(trial.mortar.per_contact[0].at(c.slave[0]).trial_valid);
+
+    // Newton 失败 -> cutback: 丢弃试算, 从同一已接受状态重新开始。
+    manager.discard_trial();
+    EXPECT_TRUE(manager.accepted().mortar.per_contact[0].empty())
+        << "cutback wrote into the accepted state";
+
+    state::AcceptedState& retry = manager.begin_trial();
+    for (int i = 0; i < 4; ++i) {
+        EXPECT_TRUE(retry.mortar.per_contact[0].empty())
+            << "staged multiplier leaked into the retry of a new target";
+    }
+
+    // 同一目标内的再次增广保留暂存乘子 (不丢弃试算)。
+    const double again =
+        ImplicitMortarContact::alm_augment_mortar(c.registry, retry.mortar, u);
+    EXPECT_GT(again, 0.0);
+    EXPECT_TRUE(retry.mortar.per_contact[0].at(c.slave[0]).trial_valid);
+
+    // 接受: 暂存乘子随试算整体提升。
+    ImplicitMortarContact::commit_mortar_state(c.registry, retry.mortar, u);
+    retry.time = 0.5;
+    retry.increment = 1;
+    const state::CommitResult committed = manager.accept_trial();
+    ASSERT_TRUE(committed.ok) << committed.error;
+    EXPECT_FALSE(manager.trial_active());
+    EXPECT_DOUBLE_EQ(manager.accepted().time, 0.5);
+    EXPECT_EQ(manager.accepted().increment, 1);
+    for (int i = 0; i < 4; ++i) {
+        const MortarNodeState& s = manager.accepted().mortar.per_contact[0].at(c.slave[i]);
+        EXPECT_GT(s.lambda, 0.0);
+        EXPECT_FALSE(s.trial_valid);
     }
 }
 

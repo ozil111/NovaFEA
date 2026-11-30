@@ -13,6 +13,7 @@
 #include <Eigen/Dense>
 
 #include "assemble/AssemblySystem.h"
+#include "contact/ContactState.h"   // ContactStateCollection
 #include "contact/ContactSystem.h"  // ContactDiagnostics
 
 /**
@@ -87,9 +88,12 @@ struct ImplicitContact {
      *          part (documented symmetric approximation: the non-symmetric
      *          mu-coupling d t / d g_n term is dropped to keep LDLT
      *          applicable); frictionless pairs keep the plain k_n n n^T.
+     * @param states contact history of the state being assembled; trial
+     *               evaluations read it and never write it.
      * @return false on missing ContactSurfaceCollection/DofMap (caller error)
      */
     static bool assemble_contact(entt::registry& registry,
+                                 const ContactStateCollection& states,
                                  const Eigen::VectorXd& u,
                                  Eigen::VectorXd* F_int,
                                  std::vector<AssemblySystem::Triplet>* triplets);
@@ -106,8 +110,15 @@ struct ImplicitContact {
      *          and lambda reset) — separation forgets the friction state.
      *          Must be called exactly once per accepted increment, after
      *          u_n has been updated; never during Newton iterations.
+     * @param states contact history of the candidate increment. The state
+     *               layer owns this object; a failure leaves it unreferenced
+     *               by the accepted state, so a rejected increment cannot
+     *               expose a partially committed history.
+     * @return false when the pair evaluation fails (caller aborts the
+     *         increment instead of accepting it)
      */
-    static void commit_contact_state(entt::registry& registry,
+    static bool commit_contact_state(entt::registry& registry,
+                                     ContactStateCollection& states,
                                      const Eigen::VectorXd& u);
 
     /**
@@ -121,9 +132,12 @@ struct ImplicitContact {
      *          The caller re-runs Newton while the returned correction
      *          exceeds the convergence tolerance; commit_contact_state then
      *          promotes the trial multipliers.
+     * @param states contact history of the current trial. Staged multipliers
+     *               live in this trial object only and disappear with it.
      * @return max |lambda update| over active ALM pairs (0.0 when converged/none)
      */
     static double alm_augment_if_needed(entt::registry& registry,
+                                        ContactStateCollection& states,
                                         const Eigen::VectorXd& u);
 
     /**
@@ -133,6 +147,7 @@ struct ImplicitContact {
      *          (same conventions as the explicit ContactDiagnostics).
      */
     static bool evaluate_contact_diagnostics(entt::registry& registry,
+                                             const ContactStateCollection& states,
                                              const Eigen::VectorXd& u,
                                              ContactDiagnostics& out);
 };

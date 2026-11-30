@@ -43,6 +43,7 @@ void MassSystem::compute_lumped_mass(entt::registry& registry) {
 
     for (auto element_entity : element_view) {
         const formulation::Definition* definition = nullptr;
+        formulation::MassKernel kernel = formulation::MassKernel::None;
         int npts = 1;
 
         if (plan != nullptr) {
@@ -52,6 +53,7 @@ void MassSystem::compute_lumped_mass(entt::registry& registry) {
                 continue;
             }
             definition = binding->definition;
+            kernel = binding->mass_kernel;
             npts = binding->integration_points;
         } else {
             bool legacy = false;
@@ -63,9 +65,10 @@ void MassSystem::compute_lumped_mass(entt::registry& registry) {
                 continue;
             }
             npts = formulation::element_integration_points(registry, element_entity);
+            kernel = definition->mass;
         }
 
-        switch (definition->mass) {
+        switch (kernel) {
             case formulation::MassKernel::Hex8:
                 if (compute_c3d8_mass(registry, element_entity, npts)) {
                     element_count++;

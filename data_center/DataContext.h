@@ -15,6 +15,18 @@
 // Forward declaration
 struct TopologyData;
 
+namespace data {
+
+/**
+ * @brief Forget derived model, discrete-problem and solver state
+ * @details Called when a model is replaced in the same process. Entities are
+ *          cleared by the caller; this only drops registry-context data whose
+ *          validity depended on the previous model (docs/state.md, section 6).
+ */
+void reset_derived(entt::registry& registry);
+
+}  // namespace data
+
 /**
  * @brief The central data hub for the entire application
  * @details This structure holds the single source of truth - the EnTT registry.
@@ -23,7 +35,6 @@ struct TopologyData;
  */
 struct DataContext {
     entt::registry registry;
-    
     /**
      * @brief Current analysis entity (first analysis in input)
      * @details Set by the parser from the "analysis" field in JSON input.
@@ -49,13 +60,15 @@ struct DataContext {
 
     /**
      * @brief Clears all entities and components from the registry
-     * @details Derived state in registry.ctx() (TopologyData, DofMap, the
-     *          prepared SolvePlan, model diagnostics) is owned by the systems
-     *          that create it: parsers reset diagnostics when a full import
-     *          replaces the model and preparation clears the previous plan.
+     * @details Replacing the model also invalidates every derived structure:
+     *          topology, DOF map, prepared plan, contact/tie preprocessing and
+     *          the solver state layer all describe the previous model and must
+     *          not survive (docs/state.md, section 6). Model diagnostics are
+     *          reset by the parsers.
      */
     void clear() {
         registry.clear();
+        data::reset_derived(registry);
         analysis_entity = entt::null;
         output_entity = entt::null;
         cli_output_path.clear();

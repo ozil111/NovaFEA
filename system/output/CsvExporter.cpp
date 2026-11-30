@@ -18,6 +18,7 @@
 #include "element/tet10/Tet10StiffnessMatrix.h"
 #include "element/hex20/Hex20StiffnessMatrix.h"
 #include "TopologyData.h"
+#include "state/StateManager.h"
 #include "../element/FormulationRegistry.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
@@ -42,6 +43,11 @@ static constexpr const char* INSTANCE_NAME = "PART-1-1";
 
 bool CsvExporter::save(const std::string& prefix, const DataContext& data_context) {
     const auto& registry = data_context.registry;
+    // Element histories are read from the accepted solver state (docs/state.md),
+    // never from ad-hoc registry components.
+    const state::StateManager* manager = state::StateManager::find(registry);
+    const state::AcceptedState* solver_state =
+        manager == nullptr ? nullptr : &manager->accepted();
 
     // ---- Disp CSV ----
     {
@@ -146,38 +152,44 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             ed.eid = eid;
             ed.type_id = type_id;
 
-            // LG 分支: 从单元历史状态输出 (对应 UEL SVARS 提交值)
-            // C3D8 全积分 LG (C3D8FullLGState): 8 IP × S/LE + EVOL
+            // LG 分支: 从状态层的已接受单元历史输出 (对应 UEL SVARS 提交值)。
+            // C3D8 全积分 LG: 8 IP × S/LE + EVOL
             // (97 行/单元, 行序对齐 Abaqus 提取; LG 套件 gap#1)
-            if (type_id == 308 &&
-                registry.all_of<Component::C3D8FullLGState>(entity)) {
-                const auto& st = registry.get<Component::C3D8FullLGState>(entity);
-                ed.is_lg = true;
-                ed.valid = true;
-                ed.n_ip = 8;
-                for (int ip = 0; ip < 8; ++ip) {
-                    for (int c = 0; c < 6; ++c) {
-                        ed.stress_ip(ip, c) = st.stress[ip][c];
-                        ed.strain_ip(ip, c) = st.le_strain[ip][c];
+            if (type_id == 308) {
+                const Component::C3D8FullLGState* full =
+                    solver_state != nullptr ? solver_state->full_history(eid) : nullptr;
+                if (full != nullptr) {
+                    const auto& st = *full;
+                    ed.is_lg = true;
+                    ed.valid = true;
+                    ed.n_ip = 8;
+                    for (int ip = 0; ip < 8; ++ip) {
+                        for (int c = 0; c < 6; ++c) {
+                            ed.stress_ip(ip, c) = st.stress[ip][c];
+                            ed.strain_ip(ip, c) = st.le_strain[ip][c];
+                        }
                     }
+                    ed.evol = st.evol;
+                    elem_data.push_back(ed);
+                    continue;
                 }
-                ed.evol = st.evol;
-                elem_data.push_back(ed);
-                continue;
             }
 
-            if ((type_id == 308 || type_id == 304) &&
-                registry.all_of<Component::C3D8LGState>(entity)) {
-                const auto& st = registry.get<Component::C3D8LGState>(entity);
-                ed.is_lg = true;
-                ed.valid = true;
-                for (int c = 0; c < 6; ++c) {
-                    ed.stress[c] = st.stress[c];
-                    ed.strain[c] = st.le_strain[c];
+            if (type_id == 308 || type_id == 304) {
+                const Component::C3D8LGState* reduced =
+                    solver_state != nullptr ? solver_state->reduced_history(eid) : nullptr;
+                if (reduced != nullptr) {
+                    const auto& st = *reduced;
+                    ed.is_lg = true;
+                    ed.valid = true;
+                    for (int c = 0; c < 6; ++c) {
+                        ed.stress[c] = st.stress[c];
+                        ed.strain[c] = st.le_strain[c];
+                    }
+                    ed.evol = st.evol;
+                    elem_data.push_back(ed);
+                    continue;
                 }
-                ed.evol = st.evol;
-                elem_data.push_back(ed);
-                continue;
             }
 
             if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size())

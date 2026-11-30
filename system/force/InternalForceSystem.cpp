@@ -9,6 +9,7 @@
 #include "InternalForceSystem.h"
 #include "../../data_center/components/mesh_components.h"
 #include "../element/FormulationRegistry.h"
+#include "../prepare/PrepareAnalysis.h"
 #include "c3d8r/C3D8RInternalForce.h"
 #include "tet4/Tet4InternalForce.h"
 #include <spdlog/spdlog.h>
@@ -27,24 +28,38 @@ void InternalForceSystem::compute_internal_forces(entt::registry& registry) {
     // Reset internal forces first
     reset_internal_forces(registry);
 
-    // The small-strain internal-force kernel comes from the element formulation
-    // identity. This path is still explicit-only (single point / Tet4); the
-    // capability is declared in the formulation registry, so a formula without
-    // one is reported instead of being inferred from integration points.
+    // The small-strain internal-force kernel comes from the prepared discrete
+    // problem (SolvePlan); the fallback keeps direct kernel tests working.
     auto element_view = registry.view<Component::Connectivity, Component::ElementType>();
+    const prepare::SolvePlan* plan = prepare::plan(registry);
     size_t element_count = 0;
 
     for (auto element_entity : element_view) {
-        bool legacy = false;
-        std::string why;
-        const formulation::Definition* definition =
-            formulation::resolve_element(registry, element_entity, &legacy, &why);
-        if (definition == nullptr) {
-            spdlog::warn("InternalForceSystem: element has no internal-force kernel: {}", why);
-            continue;
+        const formulation::Definition* definition = nullptr;
+        formulation::ForceKernel kernel = formulation::ForceKernel::None;
+        if (plan != nullptr) {
+            const prepare::ElementBinding* binding = plan->binding(element_entity);
+            if (binding == nullptr) {
+                spdlog::error("InternalForceSystem: element is not bound in the "
+                              "prepared solve plan; skipped");
+                continue;
+            }
+            definition = binding->definition;
+            kernel = binding->force_kernel;
+        } else {
+            bool legacy = false;
+            std::string why;
+            definition =
+                formulation::resolve_element(registry, element_entity, &legacy, &why);
+            if (definition == nullptr) {
+                spdlog::error("InternalForceSystem: element has no internal-force "
+                              "kernel: {}", why);
+                continue;
+            }
+            kernel = definition->internal_force;
         }
 
-        switch (definition->internal_force) {
+        switch (kernel) {
             case formulation::ForceKernel::C3D8R:
                 if (compute_c3d8r_internal_forces(registry, element_entity)) {
                     element_count++;
@@ -57,9 +72,9 @@ void InternalForceSystem::compute_internal_forces(entt::registry& registry) {
                 break;
             case formulation::ForceKernel::None:
             default:
-                spdlog::warn("InternalForceSystem: formulation '{}' provides no "
-                             "small-strain internal force; element skipped",
-                             definition->name);
+                spdlog::error("InternalForceSystem: formulation '{}' provides no "
+                              "small-strain internal force; element skipped",
+                              definition->name);
                 break;
         }
     }
