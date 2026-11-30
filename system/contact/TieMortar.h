@@ -370,7 +370,8 @@ struct TieWeightRow {
     /// the master facet type, but grad_parallel N_B of a Q8 master is taken
     /// from its four corner nodes' Q4 bilinear map at the projected parent
     /// coordinates (S55 identification); the midside gradients are zero.
-    /// T6 masters keep their own gradient (their gap rule is unresolved).
+    /// T6 masters likewise take the constant gradient of their three corners
+    /// (T3 map, S56), with zero midside gradients.
     /// Empty for zero gap and for the overlap branch (no coupling there).
     std::vector<int> offset_masters;        ///< coupling master nodes, sorted ascending
     std::vector<Eigen::Matrix3d> offset_weights;  ///< [c][d] coefficient, parallel to offset_masters
