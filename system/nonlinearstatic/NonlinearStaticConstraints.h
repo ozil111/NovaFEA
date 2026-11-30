@@ -16,37 +16,22 @@
 #include <entt/entt.hpp>
 
 #include "assemble/AssemblySystem.h"
+#include "prepare/SpcConstraints.h"
 
 namespace nonlinearstatic {
 
 /**
  * @brief SPC 指定位移信息与自由 DOF 映射
- * @details build() 先收集 SPC 对应的全局 DOF、末端指定位值与幅值曲线,
- *          再据此构造自由 DOF 映射 (约束 DOF -> -1)。
+ * @details The collector itself is shared with linear static and modal
+ *          (prepare::SpcInfo); this alias keeps the nonlinear naming used by
+ *          the Newton loop. The time-application rule stays here: nonlinear
+ *          static evaluates prescribed_displacements() at t_new (RAMP by
+ *          t/endtime or the amplitude curve), whereas linear static applies the
+ *          declared value at the end time.
  *          mortar tie 消元变换的初始化继续由 runner 完成 (需要
  *          ContactPreprocessor 的标量约束行), 不属于本模块。
  */
-struct ConstraintInfo {
-    std::vector<char> is_constrained;  // 0/1 flags, size = ndof
-    std::vector<double> value;         // SPC end-of-step prescribed value
-    std::vector<entt::entity> curve;   // per-dof amplitude curve (null = linear ramp)
-
-    // 自由 DOF 映射 (约束 DOF -> -1; free_to_old 为保留自由 DOF 列表)
-    std::vector<int> old_to_free;
-    std::vector<int> free_to_old;
-    int nfree = 0;
-
-    /** 构建 SPC 约束信息与自由 DOF 映射 */
-    static ConstraintInfo build(entt::registry& registry, int ndof);
-
-    /**
-     * @brief t_new 时刻的指定位移向量
-     * @details 指定位移 (RAMP: 线性缩放; 有幅值曲线的约束按曲线求值),
-     *          lambda = t_new/endtime。
-     */
-    Eigen::VectorXd prescribed_displacements(entt::registry& registry,
-                                             double t_new, double lambda) const;
-};
+using ConstraintInfo = prepare::SpcInfo;
 
 /**
  * @brief t 时刻的外力向量 (节点力按曲线求值缩放; 表面压力无幅值时按 RAMP 缩放)

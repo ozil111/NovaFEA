@@ -1,0 +1,259 @@
+// tests/prepare/prepare_analysis_test.cpp
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ */
+//
+// Analysis preparation / formulation binding tests.
+//
+// Pins the contract that replaced the implicit "IntegrationPoints > 1" switch:
+// every element is bound to an explicit formulation before assembly, mixed
+// Hexa8 sections keep their own stiffness, and unsupported declarations are
+// rejected with the responsible object instead of being skipped.
+
+#include <gtest/gtest.h>
+
+#include <Eigen/Dense>
+#include <entt/entt.hpp>
+
+#include <array>
+#include <algorithm>
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "DataContext.h"
+#include "ModelDiagnostics.h"
+#include "TopologyData.h"
+#include "assemble/AssemblySystem.h"
+#include "components/material_components.h"
+#include "components/mesh_components.h"
+#include "components/property_components.h"
+#include "dof/DofNumberingSystem.h"
+#include "element/FormulationRegistry.h"
+#include "material/mat1/LinearElasticMatrixSystem.h"
+#include "prepare/PrepareAnalysis.h"
+
+namespace {
+
+constexpr double kE = 210.0e3;
+constexpr double kNu = 0.3;
+
+constexpr double kHexSigns[8][3] = {
+    {-1, -1, -1}, {1, -1, -1}, {1, 1, -1}, {-1, 1, -1},
+    {-1, -1,  1}, {1, -1,  1}, {1, 1,  1}, {-1, 1,  1}};
+
+/// One unit cube with 8 fresh nodes, origin offset in x.
+void add_cube(DataContext& data, int element_uid, int npts, double x_offset,
+              const char* formulation, entt::entity property) {
+    auto& registry = data.registry;
+    std::vector<entt::entity> nodes;
+    nodes.reserve(8);
+    for (int i = 0; i < 8; ++i) {
+        const entt::entity node = registry.create();
+        registry.emplace<Component::Position>(
+            node, x_offset + 0.5 * kHexSigns[i][0], 0.5 * kHexSigns[i][1],
+            0.5 * kHexSigns[i][2]);
+        registry.emplace<Component::NodeUid>(node, element_uid * 100 + i);
+        nodes.push_back(node);
+    }
+    const entt::entity element = registry.create();
+    registry.emplace<Component::ElementUid>(element, element_uid);
+    registry.emplace<Component::ElementType>(element, 308);
+    auto& conn = registry.emplace<Component::Connectivity>(element);
+    conn.nodes = nodes;
+    registry.emplace<Component::PropertyRef>(element, property);
+    if (formulation != nullptr) {
+        registry.emplace<Component::ElementFormulation>(
+            element,
+            Component::ElementFormulation{formulation, npts, "test fixture"});
+    }
+}
+
+struct Fixture {
+    DataContext data;
+    entt::entity material = entt::null;
+    entt::entity property = entt::null;
+};
+
+void add_material(DataContext& data) {
+    auto& registry = data.registry;
+    const entt::entity material = registry.create();
+    registry.emplace<Component::MaterialID>(material, 1);
+    registry.emplace<Component::MaterialModel>(material,
+                                               Component::MaterialModel{"IsotropicElastic"});
+    registry.emplace<Component::LinearElasticParams>(
+        material, Component::LinearElasticParams{7.85e-9, kE, kNu});
+    compute_single_linear_elastic_matrix(registry, material);
+}
+
+entt::entity add_section(DataContext& data, int npts) {
+    const entt::entity property = data.registry.create();
+    data.registry.emplace<Component::SolidProperty>(property, 1);
+    data.registry.emplace<Component::IntegrationPoints>(property, npts);
+    return property;
+}
+
+void add_topology_binding(DataContext& data, entt::entity material,
+                          const std::vector<int>& element_uids) {
+    auto topology = std::make_unique<TopologyData>();
+    int max_uid = 0;
+    for (int uid : element_uids) max_uid = std::max(max_uid, uid);
+    topology->element_uid_to_material_map.assign(
+        static_cast<std::size_t>(max_uid) + 1, entt::null);
+    for (int uid : element_uids) {
+        topology->element_uid_to_material_map[static_cast<std::size_t>(uid)] = material;
+    }
+    data.registry.ctx().emplace<std::unique_ptr<TopologyData>>(std::move(topology));
+}
+
+/// Element stiffness computed through the same dispatcher assembly uses.
+Eigen::MatrixXd element_stiffness(entt::registry& registry, entt::entity element, int dofs) {
+    std::vector<double> buffer(60 * 60, 0.0);
+    int element_dofs = 0;
+    EXPECT_TRUE(AssemblySystem::compute_element_stiffness_dispatcher(
+        registry, element, buffer.data(), element_dofs));
+    EXPECT_EQ(element_dofs, dofs);
+    Eigen::MatrixXd ke(dofs, dofs);
+    for (int i = 0; i < dofs; ++i) {
+        for (int j = 0; j < dofs; ++j) ke(i, j) = buffer[static_cast<std::size_t>(i * dofs + j)];
+    }
+    return ke;
+}
+
+}  // namespace
+
+TEST(PrepareAnalysis, BindsMixedFormulationsIndependentlyOfInputOrder) {
+    Fixture fixture;
+    add_material(fixture.data);
+    fixture.property = add_section(fixture.data, 1);
+    fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
+    add_topology_binding(fixture.data, fixture.material, {1, 2});
+
+    // Element 1: C3D8 full integration, element 2: C3D8R (same 308 topology).
+    add_cube(fixture.data, 1, 8, 0.0, "C3D8", fixture.property);
+    add_cube(fixture.data, 2, 1, 2.0, "C3D8R", fixture.property);
+
+    const prepare::Result result =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic);
+    ASSERT_TRUE(result.ok) << (result.errors.empty() ? "" : result.errors.front());
+
+    const prepare::SolvePlan* plan = prepare::plan(fixture.data.registry);
+    ASSERT_NE(plan, nullptr);
+    ASSERT_EQ(plan->elements.size(), 2u);
+
+    // Reference stiffness for each formulation in isolation.
+    auto reference = [](const char* name, int npts) {
+        DataContext data;
+        add_material(data);
+        const entt::entity property = add_section(data, npts);
+        const entt::entity material = data.registry.view<Component::MaterialID>().front();
+        add_topology_binding(data, material, {1});
+        add_cube(data, 1, npts, 0.0, name, property);
+        return element_stiffness(data.registry,
+                                 data.registry.view<Component::ElementType>().front(), 24);
+    };
+    const Eigen::MatrixXd ke_full = reference("C3D8", 8);
+    const Eigen::MatrixXd ke_reduced = reference("C3D8R", 1);
+    EXPECT_GT((ke_full - ke_reduced).cwiseAbs().maxCoeff(), 1e-6)
+        << "the two formulations must differ, otherwise the test cannot detect a swap";
+
+    auto elements = fixture.data.registry.view<Component::ElementUid, Component::ElementType>();
+    std::array<entt::entity, 2> by_uid{};
+    for (auto element : elements) {
+        const int uid = elements.get<Component::ElementUid>(element).value;
+        by_uid[static_cast<std::size_t>(uid - 1)] = element;
+    }
+
+    const Eigen::MatrixXd mixed_full = element_stiffness(fixture.data.registry, by_uid[0], 24);
+    const Eigen::MatrixXd mixed_reduced = element_stiffness(fixture.data.registry, by_uid[1], 24);
+    EXPECT_LT((mixed_full - ke_full).cwiseAbs().maxCoeff(), 1e-9);
+    EXPECT_LT((mixed_reduced - ke_reduced).cwiseAbs().maxCoeff(), 1e-9);
+
+    // Reversing the entity creation order must select the same kernels.
+    DataContext reversed;
+    add_material(reversed);
+    const entt::entity property = add_section(reversed, 1);
+    const entt::entity material = reversed.registry.view<Component::MaterialID>().front();
+    add_topology_binding(reversed, material, {1, 2});
+    add_cube(reversed, 2, 1, 2.0, "C3D8R", property);  // reduced first
+    add_cube(reversed, 1, 8, 0.0, "C3D8", property);
+    ASSERT_TRUE(prepare::prepare(reversed, formulation::AnalysisKind::LinearStatic).ok);
+
+    auto reversed_view = reversed.registry.view<Component::ElementUid, Component::ElementType>();
+    for (auto element : reversed_view) {
+        const int uid = reversed_view.get<Component::ElementUid>(element).value;
+        const Eigen::MatrixXd mixed =
+            element_stiffness(reversed.registry, element, 24);
+        const Eigen::MatrixXd& expected = (uid == 1) ? ke_full : ke_reduced;
+        EXPECT_LT((mixed - expected).cwiseAbs().maxCoeff(), 1e-9)
+            << "element " << uid;
+    }
+}
+
+TEST(PrepareAnalysis, RejectsUnsupportedFormulationWithObjectIdentity) {
+    Fixture fixture;
+    add_material(fixture.data);
+    fixture.property = add_section(fixture.data, 8);
+    fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
+    add_topology_binding(fixture.data, fixture.material, {1, 2});
+    add_cube(fixture.data, 1, 8, 0.0, "C3D8", fixture.property);
+    add_cube(fixture.data, 2, 8, 2.0, "C3D8I", fixture.property);
+
+    const prepare::Result result =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic);
+    EXPECT_FALSE(result.ok);
+    EXPECT_EQ(prepare::plan(fixture.data.registry), nullptr);
+
+    bool mentions_element = false;
+    for (const auto& error : result.errors) {
+        if (error.find("element 2") != std::string::npos &&
+            error.find("C3D8I") != std::string::npos) {
+            mentions_element = true;
+        }
+    }
+    EXPECT_TRUE(mentions_element) << (result.errors.empty() ? "" : result.errors.front());
+}
+
+TEST(PrepareAnalysis, RejectsParseTimeErrorsEvenWhenElementsLookValid) {
+    Fixture fixture;
+    add_material(fixture.data);
+    fixture.property = add_section(fixture.data, 1);
+    fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
+    add_topology_binding(fixture.data, fixture.material, {1});
+    add_cube(fixture.data, 1, 1, 0.0, "C3D8R", fixture.property);
+
+    model::diagnostics(fixture.data.registry)
+        .add(model::Severity::Error, "DLOAD (line 42)", "load definition",
+             "*DLOAD load type 'GRAV' is not implemented");
+
+    const prepare::Result result =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic);
+    EXPECT_FALSE(result.ok);
+    bool mentions_dload = false;
+    for (const auto& error : result.errors) {
+        if (error.find("DLOAD") != std::string::npos &&
+            error.find("line 42") != std::string::npos) {
+            mentions_dload = true;
+        }
+    }
+    EXPECT_TRUE(mentions_dload);
+}
+
+TEST(PrepareAnalysis, RejectsAnalysisWithoutRequiredCapability) {
+    Fixture fixture;
+    add_material(fixture.data);
+    fixture.property = add_section(fixture.data, 1);
+    fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
+    add_topology_binding(fixture.data, fixture.material, {1});
+    add_cube(fixture.data, 1, 1, 0.0, "C3D10", fixture.property);
+
+    // C3D10 has a stiffness kernel but neither residual/tangent nor lumped mass.
+    const prepare::Result nonlinear =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+    EXPECT_FALSE(nonlinear.ok);
+
+    const prepare::Result modal =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::Modal);
+    EXPECT_FALSE(modal.ok);
+}

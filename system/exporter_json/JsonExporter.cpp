@@ -13,12 +13,14 @@
 #include "components/load_components.h"
 #include "components/analysis_component.h"
 #include "components/contact_components.h"
+#include "element/FormulationRegistry.h"
 #include "nlohmann/json.hpp"
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <iomanip>
 #include <map>
 #include <set>
+#include <unordered_map>
 
 using json = nlohmann::json;
 
@@ -94,6 +96,47 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
         }
     }
 
+    // Formulation identity per property: emitted only when it cannot be
+    // recovered from integration_network, so re-saving an existing deck keeps
+    // byte-identical JSONC (the tracked *.jsonc inputs are rewritten by the
+    // import/export pipelines).
+    struct PropFormulationInfo {
+        std::string name;
+        bool mixed = false;
+        bool derivable = true;
+        bool seen = false;
+    };
+    std::unordered_map<entt::entity, PropFormulationInfo> prop_formulations;
+    {
+        auto elem_view = registry.view<Component::ElementType, Component::PropertyRef>();
+        for (auto elem : elem_view) {
+            const entt::entity property =
+                registry.get<Component::PropertyRef>(elem).property_entity;
+            if (!registry.valid(property)) continue;
+            const std::string name = formulation::element_formulation_name(registry, elem);
+            if (name.empty()) continue;
+
+            const int type_id = registry.get<Component::ElementType>(elem).type_id;
+            int npts = 1;
+            if (registry.all_of<Component::IntegrationPoints>(property)) {
+                npts = registry.get<Component::IntegrationPoints>(property).value;
+            }
+            std::string derived;
+            const bool derivable =
+                formulation::derive_legacy(type_id, npts, &derived, nullptr) &&
+                derived == name;
+
+            PropFormulationInfo& info = prop_formulations[property];
+            if (!info.seen) {
+                info.name = name;
+                info.seen = true;
+            } else if (info.name != name) {
+                info.mixed = true;
+            }
+            info.derivable = info.derivable && derivable;
+        }
+    }
+
     for (auto e : prop_view) {
         int pid = registry.get<Component::PropertyID>(e).value;
         json prop_j;
@@ -107,6 +150,17 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
                 prop_j["integration_network"] = registry.get<Component::IntegrationPoints>(e).value;
             if (registry.all_of<Component::HourglassControl>(e))
                 prop_j["hourglass_control"] = registry.get<Component::HourglassControl>(e).value;
+
+            const auto fit = prop_formulations.find(e);
+            if (fit != prop_formulations.end() && fit->second.seen) {
+                if (fit->second.mixed) {
+                    spdlog::warn("JsonExporter: property {} mixes element "
+                                 "formulations; omitting the 'formulation' field",
+                                 pid);
+                } else if (!fit->second.derivable) {
+                    prop_j["formulation"] = fit->second.name;
+                }
+            }
         } else {
             prop_j["typeid"] = 0;
         }

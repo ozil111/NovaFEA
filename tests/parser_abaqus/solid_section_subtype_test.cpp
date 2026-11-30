@@ -104,6 +104,21 @@ void expect_subtype_preserved(const entt::registry& registry,
     EXPECT_GT(integration_points_of(registry, elem_full), 1);   // C3D8: full
     EXPECT_EQ(1, integration_points_of(registry, elem_reduced)); // C3D8R: reduced
 
+    // The formulation identity itself (not just the integration point count)
+    // must survive the mixed section, with its input provenance.
+    ASSERT_TRUE(registry.all_of<Component::ElementFormulation>(elem_full));
+    ASSERT_TRUE(registry.all_of<Component::ElementFormulation>(elem_reduced));
+    const auto& formulation_full =
+        registry.get<Component::ElementFormulation>(elem_full);
+    const auto& formulation_reduced =
+        registry.get<Component::ElementFormulation>(elem_reduced);
+    EXPECT_EQ(formulation_full.name, "C3D8");
+    EXPECT_EQ(formulation_reduced.name, "C3D8R");
+    EXPECT_EQ(formulation_full.integration_points, 8);
+    EXPECT_EQ(formulation_reduced.integration_points, 1);
+    EXPECT_NE(formulation_full.source.find("*ELEMENT,TYPE=C3D8"), std::string::npos);
+    EXPECT_NE(formulation_full.source.find("*SOLID SECTION"), std::string::npos);
+
     // The mixed ELSET must have been split into two distinct section
     // properties (one per subtype), each referenced by exactly its members.
     ASSERT_TRUE(registry.all_of<Component::PropertyRef>(elem_full));

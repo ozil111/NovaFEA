@@ -48,7 +48,11 @@ struct DataContext {
     std::string cli_output_csv_prefix;
 
     /**
-     * @brief Clears all entities, components, and context data from the registry
+     * @brief Clears all entities and components from the registry
+     * @details Derived state in registry.ctx() (TopologyData, DofMap, the
+     *          prepared SolvePlan, model diagnostics) is owned by the systems
+     *          that create it: parsers reset diagnostics when a full import
+     *          replaces the model and preparation clears the previous plan.
      */
     void clear() {
         registry.clear();

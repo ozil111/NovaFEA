@@ -91,6 +91,47 @@
           }
         ]
       }
+    },
+    {
+      "name": "unsupported_dload_rejected",
+      "description": "未实现的 *DLOAD（GRAV 体力）必须在准备阶段被拒绝并返回非零退出码，不能被静默丢弃后继续求解。",
+      "tags": ["preprocess", "inp", "load", "failure-path", "regression", "core-regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+      "execution": {
+        "outputs": [],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": ["-i", "core_regressions/unsupported_dload.inp"],
+            "timeout": 60,
+            "expected": {
+              "return_code": 1,
+              "output_contains": ["*DLOAD load type 'GRAV' is not implemented", "Analysis preparation failed"]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "unsupported_element_rejected",
+      "description": "无内核的已识别公式（C3D8I 不协调模式）必须在准备阶段按公式名拒绝，不能退化为 C3D8 全积分求解。",
+      "tags": ["preprocess", "inp", "element", "failure-path", "regression", "core-regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+      "execution": {
+        "outputs": [],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": ["-i", "core_regressions/unsupported_element.inp"],
+            "timeout": 60,
+            "expected": {
+              "return_code": 1,
+              "output_contains": ["incompatible-modes hex8 is not implemented", "Analysis preparation failed"]
+            }
+          }
+        ]
+      }
     }
+
   ]
 }

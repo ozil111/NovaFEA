@@ -18,6 +18,7 @@
 #include "element/tet10/Tet10StiffnessMatrix.h"
 #include "element/hex20/Hex20StiffnessMatrix.h"
 #include "TopologyData.h"
+#include "../element/FormulationRegistry.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <iomanip>
@@ -36,18 +37,6 @@ static const char* g_stress_comps[6] = {"S11","S22","S33","S12","S13","S23"};
 static const char* g_strain_comps[6] = {"E11","E22","E33","E12","E13","E23"};
 
 static constexpr const char* INSTANCE_NAME = "PART-1-1";
-
-/** Hexa8 (type 308) 单元积分点数：>1 为 C3D8 全积分（8 个积分点），1 为 C3D8R。 */
-int element_integration_points(const entt::registry& registry, entt::entity element_entity) {
-    if (!registry.all_of<Component::PropertyRef>(element_entity))
-        return 1;
-    const entt::entity property_entity = registry.get<Component::PropertyRef>(element_entity).property_entity;
-    if (property_entity == entt::null || !registry.valid(property_entity))
-        return 1;
-    if (!registry.all_of<Component::SolidProperty, Component::IntegrationPoints>(property_entity))
-        return 1;
-    return registry.get<Component::IntegrationPoints>(property_entity).value;
-}
 
 } // namespace
 
@@ -203,7 +192,7 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
 
             Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(mat.D);
 
-            if (type_id == 308 && element_integration_points(registry, entity) > 1) {
+            if (type_id == 308 && formulation::element_integration_points(registry, entity) > 1) {
                 // C3D8 全积分：8 个积分点 + EVOL
                 // （stress_ip/strain_ip 容量已扩为 27 行，经临时 8 行矩阵中转）
                 Eigen::Matrix<double, 8, 6> stress8;

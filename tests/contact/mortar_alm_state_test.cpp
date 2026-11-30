@@ -153,4 +153,41 @@ TEST(MortarAlmState, CorrectionMeasuredFromEffectiveMultiplier) {
     }
 }
 
+// A rejected trial (outer augmentation re-run without accepting the increment)
+// must not write the accepted multiplier; only commit_mortar_state promotes it.
+TEST(MortarAlmState, TrialAugmentationDoesNotTouchAcceptedState) {
+    constexpr double kPen = 1.0e-3;
+    Case c = make_case(kPen);
+
+    const Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
+    const double first = ImplicitMortarContact::alm_augment_mortar(c.registry, u);
+    EXPECT_GT(first, 0.0);
+
+    auto read_states = [&c]() {
+        return c.registry.ctx().get<MortarStateCollection>().per_contact[0];
+    };
+    for (int i = 0; i < 4; ++i) {
+        const MortarNodeState& s = read_states().at(c.slave[i]);
+        EXPECT_NEAR(s.lambda, 0.0, 1.0e-12) << "trial wrote the accepted multiplier";
+        EXPECT_TRUE(s.trial_valid);
+        EXPECT_GT(s.lambda_trial, 0.0);
+    }
+
+    // Second trial evaluation (increment still not accepted).
+    ImplicitMortarContact::alm_augment_mortar(c.registry, u);
+    for (int i = 0; i < 4; ++i) {
+        const MortarNodeState& s = read_states().at(c.slave[i]);
+        EXPECT_NEAR(s.lambda, 0.0, 1.0e-12) << "rejected trial polluted accepted state";
+    }
+
+    // Accepting the increment promotes the staged multiplier exactly once.
+    ImplicitMortarContact::commit_mortar_state(c.registry, u);
+    for (int i = 0; i < 4; ++i) {
+        const MortarNodeState& s = read_states().at(c.slave[i]);
+        EXPECT_GT(s.lambda, 0.0);
+        EXPECT_FALSE(s.trial_valid);
+        EXPECT_NEAR(s.lambda_trial, 0.0, 1.0e-12);
+    }
+}
+
 }  // namespace

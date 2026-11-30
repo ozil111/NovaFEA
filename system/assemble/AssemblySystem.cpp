@@ -7,6 +7,8 @@
  * Author: Xiaotong Wang (or NovaFEA Team)
  */
 #include "AssemblySystem.h"
+#include "../element/FormulationRegistry.h"
+#include "../prepare/PrepareAnalysis.h"
 #include "../element/c3d8r/C3D8RStiffnessMatrix.h"
 #include "../element/c3d8/C3D8StiffnessMatrix.h"
 #include "../element/tet4/Tet4StiffnessMatrix.h"
@@ -22,20 +24,32 @@
 #include <cstring>
 #include <stdexcept>
 
+// The element formulation is resolved once during analysis preparation and
+// stored in the SolvePlan; assembly only consumes that binding. The legacy
+// fallback below keeps direct callers (explicit solver, unit tests that build
+// a registry by hand) working during the transition.
 namespace {
-// 单元的积分点数（element -> PropertyRef -> SolidProperty -> IntegrationPoints）。
-// Hexa8 (type 308) 以此区分 C3D8R（缩减积分，npts==1）与 C3D8（全积分，npts>1，
-// Abaqus 源为 8 个积分点，Simdroid 源为每方向 2 个）；缺省回退缩减积分。
-int element_integration_points(const entt::registry& registry, entt::entity element_entity) {
-    if (!registry.all_of<Component::PropertyRef>(element_entity))
-        return 1;
-    const auto& property_ref = registry.get<Component::PropertyRef>(element_entity);
-    const entt::entity property_entity = property_ref.property_entity;
-    if (property_entity == entt::null || !registry.valid(property_entity))
-        return 1;
-    if (!registry.all_of<Component::SolidProperty, Component::IntegrationPoints>(property_entity))
-        return 1;
-    return registry.get<Component::IntegrationPoints>(property_entity).value;
+formulation::StiffnessKernel resolve_stiffness_kernel(const entt::registry& registry,
+                                                      entt::entity element_entity,
+                                                      std::string* error_msg) {
+    if (const prepare::SolvePlan* plan = prepare::plan(registry)) {
+        const prepare::ElementBinding* binding = plan->binding(element_entity);
+        if (binding == nullptr) {
+            if (error_msg) *error_msg = "element is not bound in the prepared solve plan";
+            return formulation::StiffnessKernel::None;
+        }
+        return binding->definition->stiffness;
+    }
+
+    std::string why;
+    bool legacy = false;
+    const formulation::Definition* definition =
+        formulation::resolve_element(registry, element_entity, &legacy, &why);
+    if (definition == nullptr) {
+        if (error_msg) *error_msg = why;
+        return formulation::StiffnessKernel::None;
+    }
+    return definition->stiffness;
 }
 } // namespace
 
@@ -99,17 +113,14 @@ bool AssemblySystem::compute_element_stiffness_dispatcher(
 
     Eigen::Map<Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(const_cast<double*>(material_matrix.D));
 
-    switch (type_id) {
-        case 308: {  // Hexa8: C3D8R (reduced) / C3D8 (full), by IntegrationPoints
-            if (element_integration_points(registry, element_entity) > 1) {
-                // C3D8 full integration (2×2×2 Gauss). Invalid geometry
-                // (degenerate / negative Jacobian) must abort the analysis
-                // with an error naming the element (t09): let the exception
-                // propagate — main() converts it to exit code 1.
-                compute_c3d8_stiffness_matrix(registry, element_entity, D, Ke_raw);
-                element_dofs = 24;
-                return true;
-            }
+    // Kernel selection comes from the prepared formulation identity, never from
+    // the integration-point count.
+    std::string kernel_error;
+    const formulation::StiffnessKernel kernel =
+        resolve_stiffness_kernel(registry, element_entity, &kernel_error);
+
+    switch (kernel) {
+        case formulation::StiffnessKernel::C3D8R: {
             try {
                 // Call the raw-buffer C3D8R kernel directly: everything stays
                 // on the stack, no heap allocation and no element-wise copy.
@@ -121,7 +132,17 @@ bool AssemblySystem::compute_element_stiffness_dispatcher(
             }
         }
 
-        case 304: {  // Tetra4 (Tet4) - C kernel, zero Eigen overhead
+        case formulation::StiffnessKernel::C3D8: {
+            // C3D8 full integration (2×2×2 Gauss). Invalid geometry
+            // (degenerate / negative Jacobian) must abort the analysis
+            // with an error naming the element (t09): let the exception
+            // propagate — main() converts it to exit code 1.
+            compute_c3d8_stiffness_matrix(registry, element_entity, D, Ke_raw);
+            element_dofs = 24;
+            return true;
+        }
+
+        case formulation::StiffnessKernel::Tet4: {
             const auto& conn = registry.get<Component::Connectivity>(element_entity);
             if (conn.nodes.size() != 4) {
                 return fail("Tet4 stiffness: Connectivity is not 4 nodes");
@@ -147,32 +168,31 @@ bool AssemblySystem::compute_element_stiffness_dispatcher(
             return true;
         }
 
-        case 310: {  // Tetra10 (C3D10) - 4 点高斯全积分二阶四面体
+        case formulation::StiffnessKernel::Tet10: {
             // 几何非法（退化 / 负 Jacobian）时核内抛异常并中止分析
-            //（与 case 308 C3D8 的 t09 约定一致）。
+            //（与 C3D8 的 t09 约定一致）。
             compute_tet10_stiffness_matrix(registry, element_entity, D, Ke_raw);
             element_dofs = 30;
             return true;
         }
 
-        case 320: {  // Hexa20 (C3D20) - 27 点高斯全积分二阶六面体
-            // 几何非法（退化 / 负 Jacobian）时核内抛异常并中止分析
-            //（与 case 308 C3D8 / case 310 C3D10 的约定一致）。
+        case formulation::StiffnessKernel::Hex20: {
+            // 几何非法（退化 / 负 Jacobian）时核内抛异常并中止分析。
             compute_hex20_stiffness_matrix(registry, element_entity, D, Ke_raw);
             element_dofs = 60;
             return true;
         }
 
+        case formulation::StiffnessKernel::None:
         default:
-            // 未知单元类型没有刚度贡献：静默跳过会让全局 K 缺行（零刚度），
-            // 求解要么奇异要么得到无意义结果。参照 t09 的处理（见 case 308），
-            // 直接抛异常中止分析，由 main() 转为退出码 1。
+            // No stiffness contribution would leave zero-stiffness rows in the
+            // global matrix (singular or meaningless solution). Abort instead
+            // of skipping: main() converts the exception to exit code 1.
             throw std::runtime_error(
-                "Unknown element type " + std::to_string(type_id) +
-                " (element ID " + std::to_string(eid) + "): "
-                "no stiffness kernel available. "
-                "Supported solid types: 304 (C3D4), 308 (C3D8/C3D8R), 310 (C3D10), 320 (C3D20). "
-                "Analysis aborted.");
+                "Element ID " + std::to_string(eid) + " (topology " +
+                std::to_string(type_id) + ") has no linear stiffness kernel" +
+                (kernel_error.empty() ? std::string() : ": " + kernel_error) +
+                ". Analysis aborted.");
     }
 }
 
@@ -184,6 +204,11 @@ void AssemblySystem::assemble_stiffness(
     SparseMatrix& K_global
 ) {
     spdlog::info("AssemblySystem: Starting stiffness matrix assembly...");
+
+    if (prepare::plan(registry) == nullptr) {
+        spdlog::warn("AssemblySystem: no prepared solve plan; deriving element "
+                     "formulations from the legacy integration-point representation");
+    }
 
     // 1. Get the ready-made DofMap from the Context (DofNumberingSystem must run first)
     if (!registry.ctx().contains<DofMap>()) {

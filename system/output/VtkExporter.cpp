@@ -17,6 +17,7 @@
 #include "element/c3d8/C3D8StiffnessMatrix.h"
 #include "components/element_state_components.h"
 #include "element/stress_utils.h"
+#include "../element/FormulationRegistry.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <sstream>
@@ -125,18 +126,6 @@ const char* strain_comp_name(int c) {
     return names[c];
 }
 
-// Hexa8 (type 308) 单元积分点数：>1 为 C3D8 全积分（8 个积分点），1 为 C3D8R。
-int element_integration_points(const entt::registry& registry, entt::entity element_entity) {
-    if (!registry.all_of<Component::PropertyRef>(element_entity))
-        return 1;
-    const entt::entity property_entity = registry.get<Component::PropertyRef>(element_entity).property_entity;
-    if (property_entity == entt::null || !registry.valid(property_entity))
-        return 1;
-    if (!registry.all_of<Component::SolidProperty, Component::IntegrationPoints>(property_entity))
-        return 1;
-    return registry.get<Component::IntegrationPoints>(property_entity).value;
-}
-
 // Compute stress/strain for all cells in the same iteration order the cells
 // are written. Supported: Tet4 (304) and Hex8 (308).
 //   - Hex8 (308) / Tet4 (304) with a committed C3D8LGState (NLGEOM path):
@@ -209,7 +198,7 @@ std::vector<ElementCellData> compute_element_cell_data(
                     const auto& mat = registry.get<Component::LinearElasticMatrix>(mat_entity);
                     if (mat.is_initialized) {
                         Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(mat.D);
-                        if (is_hex8r && element_integration_points(registry, cell_entity) > 1) {
+                        if (is_hex8r && formulation::element_integration_points(registry, cell_entity) > 1) {
                             // C3D8 full integration: per-IP field + mean
                             double evol = 0.0;
                             if (compute_c3d8_stress_strain_ip(registry, cell_entity, D,

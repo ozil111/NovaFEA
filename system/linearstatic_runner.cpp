@@ -24,6 +24,7 @@
 #include "contact/ImplicitContact.h"
 #include "contact/TieMortar.h"
 #include "mesh/TopologySystems.h"
+#include "prepare/SpcConstraints.h"
 #include "output/VtkExporter.h"
 
 #include <Eigen/SparseCholesky>
@@ -39,62 +40,6 @@
 #include <vector>
 
 namespace {
-struct ConstraintInfo {
-    std::vector<char> is_constrained;  // 0/1 flags, size = ndof
-    Eigen::VectorXd u_prescribed;      // prescribed displacement, size = ndof
-};
-
-static inline void mark_dofs_from_string(
-    const std::string& dof_str_raw,
-    std::array<char, 3>& mask_xyz
-) {
-    const unsigned char mask = Component::parse_dof_mask(dof_str_raw);
-    mask_xyz = {
-        static_cast<char>((mask & Component::DOF_MASK_X) ? 1 : 0),
-        static_cast<char>((mask & Component::DOF_MASK_Y) ? 1 : 0),
-        static_cast<char>((mask & Component::DOF_MASK_Z) ? 1 : 0)
-    };
-}
-
-static ConstraintInfo build_constraints(entt::registry& registry, int ndof) {
-    ConstraintInfo info;
-    info.is_constrained.assign(static_cast<size_t>(ndof), 0);
-    info.u_prescribed = Eigen::VectorXd::Zero(ndof);
-
-    if (!registry.ctx().contains<DofMap>()) {
-        spdlog::error("LinearStatic: DofMap not found in Context. Build DOF map first.");
-        return info;
-    }
-    const auto& dof_map = registry.ctx().get<DofMap>();
-
-    auto boundary_view = registry.view<Component::AppliedBoundaryRef>();
-    for (auto node_entity : boundary_view) {
-        const auto& boundary_ref = registry.get<Component::AppliedBoundaryRef>(node_entity);
-        if (!dof_map.has_node(node_entity)) {
-            continue;
-        }
-
-        for (const auto boundary_entity : boundary_ref.boundary_entities) {
-            if (!registry.valid(boundary_entity) || !registry.all_of<Component::BoundarySPC>(boundary_entity)) {
-                continue;
-            }
-            const auto& spc = registry.get<Component::BoundarySPC>(boundary_entity);
-            std::array<char, 3> mask{};
-            mark_dofs_from_string(spc.dof, mask);
-
-            for (int d = 0; d < 3; ++d) {
-                if (!mask[static_cast<size_t>(d)]) continue;
-                int gi = dof_map.get_dof_index(node_entity, d);
-                if (gi >= 0 && gi < ndof) {
-                    info.is_constrained[static_cast<size_t>(gi)] = 1;
-                    info.u_prescribed[gi] = spc.value;
-                }
-            }
-        }
-    }
-
-    return info;
-}
 
 static Eigen::VectorXd build_force_vector(entt::registry& registry, int ndof) {
     Eigen::VectorXd F = Eigen::VectorXd::Zero(ndof);
@@ -121,7 +66,7 @@ static Eigen::VectorXd build_force_vector(entt::registry& registry, int ndof) {
 }
 }  // namespace
 
-void run_linearstatic_solver(DataContext& data_context) {
+bool run_linearstatic_solver(DataContext& data_context) {
     spdlog::info("Starting linear static solver...");
 
     auto& registry = data_context.registry;
@@ -145,13 +90,13 @@ void run_linearstatic_solver(DataContext& data_context) {
     DofNumberingSystem::build_dof_map(registry);
     if (!registry.ctx().contains<DofMap>()) {
         spdlog::error("LinearStatic: Failed to build DofMap.");
-        return;
+        return false;
     }
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
     if (ndof <= 0) {
         spdlog::warn("LinearStatic: Zero DOFs. Nothing to solve.");
-        return;
+        return true;
     }
 
     // 2.5) Mortar tie preprocessing (dual mortar S2S, Puso 2004): the fixed
@@ -204,7 +149,7 @@ void run_linearstatic_solver(DataContext& data_context) {
     if (K.rows() != ndof || K.cols() != ndof) {
         spdlog::error("LinearStatic: Stiffness matrix size mismatch. K is {}x{}, expected {}x{}.",
                       K.rows(), K.cols(), ndof, ndof);
-        return;
+        return false;
     }
 
     // 4.5) Tie (bonded) contributions, by ContactTie method:
@@ -220,7 +165,7 @@ void run_linearstatic_solver(DataContext& data_context) {
     {
         if (!ContactPreprocessor::build_tie_pairs(registry)) {
             spdlog::error("LinearStatic: tie preprocessing failed.");
-            return;
+            return false;
         }
         std::vector<AssemblySystem::Triplet> tie_triplets;
         ImplicitContact::assemble_tie(registry, Eigen::VectorXd::Zero(ndof),
@@ -237,9 +182,10 @@ void run_linearstatic_solver(DataContext& data_context) {
 
     // 5) Constraints (SPC) and reduction / mortar tie elimination
     spdlog::info("Collecting SPC constraints...");
-    const ConstraintInfo cons = build_constraints(registry, ndof);
+    const prepare::SpcInfo cons = prepare::SpcInfo::build(registry, ndof);
 
-    Eigen::VectorXd u = cons.u_prescribed;  // full solution, starts prescribed
+    // Full solution, initialized to the declared prescribed values.
+    Eigen::VectorXd u = Eigen::VectorXd::Map(cons.value.data(), ndof);
     if (has_mortar_tie) {
         // Dual mortar S2S tie: fixed constraint rows u_s = sum W u_m applied
         // by elimination (tiemortar::solve_with_tie_elimination also handles
@@ -254,7 +200,7 @@ void run_linearstatic_solver(DataContext& data_context) {
             if (cons.is_constrained[static_cast<size_t>(d)]) {
                 prescribed_dofs.push_back(d);
                 prescribed_vals.conservativeResize(prescribed_dofs.size());
-                prescribed_vals[prescribed_dofs.size() - 1] = cons.u_prescribed[d];
+                prescribed_vals[prescribed_dofs.size() - 1] = cons.value[d];
             }
         }
         spdlog::info("LinearStatic: applying {} mortar tie constraint row(s) "
@@ -264,7 +210,7 @@ void run_linearstatic_solver(DataContext& data_context) {
                                                    prescribed_vals, u)) {
             spdlog::error("LinearStatic: mortar tie elimination solve failed "
                           "(chained tie or singular system).");
-            return;
+            return false;
         }
     } else {
 
@@ -306,7 +252,7 @@ void run_linearstatic_solver(DataContext& data_context) {
             if (fj >= 0) {
                 triplets.emplace_back(fi, fj, v);
             } else if (cons.is_constrained[static_cast<size_t>(j)]) {
-                rhs[fi] -= v * cons.u_prescribed[j];
+                rhs[fi] -= v * cons.value[j];
             }
         }
     }
@@ -342,7 +288,7 @@ void run_linearstatic_solver(DataContext& data_context) {
 
         if (!solved) {
             spdlog::error("LinearStatic: Failed to solve the linear system.");
-            return;
+            return false;
         }
 
         for (int fi = 0; fi < nfree; ++fi) {
@@ -400,5 +346,6 @@ void run_linearstatic_solver(DataContext& data_context) {
     }
 
     spdlog::info("Linear static solver completed.");
+    return true;
 }
 

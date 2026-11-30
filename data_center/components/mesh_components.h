@@ -85,6 +85,32 @@ namespace Component {
     };
 
     /**
+     * @brief [New] Element formulation identity (attached to element entities)
+     * @details Kept separate from ElementType on purpose (P1): ElementType says
+     *          which topology (Hex8/Tetra4/...) the connectivity follows, while
+     *          ElementFormulation says which discrete approximation the element
+     *          contributes (full integration C3D8, reduced integration C3D8R,
+     *          incompatible modes C3D8I, ...). Two elements can share Hex8
+     *          topology and still carry different formulations.
+     *
+     *          `name` is the authority for every downstream kernel choice
+     *          (assembly, nonlinear residual/tangent, lumped mass, export).
+     *          `integration_points` records the integration rule the
+     *          formulation was created with; `source` preserves where the
+     *          identity came from ("*ELEMENT,TYPE=C3D8R (line 42)" or
+     *          "jsonc:integration_network=1") so a rejection can point back
+     *          to the input declaration.
+     */
+    struct ElementFormulation {
+        std::string name;               // e.g. "C3D8", "C3D8R", "C3D4"
+        int integration_points = 1;
+        std::string source;
+        /// true when the name was derived from the legacy integration-point
+        /// representation instead of being declared by the input.
+        bool derived_legacy = false;
+    };
+
+    /**
      * @brief Element-to-node connectivity
      * @details Attached to element entities. Stores direct entity handles
      * to node entities, enabling fast traversal without ID lookups.

@@ -22,6 +22,7 @@
 #include "contact/TieMortar.h"
 #include "dof/DofNumberingSystem.h"
 #include "mass/MassSystem.h"
+#include "prepare/SpcConstraints.h"
 #include "material/dmatMain.h"
 #include "mesh/TopologySystems.h"
 
@@ -45,60 +46,6 @@
 #include <vector>
 
 namespace {
-
-struct ConstraintInfo {
-    std::vector<char> is_constrained;  // 0/1 flags, size = ndof
-};
-
-static inline void mark_dofs_from_string(
-    const std::string& dof_str_raw,
-    std::array<char, 3>& mask_xyz
-) {
-    const unsigned char mask = Component::parse_dof_mask(dof_str_raw);
-    mask_xyz = {
-        static_cast<char>((mask & Component::DOF_MASK_X) ? 1 : 0),
-        static_cast<char>((mask & Component::DOF_MASK_Y) ? 1 : 0),
-        static_cast<char>((mask & Component::DOF_MASK_Z) ? 1 : 0)
-    };
-}
-
-static ConstraintInfo build_constraints(entt::registry& registry, int ndof) {
-    ConstraintInfo info;
-    info.is_constrained.assign(static_cast<size_t>(ndof), 0);
-
-    if (!registry.ctx().contains<DofMap>()) {
-        spdlog::error("Modal: DofMap not found in Context. Build DOF map first.");
-        return info;
-    }
-    const auto& dof_map = registry.ctx().get<DofMap>();
-
-    auto boundary_view = registry.view<Component::AppliedBoundaryRef>();
-    for (auto node_entity : boundary_view) {
-        const auto& boundary_ref = registry.get<Component::AppliedBoundaryRef>(node_entity);
-        if (!dof_map.has_node(node_entity)) {
-            continue;
-        }
-
-        for (const auto boundary_entity : boundary_ref.boundary_entities) {
-            if (!registry.valid(boundary_entity) || !registry.all_of<Component::BoundarySPC>(boundary_entity)) {
-                continue;
-            }
-            const auto& spc = registry.get<Component::BoundarySPC>(boundary_entity);
-            std::array<char, 3> mask{};
-            mark_dofs_from_string(spc.dof, mask);
-
-            for (int d = 0; d < 3; ++d) {
-                if (!mask[static_cast<size_t>(d)]) continue;
-                int gi = dof_map.get_dof_index(node_entity, d);
-                if (gi >= 0 && gi < ndof) {
-                    info.is_constrained[static_cast<size_t>(gi)] = 1;
-                }
-            }
-        }
-    }
-
-    return info;
-}
 
 // Diagonal lumped-mass matrix over all mapped node DOFs.
 static AssemblySystem::SparseMatrix build_diagonal_mass(
@@ -394,7 +341,7 @@ void run_modal_solver(DataContext& data_context) {
     // 7) Constraints (SPC). Nonzero prescribed values act as zero for the
     //    linear perturbation extraction (red-phase simplification).
     spdlog::info("Collecting SPC constraints...");
-    const ConstraintInfo cons = build_constraints(registry, ndof);
+    const prepare::SpcInfo cons = prepare::SpcInfo::build(registry, ndof);
 
     // 8) Requested mode count (from the dispatched analysis entity, matching
     //    main_novafea.cpp; inactive analysis entries are ignored)

@@ -13,6 +13,7 @@
 #include "components/load_components.h"
 #include "components/analysis_component.h"
 #include "components/simdroid_components.h"
+#include "element/FormulationRegistry.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <sstream>
@@ -234,22 +235,31 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
     // *ELEMENT
     // -----------------------------------------------------------------------
     {
-        // Group elements by type to emit one *ELEMENT block per type.
-        // Hexa8 (308) is split by integration points so the exported deck
-        // round-trips the element subtype: full integration -> C3D8,
-        // reduced integration -> C3D8R.
-        std::map<std::pair<int, bool>, std::vector<entt::entity>> by_type;
+        // Group elements by exported type string. The formulation identity
+        // (Component::ElementFormulation) is the authority: it round-trips
+        // C3D8R vs C3D8 and preserves names that have no kernel (C3D8I, ...)
+        // instead of degrading them to a neighbouring formula. Registries built
+        // without the identity (legacy helpers) fall back to the historical
+        // integration-point interpretation.
+        std::map<std::pair<int, std::string>, std::vector<entt::entity>> by_type;
         auto view = registry.view<const Component::ElementUid, const Component::ElementType>();
         for (auto e : view) {
-            int tid = view.get<const Component::ElementType>(e).type_id;
-            bool full = (tid == 308) && hexa8_is_full_integration(registry, e);
-            by_type[{tid, full}].push_back(e);
+            const int tid = view.get<const Component::ElementType>(e).type_id;
+            std::string type_str;
+            if (registry.all_of<Component::ElementFormulation>(e)) {
+                const std::string& name =
+                    registry.get<Component::ElementFormulation>(e).name;
+                const formulation::Definition* definition = formulation::find(name);
+                type_str = definition != nullptr ? definition->abaqus_type : name;
+            } else {
+                const bool full = (tid == 308) && hexa8_is_full_integration(registry, e);
+                type_str = (tid == 308 && full) ? "C3D8" : id_to_abaqus_type(tid);
+            }
+            by_type[{tid, type_str}].push_back(e);
         }
 
         for (const auto& [key, entities] : by_type) {
-            const int tid = key.first;
-            const bool full = key.second;
-            std::string type_str = (tid == 308 && full) ? "C3D8" : id_to_abaqus_type(tid);
+            const std::string& type_str = key.second;
             out << "*ELEMENT, TYPE=" << type_str << "\n";
 
             // Sort by element ID

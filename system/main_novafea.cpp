@@ -28,6 +28,8 @@
 #include "linearstatic_runner.h"          // Linear static solver logic
 #include "nonlinearstatic_runner.h"       // Nonlinear static (NLGEOM) solver logic
 #include "modal_runner.h"                 // Modal (*FREQUENCY) solver logic
+#include "prepare/PrepareAnalysis.h"      // Formulation binding / capability checks
+#include "element/FormulationRegistry.h"  // AnalysisKind + capability definitions
 #include <algorithm>
 #include <exception>
 #include <iostream>
@@ -440,42 +442,73 @@ int main(int argc, char* argv[]) {
             spdlog::info("Total elements loaded: {}", element_count);
             spdlog::info("Total sets loaded: {}", set_count);
 
-            // --- Run solver if analysis type is specified ---
+            // --- Prepare the discrete problem, then run the requested analysis ---
+            // Preparation binds each element to a formulation for the required
+            // capabilities and rejects unsupported declarations (loads, element
+            // types, analysis/material combinations) before any assembly,
+            // solve or result export happens.
             if (data_context.analysis_entity != entt::null
                 && data_context.registry.valid(data_context.analysis_entity)
-                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)
-                && data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity).value == "explicit") {
-                run_explicit_solver(data_context);
-            } else if (data_context.analysis_entity != entt::null
-                && data_context.registry.valid(data_context.analysis_entity)
-                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)
-                && data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity).value == "static") {
-                // static 分支按 NLGEOM 标志分流: 非线性走 Newton 增量求解器
-                const bool nlgeom = data_context.registry.all_of<Component::Nlgeom>(data_context.analysis_entity)
+                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)) {
+                const auto& analysis =
+                    data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity);
+                const bool nlgeom =
+                    data_context.registry.all_of<Component::Nlgeom>(data_context.analysis_entity)
                     && data_context.registry.get<Component::Nlgeom>(data_context.analysis_entity).value;
-                if (nlgeom) {
+
+                formulation::AnalysisKind kind = formulation::AnalysisKind::LinearStatic;
+                bool kind_ok = true;
+                if (analysis.value == "explicit") {
+                    kind = formulation::AnalysisKind::Explicit;
+                } else if (analysis.value == "static") {
+                    kind = nlgeom ? formulation::AnalysisKind::NonlinearStatic
+                                  : formulation::AnalysisKind::LinearStatic;
+                } else if (analysis.value == "modal") {
+                    kind = formulation::AnalysisKind::Modal;
+                } else {
+                    // The parser records the same problem as a model error; this
+                    // guard keeps the dispatch honest when a model is built
+                    // through another path.
+                    spdlog::error("Unsupported analysis type '{}'; supported: static, modal, explicit.",
+                                  analysis.value);
+                    kind_ok = false;
+                }
+
+                if (!kind_ok) {
+                    return 1;
+                }
+
+                const prepare::Result prepared = prepare::prepare(data_context, kind);
+                if (!prepared.ok) {
+                    spdlog::error("Analysis preparation failed; no solve or result export was performed.");
+                    return 1;
+                }
+
+                if (kind == formulation::AnalysisKind::Explicit) {
+                    run_explicit_solver(data_context);
+                } else if (kind == formulation::AnalysisKind::NonlinearStatic) {
                     if (!run_nonlinearstatic_solver(data_context)) {
                         spdlog::error("Nonlinear static analysis failed; result export aborted.");
                         return 1;
                     }
-                } else {
+                } else if (kind == formulation::AnalysisKind::LinearStatic) {
                     try {
-                        run_linearstatic_solver(data_context);
+                        if (!run_linearstatic_solver(data_context)) {
+                            spdlog::error("Linear static analysis failed; result export aborted.");
+                            return 1;
+                        }
                     } catch (const std::exception& e) {
                         spdlog::error("Linear static analysis failed: {}", e.what());
                         return 1;
                     }
-                }
-            } else if (data_context.analysis_entity != entt::null
-                && data_context.registry.valid(data_context.analysis_entity)
-                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)
-                && data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity).value == "modal") {
-                // Linear perturbation *FREQUENCY extraction
-                try {
-                    run_modal_solver(data_context);
-                } catch (const std::exception& e) {
-                    spdlog::error("Modal analysis failed: {}", e.what());
-                    return 1;
+                } else {
+                    // Linear perturbation *FREQUENCY extraction
+                    try {
+                        run_modal_solver(data_context);
+                    } catch (const std::exception& e) {
+                        spdlog::error("Modal analysis failed: {}", e.what());
+                        return 1;
+                    }
                 }
             }
 

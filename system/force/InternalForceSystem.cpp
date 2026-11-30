@@ -8,7 +8,7 @@
  */
 #include "InternalForceSystem.h"
 #include "../../data_center/components/mesh_components.h"
-#include "../../data_center/components/property_components.h"
+#include "../element/FormulationRegistry.h"
 #include "c3d8r/C3D8RInternalForce.h"
 #include "tet4/Tet4InternalForce.h"
 #include <spdlog/spdlog.h>
@@ -27,56 +27,39 @@ void InternalForceSystem::compute_internal_forces(entt::registry& registry) {
     // Reset internal forces first
     reset_internal_forces(registry);
 
-    // Traverse all elements
+    // The small-strain internal-force kernel comes from the element formulation
+    // identity. This path is still explicit-only (single point / Tet4); the
+    // capability is declared in the formulation registry, so a formula without
+    // one is reported instead of being inferred from integration points.
     auto element_view = registry.view<Component::Connectivity, Component::ElementType>();
     size_t element_count = 0;
 
     for (auto element_entity : element_view) {
-        const auto& element_type = registry.get<Component::ElementType>(element_entity);
+        bool legacy = false;
+        std::string why;
+        const formulation::Definition* definition =
+            formulation::resolve_element(registry, element_entity, &legacy, &why);
+        if (definition == nullptr) {
+            spdlog::warn("InternalForceSystem: element has no internal-force kernel: {}", why);
+            continue;
+        }
 
-        // switch-case dispatch based on element type
-        switch (element_type.type_id) {
-            case 308: {  // C3D8 (8-node hexahedron)
-                // Get integration points from SolidProperty
-                int n_integration_points = 1;  // Default to reduced integration
-                
-                if (registry.all_of<Component::PropertyRef>(element_entity)) {
-                    const auto& property_ref = registry.get<Component::PropertyRef>(element_entity);
-                    entt::entity property_entity = property_ref.property_entity;
-                    
-                    if (registry.all_of<Component::SolidProperty>(property_entity)) {
-                        if (registry.all_of<Component::IntegrationPoints>(property_entity)) {
-                            n_integration_points = registry.get<Component::IntegrationPoints>(property_entity).value;
-                        } else {
-                            spdlog::warn("Property missing IntegrationPoints component. Using default integration points = 1.");
-                        }
-                    } else {
-                        spdlog::warn("Property missing SolidProperty component. Using default integration points = 1.");
-                    }
-                } else {
-                    spdlog::warn("Element missing PropertyRef component. Using default integration points = 1.");
-                }
-                
-                // Only call C3D8R (reduced integration) if integration points = 1
-                if (n_integration_points == 1) {
-                    if (compute_c3d8r_internal_forces(registry, element_entity)) {
-                        element_count++;
-                    }
-                } else {
-                    // TODO: Implement full integration internal force calculation for n_integration_points > 1
-                    spdlog::warn("Internal force calculation with {} integration points is not yet implemented. Skipping element.", n_integration_points);
+        switch (definition->internal_force) {
+            case formulation::ForceKernel::C3D8R:
+                if (compute_c3d8r_internal_forces(registry, element_entity)) {
+                    element_count++;
                 }
                 break;
-            }
-
-            case 304: {  // Tetra4
+            case formulation::ForceKernel::Tet4:
                 if (compute_tet4_internal_forces(registry, element_entity)) {
                     element_count++;
                 }
                 break;
-            }
-
+            case formulation::ForceKernel::None:
             default:
+                spdlog::warn("InternalForceSystem: formulation '{}' provides no "
+                             "small-strain internal force; element skipped",
+                             definition->name);
                 break;
         }
     }

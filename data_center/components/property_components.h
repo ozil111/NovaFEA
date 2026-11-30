@@ -43,6 +43,19 @@ namespace Component {
         int type_id;  // From JSON "typeid"
     };
 
+    /**
+     * @brief [New] Optional declared solid formulation identity
+     * @details Attached to Property entities when the input carries an explicit
+     *          formulation name (JSONC "formulation" field). Elements copy it
+     *          into Component::ElementFormulation so the identity is bound to
+     *          the element (P3). When absent, the parser derives the legacy
+     *          interpretation from IntegrationPoints.
+     */
+    struct SolidFormulation {
+        std::string name;    // e.g. "C3D8R", "Hex8", "C3D8I"
+        std::string source;  // e.g. "jsonc:property.pid=3.formulation"
+    };
+
     // ------------------------------------------------------------------
     //  Common small components (reusable by multiple Property types)
     // ------------------------------------------------------------------

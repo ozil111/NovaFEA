@@ -1,0 +1,301 @@
+// system/prepare/PrepareAnalysis.cpp
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Copyright (c) 2025 NovaFEA. All rights reserved.
+ * Author: Xiaotong Wang (or NovaFEA Team)
+ */
+#include "PrepareAnalysis.h"
+
+#include <spdlog/spdlog.h>
+
+#include "DataContext.h"
+#include "ModelDiagnostics.h"
+#include "TopologyData.h"
+#include "components/material_components.h"
+#include "components/mesh_components.h"
+#include "components/property_components.h"
+#include "mesh/TopologySystems.h"
+
+#include <algorithm>
+#include <map>
+#include <memory>
+#include <stdexcept>
+#include <utility>
+
+namespace prepare {
+
+namespace {
+
+// Keep the console readable when a whole deck uses one unsupported construct;
+// the count is reported after the first entries.
+constexpr std::size_t kMaxReportedIssues = 20;
+constexpr std::size_t kMaxReportedWarnings = 10;
+
+std::string element_label(const entt::registry& registry, entt::entity element) {
+    if (registry.all_of<Component::ElementUid>(element)) {
+        return "element " + std::to_string(registry.get<Component::ElementUid>(element).value);
+    }
+    return "element entity " + std::to_string(static_cast<std::uint32_t>(element));
+}
+
+std::string element_source(const entt::registry& registry, entt::entity element) {
+    if (registry.all_of<Component::ElementFormulation>(element)) {
+        const auto& formulation = registry.get<Component::ElementFormulation>(element);
+        if (!formulation.source.empty()) return formulation.source;
+    }
+    return "input";
+}
+
+void report_parse_errors(const model::Diagnostics* diagnostics,
+                         std::vector<std::string>* errors) {
+    if (!diagnostics) return;
+
+    std::size_t reported = 0;
+    std::size_t total = 0;
+    for (const auto& issue : diagnostics->issues) {
+        if (issue.severity != model::Severity::Error) continue;
+        ++total;
+        if (reported >= kMaxReportedIssues) continue;
+
+        std::string line = "prepare: unsupported input";
+        if (!issue.where.empty()) line += " at " + issue.where;
+        if (!issue.subject.empty()) line += " (" + issue.subject + ")";
+        if (!issue.message.empty()) line += ": " + issue.message;
+        spdlog::error("{}", line);
+        if (errors) errors->push_back(std::move(line));
+        ++reported;
+    }
+    if (total > reported) {
+        const std::string more = "prepare: " + std::to_string(total - reported) +
+                                 " further unsupported input declaration(s) not listed";
+        spdlog::error("{}", more);
+        if (errors) errors->push_back(more);
+    }
+
+    // Recognised declarations that do not take effect: warn once each, capped.
+    std::size_t warnings = 0;
+    for (const auto& issue : diagnostics->issues) {
+        if (issue.severity != model::Severity::Warning) continue;
+        if (warnings >= kMaxReportedWarnings) {
+            spdlog::warn("prepare: {} further recognised-but-unapplied declaration(s) not listed",
+                         diagnostics->count(model::Severity::Warning) - warnings);
+            break;
+        }
+        spdlog::warn("prepare: {} at {}{}{}", issue.message, issue.where,
+                     issue.subject.empty() ? "" : " (" + issue.subject + ")",
+                     " is recognised but not applied in this analysis");
+        ++warnings;
+    }
+}
+
+}  // namespace
+
+Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
+    Result result;
+    auto& registry = data_context.registry;
+
+    clear_plan(registry);
+
+    spdlog::info("PrepareAnalysis: analysis '{}', required capabilities [{}]",
+                 formulation::analysis_name(analysis),
+                 formulation::capabilities_text(
+                     formulation::required_capabilities(analysis)));
+
+    // 1) Parse-time rejections become preparation-time rejections.
+    report_parse_errors(model::find_diagnostics(registry), &result.errors);
+
+    // 2) Derived topology is needed for the element -> material binding.
+    if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
+        try {
+            TopologySystems::extract_topology(registry);
+        } catch (const std::exception& ex) {
+            const std::string line =
+                std::string("prepare: topology extraction failed: ") + ex.what();
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+            return result;
+        }
+    }
+    if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
+        const std::string line = "prepare: topology data unavailable; cannot bind materials";
+        spdlog::error("{}", line);
+        result.errors.push_back(line);
+        return result;
+    }
+    const auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
+
+    // 3) Resolve every element and check the requested capabilities.
+    SolvePlan plan;
+    plan.analysis = analysis;
+    plan.required_capabilities = formulation::required_capabilities(analysis);
+
+    struct GroupInfo {
+        std::size_t count = 0;
+        int integration_points = 1;
+        bool derived_legacy = true;
+        std::string source;
+        const formulation::Definition* definition = nullptr;
+    };
+    std::map<std::string, GroupInfo> groups;
+
+    auto view = registry.view<Component::Connectivity, Component::ElementType>();
+    plan.elements.reserve(view.size_hint());
+
+    std::size_t reported = 0;
+    for (auto element : view) {
+        std::string why;
+        bool derived_legacy = false;
+        const formulation::Definition* definition =
+            formulation::resolve_element(registry, element, &derived_legacy, &why);
+
+        if (definition == nullptr) {
+            ++reported;
+            if (reported <= kMaxReportedIssues) {
+                const int type_id = registry.get<Component::ElementType>(element).type_id;
+                const std::string declared_name =
+                    formulation::element_formulation_name(registry, element);
+                const std::string line =
+                    "prepare: " + element_label(registry, element) +
+                    (declared_name.empty() ? std::string()
+                                           : " (formulation '" + declared_name + "')") +
+                    " [" + element_source(registry, element) + ", topology id " +
+                    std::to_string(type_id) + "] cannot be solved by " +
+                    formulation::analysis_name(analysis) + ": " + why;
+                spdlog::error("{}", line);
+                result.errors.push_back(line);
+            }
+            continue;
+        }
+
+        const int npts = formulation::element_integration_points(registry, element);
+
+        if (!formulation::integration_rule_compatible(*definition, npts)) {
+            ++reported;
+            if (reported <= kMaxReportedIssues) {
+                const std::string line =
+                    "prepare: " + element_label(registry, element) + " (" +
+                    element_source(registry, element) + ", formulation '" +
+                    definition->name + "') declares " + std::to_string(npts) +
+                    " integration point(s), but that formulation implements a "
+                    "different integration rule";
+                spdlog::error("{}", line);
+                result.errors.push_back(line);
+            }
+            continue;
+        }
+
+        // Element -> material binding (built from Part / MaterialBinding).
+        bool has_linear = false;
+        bool has_hyper = false;
+        if (registry.all_of<Component::ElementUid>(element)) {
+            const int uid = registry.get<Component::ElementUid>(element).value;
+            if (uid >= 0 &&
+                static_cast<std::size_t>(uid) < topology.element_uid_to_material_map.size()) {
+                const entt::entity material =
+                    topology.element_uid_to_material_map[static_cast<std::size_t>(uid)];
+                if (material != entt::null && registry.valid(material)) {
+                    has_linear = registry.all_of<Component::LinearElasticParams>(material);
+                    has_hyper =
+                        registry.all_of<Component::ReducedPolynomialParams>(material);
+                }
+            }
+        }
+
+        std::string capability_why;
+        // The explicit path still dispatches through its own transitional code
+        // (no SolvePlan consumer yet); identity and parse diagnostics are
+        // enforced, capability enforcement is deferred with that migration.
+        if (analysis != formulation::AnalysisKind::Explicit &&
+            !formulation::check(*definition, analysis, has_linear, has_hyper,
+                                &capability_why)) {
+            ++reported;
+            if (reported <= kMaxReportedIssues) {
+                const std::string line =
+                    "prepare: " + element_label(registry, element) + " (" +
+                    element_source(registry, element) + ", formulation '" +
+                    definition->name + "') cannot be solved by " +
+                    formulation::analysis_name(analysis) + ": " + capability_why;
+                spdlog::error("{}", line);
+                result.errors.push_back(line);
+            }
+            continue;
+        }
+
+        ElementBinding binding;
+        binding.element = element;
+        binding.definition = definition;
+        binding.integration_points = npts;
+        const bool derived_from_legacy =
+            registry.all_of<Component::ElementFormulation>(element)
+                ? registry.get<Component::ElementFormulation>(element).derived_legacy
+                : true;
+        binding.derived_legacy = derived_from_legacy;
+        binding.source = element_source(registry, element);
+        plan.element_index[element] = plan.elements.size();
+        plan.elements.push_back(std::move(binding));
+
+        GroupInfo& group = groups[definition->name];
+        group.derived_legacy = group.count == 0
+                                   ? derived_from_legacy
+                                   : (group.derived_legacy && derived_from_legacy);
+        group.count += 1;
+        group.integration_points = npts;
+        group.definition = definition;
+        if (group.source.empty()) group.source = element_source(registry, element);
+    }
+
+    if (reported > kMaxReportedIssues) {
+        const std::string more = "prepare: " + std::to_string(reported - kMaxReportedIssues) +
+                                 " further element rejection(s) not listed";
+        spdlog::error("{}", more);
+        result.errors.push_back(more);
+    }
+
+    if (!result.errors.empty()) {
+        spdlog::error("PrepareAnalysis: {} problem(s); analysis and result export aborted.",
+                      result.errors.size());
+        return result;
+    }
+
+    if (plan.elements.empty()) {
+        // An element-free model is not a preparation error: the analysis
+        // runners already fail on it with their own diagnostics (zero DOF /
+        // stiffness size / time-step failure), and existing failure-path
+        // regressions rely on that propagation.
+        spdlog::warn("prepare: the model has no element; the solver will report "
+                     "the resulting analysis failure");
+    }
+
+    // 4) Readable selection summary (traces which formula was chosen and why).
+    spdlog::info("PrepareAnalysis: {} element(s) bound in {} formulation group(s)",
+                 plan.elements.size(), groups.size());
+    for (const auto& [name, group] : groups) {
+        const std::string line =
+            "  " + name + ": " + std::to_string(group.count) + " element(s), " +
+            std::to_string(group.integration_points) + " integration point(s), " +
+            (group.derived_legacy ? "identity derived from legacy integration points"
+                                  : "identity declared by the input") +
+            ", source " + (group.source.empty() ? std::string("input") : group.source);
+        spdlog::info("{}", line);
+        plan.summary.push_back(line);
+    }
+
+    registry.ctx().emplace<SolvePlan>(std::move(plan));
+    result.ok = true;
+    return result;
+}
+
+const SolvePlan* plan(const entt::registry& registry) {
+    return registry.ctx().contains<SolvePlan>() ? &registry.ctx().get<SolvePlan>()
+                                                : nullptr;
+}
+
+void clear_plan(entt::registry& registry) {
+    if (registry.ctx().contains<SolvePlan>()) {
+        registry.ctx().erase<SolvePlan>();
+    }
+}
+
+}  // namespace prepare
