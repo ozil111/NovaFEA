@@ -137,11 +137,11 @@
       "tags": ["prepare", "explain", "implicit", "regression"],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": [],
+        "outputs": ["implicit/contact/explain_linear_tie_disp.csv", "implicit/contact/explain_linear_tie_elements.csv"],
         "steps": [
           {
             "command": "{solver}",
-            "args": ["-i", "implicit/contact/tie_tension_two_block_linear.jsonc", "--explain"],
+            "args": ["-i", "implicit/contact/tie_tension_two_block_linear.jsonc", "--explain", "--output-csv", "implicit/contact/explain_linear_tie"],
             "timeout": 120,
             "expected": {
               "return_code": 0,
@@ -154,6 +154,15 @@
                 "nodal loads: 1 definition(s)"
               ]
             }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "core_regressions/assert_regression.py", "absent",
+              "implicit/contact/explain_linear_tie_disp.csv",
+              "implicit/contact/explain_linear_tie_elements.csv"
+            ],
+            "expected": {"return_code": 0}
           }
         ]
       },

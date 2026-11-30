@@ -98,16 +98,25 @@
       "tags": ["preprocess", "inp", "load", "failure-path", "regression", "core-regression"],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": [],
+        "outputs": ["core_regressions/failed_dload_disp.csv", "core_regressions/failed_dload_elements.csv"],
         "steps": [
           {
             "command": "{solver}",
-            "args": ["-i", "core_regressions/unsupported_dload.inp"],
+            "args": ["-i", "core_regressions/unsupported_dload.inp", "--output-csv", "core_regressions/failed_dload"],
             "timeout": 60,
             "expected": {
               "return_code": 1,
               "output_contains": ["*DLOAD load type 'GRAV' is not implemented", "Analysis preparation failed"]
             }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "core_regressions/assert_regression.py", "absent",
+              "core_regressions/failed_dload_disp.csv",
+              "core_regressions/failed_dload_elements.csv"
+            ],
+            "expected": {"return_code": 0}
           }
         ]
       }
@@ -155,16 +164,25 @@
       "tags": ["preprocess", "inp", "element", "failure-path", "regression", "core-regression"],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": [],
+        "outputs": ["core_regressions/failed_element_disp.csv", "core_regressions/failed_element_elements.csv"],
         "steps": [
           {
             "command": "{solver}",
-            "args": ["-i", "core_regressions/unsupported_element.inp"],
+            "args": ["-i", "core_regressions/unsupported_element.inp", "--output-csv", "core_regressions/failed_element"],
             "timeout": 60,
             "expected": {
               "return_code": 1,
               "output_contains": ["incompatible-modes hex8 is not implemented", "Analysis preparation failed"]
             }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "core_regressions/assert_regression.py", "absent",
+              "core_regressions/failed_element_disp.csv",
+              "core_regressions/failed_element_elements.csv"
+            ],
+            "expected": {"return_code": 0}
           }
         ]
       }
