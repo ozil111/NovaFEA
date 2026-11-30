@@ -156,18 +156,21 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
     "typeid": 1,                    // 类型：1 = 固体单元
     "mid": 1,                       // 引用的 Material ID（必填）
     "integration_network": 2,       // 积分点数，默认 1（可选）
+    "formulation": "C3D8",          // 单元公式身份（可选，见下）
     "hourglass_control": "eas"      // 沙漏控制，默认 ""（可选）
 }
 ```
 
 **字段说明**：
-- `integration_network`：积分点数（如 Hex8 全积分 8、缩减积分 1）
-- `hourglass_control` 可取值：`eas`、`rph`、`enhanced`、`stiffness`、`relax_stiffness`、`standard`、`viscous`、`""`（无）
+- `integration_network`：积分点数（如 Hex8 全积分 8 或每方向 2、缩减积分 1）
+- `formulation`：显式单元公式名，可选。接受 Abaqus 名（`C3D8`、`C3D8R`、`C3D4`、`C3D10`、`C3D20`）与 Simdroid 名（`Hex8`、`Hex8RPH`、`Tet4` 等）。省略时按 `integration_network` 推导：308 且 1 点 → `C3D8R`，308 且 >1 点 → `C3D8`，304 → `C3D4`，310(4 点) → `C3D10`，320(27 点) → `C3D20`。显式值与积分点规则冲突（如 `C3D8R` 配 8 点）会在准备阶段报错。
+- `hourglass_control` 可取值：`eas`、`rph`、`enhanced`、`stiffness`、`relax_stiffness`、`standard`、`viscous`、`""`（无）。当前缩减积分内核固定使用 enhanced assumed strain：`eas`/`enhanced`/空值与之一致，其他取值会被记录为「已识别但未生效」警告，不影响求解。
 
 **说明**：
 - 一个 Material 可以被多个 Property 引用
 - `mid` 必须指向已定义的 Material，否则该 Property 被跳过；重复 `pid` 也会被跳过
 - 未知 `typeid` 会报错并**中止整个解析**
+- 显式 `formulation` 无法由 `integration_network` 推导时，`JsonExporter` 才会在保存的 JSONC 中写出该字段；其余情况保持原有文件内容不变
 - 每个 Property 自动生成名为 `Part_pid_<pid>` 的 Part（含 `MaterialBinding`）和对应单元集，派生实体带 `Component::JsonDerived` 标记
 - 未来可扩展 Shell Property、Beam Property 等
 

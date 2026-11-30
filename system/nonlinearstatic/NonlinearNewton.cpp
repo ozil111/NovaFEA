@@ -16,6 +16,7 @@
 #include "contact/TieMortar.h"
 #include "contact/TieGapRuntime.h"
 #include "contact/ContactPreprocessor.h"
+#include "state/StateManager.h"
 
 #include <algorithm>
 #include <cmath>
@@ -39,6 +40,8 @@ constexpr double kDispTolerance = 1.0e-9;     // 位移增量相对容差
 NewtonAttemptResult run_newton_attempt(
     entt::registry& registry,
     const ConstraintInfo& cons,
+    const state::AcceptedState& accepted,
+    state::AcceptedState& trial,
     tiemortar::TieEliminationTransform* tie_transform,
     const tiegap::Data* tie_gap,
     bool has_general_contact,
@@ -86,7 +89,8 @@ NewtonAttemptResult run_newton_attempt(
         Eigen::VectorXd F_int_pred;  // 预测阶段不使用内力 (u_n 为平衡态)
         AssemblySystem::SparseMatrix K_pred;
         const AssembleResult asm_pred = assemble_nonlinear(
-            registry, u_n, u_n, /*need_tangent=*/true, /*write_trial=*/false,
+            registry, accepted, &trial, u_n, u_n,
+            /*need_tangent=*/true, /*write_trial=*/false,
             F_int_pred, &K_pred);
         if (!asm_pred.ok) {
             spdlog::error("NonlinearStatic: predictor assembly failed: {}",
@@ -158,8 +162,8 @@ NewtonAttemptResult run_newton_attempt(
         Eigen::VectorXd F_int;
         AssemblySystem::SparseMatrix K;
         const AssembleResult asm_result = assemble_nonlinear(
-            registry, u_n, u_trial, need_tangent, /*write_trial=*/true,
-            F_int, need_tangent ? &K : nullptr);
+            registry, accepted, &trial, u_n, u_trial, need_tangent,
+            /*write_trial=*/true, F_int, need_tangent ? &K : nullptr);
         if (!asm_result.ok) {
             spdlog::error("NonlinearStatic: assembly failed: {}", asm_result.first_error);
             result.status = NewtonStatus::kFatal;

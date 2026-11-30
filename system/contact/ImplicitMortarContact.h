@@ -28,32 +28,23 @@
 #include <Eigen/Dense>
 
 #include "assemble/AssemblySystem.h"
+#include "contact/ContactState.h"   // ContactStateCollection/MortarStateCollection
 #include "contact/ContactSystem.h"  // ContactDiagnostics
-
-/** ALM multiplier state per slave node of one mortar contact definition. */
-struct MortarNodeState {
-    double lambda = 0.0;        ///< accepted multiplier
-    double lambda_trial = 0.0;  ///< staged outer-loop update
-    bool trial_valid = false;
-};
-
-struct MortarStateCollection {
-    std::vector<std::unordered_map<entt::entity, MortarNodeState>> per_contact;
-
-    void resize_for(std::size_t n) { per_contact.resize(n); }
-};
 
 class ImplicitMortarContact {
 public:
     /**
      * @brief Assemble mortar contact residual and exact tangent (Eq. 25).
      * @param registry registry with MortarSurfaceCollection/DofMap in ctx
+     * @param states   mortar history of the state being assembled (accepted
+     *                 state during Newton, trial state during augmentation)
      * @param u        total displacement vector of the trial state
      * @param F_int    optional residual target (null: tangent only)
      * @param triplets optional tangent triplet target (null: residual only)
      * @return false when MortarSurfaceCollection/DofMap is missing
      */
     static bool assemble_mortar(entt::registry& registry,
+                                const MortarStateCollection& states,
                                 const Eigen::VectorXd& u,
                                 Eigen::VectorXd* F_int,
                                 std::vector<AssemblySystem::Triplet>* triplets);
@@ -63,12 +54,15 @@ public:
      * @return max |multiplier correction| (0.0 when converged / no ALM)
      */
     static double alm_augment_mortar(entt::registry& registry,
+                                     MortarStateCollection& states,
                                      const Eigen::VectorXd& u);
 
     /**
-     * @brief Commit ALM multipliers at an accepted increment (P5).
+     * @brief Finalize ALM multipliers in the candidate increment (P5).
+     * @return false if history could not be finalized. Discard the candidate.
      */
-    static void commit_mortar_state(entt::registry& registry,
+    [[nodiscard]] static bool commit_mortar_state(entt::registry& registry,
+                                    MortarStateCollection& states,
                                     const Eigen::VectorXd& u);
 
     /**
@@ -77,6 +71,7 @@ public:
      * @param surface_offset number of general-contact surfaces already in diag
      */
     static bool evaluate_mortar_diagnostics(entt::registry& registry,
+                                            const MortarStateCollection& states,
                                             const Eigen::VectorXd& u,
                                             int surface_offset,
                                             ContactDiagnostics& diag);

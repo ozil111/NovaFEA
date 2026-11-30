@@ -16,6 +16,10 @@
 
 #include "assemble/AssemblySystem.h"
 
+namespace state {
+struct AcceptedState;
+}
+
 namespace nonlinearstatic {
 
 struct AssembleResult {
@@ -36,6 +40,9 @@ struct AssembleResult {
  *   阶段2 (串行):   失败统计/装配/trial 写回。固定分块保证 triplet 与
  *                   F_int 累加顺序和串行版本逐位一致 (可复现)。
  *
+ * @param accepted 已接受状态 (单元历史与接触历史的权威来源)
+ * @param trial    当前试算状态; write_trial 时写回单元候选历史。
+ *                 null 表示该路径没有试算对象 (只读装配)。
  * @param u_n      增量起点总位移 (收敛值)
  * @param u_trial  当前试位移
  * @param need_tangent 是否计算并组装切线刚度
@@ -47,6 +54,8 @@ struct AssembleResult {
  */
 AssembleResult assemble_nonlinear(
     entt::registry& registry,
+    const state::AcceptedState& accepted,
+    state::AcceptedState* trial,
     const Eigen::VectorXd& u_n,
     const Eigen::VectorXd& u_trial,
     bool need_tangent,

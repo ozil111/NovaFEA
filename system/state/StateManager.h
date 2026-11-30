@@ -1,0 +1,126 @@
+// system/state/StateManager.h
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Copyright (c) 2025 NovaFEA. All rights reserved.
+ * Author: Xiaotong Wang (or NovaFEA Team)
+ */
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <variant>
+
+#include <Eigen/Dense>
+#include <entt/entt.hpp>
+
+#include "components/element_state_components.h"
+#include "contact/ContactState.h"
+
+/**
+ * @brief Solver state layer: the authoritative accepted state and its trial
+ * @details Contract: docs/state.md. Model and discrete problem answer "what is
+ *          being solved"; this layer answers "how far, and with which history".
+ *
+ *          - accepted() is the only source for output, restart and the next
+ *            increment's starting point. Nothing else may mutate it.
+ *          - trial() is a full copy of the accepted state taken by
+ *            begin_trial(). Element histories, contact histories and ALM
+ *            staged multipliers are written there. Discarding the trial is
+ *            the complete rollback: no module needs a restore hook, and a
+ *            cutback cannot leave a staged multiplier behind.
+ *          - accept_trial() is the single commit boundary: displacement,
+ *            time, increment and every history become visible together.
+ */
+namespace state {
+
+/// Stable model identity of a state entry (Component::ElementUid / NodeUid).
+using ElementKey = int;
+using NodeKey = int;
+
+/// Element history payload. One element holds exactly one alternative, chosen
+/// by its formulation: C3D8R/EAS/Tet4 reduced history or C3D8 full-integration
+/// per-IP history. A different alternative means "no usable history".
+using ElementHistory =
+    std::variant<Component::C3D8LGState, Component::C3D8FullLGState>;
+
+struct AcceptedState {
+    /// Analysis progress. Output and restart read these, never runner locals.
+    double time = 0.0;
+    int increment = 0;
+    /// Total displacement at the accepted (or candidate) configuration.
+    Eigen::VectorXd u;
+
+    /// Element history keyed by stable element id.
+    std::unordered_map<ElementKey, ElementHistory> elements;
+    /// General-contact friction/ALM history and mortar ALM history. The outer
+    /// index follows the contact definition order of the discrete problem.
+    ContactStateCollection contact;
+    MortarStateCollection mortar;
+
+    const ElementHistory* element(ElementKey key) const;
+    ElementHistory* element(ElementKey key);
+    void set_element(ElementKey key, ElementHistory history);
+
+    const Component::C3D8LGState* reduced_history(ElementKey key) const;
+    Component::C3D8LGState* reduced_history(ElementKey key);
+    const Component::C3D8FullLGState* full_history(ElementKey key) const;
+    Component::C3D8FullLGState* full_history(ElementKey key);
+};
+
+struct CommitResult {
+    bool ok = true;
+    std::string error;
+};
+
+class StateManager {
+public:
+    /// Create (or replace) the manager owned by this registry context.
+    static StateManager& register_in(entt::registry& registry);
+    static StateManager* find(entt::registry& registry);
+    static const StateManager* find(const entt::registry& registry);
+    /// Stored manager, or nullptr when the path does not use the state layer.
+    static const StateManager* peek(const entt::registry& registry);
+
+    /// Stable identity of a node/element entity; -1 when the model id is absent.
+    static NodeKey node_key(const entt::registry& registry, entt::entity node);
+    static ElementKey element_key(const entt::registry& registry,
+                                  entt::entity element);
+
+    /// Size the accepted state once the discrete problem is known. The two
+    /// contact counts are the number of general-contact definitions and the
+    /// number of mortar-contact definitions of the discrete problem.
+    void bind(int ndof, std::size_t general_contacts,
+              std::size_t mortar_contacts);
+
+    const AcceptedState& accepted() const { return accepted_; }
+    AcceptedState& accepted() { return accepted_; }
+
+    /// Copy the accepted state into a fresh candidate. Idempotent while a
+    /// trial is active (the candidate is kept, e.g. for ALM re-augmentation).
+    AcceptedState& begin_trial();
+    bool trial_active() const { return trial_active_; }
+    AcceptedState& trial() { return trial_; }
+    const AcceptedState& trial() const { return trial_; }
+    /// Drop the candidate entirely; the next attempt starts from accepted().
+    void discard_trial();
+
+    /// Promote the candidate to the accepted state. Fails (leaving the
+    /// accepted state untouched) when no trial is active.
+    CommitResult accept_trial();
+
+    /// New model or new preparation: forget everything and advance the epoch.
+    void reset();
+    std::uint64_t epoch() const { return epoch_; }
+
+private:
+    AcceptedState accepted_;
+    AcceptedState trial_;
+    bool trial_active_ = false;
+    std::uint64_t epoch_ = 0;
+};
+
+}  // namespace state

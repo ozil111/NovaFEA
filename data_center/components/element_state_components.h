@@ -22,9 +22,10 @@
  *     svars(49:60) -> hg_force_q[12] measure-weighted history generalized
  *                                     hourglass force Q = detJ_center(X_start) * F_HG
  *                                     (mode-major (mode*3+dof))
- *   The trial component is a staging buffer written by every assembly pass;
- *   it is copied onto C3D8LGState only after a converged load increment
- *   (matching the UEL NEED_STATE_UPDATE contract).
+ *   Transactional ownership (docs/state.md): these structs are payloads only.
+ *   The accepted copy is owned by state::AcceptedState; a candidate is written
+ *   into state::AcceptedState::trial() by assembly and becomes accepted only at
+ *   the single commit boundary (matching the UEL NEED_STATE_UPDATE contract).
  */
 namespace Component {
 
@@ -39,11 +40,6 @@ namespace Component {
         bool initialized = false;    // false until first increment records x0
     };
 
-    struct C3D8LGTrialState {
-        C3D8LGState state;
-        bool valid = false;
-    };
-
     /**
      * C3D8 (full integration) 大变形逐积分点历史状态：8 个高斯点各自
      * 独立的 Cauchy 应力与空间对数应变历史（LG00-LG12 设计 gap#1）。
@@ -51,19 +47,13 @@ namespace Component {
      *     LE 剪分量为工程剪；IP 编号顺序与 Abaqus 六面体一致
      *     (ζ 外层、η 中层、ξ 内层)，与小应变 C3D8 核共用同一张高斯表。
      *   - evol: 当前构形体积 Σ detJ_end·w（输出用）。
-     * trial 组件语义同 C3D8LGTrialState：装配阶段写 trial，增量收敛后
-     * 由 runner 提交到 C3D8FullLGState。
+     * 与 C3D8LGState 一样只是载荷载体，试算/接受由状态层管理。
      */
     struct C3D8FullLGState {
         double stress[8][6] = {};      // Cauchy stress per IP (spatial)
         double le_strain[8][6] = {};   // spatial log strain per IP (output only)
         double evol = 0.0;             // current volume (output only)
         bool initialized = false;
-    };
-
-    struct C3D8FullLGTrialState {
-        C3D8FullLGState state;
-        bool valid = false;
     };
 
 } // namespace Component

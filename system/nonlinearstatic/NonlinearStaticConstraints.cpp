@@ -32,18 +32,6 @@ namespace nonlinearstatic {
 
 namespace {
 
-inline void mark_dofs_from_string(
-    const std::string& dof_str_raw,
-    std::array<char, 3>& mask_xyz
-) {
-    const unsigned char mask = Component::parse_dof_mask(dof_str_raw);
-    mask_xyz = {
-        static_cast<char>((mask & Component::DOF_MASK_X) ? 1 : 0),
-        static_cast<char>((mask & Component::DOF_MASK_Y) ? 1 : 0),
-        static_cast<char>((mask & Component::DOF_MASK_Z) ? 1 : 0)
-    };
-}
-
 #if defined(NOVA_PARDISO)
 // PardisoLDLT 符号分析缓存：稀疏模式不变时跨迭代复用 phase 11（METIS
 // 排序 + 符号分解），每次求解仅重做 phase 22 数值分解。模式指纹 =
@@ -84,76 +72,6 @@ void pardiso_store_pattern(PardisoSymbolCache& cache,
 #endif
 
 }  // namespace
-
-ConstraintInfo ConstraintInfo::build(entt::registry& registry, int ndof) {
-    ConstraintInfo info;
-    info.is_constrained.assign(static_cast<size_t>(ndof), 0);
-    info.value.assign(static_cast<size_t>(ndof), 0.0);
-    info.curve.assign(static_cast<size_t>(ndof), entt::null);
-
-    if (!registry.ctx().contains<DofMap>()) {
-        spdlog::error("NonlinearStatic: DofMap not found in Context. Build DOF map first.");
-        return info;
-    }
-    const auto& dof_map = registry.ctx().get<DofMap>();
-
-    auto boundary_view = registry.view<Component::AppliedBoundaryRef>();
-    for (auto node_entity : boundary_view) {
-        const auto& boundary_ref = registry.get<Component::AppliedBoundaryRef>(node_entity);
-        if (!dof_map.has_node(node_entity)) {
-            continue;
-        }
-
-        for (const auto boundary_entity : boundary_ref.boundary_entities) {
-            if (!registry.valid(boundary_entity) || !registry.all_of<Component::BoundarySPC>(boundary_entity)) {
-                continue;
-            }
-            const auto& spc = registry.get<Component::BoundarySPC>(boundary_entity);
-            std::array<char, 3> mask{};
-            mark_dofs_from_string(spc.dof, mask);
-
-            for (int d = 0; d < 3; ++d) {
-                if (!mask[static_cast<size_t>(d)]) continue;
-                int gi = dof_map.get_dof_index(node_entity, d);
-                if (gi >= 0 && gi < ndof) {
-                    info.is_constrained[static_cast<size_t>(gi)] = 1;
-                    info.value[static_cast<size_t>(gi)] = spc.value;
-                    info.curve[static_cast<size_t>(gi)] = spc.curve_entity;
-                }
-            }
-        }
-    }
-
-    // 自由 DOF 映射: 约束 DOF -> -1, 其余按原顺序压缩编号
-    info.old_to_free.assign(static_cast<size_t>(ndof), -1);
-    info.free_to_old.reserve(static_cast<size_t>(ndof));
-    for (int i = 0; i < ndof; ++i) {
-        if (!info.is_constrained[static_cast<size_t>(i)]) {
-            info.old_to_free[static_cast<size_t>(i)] =
-                static_cast<int>(info.free_to_old.size());
-            info.free_to_old.push_back(i);
-        }
-    }
-    info.nfree = static_cast<int>(info.free_to_old.size());
-
-    return info;
-}
-
-Eigen::VectorXd ConstraintInfo::prescribed_displacements(entt::registry& registry,
-                                                         double t_new, double lambda) const {
-    const int ndof = static_cast<int>(is_constrained.size());
-    Eigen::VectorXd u_presc = Eigen::VectorXd::Zero(ndof);
-    for (int i = 0; i < ndof; ++i) {
-        if (is_constrained[static_cast<size_t>(i)]) {
-            const entt::entity curve_e = curve[static_cast<size_t>(i)];
-            const double scale = (curve_e != entt::null)
-                ? CurveSystem::evaluate_curve(registry, curve_e, t_new)
-                : lambda;
-            u_presc[i] = value[static_cast<size_t>(i)] * scale;
-        }
-    }
-    return u_presc;
-}
 
 // t 时刻的外力向量 (节点力按曲线求值缩放; 表面压力无幅值时按 RAMP 缩放)
 // u 给定时表面压力在对应位移构形上计算 (跟随载荷), 否则按参考构形 (死载荷)

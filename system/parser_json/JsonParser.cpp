@@ -14,11 +14,14 @@
 #include "components/load_components.h"
 #include "components/contact_components.h"
 #include "components/analysis_component.h"
+#include "ModelDiagnostics.h"
+#include "element/FormulationRegistry.h"
 #include "nlohmann/json.hpp"
 #include <spdlog/spdlog.h>
 #include <fmt/ranges.h>
 #include <material/fitting/ReducedPolynomialFitter.h>
 #include <algorithm>
+#include <cctype>
 #include <cstring>
 #include <fstream>
 #include <stdexcept>
@@ -133,6 +136,9 @@ bool load_json_document(const std::string& filepath, json& out_j) {
 bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bool replace_context) {
     if (replace_context) {
         data_context.clear();
+        // A full import replaces the model: previous model issues and the
+        // prepared solve plan no longer describe it.
+        model::clear_diagnostics(data_context.registry);
     }
 
     auto& registry = data_context.registry;
@@ -544,6 +550,74 @@ void JsonParser::parse_properties(
                 registry.emplace<Component::IntegrationPoints>(e, npts);
                 std::string hg = prop.value("hourglass_control", "");
                 registry.emplace<Component::HourglassControl>(e, hg);
+
+                // The reduced Hex8 kernels always use the enhanced assumed
+                // strain (EAS) stabilisation. Other requested modes are stored
+                // for export but have no effect on the solution: say so
+                // instead of letting the declaration look honoured.
+                std::string hg_key = hg;
+                std::transform(hg_key.begin(), hg_key.end(), hg_key.begin(),
+                               [](unsigned char c) { return std::tolower(c); });
+                if (!hg_key.empty() && hg_key != "null" && hg_key != "enhanced" &&
+                    hg_key != "eas") {
+                    model::diagnostics(registry).add(
+                        model::Severity::Warning,
+                        "jsonc:property.pid=" + std::to_string(pid) + ".hourglass_control",
+                        "property " + std::to_string(pid),
+                        "hourglass mode '" + hg +
+                            "' is recognised but not applied; the C3D8R kernel "
+                            "uses enhanced assumed strain");
+                }
+
+                // Optional explicit formulation identity. When absent, the
+                // element keeps the legacy interpretation derived from
+                // integration_network (C3D8R for 1 point, C3D8 otherwise).
+                if (prop.contains("formulation") && prop["formulation"].is_string()) {
+                    const std::string raw = prop["formulation"].get<std::string>();
+                    const std::string source =
+                        "jsonc:property.pid=" + std::to_string(pid) + ".formulation";
+                    std::string canonical;
+                    std::string unsupported_reason;
+                    if (const auto* def = formulation::find_by_abaqus_type(raw)) {
+                        canonical = def->name;
+                        if (!formulation::integration_rule_compatible(*def, npts)) {
+                            model::diagnostics(registry).add(
+                                model::Severity::Error, source, "property " + std::to_string(pid),
+                                "formulation '" + raw + "' declares a different "
+                                "integration rule than integration_network=" +
+                                    std::to_string(npts));
+                        }
+                    } else if (const auto* def =
+                                   formulation::find_by_simdroid_formulation(raw)) {
+                        canonical = def->name;
+                        if (!formulation::integration_rule_compatible(*def, npts)) {
+                            model::diagnostics(registry).add(
+                                model::Severity::Error, source, "property " + std::to_string(pid),
+                                "formulation '" + raw + "' declares a different "
+                                "integration rule than integration_network=" +
+                                    std::to_string(npts));
+                        }
+                    } else if (formulation::recognized_unsupported(raw, &unsupported_reason)) {
+                        // Keep the identity so preparation can reject it by name
+                        // instead of substituting a neighbouring formulation.
+                        canonical = raw;
+                        std::transform(canonical.begin(), canonical.end(), canonical.begin(),
+                                       [](unsigned char c) { return std::toupper(c); });
+                    } else {
+                        model::diagnostics(registry).add(
+                            model::Severity::Error, source, "property " + std::to_string(pid),
+                            "unknown formulation '" + raw +
+                                "'; supported solid formulations: C3D8, C3D8R, C3D4, "
+                                "C3D10, C3D20");
+                        canonical = raw;
+                    }
+                    Component::SolidFormulation solid_formulation;
+                    solid_formulation.name = canonical;
+                    solid_formulation.source = source;
+                    registry.emplace<Component::SolidFormulation>(
+                        e, std::move(solid_formulation));
+                }
+
                 spdlog::debug("  Created SolidProperty {}: integration={}, hourglass={}",
                               pid, npts, hg);
                 break;
@@ -632,6 +706,42 @@ void JsonParser::parse_elements(
         entt::entity e = registry.create();
         registry.emplace<Component::ElementUid>(e, eid);
         registry.emplace<Component::ElementType>(e, etype);
+
+        // Formulation identity (P1/P6): explicit property declaration when
+        // present, otherwise the legacy interpretation of integration_network.
+        // Unknown topology ids are rejected here; recognised-but-unsupported
+        // formulations keep their name for the preparation-stage rejection.
+        const entt::entity prop_entity = prop_it->second;
+        int npts = 1;
+        if (registry.all_of<Component::IntegrationPoints>(prop_entity)) {
+            npts = registry.get<Component::IntegrationPoints>(prop_entity).value;
+        }
+        Component::ElementFormulation element_formulation;
+        element_formulation.integration_points = npts;
+        if (registry.all_of<Component::SolidFormulation>(prop_entity)) {
+            const auto& declared = registry.get<Component::SolidFormulation>(prop_entity);
+            element_formulation.name = declared.name;
+            element_formulation.source = declared.source;
+            element_formulation.derived_legacy = false;
+        } else {
+            std::string derive_why;
+            formulation::derive_legacy(etype, npts, &element_formulation.name, &derive_why);
+            element_formulation.source =
+                "jsonc:etype=" + std::to_string(etype) +
+                ",integration_network=" + std::to_string(npts);
+            element_formulation.derived_legacy = true;
+            if (element_formulation.name.empty()) {
+                model::diagnostics(registry).add(
+                    model::Severity::Error,
+                    "jsonc:mesh.elements.eid=" + std::to_string(eid) + ".etype",
+                    "element " + std::to_string(eid),
+                    derive_why.empty() ? "unknown element type id " + std::to_string(etype)
+                                       : derive_why);
+                registry.destroy(e);
+                continue;
+            }
+        }
+        registry.emplace<Component::ElementFormulation>(e, std::move(element_formulation));
 
         // 建立连接
         auto& conn = registry.emplace<Component::Connectivity>(e);
@@ -1388,6 +1498,12 @@ void JsonParser::parse_loads(
             }
             default:
                 spdlog::warn("Unknown load typeid: {}. Skipping parameters.", type_id);
+                model::diagnostics(registry).add(
+                    model::Severity::Error,
+                    "jsonc:load.lid=" + std::to_string(lid) + ".typeid",
+                    "load " + std::to_string(lid),
+                    "unknown load typeid " + std::to_string(type_id) +
+                        "; the load would be silently dropped");
                 break;
         }
 
@@ -1503,6 +1619,12 @@ void JsonParser::parse_boundaries(
             // 未来可以添加其他边界类型
             default:
                 spdlog::warn("Unknown boundary typeid: {}. Skipping parameters.", type_id);
+                model::diagnostics(registry).add(
+                    model::Severity::Error,
+                    "jsonc:boundary.bid=" + std::to_string(bid) + ".typeid",
+                    "boundary " + std::to_string(bid),
+                    "unknown boundary typeid " + std::to_string(type_id) +
+                        "; the constraint would be silently dropped");
                 break;
         }
 
@@ -1634,6 +1756,15 @@ void JsonParser::parse_analysis(const nlohmann::json& j, entt::registry& registr
         std::string analysis_type_str = a.contains("analysis_type") && a["analysis_type"].is_string()
             ? a["analysis_type"].get<std::string>() : "static";
         registry.emplace<Component::AnalysisType>(e, analysis_type_str);
+        if (analysis_type_str != "static" && analysis_type_str != "modal" &&
+            analysis_type_str != "explicit") {
+            model::diagnostics(registry).add(
+                model::Severity::Error,
+                "jsonc:analysis.aid=" + std::to_string(aid) + ".analysis_type",
+                "analysis " + std::to_string(aid),
+                "unknown analysis type '" + analysis_type_str +
+                    "'; supported: static, modal, explicit");
+        }
 
         if (a.contains("endtime") && a["endtime"].is_number()) {
             registry.emplace<Component::EndTime>(e, a["endtime"].get<double>());

@@ -1,0 +1,40 @@
+*HEADING
+core regression: a recognised element formulation without a kernel must be rejected
+** C3D8I (incompatible modes) used to be parsed as type 308 with 8 integration
+** points and silently solved by the C3D8 full-integration kernel.
+*NODE
+1,0,0,0
+2,1,0,0
+3,1,1,0
+4,0,1,0
+5,0,0,1
+6,1,0,1
+7,1,1,1
+8,0,1,1
+*ELEMENT, TYPE=C3D8I
+1,1,2,3,4,5,6,7,8
+*ELSET, ELSET=EALL
+1
+*NSET, NSET=NFIX
+1,2,5,6
+*NSET, NSET=NLOAD
+3,4,7,8
+*MATERIAL, NAME=MAT-1
+*ELASTIC
+21000000,0.3
+*SOLID SECTION, ELSET=EALL, MATERIAL=MAT-1
+,
+*STEP, NAME=Step-1, NLGEOM=NO
+*STATIC
+1.0,1.0
+*BOUNDARY
+NFIX,2,2,0.0
+5,1,1,0.0
+2,3,3,0.0
+1,1,1,0.0
+*CLOAD
+3,2,25
+4,2,25
+7,2,25
+8,2,25
+*END STEP

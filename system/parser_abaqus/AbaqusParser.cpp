@@ -14,6 +14,8 @@
 #include "components/analysis_component.h"
 #include "components/simdroid_components.h"
 #include "components/contact_components.h"
+#include "ModelDiagnostics.h"
+#include "element/FormulationRegistry.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <sstream>
@@ -79,27 +81,38 @@ inline std::string dof_int_to_string(int dof) {
 }
 
 // ---------------------------------------------------------------------------
-// Abaqus element type string -> NovaFEA numeric type ID
+// Abaqus element type string -> NovaFEA numeric type ID + formulation identity
 // ---------------------------------------------------------------------------
 
-int abaqus_type_to_id(const std::string& type) {
-    std::string t = to_upper(trim_copy(type));
+struct AbaqusElementType {
+    int type_id = 0;          // topology id; 0 = not a known topology
+    std::string name;         // upper-case exact *ELEMENT,TYPE string
+    bool known = false;       // topology recognised
+    bool supported = false;   // formulation registry has a kernel for it
+};
+
+AbaqusElementType abaqus_element_type(const std::string& type) {
+    AbaqusElementType result;
+    result.name = to_upper(trim_copy(type));
+
     // Solid
-    if (t == "C3D8R" || t == "C3D8" || t == "C3D8I" || t == "C3D8H")  return 308;
-    if (t == "C3D4")                                                   return 304;
-    if (t == "C3D10" || t == "C3D10M" || t == "C3D10H" || t == "C3D10I") return 310;
-    if (t == "C3D20" || t == "C3D20R" || t == "C3D20H")              return 320;
-    if (t == "C3D6" || t == "C3D6R")                                   return 306;
+    if (result.name == "C3D8R" || result.name == "C3D8" || result.name == "C3D8I" || result.name == "C3D8H")  result.type_id = 308;
+    else if (result.name == "C3D4")                                             result.type_id = 304;
+    else if (result.name == "C3D10" || result.name == "C3D10M" || result.name == "C3D10H" || result.name == "C3D10I") result.type_id = 310;
+    else if (result.name == "C3D20" || result.name == "C3D20R" || result.name == "C3D20H")  result.type_id = 320;
+    else if (result.name == "C3D6" || result.name == "C3D6R")                   result.type_id = 306;
     // Shell
-    if (t == "S4R" || t == "S4" || t == "S4R5" || t == "QUAD4")       return 204;
-    if (t == "S8R" || t == "S8R5" || t == "S8")                       return 208;
-    if (t == "S3" || t == "S3R" || t == "STRI3")                      return 203;
+    else if (result.name == "S4R" || result.name == "S4" || result.name == "S4R5" || result.name == "QUAD4")  result.type_id = 204;
+    else if (result.name == "S8R" || result.name == "S8R5" || result.name == "S8")  result.type_id = 208;
+    else if (result.name == "S3" || result.name == "S3R" || result.name == "STRI3") result.type_id = 203;
     // Beam / Truss
-    if (t == "T3D2" || t == "T3D2H")                                   return 102;
-    if (t == "B31" || t == "B31H" || t == "T3D3")                      return 103;
-    if (t == "B32" || t == "B32H")                                     return 103;
-    spdlog::warn("Unknown Abaqus element type '{}', defaulting to 308 (Hexa8)", type);
-    return 308;
+    else if (result.name == "T3D2" || result.name == "T3D2H")                   result.type_id = 102;
+    else if (result.name == "B31" || result.name == "B31H" || result.name == "T3D3") result.type_id = 103;
+    else if (result.name == "B32" || result.name == "B32H")                     result.type_id = 103;
+
+    result.known = result.type_id != 0;
+    result.supported = formulation::find_by_abaqus_type(result.name) != nullptr;
+    return result;
 }
 
 // ---------------------------------------------------------------------------
@@ -110,6 +123,7 @@ struct AbaqusBlock {
     std::string keyword;                                   // upper-case, e.g. "ELEMENT"
     std::map<std::string, std::string> params;             // upper-case key -> value
     std::vector<std::string> data_lines;                   // raw data lines (untrimmed)
+    int line = 0;                                          // source line (1-based) of the keyword
 };
 
 /// Parse a keyword line like "*ELEMENT,TYPE=C3D8R" into an AbaqusBlock.
@@ -140,8 +154,10 @@ AbaqusBlock parse_keyword_line(const std::string& line) {
 std::vector<AbaqusBlock> read_blocks(std::ifstream& file) {
     std::vector<AbaqusBlock> blocks;
     std::string line;
+    int line_number = 0;
 
     while (std::getline(file, line)) {
+        ++line_number;
         // Strip carriage return (Windows line endings)
         if (!line.empty() && line.back() == '\r') line.pop_back();
 
@@ -153,6 +169,7 @@ std::vector<AbaqusBlock> read_blocks(std::ifstream& file) {
 
         if (trimmed[0] == '*') {
             blocks.push_back(parse_keyword_line(trimmed));
+            blocks.back().line = line_number;
         } else {
             // Data line belongs to the most recent keyword block
             if (!blocks.empty()) {
@@ -298,13 +315,42 @@ void process_nodes(const AbaqusBlock& block, ParseCtx& ctx) {
 }
 
 void process_elements(const AbaqusBlock& block, ParseCtx& ctx) {
-    int type_id = 308;
-    std::string type_str = "C3D8";
+    // *ELEMENT without TYPE keeps the historical C3D8 default.
+    AbaqusElementType element_type;
+    element_type.name = "C3D8";
+    element_type.type_id = 308;
+    element_type.known = true;
+    element_type.supported = true;
+    bool explicit_type = false;
     auto it = block.params.find("TYPE");
     if (it != block.params.end()) {
-        type_id = abaqus_type_to_id(it->second);
-        type_str = to_upper(trim_copy(it->second));
+        explicit_type = true;
+        element_type = abaqus_element_type(it->second);
     }
+    const int type_id = element_type.type_id;
+
+    // An unknown *ELEMENT,TYPE string has no topology and therefore no
+    // connectivity interpretation. Record it as a model error (preparation
+    // refuses the analysis) instead of falling back to Hexa8.
+    if (!element_type.known) {
+        model::diagnostics(ctx.registry).add(
+            model::Severity::Error,
+            "*ELEMENT,TYPE=" + element_type.name + " (line " + std::to_string(block.line) + ")",
+            "element block",
+            "unknown element type; no topology is defined for it. Supported solid "
+            "types: C3D8, C3D8R, C3D4, C3D10, C3D20.");
+        return;
+    }
+
+    // Formulation identity is preserved even when no kernel exists for it
+    // (e.g. C3D8I): preparation then rejects the request by name instead of
+    // silently substituting C3D8 full integration.
+    const int default_npts =
+        Component::abaqus_solid_element_lookup(element_type.name).first;
+    const std::string formulation_source =
+        explicit_type
+            ? "*ELEMENT,TYPE=" + element_type.name + " (line " + std::to_string(block.line) + ")"
+            : std::string("*ELEMENT (default C3D8)");
 
     // Abaqus 数据行最多 16 项，20 节点单元（C3D20 系列）的连接表跨行时
     // 续行不重复单元号。按类型推断每单元期望节点数以支持续行；未知类型
@@ -338,7 +384,13 @@ void process_elements(const AbaqusBlock& block, ParseCtx& ctx) {
         ctx.registry.emplace<Component::ElementUid>(e, pending_eid);
         ctx.registry.emplace<Component::OriginalID>(e, pending_eid);
         ctx.registry.emplace<Component::ElementType>(e, type_id);
-        ctx.element_abaqus_type[e] = type_str;
+        ctx.element_abaqus_type[e] = element_type.name;
+        Component::ElementFormulation formulation;
+        formulation.name = element_type.name;
+        formulation.integration_points = default_npts;
+        formulation.source = formulation_source;
+        formulation.derived_legacy = !explicit_type;
+        ctx.registry.emplace<Component::ElementFormulation>(e, std::move(formulation));
         Component::Connectivity conn;
         conn.nodes = std::move(pending_nodes);
         ctx.registry.emplace<Component::Connectivity>(e, std::move(conn));
@@ -704,6 +756,13 @@ void process_solid_section(const AbaqusBlock& block, ParseCtx& ctx) {
     auto esit = ctx.elset_name_map.find(elset_name);
     if (esit == ctx.elset_name_map.end()) {
         spdlog::warn("SOLID SECTION references unknown ELSET '{}'", elset_name);
+        model::diagnostics(ctx.registry).add(
+            model::Severity::Error,
+            "*SOLID SECTION,ELSET=" + elset_name + " (line " +
+                std::to_string(block.line) + ")",
+            "ELSET " + elset_name,
+            "unknown element set; the section (material, integration rule) cannot "
+            "be bound to any element");
         return;
     }
     entt::entity elset_e = esit->second;
@@ -760,6 +819,13 @@ void process_solid_section(const AbaqusBlock& block, ParseCtx& ctx) {
             mat_e = mref->second;
         } else {
             spdlog::warn("SOLID SECTION references unknown material '{}'", mit->second);
+            model::diagnostics(ctx.registry).add(
+                model::Severity::Error,
+                "*SOLID SECTION,MATERIAL=" + mit->second + " (line " +
+                    std::to_string(block.line) + ")",
+                "ELSET " + elset_name,
+                "unknown material; elements of this section would have no "
+                "constitutive response");
         }
     }
 
@@ -812,6 +878,22 @@ void process_solid_section(const AbaqusBlock& block, ParseCtx& ctx) {
         if (git != subtype_groups.end()) {
             for (auto elem : git->second) {
                 ctx.registry.emplace_or_replace<Component::PropertyRef>(elem, prop_e);
+
+                // The section's integration rule is the authority for the
+                // formulation's discrete approximation (Abaqus derives C3D8 vs
+                // C3D8R from the element type, not from the section); record it
+                // on the identity together with where it came from.
+                if (ctx.registry.all_of<Component::ElementFormulation>(elem)) {
+                    auto& formulation =
+                        ctx.registry.get<Component::ElementFormulation>(elem);
+                    formulation.integration_points = npts;
+                    const std::string section_source =
+                        "*SOLID SECTION,ELSET=" + elset_name + " (line " +
+                        std::to_string(block.line) + ")";
+                    if (formulation.source.find("*SOLID SECTION") == std::string::npos) {
+                        formulation.source += "; " + section_source;
+                    }
+                }
             }
         }
 
@@ -1328,7 +1410,133 @@ void process_step(const AbaqusBlock& block,
                               surface_name, value, face_count);
             }
         }
-        // Other step sub-keywords (OUTPUT, RESTART, BULK VISCOSITY) are silently skipped
+        // Other step sub-keywords (OUTPUT, RESTART, BULK VISCOSITY) are
+        // classified once the whole deck is read (classify_unhandled_keywords).
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Keyword diagnostics: every declaration is either honoured, explicitly
+// declared inapplicable (report/structure), or reported. Silently dropping a
+// declaration that changes the physics is what allowed a *DLOAD GRAV to leave
+// results unchanged; it is now a preparation-time rejection.
+// ---------------------------------------------------------------------------
+void classify_unhandled_keywords(const std::vector<AbaqusBlock>& blocks,
+                                 const std::vector<bool>& in_step,
+                                 ParseCtx& ctx) {
+    // Keywords consumed by the parser (top-level or step/material sub-option).
+    static const std::set<std::string> kHandled = {
+        "NODE", "ELEMENT", "NSET", "ELSET", "AMPLITUDE", "SECTION CONTROLS",
+        "MATERIAL", "SOLID SECTION", "SURFACE", "BOUNDARY", "TIE", "STEP",
+        "END STEP", "STATIC", "DYNAMIC", "FREQUENCY", "CLOAD", "DSLOAD",
+        "DENSITY", "ELASTIC", "HYPERELASTIC",
+    };
+
+    // Report/structure keywords with no effect on the answer.
+    static const std::set<std::string> kSilent = {
+        "HEADING", "PREPRINT", "PRINT", "OUTPUT", "EL FILE", "NODE FILE",
+        "CONTACT FILE", "ENERGY FILE", "FILE FORMAT", "ELEMENT OUTPUT",
+        "NODE OUTPUT", "CONTACT OUTPUT", "ENERGY OUTPUT", "MATRIX OUTPUT",
+        "MATRIX GENERATE", "PART", "END PART", "INSTANCE", "END INSTANCE",
+        "ASSEMBLY", "END ASSEMBLY",
+    };
+
+    // Recognised declarations that do not take effect in this implementation.
+    static const std::set<std::string> kUnapplied = {
+        "CONTROLS", "BULK VISCOSITY", "USER ELEMENT", "UEL PROPERTY",
+        "SURFACE SECTION", "DESIGN VARIABLES",
+    };
+
+    // Declarations that would change the physics but have no implementation.
+    static const std::set<std::string> kPhysicsChanging = {
+        "DLOAD", "CFLOW", "DFLOW", "DSFLOW", "DECHARGE", "INITIAL CONDITIONS",
+        "TEMPERATURE",
+    };
+
+    // Material sub-options that would change the constitutive response; only
+    // DENSITY/ELASTIC/HYPERELASTIC are implemented.
+    static const std::set<std::string> kMaterialUnimplemented = {
+        "PLASTIC", "VISCOELASTIC", "CREEP", "EXPANSION", "CONDUCTIVITY",
+        "SPECIFIC HEAT", "RATE DEPENDENT", "USER MATERIAL", "DAMPING",
+        "DAMAGE INITIATION", "DAMAGE EVOLUTION", "FAIL STRESS",
+        "SHEAR FAILURE", "TENSILE FAILURE",
+    };
+
+    std::set<std::string> unknown_reported;
+
+    for (size_t i = 0; i < blocks.size(); ++i) {
+        const AbaqusBlock& block = blocks[i];
+        const std::string where =
+            block.keyword + " (line " + std::to_string(block.line) + ")";
+        auto& diagnostics = model::diagnostics(ctx.registry);
+
+        // *RESTART, READ would continue a previous analysis: reject it; a
+        // write request only produces output and can be ignored.
+        if (block.keyword == "RESTART") {
+            if (block.params.count("READ")) {
+                diagnostics.add(model::Severity::Error, where, "analysis",
+                                "restart continuation (*RESTART, READ) is not "
+                                "implemented; the model would be solved from t=0");
+            } else {
+                diagnostics.add(model::Severity::Info, where, "analysis",
+                                "restart file output is not written");
+            }
+            continue;
+        }
+
+        if (kHandled.count(block.keyword)) {
+            if (block.keyword == "TIE" && in_step[i]) {
+                diagnostics.add(model::Severity::Error, where, "tie definition",
+                                "step-level *TIE is ignored by this parser; move "
+                                "the tie to model level or the constraint would "
+                                "be silently missing");
+            }
+            continue;
+        }
+        if (kSilent.count(block.keyword)) continue;
+
+        if (kPhysicsChanging.count(block.keyword)) {
+            std::string detail;
+            if (block.keyword == "DLOAD") {
+                std::set<std::string> load_types;
+                for (const auto& data : block.data_lines) {
+                    auto fields = split_csv(data);
+                    if (fields.size() >= 2) {
+                        load_types.insert(to_upper(trim_copy(fields[1])));
+                    }
+                }
+                detail = "load type";
+                for (const auto& type : load_types) detail += " '" + type + "'";
+                if (load_types.empty()) detail = "declaration";
+            }
+            diagnostics.add(model::Severity::Error, where, "load definition",
+                            "*" + block.keyword + " " + detail +
+                                " is not implemented; the load would be silently "
+                                "dropped and the results would not represent the "
+                                "declared model");
+            continue;
+        }
+
+        if (kMaterialUnimplemented.count(block.keyword)) {
+            diagnostics.add(model::Severity::Error, where, "material",
+                            "*" + block.keyword + " is not implemented; the "
+                            "constitutive response would silently fall back to "
+                            "linear elasticity");
+            continue;
+        }
+
+        if (kUnapplied.count(block.keyword)) {
+            diagnostics.add(model::Severity::Warning, where, "analysis control",
+                            "*" + block.keyword + " is recognised but not applied");
+            continue;
+        }
+
+        if (unknown_reported.insert(block.keyword).second) {
+            diagnostics.add(model::Severity::Warning, where, "unknown keyword",
+                            "*" + block.keyword + " is not supported and is "
+                            "ignored; verify that it does not change the solved "
+                            "physics");
+        }
     }
 }
 
@@ -1347,6 +1555,7 @@ bool AbaqusParser::parse(const std::string& filepath, DataContext& data_context)
 
     spdlog::info("AbaqusParser started for file: {}", filepath);
     data_context.clear();
+    model::clear_diagnostics(data_context.registry);
 
     // Phase 1: pre-scan into keyword blocks
     auto blocks = read_blocks(file);
@@ -1442,6 +1651,10 @@ bool AbaqusParser::parse(const std::string& filepath, DataContext& data_context)
             i = j; // skip past END STEP
         }
     }
+
+    // Phase 2f: classify every keyword that the parser did not consume, so a
+    // declaration that changes the physics cannot be dropped silently.
+    classify_unhandled_keywords(blocks, in_step, ctx);
 
     // Summary
     auto node_count    = data_context.registry.view<Component::Position>().size();

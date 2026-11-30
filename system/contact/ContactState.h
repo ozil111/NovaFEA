@@ -56,13 +56,33 @@ struct ContactNodeState {
 };
 
 /**
- * @brief Collection of all contact pair history states (registry.ctx() storage)
+ * @brief Collection of all contact pair history states
  * @details One map per contact definition (index aligned with
  *          ContactSurfaceCollection::contacts), keyed by slave node entity.
- *          Created by the implicit solver when general contact exists.
+ *          Owned by state::AcceptedState (accepted or trial), never by the
+ *          registry context: the solver state layer decides when an update
+ *          becomes accepted (docs/state.md).
  */
 struct ContactStateCollection {
     std::vector<std::unordered_map<entt::entity, ContactNodeState>> per_contact;
 
     void resize_for(size_t contact_count) { per_contact.resize(contact_count); }
+};
+
+/** ALM multiplier state per slave node of one mortar contact definition. */
+struct MortarNodeState {
+    double lambda = 0.0;        ///< accepted multiplier
+    double lambda_trial = 0.0;  ///< staged outer-loop update
+    bool trial_valid = false;
+};
+
+/**
+ * @brief Collection of mortar ALM multiplier states
+ * @details Same ownership rule as ContactStateCollection: the state layer
+ *          owns both accepted and trial copies.
+ */
+struct MortarStateCollection {
+    std::vector<std::unordered_map<entt::entity, MortarNodeState>> per_contact;
+
+    void resize_for(std::size_t n) { per_contact.resize(n); }
 };

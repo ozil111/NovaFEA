@@ -186,6 +186,7 @@ double implicit_element_h_char(entt::registry& registry, entt::entity element) {
 // Evaluate all engaged pairs at configuration x0 + u. Stateless: Position is
 // never modified, the trial configuration lives in a local coordinate buffer.
 bool evaluate_contact_pairs(entt::registry& registry,
+                            const ContactStateCollection* states,
                             const Eigen::VectorXd& u,
                             std::vector<ContactPairState>& out) {
     out.clear();
@@ -200,8 +201,9 @@ bool evaluate_contact_pairs(entt::registry& registry,
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
 
-    // Per-pair history states (may be absent: pure penalty frictionless path)
-    const ContactStateCollection* states = registry.ctx().find<ContactStateCollection>();
+    // Per-pair history states come from the caller's state object (accepted
+    // during Newton, trial during augmentation); may be empty for pure
+    // frictionless penalty paths.
 
     for (size_t ci = 0; ci < collection->contacts.size(); ++ci) {
         const ContactSurfaceData& csd = collection->contacts[ci];
@@ -557,6 +559,7 @@ void emit_contact_tangent(std::vector<AssemblySystem::Triplet>& triplets,
 } // namespace
 
 bool ImplicitContact::assemble_contact(entt::registry& registry,
+                                       const ContactStateCollection& states,
                                        const Eigen::VectorXd& u,
                                        Eigen::VectorXd* F_int,
                                        std::vector<AssemblySystem::Triplet>* triplets) {
@@ -572,7 +575,7 @@ bool ImplicitContact::assemble_contact(entt::registry& registry,
     const int ndof = dof_map.num_total_dofs;
 
     std::vector<ContactPairState> pairs;
-    if (!evaluate_contact_pairs(registry, u, pairs)) {
+    if (!evaluate_contact_pairs(registry, &states, u, pairs)) {
         return false;
     }
 
@@ -672,25 +675,22 @@ Eigen::Vector3d friction_return_mapping(const ContactPairState& pair,
 
 } // namespace
 
-void ImplicitContact::commit_contact_state(entt::registry& registry,
+bool ImplicitContact::commit_contact_state(entt::registry& registry,
+                                           ContactStateCollection& states,
                                            const Eigen::VectorXd& u) {
     const auto* collection = registry.ctx().find<ContactSurfaceCollection>();
     if (collection == nullptr || collection->contacts.empty()) {
-        return;
+        return true;
     }
-    auto* states = registry.ctx().find<ContactStateCollection>();
-    if (states == nullptr) {
-        return;  // no history in use (frictionless penalty path)
-    }
-    if (states->per_contact.size() < collection->contacts.size()) {
-        states->resize_for(collection->contacts.size());
+    if (states.per_contact.size() < collection->contacts.size()) {
+        states.resize_for(collection->contacts.size());
     }
 
     std::vector<ContactPairState> pairs;
-    if (!evaluate_contact_pairs(registry, u, pairs)) {
+    if (!evaluate_contact_pairs(registry, &states, u, pairs)) {
         spdlog::error("ImplicitContact::commit_contact_state: pair evaluation "
                       "failed at the accepted state.");
-        return;
+        return false;
     }
 
     std::vector<bool> engaged(collection->contacts.size(), false);
@@ -703,7 +703,7 @@ void ImplicitContact::commit_contact_state(entt::registry& registry,
         }
         const size_t ci = static_cast<size_t>(pair.csd_index);
         engaged[ci] = true;
-        ContactNodeState& s = states->per_contact[ci][pair.slave];
+        ContactNodeState& s = states.per_contact[ci][pair.slave];
         touched[ci][pair.slave] = true;
 
         bool slipping = false;
@@ -723,7 +723,7 @@ void ImplicitContact::commit_contact_state(entt::registry& registry,
 
     // Pairs no longer engaged: separation forgets the friction/ALM history.
     for (size_t ci = 0; ci < collection->contacts.size(); ++ci) {
-        for (auto& [slave, s] : states->per_contact[ci]) {
+        for (auto& [slave, s] : states.per_contact[ci]) {
             if (touched[ci].count(slave) == 0) {
                 s.anchored = false;
                 s.traction = Eigen::Vector3d::Zero();
@@ -734,24 +734,22 @@ void ImplicitContact::commit_contact_state(entt::registry& registry,
             }
         }
     }
+    return true;
 }
 
 double ImplicitContact::alm_augment_if_needed(entt::registry& registry,
+                                              ContactStateCollection& states,
                                               const Eigen::VectorXd& u) {
     const auto* collection = registry.ctx().find<ContactSurfaceCollection>();
     if (collection == nullptr || collection->contacts.empty()) {
         return 0.0;
     }
-    auto* states = registry.ctx().find<ContactStateCollection>();
-    if (states == nullptr) {
-        return 0.0;
-    }
-    if (states->per_contact.size() < collection->contacts.size()) {
-        states->resize_for(collection->contacts.size());
+    if (states.per_contact.size() < collection->contacts.size()) {
+        states.resize_for(collection->contacts.size());
     }
 
     std::vector<ContactPairState> pairs;
-    if (!evaluate_contact_pairs(registry, u, pairs)) {
+    if (!evaluate_contact_pairs(registry, &states, u, pairs)) {
         spdlog::error("ImplicitContact::alm_augment_if_needed: pair evaluation "
                       "failed at the converged trial state.");
         return 0.0;
@@ -769,7 +767,7 @@ double ImplicitContact::alm_augment_if_needed(entt::registry& registry,
         if (pair.penetration <= 0.0 && pair.lambda <= 0.0) {
             continue;
         }
-        ContactNodeState& s = states->per_contact[static_cast<size_t>(pair.csd_index)][pair.slave];
+        ContactNodeState& s = states.per_contact[static_cast<size_t>(pair.csd_index)][pair.slave];
         const double lambda_eff = s.lambda_trial_valid ? s.lambda_trial
                                                        : s.normal_lambda;
         // Signed-gap update: penetrating pairs (g_n < 0) raise lambda,
@@ -783,6 +781,7 @@ double ImplicitContact::alm_augment_if_needed(entt::registry& registry,
 }
 
 bool ImplicitContact::evaluate_contact_diagnostics(entt::registry& registry,
+                                                   const ContactStateCollection& states,
                                                    const Eigen::VectorXd& u,
                                                    ContactDiagnostics& out) {
     out = ContactDiagnostics{};
@@ -797,7 +796,7 @@ bool ImplicitContact::evaluate_contact_diagnostics(entt::registry& registry,
     const int ndof = dof_map.num_total_dofs;
 
     std::vector<ContactPairState> pairs;
-    if (!evaluate_contact_pairs(registry, u, pairs)) {
+    if (!evaluate_contact_pairs(registry, &states, u, pairs)) {
         return false;
     }
 

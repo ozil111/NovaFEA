@@ -23,6 +23,10 @@ namespace tiegap {
 struct Data;  // 非线性保留间隙行 (contact/TieGapRuntime.h)
 }
 
+namespace state {
+struct AcceptedState;  // 状态层 (state/StateManager.h)
+}
+
 namespace nonlinearstatic {
 
 // Newton 迭代上限 (增量不收敛的日志在 runner 中引用同一常量)
@@ -54,11 +58,13 @@ struct NewtonAttemptResult {
  *          语义约定 (拆分前行为, 不得改变):
  *          - 收敛以当前 u_trial 的残差为准, 收敛时不应用最后一次校正,
  *            因此 assemble_nonlinear 写入的 trial 历史与接受位移相对应;
- *          - kCutback / kFatal 时 registry 中的 trial 状态可能残留,
- *            不能把失败退出理解为完全恢复初始状态;
+ *          - kCutback / kFatal 时试算对象中的候选历史可能残留, 由 runner 调用
+ *            discard_trial() 整体丢弃; 已接受状态在任何失败路径上都不变;
  *          - 提交 (trial -> 正式历史、u_n/t 推进) 只由 runner 的接受分支
  *            触发, 本函数不提交任何状态。
  *
+ * @param accepted 已接受状态 (单元与接触历史的权威来源, 只读)
+ * @param trial    当前试算状态 (候选历史写回目标); 接受/丢弃由 runner 决定
  * @param tie_transform mortar tie 消元变换; null 表示无 mortar tie
  * @param tie_gap 非线性保留间隙行 (NLGEOM + ADJUST=NO 初始间隙); null/空
  *                表示无此约束, mortar tie 保持固定线性消元
@@ -68,6 +74,8 @@ struct NewtonAttemptResult {
 NewtonAttemptResult run_newton_attempt(
     entt::registry& registry,
     const ConstraintInfo& cons,
+    const state::AcceptedState& accepted,
+    state::AcceptedState& trial,
     tiemortar::TieEliminationTransform* tie_transform,
     const tiegap::Data* tie_gap,
     bool has_general_contact,

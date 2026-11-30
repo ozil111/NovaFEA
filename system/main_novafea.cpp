@@ -10,7 +10,7 @@
  *   - Batch mode   (-i): parse -> solve -> export results
  *   - Script mode  (-s): model-preparation commands only
  *     (import / save / export_abaqus / json_apply / info).
- *     Interactive editing and Simdroid workflows live in simdroid_tool.
+ *     Interactive editing and Simdroid workflows live in novafea_pre.
  */
 #include <spdlog/spdlog.h>
 #include "spdlog/sinks/basic_file_sink.h"
@@ -28,6 +28,9 @@
 #include "linearstatic_runner.h"          // Linear static solver logic
 #include "nonlinearstatic_runner.h"       // Nonlinear static (NLGEOM) solver logic
 #include "modal_runner.h"                 // Modal (*FREQUENCY) solver logic
+#include "prepare/PrepareAnalysis.h"      // Formulation binding / capability checks
+#include "element/FormulationRegistry.h"  // AnalysisKind + capability definitions
+#include "state/StateManager.h"           // Accepted/trial state (--explain)
 #include <algorithm>
 #include <exception>
 #include <iostream>
@@ -62,6 +65,7 @@ static void print_help() {
     std::cout << "  --export, -e <file>        Export preprocessed mesh (.json/.jsonc)" << std::endl;
     std::cout << "  --output, -o <file>        Output result file (.vtk)" << std::endl;
     std::cout << "  --output-csv <prefix>      Output CSV results with given prefix (<prefix>_disp.csv, <prefix>_elements.csv)" << std::endl;
+    std::cout << "  --explain                  Print the prepared discrete problem (formulations, materials, constraints, contacts, loads) and exit" << std::endl;
     std::cout << "  --output-file <file>       [deprecated] Alias for --export (.json/.jsonc)" << std::endl;
     std::cout << "  --log-level, -l <level>    Set log level (trace, debug, info, warn, error, critical)" << std::endl;
     std::cout << "  --log-directory, -d <path> Set log file path" << std::endl;
@@ -256,7 +260,7 @@ int run_solver_script(const std::string& script_file_path) {
         } else {
             spdlog::error("Unknown command '{}'. NovaFEA_app script mode supports: "
                           "import, json_apply, save, export_abaqus, info, quit/exit. "
-                          "Model-editing commands require simdroid_tool.", command);
+                          "Model-editing commands require novafea_pre.", command);
         }
     }
     spdlog::info("Script execution finished. {} lines processed.", line_num);
@@ -274,6 +278,7 @@ int main(int argc, char* argv[]) {
     std::string output_result_path;
     std::string output_csv_prefix;
     std::string script_file_path;
+    bool explain_only = false;
 
     for (int i = 1; i < argc; ++i) {
         std::string arg = argv[i];
@@ -377,6 +382,8 @@ int main(int argc, char* argv[]) {
                 std::cerr << "Error: --output-csv requires a prefix argument" << std::endl;
                 return 1;
             }
+        } else if (arg == "--explain") {
+            explain_only = true;
         } else {
             std::cerr << "Unknown argument: " << arg << std::endl;
             std::cerr << "Use --help or -h for usage information" << std::endl;
@@ -440,42 +447,105 @@ int main(int argc, char* argv[]) {
             spdlog::info("Total elements loaded: {}", element_count);
             spdlog::info("Total sets loaded: {}", set_count);
 
-            // --- Run solver if analysis type is specified ---
+            // --- Prepare the discrete problem, then run the requested analysis ---
+            // Preparation binds each element to a formulation for the required
+            // capabilities and rejects unsupported declarations (loads, element
+            // types, analysis/material combinations) before any assembly,
+            // solve or result export happens.
             if (data_context.analysis_entity != entt::null
                 && data_context.registry.valid(data_context.analysis_entity)
-                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)
-                && data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity).value == "explicit") {
-                run_explicit_solver(data_context);
-            } else if (data_context.analysis_entity != entt::null
-                && data_context.registry.valid(data_context.analysis_entity)
-                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)
-                && data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity).value == "static") {
-                // static 分支按 NLGEOM 标志分流: 非线性走 Newton 增量求解器
-                const bool nlgeom = data_context.registry.all_of<Component::Nlgeom>(data_context.analysis_entity)
+                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)) {
+                const auto& analysis =
+                    data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity);
+                const bool nlgeom =
+                    data_context.registry.all_of<Component::Nlgeom>(data_context.analysis_entity)
                     && data_context.registry.get<Component::Nlgeom>(data_context.analysis_entity).value;
-                if (nlgeom) {
+
+                formulation::AnalysisKind kind = formulation::AnalysisKind::LinearStatic;
+                bool kind_ok = true;
+                if (analysis.value == "explicit") {
+                    kind = formulation::AnalysisKind::Explicit;
+                } else if (analysis.value == "static") {
+                    kind = nlgeom ? formulation::AnalysisKind::NonlinearStatic
+                                  : formulation::AnalysisKind::LinearStatic;
+                } else if (analysis.value == "modal") {
+                    kind = formulation::AnalysisKind::Modal;
+                } else {
+                    // The parser records the same problem as a model error; this
+                    // guard keeps the dispatch honest when a model is built
+                    // through another path.
+                    spdlog::error("Unsupported analysis type '{}'; supported: static, modal, explicit.",
+                                  analysis.value);
+                    kind_ok = false;
+                }
+
+                if (!kind_ok) {
+                    return 1;
+                }
+
+                const prepare::Result prepared = prepare::prepare(data_context, kind);
+                if (!prepared.ok) {
+                    spdlog::error("Analysis preparation failed; no solve or result export was performed.");
+                    return 1;
+                }
+
+                if (explain_only) {
+                    // Readable analysis description through the normal entry:
+                    // what this analysis will actually solve, traced from the
+                    // input objects (docs/state.md, "可读说明").
+                    const prepare::SolvePlan* plan = prepare::plan(data_context.registry);
+                    std::cout << "analysis: "
+                              << formulation::analysis_name(kind) << "\n";
+                    std::cout << "required capabilities: "
+                              << formulation::capabilities_text(
+                                     formulation::required_capabilities(kind))
+                              << "\n";
+                    std::cout << "elements bound: "
+                              << (plan == nullptr ? 0 : plan->elements.size()) << "\n";
+                    if (plan != nullptr) {
+                        for (const auto& line : plan->summary) {
+                            std::cout << line << "\n";
+                        }
+                    }
+                    const state::StateManager* solver_state =
+                        state::StateManager::find(data_context.registry);
+                    std::cout << "state: accepted time "
+                              << (solver_state == nullptr
+                                      ? 0.0
+                                      : solver_state->accepted().time)
+                              << ", increment "
+                              << (solver_state == nullptr
+                                      ? 0
+                                      : solver_state->accepted().increment)
+                              << "\n";
+                    return 0;
+                }
+
+                if (kind == formulation::AnalysisKind::Explicit) {
+                    run_explicit_solver(data_context);
+                } else if (kind == formulation::AnalysisKind::NonlinearStatic) {
                     if (!run_nonlinearstatic_solver(data_context)) {
                         spdlog::error("Nonlinear static analysis failed; result export aborted.");
                         return 1;
                     }
-                } else {
+                } else if (kind == formulation::AnalysisKind::LinearStatic) {
                     try {
-                        run_linearstatic_solver(data_context);
+                        if (!run_linearstatic_solver(data_context)) {
+                            spdlog::error("Linear static analysis failed; result export aborted.");
+                            return 1;
+                        }
                     } catch (const std::exception& e) {
                         spdlog::error("Linear static analysis failed: {}", e.what());
                         return 1;
                     }
-                }
-            } else if (data_context.analysis_entity != entt::null
-                && data_context.registry.valid(data_context.analysis_entity)
-                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)
-                && data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity).value == "modal") {
-                // Linear perturbation *FREQUENCY extraction
-                try {
-                    run_modal_solver(data_context);
-                } catch (const std::exception& e) {
-                    spdlog::error("Modal analysis failed: {}", e.what());
-                    return 1;
+                } else {
+                    // Linear perturbation *FREQUENCY extraction
+                    try {
+                        run_modal_solver(data_context);
+                    } catch (const std::exception& e) {
+                        spdlog::error("Modal analysis failed: {}", e.what());
+                        return 1;
+                    }
                 }
             }
 
@@ -517,9 +587,9 @@ int main(int argc, char* argv[]) {
             return 1;
         }
     } else {
-        // No mode requested: interactive/model-editing workflows live in simdroid_tool.
+        // No mode requested: interactive/model-editing workflows live in novafea_pre.
         print_help();
-        spdlog::info("Nothing to do. Interactive model editing requires simdroid_tool.");
+        spdlog::info("Nothing to do. Interactive model editing requires novafea_pre.");
     }
 
     spdlog::info("Application finished successfully.");

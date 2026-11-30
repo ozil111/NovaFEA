@@ -1,0 +1,61 @@
+{
+    // 验收用例：一般接触 + 线性静力 —— 必须明确拒绝
+    //
+    // 线性静力只实现罚 tie 与固定约束，没有接触迭代与活跃集更新。
+    // 此前该组合被静默忽略：结果与删除接触定义完全相同。现在准备阶段
+    // 报告接触定义标识、分析类型与已实现的分析类型，并以非零退出码中止。
+    //
+    // 几何与材料同 tie_tension_two_block_linear，仅把 tie 换成 general contact。
+    "material": [
+        {"mid":1, "typeid":1, "rho":1000.0, "E":1000.0, "nu":0.0}
+    ],
+    "property": [
+        {"pid":1, "typeid":1, "mid":1}
+    ],
+    "mesh": {
+        "nodes": [
+            {"nid":1, "x":0.0,  "y":0.0,  "z":0.0},
+            {"nid":2, "x":1.0,  "y":0.0,  "z":0.0},
+            {"nid":3, "x":1.0,  "y":1.0,  "z":0.0},
+            {"nid":4, "x":0.0,  "y":1.0,  "z":0.0},
+            {"nid":5, "x":0.0,  "y":0.0,  "z":1.0},
+            {"nid":6, "x":1.0,  "y":0.0,  "z":1.0},
+            {"nid":7, "x":1.0,  "y":1.0,  "z":1.0},
+            {"nid":8, "x":0.0,  "y":1.0,  "z":1.0},
+            {"nid":11, "x":0.0, "y":0.0, "z":1.0},
+            {"nid":12, "x":1.0, "y":0.0, "z":1.0},
+            {"nid":13, "x":1.0, "y":1.0, "z":1.0},
+            {"nid":14, "x":0.0, "y":1.0, "z":1.0},
+            {"nid":15, "x":0.0, "y":0.0, "z":1.5},
+            {"nid":16, "x":1.0, "y":0.0, "z":1.5},
+            {"nid":17, "x":1.0, "y":1.0, "z":1.5},
+            {"nid":18, "x":0.0, "y":1.0, "z":1.5}
+        ],
+        "elements": [
+            {"eid":1, "etype":308, "pid":1, "nids":[1, 2, 3, 4, 5, 6, 7, 8]},
+            {"eid":2, "etype":308, "pid":1, "nids":[11, 12, 13, 14, 15, 16, 17, 18]}
+        ]
+    },
+    "nodeset": [
+        {"nsid":1, "name":"fix",  "nids":[1, 2, 3, 4]},
+        {"nsid":2, "name":"load", "nids":[15, 16, 17, 18]}
+    ],
+    "eleset": [
+        {"esid":1, "name":"top_block",    "eids":[2]},
+        {"esid":2, "name":"bottom_block", "eids":[1]}
+    ],
+    "boundary": [
+        {"bid":1, "typeid":1, "nsid":1, "dof":"all", "value":0.0}
+    ],
+    "load": [
+        {"lid":1, "typeid":1, "nsid":2, "dof":"z", "value":2.25}
+    ],
+    "contact": [
+        {"ctid":1, "name":"gc", "type":"general", "surfaces":[1, 2],
+         "stiffness_scale":1.0}
+    ],
+    "analysis": [
+        {"aid":1, "analysis_type":"static", "endtime":1.0, "fixed_time_step":1.0}
+    ],
+    "output": {"node_output":["displacement"]}
+}

@@ -23,6 +23,9 @@
 #include "element/c3d8r/C3D8RLargeDeformation.h"
 #include "element/c3d8r/C3D8RHyper53.h"
 #include "element/tet4/Tet4LargeDeformation.h"
+#include "element/FormulationRegistry.h"
+#include "prepare/PrepareAnalysis.h"
+#include "state/StateManager.h"
 
 #if defined(_OPENMP)
 #include <omp.h>
@@ -81,20 +84,9 @@ private:
     size_t bi_;
     size_t ei_;
 };
-// 单元的积分点数（element -> PropertyRef -> SolidProperty -> IntegrationPoints）。
-// Hexa8 (type 308) 以此区分 C3D8R（缩减积分，npts==1）与 C3D8（全积分，npts>1）。
-// 与 AssemblySystem / CsvExporter / VtkExporter 的同名局部实现保持同一模式。
-int element_integration_points(const entt::registry& registry, entt::entity element_entity) {
-    if (!registry.all_of<Component::PropertyRef>(element_entity))
-        return 1;
-    const entt::entity property_entity =
-        registry.get<Component::PropertyRef>(element_entity).property_entity;
-    if (property_entity == entt::null || !registry.valid(property_entity))
-        return 1;
-    if (!registry.all_of<Component::SolidProperty, Component::IntegrationPoints>(property_entity))
-        return 1;
-    return registry.get<Component::IntegrationPoints>(property_entity).value;
-}
+// 单元公式身份由准备阶段绑定（SolvePlan）；此处的活动只是读取绑定结果。
+// 无 plan 时（显式求解器、直接调用内核的单测）回退到 Component::
+// ElementFormulation → 旧 IntegrationPoints 推导路径。
 }  // namespace
 
 /**
@@ -106,6 +98,7 @@ struct ElementCompute {
     bool elem_ok = true;             // 类型/材料/连接等检查通过
     std::string error;               // elem_ok=false 时的失败原因
     entt::entity entity{};
+    int uid = -1;                    // 稳定单元标识 (状态层键)
     Component::C3D8LGState trial_state{};
     bool full_lg = false;            // C3D8 全积分内核: 写 full_trial_state 而非 trial_state
     Component::C3D8FullLGState full_trial_state{};  // 8 IP trial 状态 (full_lg)
@@ -115,6 +108,8 @@ struct ElementCompute {
 
 AssembleResult assemble_nonlinear(
     entt::registry& registry,
+    const state::AcceptedState& accepted,
+    state::AcceptedState* trial,
     const Eigen::VectorXd& u_n,
     const Eigen::VectorXd& u_trial,
     bool need_tangent,
@@ -173,30 +168,55 @@ AssembleResult assemble_nonlinear(
                 ElementCompute& out = results[static_cast<size_t>(idx)];
                 const entt::entity entity = entities[static_cast<size_t>(idx)];
 
-                // 单元类型
+                // 公式身份：准备阶段已绑定；无 plan 时回退到注册表解析。
                 const int type_id = registry.get<Component::ElementType>(entity).type_id;
-                const bool is_tet4 = (type_id == 304);
-                if (type_id != 308 && !is_tet4) {
-                    out.elem_ok = false;
-                    out.error = "NonlinearStatic: unsupported element type " +
-                                std::to_string(type_id) +
-                                " (nlgeom supports Hexa8/etype 308 (C3D8 full "
-                                "integration / C3D8R) and C3D4/etype 304 only)";
-                    continue;
+                const formulation::Definition* definition = nullptr;
+                const prepare::ElementBinding* bound = nullptr;
+                if (const prepare::SolvePlan* plan = prepare::plan(registry)) {
+                    bound = plan->binding(entity);
+                    if (bound == nullptr) {
+                        out.elem_ok = false;
+                        out.error = "element " + std::to_string(type_id) +
+                                    " is not bound in the prepared solve plan";
+                        continue;
+                    }
+                    definition = bound->definition;
+                } else {
+                    bool legacy = false;
+                    std::string kernel_why;
+                    definition =
+                        formulation::resolve_element(registry, entity, &legacy, &kernel_why);
+                    if (definition == nullptr) {
+                        out.elem_ok = false;
+                        out.error = "NonlinearStatic: no nonlinear kernel for topology id " +
+                                    std::to_string(type_id) + ": " + kernel_why;
+                        continue;
+                    }
                 }
 
-                // 材料 E/nu
+                // 材料与内核: 准备阶段已绑定 (SolvePlan::ElementBinding)。
+                // 无 plan 时 (直接调用内核的单测) 回退到模型查询。
                 const int eid = registry.get<Component::ElementUid>(entity).value;
+                out.uid = eid;
                 if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size()) {
                     out.elem_ok = false;
                     out.error = "Element ID out of range";
                     continue;
                 }
-                const entt::entity mat_entity =
-                    topology.element_uid_to_material_map[static_cast<size_t>(eid)];
-                const bool is_hyper =
-                    mat_entity != entt::null &&
-                    registry.all_of<Component::ReducedPolynomialParams>(mat_entity);
+                entt::entity mat_entity = entt::null;
+                bool is_hyper = false;
+                formulation::NonlinearKernel kernel = formulation::NonlinearKernel::None;
+                if (bound != nullptr) {
+                    mat_entity = bound->material.material;
+                    is_hyper = bound->material.hyperelastic;
+                    kernel = bound->nonlinear_kernel;
+                } else {
+                    mat_entity =
+                        topology.element_uid_to_material_map[static_cast<size_t>(eid)];
+                    is_hyper = mat_entity != entt::null &&
+                               registry.all_of<Component::ReducedPolynomialParams>(mat_entity);
+                    kernel = formulation::nonlinear_kernel_for(*definition, is_hyper);
+                }
                 if (mat_entity == entt::null ||
                     (!is_hyper &&
                      !registry.all_of<Component::LinearElasticParams>(mat_entity))) {
@@ -205,21 +225,31 @@ AssembleResult assemble_nonlinear(
                                 " has no LinearElasticParams/ReducedPolynomialParams material";
                     continue;
                 }
-                if (is_tet4 && is_hyper) {
+
+                if (is_hyper && kernel != formulation::NonlinearKernel::C3D8RHyperelastic) {
                     out.elem_ok = false;
-                    out.error = "Element " + std::to_string(eid) +
-                                ": tet4 nlgeom supports LinearElasticParams only";
+                    out.error = "Element " + std::to_string(eid) + " (formulation '" +
+                                definition->name +
+                                "'): a hyperelastic material requires the C3D8R formulation";
                     continue;
                 }
+                if (kernel == formulation::NonlinearKernel::None) {
+                    out.elem_ok = false;
+                    out.error = "Element " + std::to_string(eid) + " (formulation '" +
+                                definition->name + "'): no nonlinear residual/tangent kernel";
+                    continue;
+                }
+                const bool is_tet4 =
+                    (kernel == formulation::NonlinearKernel::Tet4LinearElastic);
 
                 // 单元数据
                 const auto& conn = registry.get<Component::Connectivity>(entity);
-                const int nnode = is_tet4 ? 4 : 8;
+                const int nnode = definition->nodes;
                 if (static_cast<int>(conn.nodes.size()) != nnode) {
                     out.elem_ok = false;
-                    out.error = is_tet4
-                        ? "C3D4 connectivity is not 4 nodes"
-                        : "C3D8R connectivity is not 8 nodes";
+                    out.error = "Element " + std::to_string(eid) + " (formulation '" +
+                                definition->name + "') connectivity is not " +
+                                std::to_string(nnode) + " nodes";
                     continue;
                 }
                 std::array<double, 24> coords0{};
@@ -265,10 +295,12 @@ AssembleResult assemble_nonlinear(
                     }
                 }
 
-                // 单元状态 (无状态组件 = 首增量零状态)
+                // 单元状态 (无历史 = 首增量零状态)。历史来自状态层的已接受
+                // 状态，按稳定单元标识读取 (docs/state.md)。
+                const auto* reduced_history = accepted.reduced_history(eid);
                 Component::C3D8LGState state_n;
-                if (registry.all_of<Component::C3D8LGState>(entity)) {
-                    state_n = registry.get<Component::C3D8LGState>(entity);
+                if (reduced_history != nullptr) {
+                    state_n = *reduced_history;
                 }
 
                 if (is_tet4) {
@@ -307,7 +339,7 @@ AssembleResult assemble_nonlinear(
                     continue;
                 }
 
-                if (is_hyper) {
+                if (kernel == formulation::NonlinearKernel::C3D8RHyperelastic) {
                     // 超弹 (Reduced Polynomial N=1..3) 内核分支
                     // 参数标量化由独立材料内核 mat102_rpoly 负责
                     out.entity = entity;  // geom 失败也要携带 entity (诊断取 uid 用)
@@ -349,13 +381,13 @@ AssembleResult assemble_nonlinear(
                 const double nu_mat = params.nu;
                 out.entity = entity;  // geom 失败也要携带 entity (诊断取 uid 用)
 
-                // C3D8 (全积分, IntegrationPoints > 1) 大变形: 8 高斯点内核,
-                // 逐 IP 独立应力/LE 历史 (LG 套件 gap#1);
-                // C3D8R 单点内核路径保持冻结 (IntegrationPoints == 1)
-                if (element_integration_points(registry, entity) > 1) {
+                // C3D8 全积分公式大变形: 8 高斯点内核, 逐 IP 独立应力/LE 历史
+                // (LG 套件 gap#1); C3D8R 单点内核路径保持冻结。
+                if (kernel == formulation::NonlinearKernel::C3D8Full) {
+                    const auto* full_history = accepted.full_history(eid);
                     Component::C3D8FullLGState full_state_n;
-                    if (registry.all_of<Component::C3D8FullLGState>(entity)) {
-                        full_state_n = registry.get<Component::C3D8FullLGState>(entity);
+                    if (full_history != nullptr) {
+                        full_state_n = *full_history;
                     }
                     const auto flg_result = c3d8_lg::compute_c3d8_lg_element(
                         coords0.data(), u_e.data(), u_n_e.data(), full_state_n,
@@ -483,12 +515,18 @@ AssembleResult assemble_nonlinear(
             result.first_error = "Tie penalty assembly failed (missing TiePairCollection/DofMap)";
             return result;
         }
-        if (!ImplicitContact::assemble_contact(registry, u_trial, &F_int, &extra)) {
+        if (!ImplicitContact::assemble_contact(registry, trial != nullptr
+                                                          ? trial->contact
+                                                          : accepted.contact,
+                                               u_trial, &F_int, &extra)) {
             result.ok = false;
             result.first_error = "Contact penalty assembly failed (missing ContactSurfaceCollection/DofMap)";
             return result;
         }
-        if (!ImplicitMortarContact::assemble_mortar(registry, u_trial, &F_int, &extra)) {
+        if (!ImplicitMortarContact::assemble_mortar(registry, trial != nullptr
+                                                               ? trial->mortar
+                                                               : accepted.mortar,
+                                                    u_trial, &F_int, &extra)) {
             result.ok = false;
             result.first_error = "Mortar contact assembly failed (missing MortarSurfaceCollection/DofMap)";
             return result;
@@ -501,17 +539,15 @@ AssembleResult assemble_nonlinear(
         K_global->makeCompressed();
     }
 
-    // 记录 trial 状态 (提交候选)
-    if (write_trial) {
+    // 记录 trial 状态 (提交候选): 写试算状态, 不触碰已接受状态。
+    if (write_trial && trial != nullptr) {
         for (int idx = 0; idx < n_elem; ++idx) {
             const ElementCompute& r = results[static_cast<size_t>(idx)];
-            if (!r.valid) continue;
+            if (!r.valid || r.uid < 0) continue;
             if (r.full_lg) {
-                registry.emplace_or_replace<Component::C3D8FullLGTrialState>(
-                    r.entity, Component::C3D8FullLGTrialState{r.full_trial_state, true});
+                trial->set_element(r.uid, r.full_trial_state);
             } else {
-                registry.emplace_or_replace<Component::C3D8LGTrialState>(
-                    r.entity, Component::C3D8LGTrialState{r.trial_state, true});
+                trial->set_element(r.uid, r.trial_state);
             }
         }
     }

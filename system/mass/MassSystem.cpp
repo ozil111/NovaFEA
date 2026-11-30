@@ -9,6 +9,9 @@
 #include "MassSystem.h"
 #include "../../data_center/components/mesh_components.h"
 #include "../../data_center/components/property_components.h"
+#include "../../data_center/components/material_components.h"
+#include "../element/FormulationRegistry.h"
+#include "../prepare/PrepareAnalysis.h"
 #include "c3d8/C3D8Mass.h"
 #include "tet4/Tet4Mass.h"
 #include <spdlog/spdlog.h>
@@ -26,51 +29,60 @@ void MassSystem::compute_lumped_mass(entt::registry& registry) {
         }
     }
 
-    // Traverse all elements
+    // Traverse all elements. The lumped-mass kernel comes from the same
+    // formulation identity assembly uses (prepared SolvePlan when available,
+    // otherwise the registry fallback for the explicit solver and unit tests).
     auto element_view = registry.view<Component::Connectivity, Component::ElementType>();
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    if (plan == nullptr) {
+        spdlog::warn("MassSystem: no prepared solve plan; deriving element "
+                     "formulations from the legacy integration-point representation");
+    }
+
     size_t element_count = 0;
-    
+
     for (auto element_entity : element_view) {
-        const auto& element_type = registry.get<Component::ElementType>(element_entity);
-        
-        // Switch-case dispatch based on element type
-        switch (element_type.type_id) {
-            case 308: {  // C3D8 (8-node hexahedron)
-                // Get integration points from SolidProperty
-                int n_integration_points = 1;  // Default to reduced integration
-                
-                if (registry.all_of<Component::PropertyRef>(element_entity)) {
-                    const auto& property_ref = registry.get<Component::PropertyRef>(element_entity);
-                    entt::entity property_entity = property_ref.property_entity;
-                    
-                    if (registry.all_of<Component::SolidProperty>(property_entity)) {
-                        if (registry.all_of<Component::IntegrationPoints>(property_entity)) {
-                            n_integration_points = registry.get<Component::IntegrationPoints>(property_entity).value;
-                        } else {
-                            spdlog::warn("Property missing IntegrationPoints component. Using default integration points = 1.");
-                        }
-                    } else {
-                        spdlog::warn("Property missing SolidProperty component. Using default integration points = 1.");
-                    }
-                } else {
-                    spdlog::warn("Element missing PropertyRef component. Using default integration points = 1.");
-                }
-                
-                if (compute_c3d8_mass(registry, element_entity, n_integration_points)) {
+        const formulation::Definition* definition = nullptr;
+        formulation::MassKernel kernel = formulation::MassKernel::None;
+        int npts = 1;
+
+        if (plan != nullptr) {
+            const prepare::ElementBinding* binding = plan->binding(element_entity);
+            if (binding == nullptr) {
+                spdlog::warn("MassSystem: element is not bound in the prepared solve plan; skipped");
+                continue;
+            }
+            definition = binding->definition;
+            kernel = binding->mass_kernel;
+            npts = binding->integration_points;
+        } else {
+            bool legacy = false;
+            std::string why;
+            definition =
+                formulation::resolve_element(registry, element_entity, &legacy, &why);
+            if (definition == nullptr) {
+                spdlog::warn("MassSystem: element has no lumped-mass kernel: {}", why);
+                continue;
+            }
+            npts = formulation::element_integration_points(registry, element_entity);
+            kernel = definition->mass;
+        }
+
+        switch (kernel) {
+            case formulation::MassKernel::Hex8:
+                if (compute_c3d8_mass(registry, element_entity, npts)) {
                     element_count++;
                 }
                 break;
-            }
-            
-            case 304: {  // Tetra4
+            case formulation::MassKernel::Tet4:
                 if (compute_tet4_mass(registry, element_entity)) {
                     element_count++;
                 }
                 break;
-            }
-            
+            case formulation::MassKernel::None:
             default:
-                // Skip unsupported element types
+                spdlog::warn("MassSystem: formulation '{}' provides no lumped mass; "
+                             "element skipped", definition->name);
                 break;
         }
     }

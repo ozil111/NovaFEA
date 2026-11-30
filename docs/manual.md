@@ -4,7 +4,7 @@ NovaFEA 是一个现代、高性能的有限元分析引擎。本手册介绍可
 
 **相关文档**：
 - [JSON 格式参考](./json_format_reference.md) —— JSON 输入文件格式详细定义
-- 交互式模型检查/编辑命令已迁至 **simdroid-tool** 仓库（`simdroid_tool`），其命令文档随该仓库维护
+- 交互式模型检查/编辑命令已迁至 **novafea-pre** 仓库（`novafea_pre`），其命令文档随该仓库维护
 
 ---
 
@@ -17,7 +17,7 @@ NovaFEA 是一个现代、高性能的有限元分析引擎。本手册介绍可
 | 1 | 脚本模式 | `--script` / `-s <file>` | 模型准备流水线（import/save/export_abaqus/info/json_apply） |
 | 2 | 批处理模式 | `--input-file` / `-i <file>` | 直接求解、解析输入文件并运行求解器 |
 
-交互式模型编辑（TUI）、Simdroid 导入/删除/缩减/回写等命令已拆分至 simdroid-tool 仓库，不在 `NovaFEA_app` 中。
+交互式模型编辑（TUI）、Simdroid 导入/删除/缩减/回写等命令已拆分至 novafea-pre 仓库，不在 `NovaFEA_app` 中。
 
 若同时指定了 `--script` 和 `--input-file`，脚本模式优先执行。
 
@@ -56,17 +56,34 @@ NovaFEA_app -i case/model.jsonc -e case/output.jsonc -o case/result.vtk
 
 1. 根据文件扩展名自动选择解析器：
    - `.json` / `.jsonc` → `JsonParser`
-2. 解析成功后，根据分析类型自动调用求解器：
+   - `.inp` → `AbaqusParser`
+2. 解析后进入**分析准备**：为每个单元绑定单元公式，并按分析所需能力检查材料与组合。不支持的输入（未实现的关键字、载荷、单元公式或分析/材料组合）会在此阶段带对象与来源拒绝，返回非零退出码，不进行装配、求解或结果导出。
+3. 准备通过后按分析类型调用求解器：
    - `explicit` → 显式求解器
-   - `static` → 线性静力求解器
-3. 若指定了 `--export`，将网格导出为 `.json` 或 `.jsonc`
-4. 若指定了 `--output`，将结果导出为 `.vtk`
+   - `static`（`nlgeom` 未开启）→ 线性静力求解器
+   - `static`（`nlgeom` 开启）→ 非线性静力求解器（Newton + 增量/cutback）
+   - `modal` → 模态（`*FREQUENCY`）求解器
+4. 若指定了 `--export`，将网格导出为 `.json` 或 `.jsonc`
+5. 若指定了 `--output`，将结果导出为 `.vtk`
+
+### 支持的单元公式
+
+| 公式 | 拓扑 | 线性静力 | 非线性静力 | 模态 | 显式 |
+|------|------|----------|------------|------|------|
+| `C3D8` | Hex8 | ✔ | ✔（线弹性） | ✔ | 质量 ✔ / 内力 ✘ |
+| `C3D8R` | Hex8 | ✔ | ✔（线弹性、ReducedPolynomial） | ✔ | ✔ |
+| `C3D4` | Tetra4 | ✔ | ✔（线弹性） | ✔ | ✔ |
+| `C3D10` | Tetra10 | ✔ | ✘ | ✘（无集中质量） | ✘ |
+| `C3D20` | Hexa20 | ✔ | ✘ | ✘（无集中质量） | ✘ |
+
+已识别但没有内核的公式（`C3D8I`、`C3D8H`、`C3D10M/H/I`、`C3D20R/H`、`C3D6(R)`、壳/梁类型）会在准备阶段被明确拒绝，不会被近似成相邻公式求解。Abaqus 输入中的 `*DLOAD` 等会改变物理含义但尚未实现的载荷同样被拒绝；`*CONTROLS`、`*BULK VISCOSITY`、非 EAS 沙漏模式等会记录「已识别但未生效」警告后继续。
 
 ### 支持的输入格式
 
 | 格式 | 扩展名 | 说明 |
 |------|--------|------|
 | JSON | `.json` / `.jsonc` | 推荐格式，支持注释 |
+| Abaqus | `.inp` | 解析 `*NODE`、`*ELEMENT`、`*SOLID SECTION`、`*STEP`、`*STATIC` 等已支持关键字 |
 
 > JSON 输入文件的完整语法（材料、属性、网格、集合、曲线、载荷、边界条件、分析设置、输出请求等各字段的详细定义）请参考 [JSON 格式参考](./json_format_reference.md)。
 
@@ -130,7 +147,7 @@ NovaFEA_app -s basic_mesh_workflow.nova
 
 - **日志可见**：每条命令执行前会打印 `[script:行号]> 命令内容`，便于定位
 - **正常退出**：`quit` / `exit` 或文件末尾都会正常退出
-- **命令集**：`NovaFEA_app` 脚本模式支持模型准备命令：`import` / `save` / `export_abaqus` / `json_apply` / `info` / `quit`；模型编辑命令见 simdroid-tool 仓库
+- **命令集**：`NovaFEA_app` 脚本模式支持模型准备命令：`import` / `save` / `export_abaqus` / `json_apply` / `info` / `quit`；模型编辑命令见 novafea-pre 仓库
 
 ### 脚本模式用于回归测试
 
@@ -157,7 +174,7 @@ diff test/output/regression_out.inp test/golden/regression_out.inp
 
 ## 5. 交互模式（已迁出）
 
-交互式模型编辑（FTXUI 终端界面）与 Simdroid 模型工作流命令已拆分至 **simdroid-tool** 仓库。`NovaFEA_app` 不带参数启动时仅打印帮助信息。
+交互式模型编辑（FTXUI 终端界面）与 Simdroid 模型工作流命令已拆分至 **novafea-pre** 仓库。`NovaFEA_app` 不带参数启动时仅打印帮助信息。
 
 ---
 
@@ -173,7 +190,7 @@ diff test/output/regression_out.inp test/golden/regression_out.inp
 | 信息 | `info` |
 | 其他 | `quit` / `exit` |
 
-以下命令已迁至 simdroid-tool 仓库：`import_simdroid`、`export_simdroid`、`list_parts`、`delete_part`、`graph`、`remesh_plan`、`remesh_generate`、`validate_constraints`、`list_constraint_warnings`、节点/单元/集合编辑、`set_material`、`set_section`、`panel`、`build_topology`、`list_bodies`、`show_body`。
+以下命令已迁至 novafea-pre 仓库：`import_simdroid`、`export_simdroid`、`list_parts`、`delete_part`、`graph`、`remesh_plan`、`remesh_generate`、`validate_constraints`、`list_constraint_warnings`、节点/单元/集合编辑、`set_material`、`set_section`、`panel`、`build_topology`、`list_bodies`、`show_body`。
 
 ---
 

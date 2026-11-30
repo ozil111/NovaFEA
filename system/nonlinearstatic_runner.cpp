@@ -7,14 +7,15 @@
  * Copyright (c) 2025 NovaFEA. All rights reserved.
  *
  * 求解流程（对应 Abaqus/Standard *STATIC, NLGEOM=YES 的最小实现）:
- *   1. 载荷增量: t 按 fixed_time_step 前进, 末端截断到 endtime
+ *   1. 载荷增量: 已接受时间按 fixed_time_step 前进, 末端截断到 endtime
  *   2. 每增量内 Newton-Raphson: R = F_ext(t, u_trial) - F_int(u_trial),
  *      K_t 每迭代重组装; 表面压力为跟随载荷, F_ext 每迭代按试位移构形重算
  *   3. 收敛判据: 残差力相对量 + 位移增量相对量双判据
  *   4. cutback: 单元几何翻转(单元 detJ 失效) 或迭代不收敛时步长 x0.25 重试
- *      (对应 UEL pnewdt=0.25 语义); 步长低于下限 1e-5 则报错终止
- *   5. 增量收敛后提交单元历史状态 (C3D8LGTrialState -> C3D8LGState,
- *      对应 UEL NEED_STATE_UPDATE)
+ *      (对应 UEL pnewdt=0.25 语义); 步长低于下限 1e-5 则报错终止。
+ *      丢弃整个试算对象, 下一次尝试从同一已接受状态重建 (docs/state.md)
+ *   5. 增量收敛后一次性提交 (位移、时间、增量、单元与接触历史),
+ *      对应 UEL NEED_STATE_UPDATE
  *
  * 边界条件缩放: 指定位移 (SPC) 按 Abaqus 默认 RAMP 幅值随 lambda=t/endtime
  * 线性缩放 (jsonc 的 boundary 无幅值关联, 统一线性 ramp); 节点力沿用
@@ -46,6 +47,7 @@
 #include "nonlinearstatic/NonlinearStaticOutput.h"
 #include "nonlinearstatic/NonlinearStaticConstraints.h"
 #include "nonlinearstatic/NonlinearNewton.h"
+#include "state/StateManager.h"
 
 #include <algorithm>
 #include <array>
@@ -133,13 +135,6 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         }
         return false;
     }();
-    if (has_mortar_contact) {
-        if (!registry.ctx().contains<MortarStateCollection>()) {
-            auto& mstates = registry.ctx().emplace<MortarStateCollection>();
-            mstates.resize_for(
-                registry.ctx().get<MortarSurfaceCollection>().contacts.size());
-        }
-    }
     const bool has_general_contact =
         registry.ctx().contains<ContactSurfaceCollection>() &&
         !registry.ctx().get<ContactSurfaceCollection>().contacts.empty();
@@ -157,17 +152,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         if (!registry.ctx().contains<ContactHistory>()) {
             registry.ctx().emplace<ContactHistory>();
         }
-        // Per-pair contact history (friction anchor/traction, ALM lambda).
-        // Trial evaluations are pure functions of the accepted state; the
-        // accepted state is only mutated by commit_contact_state at an
-        // accepted increment (P5), so cutbacks need no restore hook.
-        if (has_general_contact &&
-            !registry.ctx().contains<ContactStateCollection>()) {
-            auto& states = registry.ctx().emplace<ContactStateCollection>();
-            states.resize_for(
-                registry.ctx().get<ContactSurfaceCollection>().contacts.size());
-        }
-        // 接触力诊断需要节点上的 ContactForce 分量作为暂存, 预分配
+        // 接触力诊断需要节点上的 ContactForce 分量作为暂存, 预分配。
+        // 求解历史 (锚点/牵引/滑移/ALM 乘子) 不在这里: 它们属于状态层
+        // (docs/state.md), 试算副本随 discard_trial() 整体丢弃。
         auto node_view = registry.view<Component::Position>();
         for (auto node_entity : node_view) {
             if (!registry.all_of<Component::ContactForce>(node_entity)) {
@@ -182,6 +169,18 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         spdlog::warn("NonlinearStatic: Zero DOFs. Nothing to solve.");
         return true;
     }
+
+    // 2.9) 状态层: 本次分析唯一的已接受状态与试算副本 (docs/state.md)。
+    //      位移、时间、增量、单元历史、接触历史与 ALM 乘子都由它持有;
+    //      runner 不再用局部变量承载接受量。
+    state::StateManager& solver_state = state::StateManager::register_in(registry);
+    solver_state.reset();
+    solver_state.bind(
+        ndof,
+        has_general_contact
+            ? registry.ctx().get<ContactSurfaceCollection>().contacts.size() : 0,
+        has_mortar_contact
+            ? registry.ctx().get<MortarSurfaceCollection>().contacts.size() : 0);
 
     // 3) 分析时间参数
     double endtime = 1.0;
@@ -272,10 +271,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     output.begin_frame_series();
 
     // 5) 载荷增量 + Newton 循环
-    Eigen::VectorXd u_n = Eigen::VectorXd::Zero(ndof);      // 增量起点总位移
-    double t = 0.0;
+    //    已接受状态由状态层持有: 增量起点、时间与增量号都从 accepted() 读,
+    //    不再用 runner 局部变量作为权威来源。
     double dt = dt_fixed;
-    int increment = 0;
     int alm_outer = 0;  // 当前增量尝试内的 ALM 外层增广次数
 
     // 端点完成判定: t 距 endtime 的剩余量低于相对容差 1e-9 视为完成。
@@ -283,10 +281,16 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     // 2.6e-14): 已走完载荷路径的分析会被误判为"步长低于下限"失败;
     // 1e-9 相对量级远小于 dt_min (默认 1e-5) 的可行步长, 不会吞掉真实增量。
     const double time_done_tol = 1.0e-9 * std::abs(endtime);
-    while (t < endtime - time_done_tol) {
-        ++increment;
+    while (solver_state.accepted().time < endtime - time_done_tol) {
+        const double t = solver_state.accepted().time;
+        const int increment = solver_state.accepted().increment + 1;
         double dt_try = std::min(dt, endtime - t);
         bool increment_done = false;
+
+        // 每个增量从同一已接受状态开始。trial 引用绑定到状态层的试算对象,
+        // discard/begin 只替换其内容, 引用保持有效。
+        solver_state.discard_trial();
+        state::AcceptedState& trial = solver_state.begin_trial();
 
         while (!increment_done) {
             if (dt_try < dt_min) {
@@ -300,12 +304,13 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             // Newton-Raphson 单次尝试 (试位移构造、迭代、收敛判定与
             // cutback/fatal 判定; 接受与提交仍由本 runner 负责)
             auto attempt = nonlinearstatic::run_newton_attempt(
-                registry, cons,
+                registry, cons, solver_state.accepted(), trial,
                 has_mortar_tie ? &tie_transform : nullptr,
                 has_mortar_tie ? &tie_gap_data : nullptr,
                 has_general_contact, has_mortar_contact,
-                u_n, t_new, endtime);
+                solver_state.accepted().u, t_new, endtime);
             if (attempt.status == nonlinearstatic::NewtonStatus::kFatal) {
+                solver_state.discard_trial();
                 return false;
             }
             if (attempt.status == nonlinearstatic::NewtonStatus::kCutback) {
@@ -313,8 +318,13 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                     spdlog::error("NonlinearStatic: DIRECT mode: increment {} requires a "
                                   "cutback (element geometry / linear solve failure); "
                                   "analysis terminated.", increment);
+                    solver_state.discard_trial();
                     return false;
                 }
+                // 丢弃整个试算: 候选位移、候选单元历史与暂存 ALM 乘子一起消失,
+                // 下一次尝试从同一已接受状态重建 (docs/state.md)。
+                solver_state.discard_trial();
+                solver_state.begin_trial();
                 dt_try *= kCutbackFactor;
                 alm_outer = 0;  // 新的步长尝试重新计外层
                 continue;
@@ -324,29 +334,35 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                     spdlog::error("NonlinearStatic: DIRECT mode: increment {} did not converge "
                                   "in {} iterations; analysis terminated.",
                                   increment, nonlinearstatic::kMaxNewtonIterations);
+                    solver_state.discard_trial();
                     return false;
                 }
                 spdlog::warn("NonlinearStatic: increment {} did not converge in {} iterations, cutting back.",
                              increment, nonlinearstatic::kMaxNewtonIterations);
+                solver_state.discard_trial();
+                solver_state.begin_trial();
                 dt_try *= kCutbackFactor;
                 alm_outer = 0;
                 continue;
             }
 
-            Eigen::VectorXd u_trial = std::move(attempt.u_trial);
+            trial.u = std::move(attempt.u_trial);
+            const Eigen::VectorXd& u_trial = trial.u;
             const Eigen::VectorXd& F_ext = attempt.F_ext;
             const int iter = attempt.iterations;
             // ---- ALM 外层增广检查 (augmented_lagrange 法向行为) ----
             // 在收敛的试算状态上评估乘子修正量 k*|g_n|: 超过容差时乘子已在
-            // 试算状态中更新 (alm_augment_if_needed), 不提交本增量, 以更新后
-            // 的乘子重跑同一增量的 Newton (u_trial 从 u_n 重新出发)。
+            // 试算对象中更新, 不提交本增量, 以更新后的乘子重跑同一增量
+            // 的 Newton。同一目标内不丢弃试算, 暂存乘子继续有效 (P5)。
             if (has_alm_contact || has_alm_mortar) {
                 double corr = 0.0;
                 if (has_alm_contact) {
-                    corr = ImplicitContact::alm_augment_if_needed(registry, u_trial);
+                    corr = ImplicitContact::alm_augment_if_needed(
+                        registry, trial.contact, u_trial);
                 }
                 if (has_alm_mortar) {
-                    corr = std::max(corr, ImplicitMortarContact::alm_augment_mortar(registry, u_trial));
+                    corr = std::max(corr, ImplicitMortarContact::alm_augment_mortar(
+                                              registry, trial.mortar, u_trial));
                 }
                 const double alm_force_scale = F_ext.cwiseAbs().maxCoeff();
                 const double alm_tol = 1.0e-6 * alm_force_scale + 1.0e-9;
@@ -363,55 +379,58 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 }
             }
             alm_outer = 0;
-            auto trial_view = registry.view<Component::C3D8LGTrialState>();
-            for (auto entity : trial_view) {
-                const auto& ts = trial_view.get<Component::C3D8LGTrialState>(entity);
-                if (ts.valid) {
-                    registry.emplace_or_replace<Component::C3D8LGState>(entity, ts.state);
-                }
-            }
-            // 清除 trial 缓存, 避免陈旧状态参与后续判定
-            registry.clear<Component::C3D8LGTrialState>();
 
-            // C3D8 全积分内核的逐 IP 状态提交 (同 NEED_STATE_UPDATE 语义)
-            auto full_trial_view = registry.view<Component::C3D8FullLGTrialState>();
-            for (auto entity : full_trial_view) {
-                const auto& ts =
-                    full_trial_view.get<Component::C3D8FullLGTrialState>(entity);
-                if (ts.valid) {
-                    registry.emplace_or_replace<Component::C3D8FullLGState>(entity, ts.state);
-                }
+            // 接触历史提交: 写入试算对象, 失败则整个增量不被接受。
+            // Newton 试算本身不写任何历史 (P5)。
+            if (!ImplicitContact::commit_contact_state(registry, trial.contact, u_trial)) {
+                spdlog::error("NonlinearStatic: contact history commit failed in "
+                              "increment {}; increment rejected.", increment);
+                solver_state.discard_trial();
+                return false;
             }
-            registry.clear<Component::C3D8FullLGTrialState>();
+            if (!ImplicitMortarContact::commit_mortar_state(registry, trial.mortar, u_trial)) {
+                spdlog::error("NonlinearStatic: mortar history commit failed in "
+                              "increment {}; increment rejected.", increment);
+                solver_state.discard_trial();
+                return false;
+            }
 
-            u_n = u_trial;
+            // 提交边界: 位移、时间、增量与全部历史在同一逻辑边界生效。
+            trial.time = t_new;
+            trial.increment = increment;
+            const state::CommitResult committed = solver_state.accept_trial();
+            if (!committed.ok) {
+                spdlog::error("NonlinearStatic: state commit failed: {}",
+                              committed.error);
+                solver_state.discard_trial();
+                return false;
+            }
             dt = dt_try;  // 下一增量沿用当前(可能折减后的)步长
-            t = t_new;
             increment_done = true;
             spdlog::info("Increment {} converged in {} iteration(s).", increment, iter);
 
-            // 接触历史提交 (摩擦锚点/牵引、ALM 乘子): 仅在接受的增量边界
-            // 写入接受状态; Newton 试算不写状态, cutback 无需恢复钩子 (P5)。
-            ImplicitContact::commit_contact_state(registry, u_n);
-            ImplicitMortarContact::commit_mortar_state(registry, u_n);
+            // 以下读取已接受状态: 诊断与输出只描述已生效的增量。
+            const state::AcceptedState& accepted_now = solver_state.accepted();
 
             // 收敛增量的接触诊断 (供 <prefix>_contact.csv / contact_physics 检查)
             if (has_general_contact || has_mortar_contact) {
                 ContactDiagnostics diag;
                 bool diag_ok = true;
                 if (has_general_contact) {
-                    diag_ok = ImplicitContact::evaluate_contact_diagnostics(registry, u_n, diag);
+                    diag_ok = ImplicitContact::evaluate_contact_diagnostics(
+                        registry, accepted_now.contact, accepted_now.u, diag);
                 }
                 if (diag_ok && has_mortar_contact) {
                     const int surface_offset =
                         static_cast<int>(diag.surface_force.size()) / 3;
                     diag_ok = ImplicitMortarContact::evaluate_mortar_diagnostics(
-                        registry, u_n, surface_offset, diag);
+                        registry, accepted_now.mortar, accepted_now.u,
+                        surface_offset, diag);
                 }
                 if (diag_ok) {
                     auto& history = registry.ctx().get<ContactHistory>();
                     ContactHistoryRow row;
-                    row.time = t_new;
+                    row.time = accepted_now.time;
                     row.active_pairs = diag.active_pairs;
                     row.max_penetration = diag.max_penetration;
                     row.surface_force = diag.surface_force;
@@ -422,12 +441,13 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             }
 
             // 帧输出: 收敛增量到达输出时刻时保存一帧 (与显式求解器一致)
-            output.output_frame_if_due(t, u_n);
+            output.output_frame_if_due(accepted_now.time, accepted_now.u);
         }
     }
 
     // 兜底: endtime 未落在输出网格上时补一帧最终状态
-    output.write_final_frame_if_needed(t, u_n);
+    output.write_final_frame_if_needed(solver_state.accepted().time,
+                                       solver_state.accepted().u);
 
     // PVD 时间序列集合 (有 CLI 输出时), 与显式求解器一致
     output.write_pvd();
@@ -436,7 +456,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     output.write_contact_csv(has_general_contact || has_mortar_contact);
 
     // 7) 位移写回 (保留变形坐标, 供 main 后续输出)
-    output.write_final_displacements(u_n);
+    output.write_final_displacements(solver_state.accepted().u);
 
     spdlog::info("Nonlinear static solver completed.");
     return true;
