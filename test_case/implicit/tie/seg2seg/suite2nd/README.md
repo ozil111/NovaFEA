@@ -30,7 +30,7 @@ S50 的晋升记录为 [20261124T070431175753Z](../../../../../docs/validation/2
 
 ## 扩展批（tie_2nd_ext）
 
-对齐 Obsidian `novafea2026112402_线弹性小变形二阶单元面面绑定接触扩展.md` 的第一批。7 个用例只写入 `validation_cases.json`（标签 `tie_2nd` 与 `tie_2nd_ext`），不进入 `test_cases.json`。2026-11-25 用 `python test_case/validate_solver.py --mode release --tag tie_2nd_ext --workers 1` 跑到结果对比：s51–s54 通过；s55 位移通过、单元场最大绝对差 7.34；s56 位移最大绝对差 `1.22e-7`、单元场 21.7。间隙组仍是红灯，未晋升基线。生成器自检（正 Jacobian、覆盖、从节点集合、压力一致节点力）在 `--check` 时通过。
+对齐 Obsidian `novafea2026112402_线弹性小变形二阶单元面面绑定接触扩展.md` 的第一批。7 个用例只写入 `validation_cases.json`（标签 `tie_2nd` 与 `tie_2nd_ext`），不进入 `test_cases.json`，因此不晋升冻结基线，只作为 Abaqus 对照的验证入口。2026-11-25 首轮 `--tag tie_2nd_ext` 对比：s51–s54 通过；s55 位移通过、单元场最大绝对差 7.34；s56 位移 `1.22e-7`、单元场 21.7。此后保留间隙耦合改为角点线性梯度（Q8 取角点 Q4 梯度，T6 取角点 T3 梯度）并补 T6 线面求交，2026-11-27 release 全量验证 16 个 tie 用例全部通过：s55 位移最大绝对差 `5.42e-11`、单元场 `2.39e-4`；s56 分别为 `6.16e-11`、`2.43e-4`。生成器自检（正 Jacobian、覆盖、从节点集合、压力一致节点力）在 `--check` 时通过。
 
 | 用例 | 来源 | 相对来源的改动 |
 | --- | --- | --- |
