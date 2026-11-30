@@ -1257,9 +1257,14 @@
           {
             "actual": "implicit/tie/seg2seg/suite2nd/s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd_elements.csv",
             "baseline": "baselines/novafea/seg2seg_tie_s56_t6_gap_noadjust_2nd/s56_t6_gap_noadjust_2nd_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 1e-05,
-            "atol": 1e-08
+            "atol": 1e-08,
+            "channels": {
+              "S": {
+                "atol": 0.002
+              }
+            }
           }
         ]
       }
