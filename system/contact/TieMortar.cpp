@@ -432,6 +432,10 @@ bool t6_projection_distance(const TieFacet& m, const mortar::Vec3& q,
         p[static_cast<size_t>(k)] =
             m.x[static_cast<size_t>(kT6SolvePerm[k])];
     }
+    // Frame-swap-free copy: q and normal stay in the original frame, so the
+    // sampled position used for the distance must be reconstructed there too
+    // (t6_single_seed.py's original_p).
+    const std::array<mortar::Vec3, 6> p_original = p;
     double length = std::numeric_limits<double>::infinity();
     static constexpr int ea[3] = {0, 1, 2};
     static constexpr int eb[3] = {1, 2, 0};
@@ -521,7 +525,7 @@ bool t6_projection_distance(const TieFacet& m, const mortar::Vec3& q,
                           t * (4.0 * v)};
     mortar::Vec3 position = mortar::Vec3::Zero();
     for (int k = 0; k < 6; ++k) {
-        position += sh[k] * p[static_cast<size_t>(k)];
+        position += sh[k] * p_original[static_cast<size_t>(k)];
     }
     const double t0 = (position.x() - q.x()) * normal.x();
     const double t1 = (position.y() - q.y()) * normal.y();
@@ -1135,6 +1139,14 @@ TieWeights assemble_tie_weights(
                     const double qa = (x - origin).dot(e1);
                     const double qb = (x - origin).dot(e2);
                     for (size_t l = 0; l < master_facets.size(); ++l) {
+                        // Padded 3D screen (as in the fallback and linear
+                        // branches): a facet whose retained gap exceeds
+                        // screen_tolerance must not become a candidate, so a
+                        // distant parallel master cannot take the samples that
+                        // nearby facets leave uncovered.
+                        if (!bbox_overlap(bk, master_bbox[l])) {
+                            continue;
+                        }
                         double lo1 = std::numeric_limits<double>::infinity();
                         double hi1 = -std::numeric_limits<double>::infinity();
                         double lo2 = lo1;

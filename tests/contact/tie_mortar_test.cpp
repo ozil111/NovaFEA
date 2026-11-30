@@ -1161,6 +1161,102 @@ TEST(TieWeights, QuadraticMasterGapUsesCornerGradientT6) {
     EXPECT_EQ(offset(*corner_row, 11), nullptr);  // no midside gradient
 }
 
+TEST(TieWeights, SlantedT6CandidateSelectionIsTranslationInvariant) {
+    // |n.x| = 0.6 > 0.1 makes the T6 intersection permute its nodes to
+    // (y,z,x). The signed projection distance ranked by the candidate loop is
+    // a dot product in the model frame (t6_single_seed.py reconstructs it from
+    // the unpermuted nodes), so an identical interface translated in space
+    // must keep the same master facet: otherwise the distance is biased by
+    // q . (n - swap(n)) and the farther parallel master can win.
+    const Vec3 n(0.6, 0.0, 0.8);
+    const Vec3 e1(0.8, 0.0, -0.6);  // n . e1 = 0, e1 x e2 = n
+    const Vec3 e2(0.0, 1.0, 0.0);
+    auto tri = [&](const Vec3& o) {
+        TieFacet f;
+        f.nnodes = 6;
+        f.x[0] = o;
+        f.x[1] = o + 1e-3 * e1;
+        f.x[2] = o + 1e-3 * e2;
+        f.x[3] = o + 0.5e-3 * e1;
+        f.x[4] = o + 0.5e-3 * (e1 + e2);
+        f.x[5] = o + 0.5e-3 * e2;
+        return f;
+    };
+    // Two parallel masters cover the whole slave projection: 0.02 behind and
+    // 0.10 behind. Both fit the 0.2 screen, so only the gap ranking decides.
+    auto run = [&](const Vec3& at) {
+        const std::array<int, 8> sids = {0, 1, 2, 3, 4, 5, -1, -1};
+        const std::array<int, 8> near_ids = {8, 9, 10, 11, 12, 13, -1, -1};
+        const std::array<int, 8> far_ids = {16, 17, 18, 19, 20, 21, -1, -1};
+        return tiemortar::assemble_tie_weights(
+            {tri(at)}, {sids}, {tri(at - 0.02 * n), tri(at - 0.10 * n)},
+            {near_ids, far_ids}, 7, 0.2, true);
+    };
+    const TieWeights w_a = run(Vec3(1.0, 0.0, 0.0));
+    const TieWeights w_b = run(Vec3(-1.0, 0.0, 0.0));
+    ASSERT_TRUE(w_a.error.empty()) << w_a.error;
+    ASSERT_TRUE(w_b.error.empty()) << w_b.error;
+    auto coupling = [](const TieWeights& w) {
+        std::map<std::pair<int, int>, double> out;
+        for (const auto& row : w.rows) {
+            for (size_t j = 0; j < row.masters.size(); ++j) {
+                out[{row.slave, row.masters[j]}] += row.weights[j];
+            }
+            for (size_t j = 0; j < row.offset_masters.size(); ++j) {
+                out[{row.slave, row.offset_masters[j]}] +=
+                    row.offset_weights[j].norm();
+            }
+        }
+        return out;
+    };
+    const auto ca = coupling(w_a);
+    const auto cb = coupling(w_b);
+    ASSERT_FALSE(ca.empty());
+    ASSERT_EQ(ca.size(), cb.size());
+    for (const auto& [key, value] : ca) {
+        EXPECT_GE(key.second, 8) << "farther master " << key.second
+                                 << " selected";
+        EXPECT_LT(key.second, 14) << "farther master " << key.second
+                                  << " selected";
+        const auto it = cb.find(key);
+        ASSERT_NE(it, cb.end()) << "master " << key.second;
+        EXPECT_NEAR(value, it->second, 1e-9) << "master " << key.second;
+    }
+}
+
+TEST(TieWeights, T6DistantParallelMasterDoesNotCompleteCoverage) {
+    // The slave triangle is tiled by a nearby master (gap 0.05) on its left
+    // part and a distant parallel master (gap 0.35) on its right part. The
+    // distant facet is outside the padded 3D screen, so the right-hand samples
+    // have no candidate and the interface must be rejected; without the screen
+    // they are tied across a gap far beyond the tolerance and the coverage
+    // check reports a complete interface.
+    auto t6 = [](const Vec3& a, const Vec3& b, const Vec3& c) {
+        TieFacet f;
+        f.nnodes = 6;
+        f.x[0] = a;
+        f.x[1] = b;
+        f.x[2] = c;
+        f.x[3] = 0.5 * (a + b);
+        f.x[4] = 0.5 * (b + c);
+        f.x[5] = 0.5 * (c + a);
+        return f;
+    };
+    const TieFacet sl = t6(Vec3(0.0, 0.0, 0.05), Vec3(1.0, 0.0, 0.05),
+                           Vec3(0.0, 1.0, 0.05));
+    const TieFacet near_m = t6(Vec3(0.0, 0.0, 0.0), Vec3(0.6, 0.0, 0.0),
+                               Vec3(0.0, 1.0, 0.0));
+    const TieFacet far_m = t6(Vec3(0.6, 0.0, -0.3), Vec3(1.0, 0.0, -0.3),
+                              Vec3(0.0, 1.0, -0.3));
+    const std::array<int, 8> sids = {0, 1, 2, 3, 4, 5, -1, -1};
+    const std::array<int, 8> near_ids = {8, 9, 10, 11, 12, 13, -1, -1};
+    const std::array<int, 8> far_ids = {16, 17, 18, 19, 20, 21, -1, -1};
+    const auto w = tiemortar::assemble_tie_weights(
+        {sl}, {sids}, {near_m, far_m}, {near_ids, far_ids}, 7, 0.1, true);
+    EXPECT_FALSE(w.error.empty());
+    EXPECT_EQ(w.error, "equal_weight sample has no master facet");
+}
+
 // ---------------------------------------------------------------------------
 // Nonlinear retained-gap coupling (NLGEOM deformed-normal form)
 // ---------------------------------------------------------------------------
