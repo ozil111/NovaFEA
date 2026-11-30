@@ -165,11 +165,9 @@ TEST(MortarAlmState, TrialAugmentationDoesNotTouchAcceptedState) {
     const double first = ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u);
     EXPECT_GT(first, 0.0);
 
-    auto read_states = [&c]() {
-        return c.states.per_contact[0];
-    };
+    const auto& per_node = c.states.per_contact[0];
     for (int i = 0; i < 4; ++i) {
-        const MortarNodeState& s = read_states().at(c.slave[i]);
+        const MortarNodeState& s = per_node.at(c.slave[i]);
         EXPECT_NEAR(s.lambda, 0.0, 1.0e-12) << "trial wrote the accepted multiplier";
         EXPECT_TRUE(s.trial_valid);
         EXPECT_GT(s.lambda_trial, 0.0);
@@ -178,14 +176,14 @@ TEST(MortarAlmState, TrialAugmentationDoesNotTouchAcceptedState) {
     // Second trial evaluation (increment still not accepted).
     ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u);
     for (int i = 0; i < 4; ++i) {
-        const MortarNodeState& s = read_states().at(c.slave[i]);
+        const MortarNodeState& s = per_node.at(c.slave[i]);
         EXPECT_NEAR(s.lambda, 0.0, 1.0e-12) << "rejected trial polluted accepted state";
     }
 
     // Accepting the increment promotes the staged multiplier exactly once.
-    ImplicitMortarContact::commit_mortar_state(c.registry, c.states, u);
+    ASSERT_TRUE(ImplicitMortarContact::commit_mortar_state(c.registry, c.states, u));
     for (int i = 0; i < 4; ++i) {
-        const MortarNodeState& s = read_states().at(c.slave[i]);
+        const MortarNodeState& s = per_node.at(c.slave[i]);
         EXPECT_GT(s.lambda, 0.0);
         EXPECT_FALSE(s.trial_valid);
         EXPECT_NEAR(s.lambda_trial, 0.0, 1.0e-12);
@@ -228,7 +226,7 @@ TEST(MortarAlmState, CutbackDiscardsStagedMultiplier) {
     EXPECT_TRUE(retry.mortar.per_contact[0].at(c.slave[0]).trial_valid);
 
     // 接受: 暂存乘子随试算整体提升。
-    ImplicitMortarContact::commit_mortar_state(c.registry, retry.mortar, u);
+    ASSERT_TRUE(ImplicitMortarContact::commit_mortar_state(c.registry, retry.mortar, u));
     retry.time = 0.5;
     retry.increment = 1;
     const state::CommitResult committed = manager.accept_trial();
@@ -241,6 +239,33 @@ TEST(MortarAlmState, CutbackDiscardsStagedMultiplier) {
         EXPECT_GT(s.lambda, 0.0);
         EXPECT_FALSE(s.trial_valid);
     }
+}
+
+TEST(MortarAlmState, LaterContactFailureRejectsCandidateHistory) {
+    Case c = make_case(0.0);
+    stage_converged_trial(c);
+    auto& contacts = c.registry.ctx().get<MortarSurfaceCollection>().contacts;
+    auto broken = contacts.front();
+    broken.ctid = 2;
+    broken.slave_faces.front().parent_element = entt::null;
+    contacts.push_back(std::move(broken));
+
+    auto& manager = state::StateManager::register_in(c.registry);
+    manager.bind(24, 0, 2);
+    auto& trial = manager.begin_trial();
+    trial.mortar.per_contact[0] = c.states.per_contact[0];
+    trial.time = 0.5;
+    trial.increment = 1;
+
+    ASSERT_FALSE(ImplicitMortarContact::commit_mortar_state(c.registry, trial.mortar, trial.u));
+    // The first definition was finalized before the second failed.
+    EXPECT_NEAR(trial.mortar.per_contact[0].at(c.slave[0]).lambda, kLambda, 1.0e-9);
+    manager.discard_trial();
+
+    EXPECT_DOUBLE_EQ(manager.accepted().time, 0.0);
+    EXPECT_EQ(manager.accepted().increment, 0);
+    EXPECT_TRUE(manager.accepted().mortar.per_contact[0].empty());
+    EXPECT_FALSE(manager.trial_active());
 }
 
 }  // namespace

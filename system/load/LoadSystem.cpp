@@ -10,10 +10,15 @@
 #include "../../data_center/components/mesh_components.h"
 #include "../../data_center/components/load_components.h"
 #include "../../data_center/DofMap.h"
+#include "../../data_center/ElementRegistry.h"
 #include "../curve/CurveSystem.h"
+#include "../prepare/PrepareAnalysis.h"
 #include <spdlog/spdlog.h>
 #include <array>
+#include <cmath>
+#include <stdexcept>
 #include <unordered_map>
+#include <utility>
 
 void LoadSystem::reset_external_forces(entt::registry& registry) {
     auto node_view = registry.view<Component::ExternalForce>();
@@ -96,12 +101,78 @@ void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
 // Surface pressure (*DSLOAD) -> consistent nodal forces
 // ---------------------------------------------------------------------------
 
+std::vector<SurfacePressureBinding> LoadSystem::bind_surface_pressures(
+    const entt::registry& registry, std::vector<std::string>& errors) {
+    const auto loads = registry.view<const Component::SurfacePressureLoad>();
+    if (loads.empty()) return {};
+
+    std::unordered_map<int, entt::entity> elements;
+    for (const auto [element, uid] : registry.view<const Component::ElementUid>().each()) {
+        const auto [it, inserted] = elements.emplace(uid.value, element);
+        if (!inserted) it->second = entt::null;
+    }
+
+    std::vector<SurfacePressureBinding> bindings;
+    bindings.reserve(loads.size());
+    for (const auto [load, pressure] : loads.each()) {
+        const auto* id = registry.try_get<Component::LoadID>(load);
+        const std::string label = id != nullptr
+            ? "surface pressure load " + std::to_string(id->value)
+            : "surface pressure load entity " + std::to_string(entt::to_integral(load));
+        if (!std::isfinite(pressure.value)) {
+            errors.push_back(label + ": pressure magnitude is not finite");
+        }
+        if (pressure.faces.empty()) {
+            errors.push_back(label + ": no target faces");
+        }
+        SurfacePressureBinding binding{load, {}};
+        binding.faces.reserve(pressure.faces.size());
+        for (const auto& [uid, face] : pressure.faces) {
+            const std::string target = label + ": element " + std::to_string(uid) +
+                                       ", face " + std::to_string(face);
+            const auto it = elements.find(uid);
+            if (it == elements.end()) {
+                errors.push_back(target + ": element does not exist");
+                continue;
+            }
+            if (it->second == entt::null) {
+                errors.push_back(target + ": element ID is ambiguous");
+                continue;
+            }
+            const auto* connectivity = registry.try_get<Component::Connectivity>(it->second);
+            const auto* type = registry.try_get<Component::ElementType>(it->second);
+            const auto nodes = connectivity == nullptr ? 0 : connectivity->nodes.size();
+            const bool hex8 = nodes == 8 && (type == nullptr || type->type_id == ElementTypeId::HEXA8);
+            const bool hex20 = nodes == 20 && (type == nullptr || type->type_id == ElementTypeId::HEXA20);
+            if (!hex8 && !hex20) {
+                errors.push_back(target + ": only Hex8 and Hex20 solid faces are supported");
+                continue;
+            }
+            if (face < 1 || face > 6) {
+                errors.push_back(target + ": face number must be in [1, 6]");
+                continue;
+            }
+            binding.faces.push_back({it->second, face});
+        }
+        bindings.push_back(std::move(binding));
+    }
+    return bindings;
+}
+
 void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                                          const double* u_global,
                                          double ramp_endtime,
                                          std::vector<Eigen::Triplet<double>>* force_derivative) {
-    auto load_view = registry.view<Component::SurfacePressureLoad>();
-    if (load_view.size() == 0) return;
+    const auto* plan = prepare::plan(registry);
+    // Direct operator callers may supply a registry without an analysis plan.
+    std::vector<SurfacePressureBinding> standalone_bindings;
+    if (plan == nullptr) {
+        std::vector<std::string> errors;
+        standalone_bindings = bind_surface_pressures(registry, errors);
+        if (!errors.empty()) throw std::runtime_error(errors.front());
+    }
+    const auto& bindings = plan != nullptr ? plan->surface_pressures : standalone_bindings;
+    if (bindings.empty()) return;
 
     // Follower-load support: when a displacement vector is provided, face
     // geometry is evaluated on the deformed configuration (position + u,
@@ -128,13 +199,6 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
         }
         return base;
     };
-
-    // Element uid -> entity map (rebuilt per call; cost is one pass over the
-    // mesh, negligible next to the per-increment element assembly).
-    std::unordered_map<int, entt::entity> elem_by_uid;
-    for (auto [e, uid] : registry.view<Component::ElementUid>().each()) {
-        elem_by_uid.emplace(uid.value, e);
-    }
 
     // Abaqus C3D8 face-node tables (0-based positions into Connectivity,
     // ordered as proper quad cycles; the outward orientation is fixed
@@ -170,7 +234,8 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
     static constexpr double kFaceGaussWt[3] = {5.0 / 9.0, 8.0 / 9.0, 5.0 / 9.0};
 
     size_t applied_faces = 0;
-    for (auto [load_e, spl] : load_view.each()) {
+    for (const auto& binding : bindings) {
+        const auto& spl = registry.get<Component::SurfacePressureLoad>(binding.load);
         double scale = 1.0;
         if (registry.valid(spl.curve_entity)) {
             scale = CurveSystem::evaluate_curve(registry, spl.curve_entity, t);
@@ -180,28 +245,8 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
         }
         const double p = spl.value * scale;
 
-        for (const auto& [elem_uid, face_id] : spl.faces) {
-            if (face_id < 1 || face_id > 6) {
-                spdlog::warn("SurfacePressureLoad: element {} face id {} out of range [1,6], skipping",
-                             elem_uid, face_id);
-                continue;
-            }
-            auto eit = elem_by_uid.find(elem_uid);
-            if (eit == elem_by_uid.end()) {
-                spdlog::warn("SurfacePressureLoad: element uid {} not found, skipping", elem_uid);
-                continue;
-            }
-            const auto& conn = registry.get<Component::Connectivity>(eit->second);
-            if (conn.nodes.size() != 8 && conn.nodes.size() != 20) {
-                static bool warned_non_hex = false;
-                if (!warned_non_hex) {
-                    spdlog::warn("SurfacePressureLoad: element uid {} with {} nodes skipped "
-                                 "(only 8-node and 20-node solid faces are supported)",
-                                 elem_uid, conn.nodes.size());
-                    warned_non_hex = true;
-                }
-                continue;
-            }
+        for (const auto& [element, face_id] : binding.faces) {
+            const auto& conn = registry.get<Component::Connectivity>(element);
 
             // Face corner positions (quad cycle order) and element centroid,
             // evaluated on the reference or deformed configuration.

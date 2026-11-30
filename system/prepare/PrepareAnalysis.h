@@ -17,6 +17,7 @@
 #include <entt/entt.hpp>
 
 #include "element/FormulationRegistry.h"
+#include "load/LoadSystem.h"
 
 struct DataContext;
 
@@ -89,6 +90,7 @@ struct SolvePlan {
     ContributionBinding mortar_contact;
     ContributionBinding nodal_loads;
     ContributionBinding pressure_loads;
+    std::vector<SurfacePressureBinding> surface_pressures;
     ContributionBinding base_acceleration;
 
     const ElementBinding* binding(entt::entity element) const {

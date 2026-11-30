@@ -10,7 +10,18 @@
 
 #include <entt/entt.hpp>
 #include <Eigen/SparseCore>
+#include <string>
 #include <vector>
+
+struct SurfacePressureBinding {
+    struct Face {
+        entt::entity element;
+        int face_id;
+    };
+
+    entt::entity load;
+    std::vector<Face> faces;
+};
 
 /**
  * @class LoadSystem
@@ -33,6 +44,10 @@ public:
      *          If load has a curve reference, the load value is scaled by the curve value at time t.
      */
     static void apply_nodal_loads(entt::registry& registry, double t);
+
+    /// Resolve pressure targets without evaluating geometry or forces.
+    static std::vector<SurfacePressureBinding> bind_surface_pressures(
+        const entt::registry& registry, std::vector<std::string>& errors);
 
     /**
      * @brief Apply surface pressure loads (Abaqus *DSLOAD) as consistent nodal forces
@@ -57,7 +72,8 @@ public:
      *          the hex8 face shape functions and accumulates the consistent
      *          nodal forces into ExternalForce (positive pressure acts INTO
      *          the surface, i.e. along the inward normal, matching Abaqus P).
-     *          Non-hex8 faces are warned and skipped.
+     *          Hex20 faces use quadratic quadrature. A prepared analysis
+     *          supplies the resolved targets.
      */
     static void apply_surface_pressures(entt::registry& registry, double t,
                                         const double* u_global = nullptr,

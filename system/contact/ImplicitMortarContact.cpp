@@ -392,18 +392,19 @@ double ImplicitMortarContact::alm_augment_mortar(entt::registry& registry,
     return corr_max;
 }
 
-void ImplicitMortarContact::commit_mortar_state(entt::registry& registry,
+bool ImplicitMortarContact::commit_mortar_state(entt::registry& registry,
                                                 MortarStateCollection& states,
                                                 const Eigen::VectorXd& u) {
     const auto* collection = registry.ctx().find<MortarSurfaceCollection>();
     if (collection == nullptr || collection->contacts.empty()) {
-        return;
+        return true;
+    }
+    if (!registry.ctx().contains<DofMap>()) {
+        spdlog::error("ImplicitMortarContact: cannot finalize history without a DOF map.");
+        return false;
     }
     if (states.per_contact.size() < collection->contacts.size()) {
         states.resize_for(collection->contacts.size());
-    }
-    if (!registry.ctx().contains<DofMap>()) {
-        return;
     }
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
@@ -415,14 +416,18 @@ void ImplicitMortarContact::commit_mortar_state(entt::registry& registry,
         }
         ContactContext ctx;
         if (!build_context(registry, msd, u, dof_map, ndof, &states, ci, ctx)) {
-            return;
+            spdlog::error("ImplicitMortarContact: cannot build contact {} for history finalization.",
+                          msd.ctid);
+            return false;
         }
         std::vector<Vec3> f1;
         std::vector<Vec3> f2;
         std::vector<mortar_asm::NodeState> node_states;
         if (!mortar_asm::residual(ctx.problem, ctx.x1, ctx.x2, ctx.lambda,
                                   f1, f2, &node_states)) {
-            return;
+            spdlog::error("ImplicitMortarContact: residual evaluation failed for contact {} "
+                          "during history finalization.", msd.ctid);
+            return false;
         }
         // Promote staged multipliers; forget multipliers of nodes with no
         // overlapping pairs (full separation forgets the ALM history).
@@ -445,6 +450,7 @@ void ImplicitMortarContact::commit_mortar_state(entt::registry& registry,
             }
         }
     }
+    return true;
 }
 
 bool ImplicitMortarContact::evaluate_mortar_diagnostics(

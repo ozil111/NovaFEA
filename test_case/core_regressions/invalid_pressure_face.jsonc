@@ -1,0 +1,23 @@
+{
+  "analysis": [{"aid": 1, "analysis_type": "static"}],
+  "material": [{"mid": 1, "typeid": 1, "E": 21000000.0, "nu": 0.3, "rho": 1000.0}],
+  "property": [{"pid": 1, "typeid": 1, "mid": 1, "integration_network": 8}],
+  "mesh": {
+    "nodes": [
+      {"nid": 1, "x": 0, "y": 0, "z": 0},
+      {"nid": 2, "x": 1, "y": 0, "z": 0},
+      {"nid": 3, "x": 1, "y": 1, "z": 0},
+      {"nid": 4, "x": 0, "y": 1, "z": 0},
+      {"nid": 5, "x": 0, "y": 0, "z": 1},
+      {"nid": 6, "x": 1, "y": 0, "z": 1},
+      {"nid": 7, "x": 1, "y": 1, "z": 1},
+      {"nid": 8, "x": 0, "y": 1, "z": 1}
+    ],
+    "elements": [
+      {"eid": 1, "etype": 308, "pid": 1, "nids": [1, 2, 3, 4, 5, 6, 7, 8]}
+    ]
+  },
+  "nodeset": [{"nsid": 1, "name": "fixed", "nids": [1, 2, 3, 4]}],
+  "boundary": [{"bid": 1, "typeid": 1, "nsid": 1, "dof": "all", "value": 0}],
+  "load": [{"lid": 99, "typeid": 2, "value": 123, "faces": [[1, 2], [999, 1], [1, 7]]}]
+}

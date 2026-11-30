@@ -357,7 +357,20 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         target.count = target.entries.size();
     };
     collect_loads(plan.nodal_loads, registry.view<Component::NodalLoad>());
-    collect_loads(plan.pressure_loads, registry.view<Component::SurfacePressureLoad>());
+    std::vector<std::string> pressure_errors;
+    plan.surface_pressures = LoadSystem::bind_surface_pressures(registry, pressure_errors);
+    for (const auto& error : pressure_errors) {
+        const std::string line = "prepare: " + error;
+        spdlog::error("{}", line);
+        result.errors.push_back(line);
+    }
+    for (const auto& binding : plan.surface_pressures) {
+        const auto* id = registry.try_get<Component::LoadID>(binding.load);
+        const std::string name = id != nullptr ? "load " + std::to_string(id->value) : "load";
+        plan.pressure_loads.entries.push_back(
+            name + ": " + std::to_string(binding.faces.size()) + " bound face(s)");
+    }
+    plan.pressure_loads.count = plan.surface_pressures.size();
     collect_loads(plan.base_acceleration, registry.view<Component::BaseAccelerationLoad>());
 
     if (!result.errors.empty()) {

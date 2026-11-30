@@ -58,9 +58,10 @@ public:
                                      const Eigen::VectorXd& u);
 
     /**
-     * @brief Commit ALM multipliers at an accepted increment (P5).
+     * @brief Finalize ALM multipliers in the candidate increment (P5).
+     * @return false if history could not be finalized. Discard the candidate.
      */
-    static void commit_mortar_state(entt::registry& registry,
+    [[nodiscard]] static bool commit_mortar_state(entt::registry& registry,
                                     MortarStateCollection& states,
                                     const Eigen::VectorXd& u);
 

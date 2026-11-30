@@ -388,7 +388,12 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 solver_state.discard_trial();
                 return false;
             }
-            ImplicitMortarContact::commit_mortar_state(registry, trial.mortar, u_trial);
+            if (!ImplicitMortarContact::commit_mortar_state(registry, trial.mortar, u_trial)) {
+                spdlog::error("NonlinearStatic: mortar history commit failed in "
+                              "increment {}; increment rejected.", increment);
+                solver_state.discard_trial();
+                return false;
+            }
 
             // 提交边界: 位移、时间、增量与全部历史在同一逻辑边界生效。
             trial.time = t_new;
@@ -397,6 +402,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             if (!committed.ok) {
                 spdlog::error("NonlinearStatic: state commit failed: {}",
                               committed.error);
+                solver_state.discard_trial();
                 return false;
             }
             dt = dt_try;  // 下一增量沿用当前(可能折减后的)步长

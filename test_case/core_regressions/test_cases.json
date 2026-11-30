@@ -113,6 +113,43 @@
       }
     },
     {
+      "name": "invalid_pressure_face_rejected",
+      "description": "面压力同时引用有效面、不存在的单元和非法面号时，分析准备拒绝整个载荷。",
+      "tags": ["prepare", "load", "failure-path", "regression", "core-regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+      "execution": {
+        "outputs": ["core_regressions/failed_pressure_disp.csv", "core_regressions/failed_pressure_elements.csv"],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": ["-i", "core_regressions/invalid_pressure_face.jsonc", "--explain"],
+            "expected": {
+              "return_code": 1,
+              "output_contains": [
+                "surface pressure load 99: element 999, face 1: element does not exist",
+                "surface pressure load 99: element 1, face 7: face number must be in [1, 6]",
+                "Analysis preparation failed"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": ["-i", "core_regressions/invalid_pressure_face.jsonc", "--output-csv", "core_regressions/failed_pressure"],
+            "expected": {"return_code": 1, "output_contains": ["Analysis preparation failed"]}
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "core_regressions/assert_regression.py", "absent",
+              "core_regressions/failed_pressure_disp.csv",
+              "core_regressions/failed_pressure_elements.csv"
+            ],
+            "expected": {"return_code": 0}
+          }
+        ]
+      }
+    },
+    {
       "name": "unsupported_element_rejected",
       "description": "无内核的已识别公式（C3D8I 不协调模式）必须在准备阶段按公式名拒绝，不能退化为 C3D8 全积分求解。",
       "tags": ["preprocess", "inp", "element", "failure-path", "regression", "core-regression"],
