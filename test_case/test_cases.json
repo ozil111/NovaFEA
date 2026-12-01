@@ -182,6 +182,13 @@
     },
     {
       "tags": [
+        "c3d8i",
+        "element"
+      ],
+      "import": "implicit/element/c3d8i/test_cases.json"
+    },
+    {
+      "tags": [
         "hex20",
         "element"
       ],

@@ -1,0 +1,420 @@
+{
+  "test_cases": [
+    {
+      "name": "element_c3d8i_patch_warped",
+      "description": "C3D8I 畸变 patch test：`[0,2]^3` 划分 2×2×2 Hex8，中心节点移到 (1.22,0.83,1.13) 且三个自由度自由，外边界 26 节点施加仿射位移场 u=1e-3(x+0.3y-0.2z, 0.1x-0.6y+0.4z, 0.7x-0.1y+0.8z)，ν=0.3、E=1000 MPa、NLGEOM=NO。检查自由中心位移与 64 个积分点的应力、应变与解析解一致（U 1e-8 mm、S 1e-6 MPa、E 1e-9），并与 Abaqus C3D8I 全场对比；回导 INP 仍为 TYPE=C3D8I 且保留 Abaqus 八角点顺序。模型与验收来自 Obsidian 2026-12-01 C3D8I 线弹性小变形验证设计（探针 docs/diagnostics/c3d8i-design-probe）。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8i/validation_cases.json。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "patch",
+        "regression"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_patch_warped/c3d8i_patch_warped.jsonc",
+          "implicit/element/c3d8i/c3d8i_patch_warped/c3d8i_patch_warped.vtk",
+          "implicit/element/c3d8i/c3d8i_patch_warped/c3d8i_patch_warped_disp.csv",
+          "implicit/element/c3d8i/c3d8i_patch_warped/c3d8i_patch_warped_elements.csv",
+          "implicit/element/c3d8i/c3d8i_patch_warped/c3d8i_patch_warped_export.inp"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_patch_warped/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_patch_warped/c3d8i_patch_warped.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_patch_warped/c3d8i_patch_warped.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_patch_warped/c3d8i_patch_warped"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8i_patch_warped/c3d8i_patch_warped_disp.csv",
+            "actual": "implicit/element/c3d8i/c3d8i_patch_warped/c3d8i_patch_warped_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "baselines/novafea/element_c3d8i_patch_warped/c3d8i_patch_warped_elements.csv",
+            "actual": "implicit/element/c3d8i/c3d8i_patch_warped/c3d8i_patch_warped_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "baselines/novafea/element_c3d8i_patch_warped/c3d8i_patch_warped_export.inp",
+            "actual": "implicit/element/c3d8i/c3d8i_patch_warped/c3d8i_patch_warped_export.inp",
+            "type": "text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8i_bend_rect",
+      "description": "C3D8I 矩形梁纯弯曲：8×1×1 梁（x∈[0,8]，截面 1×1）沿长度 4 个单元，两端等大反向纯弯矩（每端 Eκbh³/12=0.008333333 N·mm，κ=1e-4 mm⁻¹），ν=0.3、NLGEOM=NO。同网格同载荷另跑 C3D8 作负对照。检查全场节点位移与 S/E 对同网格 Abaqus C3D8I（rtol 1e-4）；由两端上下排 U1 差分实测曲率，要求 C3D8I 相对误差 ≤0.1%，而 C3D8 对照相对误差 ≥10%（全积分弯曲过硬，证明该判据能区分公式）。模型与验收来自 Obsidian 2026-12-01 C3D8I 线弹性小变形验证设计。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8i/validation_cases.json。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "bend",
+        "control",
+        "regression"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect.jsonc",
+          "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect.vtk",
+          "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_disp.csv",
+          "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_elements.csv",
+          "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_c3d8.jsonc",
+          "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_c3d8.vtk",
+          "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_c3d8_disp.csv",
+          "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_c3d8_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_bend_rect/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_c3d8.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_c3d8.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_c3d8"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8i_bend_rect/c3d8i_bend_rect_disp.csv",
+            "actual": "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "baselines/novafea/element_c3d8i_bend_rect/c3d8i_bend_rect_elements.csv",
+            "actual": "implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8i_bend_skew",
+      "description": "C3D8I 斜切梁纯弯曲：矩形梁坐标变换 x'=x+0.5y（仿射斜切），沿用端面等效节点力，约束值在变换后坐标上取解析位移，ν=0.3、NLGEOM=NO。检查全场 U/S/E 与同网格 Abaqus C3D8I 一致（rtol 1e-4、S atol 1e-6、E atol 1e-9），覆盖仿射斜切的几何映射与增强应变。模型与验收来自 Obsidian 2026-12-01 C3D8I 线弹性小变形验证设计。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8i/validation_cases.json。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "bend",
+        "skew",
+        "regression"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_bend_skew/c3d8i_bend_skew.jsonc",
+          "implicit/element/c3d8i/c3d8i_bend_skew/c3d8i_bend_skew.vtk",
+          "implicit/element/c3d8i/c3d8i_bend_skew/c3d8i_bend_skew_disp.csv",
+          "implicit/element/c3d8i/c3d8i_bend_skew/c3d8i_bend_skew_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_bend_skew/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_bend_skew/c3d8i_bend_skew.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_bend_skew/c3d8i_bend_skew.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_bend_skew/c3d8i_bend_skew"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8i_bend_skew/c3d8i_bend_skew_disp.csv",
+            "actual": "implicit/element/c3d8i/c3d8i_bend_skew/c3d8i_bend_skew_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "baselines/novafea/element_c3d8i_bend_skew/c3d8i_bend_skew_elements.csv",
+            "actual": "implicit/element/c3d8i/c3d8i_bend_skew/c3d8i_bend_skew_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8i_bend_taper",
+      "description": "C3D8I 梯形梁纯弯曲：矩形梁各节点按 x'=x+0.5y sin(πx/8) 移动，两端面位置保持，单元内部 Jacobian 随积分点变化（非仿射），约束与端面等效节点力沿用解析位移，ν=0.3、NLGEOM=NO。检查全场 U/S/E 与同网格 Abaqus C3D8I（rtol 1e-4、S atol 1e-6、E atol 1e-9）；实测曲率仅作诊断，非仿射网格下不与解析曲率直接比较。模型与验收来自 Obsidian 2026-12-01 C3D8I 线弹性小变形验证设计。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8i/validation_cases.json。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "bend",
+        "taper",
+        "regression"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_bend_taper/c3d8i_bend_taper.jsonc",
+          "implicit/element/c3d8i/c3d8i_bend_taper/c3d8i_bend_taper.vtk",
+          "implicit/element/c3d8i/c3d8i_bend_taper/c3d8i_bend_taper_disp.csv",
+          "implicit/element/c3d8i/c3d8i_bend_taper/c3d8i_bend_taper_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_bend_taper/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_bend_taper/c3d8i_bend_taper.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_bend_taper/c3d8i_bend_taper.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_bend_taper/c3d8i_bend_taper"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8i_bend_taper/c3d8i_bend_taper_disp.csv",
+            "actual": "implicit/element/c3d8i/c3d8i_bend_taper/c3d8i_bend_taper_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "baselines/novafea/element_c3d8i_bend_taper/c3d8i_bend_taper_elements.csv",
+            "actual": "implicit/element/c3d8i/c3d8i_bend_taper/c3d8i_bend_taper_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8i_bulk_mixed",
+      "description": "C3D8I 混合体积模态：单个砖块 [-1,1]×[-0.5,0.5]×[-0.75,0.75]，ν=0.49，所有节点指定 u=(0.002xyz,0,0)，NLGEOM=NO。该场在兼容插值下 8 个积分点的 tr ε 为 2.5e-4，增强后应消去混合体积项并保留偏应变：要求 8 点 abs(tr ε)≤1e-9，并与 Abaqus C3D8I 比较完整应力、应变（rtol 1e-4、S atol 1e-6、E atol 1e-9）。模型与验收来自 Obsidian 2026-12-01 C3D8I 线弹性小变形验证设计。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8i/validation_cases.json。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "bulk",
+        "regression"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_bulk_mixed/c3d8i_bulk_mixed.jsonc",
+          "implicit/element/c3d8i/c3d8i_bulk_mixed/c3d8i_bulk_mixed.vtk",
+          "implicit/element/c3d8i/c3d8i_bulk_mixed/c3d8i_bulk_mixed_disp.csv",
+          "implicit/element/c3d8i/c3d8i_bulk_mixed/c3d8i_bulk_mixed_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_bulk_mixed/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_bulk_mixed/c3d8i_bulk_mixed.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_bulk_mixed/c3d8i_bulk_mixed.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_bulk_mixed/c3d8i_bulk_mixed"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "baselines/novafea/element_c3d8i_bulk_mixed/c3d8i_bulk_mixed_disp.csv",
+            "actual": "implicit/element/c3d8i/c3d8i_bulk_mixed/c3d8i_bulk_mixed_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "baselines/novafea/element_c3d8i_bulk_mixed/c3d8i_bulk_mixed_elements.csv",
+            "actual": "implicit/element/c3d8i/c3d8i_bulk_mixed/c3d8i_bulk_mixed_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    }
+  ]
+}
