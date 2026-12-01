@@ -28,7 +28,7 @@
  *          "C3D8" vs "C3D8R") are distinct. The same topology can back several
  *          formulations with different discrete approximations.
  *
- *          Recognised-but-unsupported formulations (C3D8I, C3D8H, C3D10M, ...)
+ *          Recognised-but-unsupported formulations (C3D8H, C3D10M, ...)
  *          are listed separately so preparation can reject them with the input
  *          name instead of silently substituting a neighbouring formula.
  */
@@ -59,7 +59,7 @@ enum MaterialBit : unsigned {
 };
 
 /// Concrete kernel bound to a formulation capability (consumers switch on it).
-enum class StiffnessKernel { None, C3D8R, C3D8, Tet4, Tet10, Hex20 };
+enum class StiffnessKernel { None, C3D8R, C3D8, C3D8I, Tet4, Tet10, Hex20 };
 enum class MassKernel { None, Hex8, Tet4 };
 enum class ForceKernel { None, C3D8R, Tet4 };
 enum class NonlinearKernel {

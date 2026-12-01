@@ -57,4 +57,7 @@ c3d8i_bend_rect
 U, RF
 *Element Output, position=INTEGRATION POINTS
 S, E
+*Output, field
+*Element Output
+EVOL
 *End Step

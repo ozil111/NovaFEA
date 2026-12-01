@@ -14,6 +14,7 @@
 #include "contact/ContactSystem.h"
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
 #include "element/c3d8/C3D8StiffnessMatrix.h"
+#include "element/c3d8i/C3D8IStiffnessMatrix.h"
 #include "element/tet4/Tet4StiffnessMatrix.h"
 #include "element/tet10/Tet10StiffnessMatrix.h"
 #include "element/hex20/Hex20StiffnessMatrix.h"
@@ -205,12 +206,20 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(mat.D);
 
             if (type_id == 308 && formulation::element_integration_points(registry, entity) > 1) {
-                // C3D8 全积分：8 个积分点 + EVOL
-                // （stress_ip/strain_ip 容量已扩为 27 行，经临时 8 行矩阵中转）
+                // C3D8I 与 C3D8 共享 308 / 8 点拓扑，但公式不同：
+                // 按公式身份分派，避免把 C3D8I 静默算成 C3D8 全积分。
+                const formulation::Definition* definition =
+                    formulation::resolve_element(registry, entity, nullptr, nullptr);
+                const bool incompatible_modes =
+                    definition != nullptr &&
+                    definition->stiffness == formulation::StiffnessKernel::C3D8I;
                 Eigen::Matrix<double, 8, 6> stress8;
                 Eigen::Matrix<double, 8, 6> strain8;
-                ed.valid = compute_c3d8_stress_strain_ip(registry, entity, D,
-                                                         stress8, strain8, ed.evol);
+                ed.valid = incompatible_modes
+                    ? compute_c3d8i_stress_strain_ip(registry, entity, D,
+                                                     stress8, strain8, ed.evol)
+                    : compute_c3d8_stress_strain_ip(registry, entity, D,
+                                                    stress8, strain8, ed.evol);
                 if (ed.valid) {
                     ed.n_ip = 8;
                     ed.stress_ip.topRows<8>() = stress8;

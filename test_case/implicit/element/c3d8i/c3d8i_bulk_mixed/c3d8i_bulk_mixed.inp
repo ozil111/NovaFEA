@@ -51,4 +51,7 @@ c3d8i_bulk_mixed
 U, RF
 *Element Output, position=INTEGRATION POINTS
 S, E
+*Output, field
+*Element Output
+EVOL
 *End Step

@@ -607,8 +607,8 @@ void JsonParser::parse_properties(
                         model::diagnostics(registry).add(
                             model::Severity::Error, source, "property " + std::to_string(pid),
                             "unknown formulation '" + raw +
-                                "'; supported solid formulations: C3D8, C3D8R, C3D4, "
-                                "C3D10, C3D20");
+                                "'; supported solid formulations: C3D8, C3D8I, C3D8R, "
+                                "C3D4, C3D10, C3D20");
                         canonical = raw;
                     }
                     Component::SolidFormulation solid_formulation;

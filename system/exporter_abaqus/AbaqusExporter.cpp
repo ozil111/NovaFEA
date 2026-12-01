@@ -237,8 +237,8 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
     {
         // Group elements by exported type string. The formulation identity
         // (Component::ElementFormulation) is the authority: it round-trips
-        // C3D8R vs C3D8 and preserves names that have no kernel (C3D8I, ...)
-        // instead of degrading them to a neighbouring formula. Registries built
+        // C3D8R vs C3D8 vs C3D8I and preserves names that have no kernel
+        // (C3D8H, ...) instead of degrading them to a neighbouring formula. Registries built
         // without the identity (legacy helpers) fall back to the historical
         // integration-point interpretation.
         std::map<std::pair<int, std::string>, std::vector<entt::entity>> by_type;

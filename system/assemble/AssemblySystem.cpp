@@ -11,6 +11,7 @@
 #include "../prepare/PrepareAnalysis.h"
 #include "../element/c3d8r/C3D8RStiffnessMatrix.h"
 #include "../element/c3d8/C3D8StiffnessMatrix.h"
+#include "../element/c3d8i/C3D8IStiffnessMatrix.h"
 #include "../element/tet4/Tet4StiffnessMatrix.h"
 #include "../element/tet10/Tet10StiffnessMatrix.h"
 #include "../element/hex20/Hex20StiffnessMatrix.h"
@@ -138,6 +139,15 @@ bool AssemblySystem::compute_element_stiffness_dispatcher(
             // with an error naming the element (t09): let the exception
             // propagate — main() converts it to exit code 1.
             compute_c3d8_stiffness_matrix(registry, element_entity, D, Ke_raw);
+            element_dofs = 24;
+            return true;
+        }
+
+        case formulation::StiffnessKernel::C3D8I: {
+            // C3D8I incompatible modes: 13 internal dofs condensed per element,
+            // so the assembled contribution is still 24x24. Invalid geometry
+            // aborts the analysis (same convention as C3D8).
+            compute_c3d8i_stiffness_matrix(registry, element_entity, D, Ke_raw);
             element_dofs = 24;
             return true;
         }

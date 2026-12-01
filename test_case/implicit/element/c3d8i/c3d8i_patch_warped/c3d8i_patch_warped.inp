@@ -131,4 +131,7 @@ c3d8i_patch_warped
 U, RF
 *Element Output, position=INTEGRATION POINTS
 S, E
+*Output, field
+*Element Output
+EVOL
 *End Step
