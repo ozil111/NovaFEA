@@ -327,6 +327,12 @@ def main():
             script_name = 'build.bat' if platform.system() == "Windows" else 'build.sh'
             run_script(os.path.join('build_scripts', script_name), build_args, log_file, show_time=True, marker_dir=mode_build_dir)
             print(f"Build log saved to {log_file}")
+            compile_commands = Path(mode_build_dir) / 'compile_commands.json'
+            if compile_commands.is_file():
+                shutil.copyfile(compile_commands, 'compile_commands.json')
+                print(f"Updated editor compile commands from {compile_commands}")
+            else:
+                print(f"Warning: {compile_commands} was not generated; editor diagnostics may be incomplete.")
 
         if args.utest:
             if not os.path.isdir(mode_build_dir):
