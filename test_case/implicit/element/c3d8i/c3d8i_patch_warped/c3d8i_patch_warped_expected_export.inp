@@ -1,0 +1,429 @@
+**
+** ABAQUS Input Deck - Exported by NovaFEA AbaqusExporter
+**
+*HEADING
+NovaFEA exported model
+**
+*NODE
+         1,      0.00000,      0.00000,      0.00000
+         2,      0.00000,      0.00000,      1.00000
+         3,      0.00000,      0.00000,      2.00000
+         4,      0.00000,      1.00000,      0.00000
+         5,      0.00000,      1.00000,      1.00000
+         6,      0.00000,      1.00000,      2.00000
+         7,      0.00000,      2.00000,      0.00000
+         8,      0.00000,      2.00000,      1.00000
+         9,      0.00000,      2.00000,      2.00000
+        10,      1.00000,      0.00000,      0.00000
+        11,      1.00000,      0.00000,      1.00000
+        12,      1.00000,      0.00000,      2.00000
+        13,      1.00000,      1.00000,      0.00000
+        14,      1.22000,     0.830000,      1.13000
+        15,      1.00000,      1.00000,      2.00000
+        16,      1.00000,      2.00000,      0.00000
+        17,      1.00000,      2.00000,      1.00000
+        18,      1.00000,      2.00000,      2.00000
+        19,      2.00000,      0.00000,      0.00000
+        20,      2.00000,      0.00000,      1.00000
+        21,      2.00000,      0.00000,      2.00000
+        22,      2.00000,      1.00000,      0.00000
+        23,      2.00000,      1.00000,      1.00000
+        24,      2.00000,      1.00000,      2.00000
+        25,      2.00000,      2.00000,      0.00000
+        26,      2.00000,      2.00000,      1.00000
+        27,      2.00000,      2.00000,      2.00000
+*ELEMENT, TYPE=C3D8I
+         1,         1,        10,        13,         4,         2,        11,        14,         5
+         2,         2,        11,        14,         5,         3,        12,        15,         6
+         3,         4,        13,        16,         7,         5,        14,        17,         8
+         4,         5,        14,        17,         8,         6,        15,        18,         9
+         5,        10,        19,        22,        13,        11,        20,        23,        14
+         6,        11,        20,        23,        14,        12,        21,        24,        15
+         7,        13,        22,        25,        16,        14,        23,        26,        17
+         8,        14,        23,        26,        17,        15,        24,        27,        18
+*ELSET, ELSET=ELSET_PROP_1
+         1,
+         2,
+         3,
+         4,
+         5,
+         6,
+         7,
+         8
+*SOLID SECTION, ELSET=ELSET_PROP_1, MATERIAL=Material-1
+,
+*NSET, NSET=_label_27
+        27
+*NSET, NSET=_label_26
+        26
+*NSET, NSET=_label_25
+        25
+*NSET, NSET=_label_24
+        24
+*NSET, NSET=_label_23
+        23
+*NSET, NSET=_label_22
+        22
+*NSET, NSET=_label_21
+        21
+*NSET, NSET=_label_20
+        20
+*NSET, NSET=_label_19
+        19
+*NSET, NSET=_label_18
+        18
+*NSET, NSET=_label_17
+        17
+*NSET, NSET=_label_16
+        16
+*NSET, NSET=_label_15
+        15
+*NSET, NSET=_label_13
+        13
+*NSET, NSET=_label_12
+        12
+*NSET, NSET=_label_11
+        11
+*NSET, NSET=_label_10
+        10
+*NSET, NSET=_label_9
+         9
+*NSET, NSET=_label_8
+         8
+*NSET, NSET=_label_7
+         7
+*NSET, NSET=_label_6
+         6
+*NSET, NSET=_label_5
+         5
+*NSET, NSET=_label_4
+         4
+*NSET, NSET=_label_3
+         3
+*NSET, NSET=_label_2
+         2
+*NSET, NSET=_label_1
+         1
+*MATERIAL, NAME=Material-1
+*DENSITY
+0.00000,0.0
+*ELASTIC, TYPE=ISOTROPIC
+1000.00,0.300000,0.0
+*STEP, NLGEOM=NO
+*DYNAMIC, EXPLICIT
+1.00000,1.00000
+*NSET, NSET=BCSET_1
+         1
+*BOUNDARY
+BCSET_1,1, ,0.00000
+*NSET, NSET=BCSET_2
+         1
+*BOUNDARY
+BCSET_2,2, ,0.00000
+*NSET, NSET=BCSET_3
+         1
+*BOUNDARY
+BCSET_3,3, ,0.00000
+*NSET, NSET=BCSET_4
+         2
+*BOUNDARY
+BCSET_4,1, ,-0.000200000
+*NSET, NSET=BCSET_5
+         2
+*BOUNDARY
+BCSET_5,2, ,0.000400000
+*NSET, NSET=BCSET_6
+         2
+*BOUNDARY
+BCSET_6,3, ,0.000800000
+*NSET, NSET=BCSET_7
+         3
+*BOUNDARY
+BCSET_7,1, ,-0.000400000
+*NSET, NSET=BCSET_8
+         3
+*BOUNDARY
+BCSET_8,2, ,0.000800000
+*NSET, NSET=BCSET_9
+         3
+*BOUNDARY
+BCSET_9,3, ,0.00160000
+*NSET, NSET=BCSET_10
+         4
+*BOUNDARY
+BCSET_10,1, ,0.000300000
+*NSET, NSET=BCSET_11
+         4
+*BOUNDARY
+BCSET_11,2, ,-0.000600000
+*NSET, NSET=BCSET_12
+         4
+*BOUNDARY
+BCSET_12,3, ,-0.000100000
+*NSET, NSET=BCSET_13
+         5
+*BOUNDARY
+BCSET_13,1, ,0.000100000
+*NSET, NSET=BCSET_14
+         5
+*BOUNDARY
+BCSET_14,2, ,-0.000200000
+*NSET, NSET=BCSET_15
+         5
+*BOUNDARY
+BCSET_15,3, ,0.000700000
+*NSET, NSET=BCSET_16
+         6
+*BOUNDARY
+BCSET_16,1, ,-0.000100000
+*NSET, NSET=BCSET_17
+         6
+*BOUNDARY
+BCSET_17,2, ,0.000200000
+*NSET, NSET=BCSET_18
+         6
+*BOUNDARY
+BCSET_18,3, ,0.00150000
+*NSET, NSET=BCSET_19
+         7
+*BOUNDARY
+BCSET_19,1, ,0.000600000
+*NSET, NSET=BCSET_20
+         7
+*BOUNDARY
+BCSET_20,2, ,-0.00120000
+*NSET, NSET=BCSET_21
+         7
+*BOUNDARY
+BCSET_21,3, ,-0.000200000
+*NSET, NSET=BCSET_22
+         8
+*BOUNDARY
+BCSET_22,1, ,0.000400000
+*NSET, NSET=BCSET_23
+         8
+*BOUNDARY
+BCSET_23,2, ,-0.000800000
+*NSET, NSET=BCSET_24
+         8
+*BOUNDARY
+BCSET_24,3, ,0.000600000
+*NSET, NSET=BCSET_25
+         9
+*BOUNDARY
+BCSET_25,1, ,0.000200000
+*NSET, NSET=BCSET_26
+         9
+*BOUNDARY
+BCSET_26,2, ,-0.000400000
+*NSET, NSET=BCSET_27
+         9
+*BOUNDARY
+BCSET_27,3, ,0.00140000
+*NSET, NSET=BCSET_28
+        10
+*BOUNDARY
+BCSET_28,1, ,0.00100000
+*NSET, NSET=BCSET_29
+        10
+*BOUNDARY
+BCSET_29,2, ,0.000100000
+*NSET, NSET=BCSET_30
+        10
+*BOUNDARY
+BCSET_30,3, ,0.000700000
+*NSET, NSET=BCSET_31
+        11
+*BOUNDARY
+BCSET_31,1, ,0.000800000
+*NSET, NSET=BCSET_32
+        11
+*BOUNDARY
+BCSET_32,2, ,0.000500000
+*NSET, NSET=BCSET_33
+        11
+*BOUNDARY
+BCSET_33,3, ,0.00150000
+*NSET, NSET=BCSET_34
+        12
+*BOUNDARY
+BCSET_34,1, ,0.000600000
+*NSET, NSET=BCSET_35
+        12
+*BOUNDARY
+BCSET_35,2, ,0.000900000
+*NSET, NSET=BCSET_36
+        12
+*BOUNDARY
+BCSET_36,3, ,0.00230000
+*NSET, NSET=BCSET_37
+        13
+*BOUNDARY
+BCSET_37,1, ,0.00130000
+*NSET, NSET=BCSET_38
+        13
+*BOUNDARY
+BCSET_38,2, ,-0.000500000
+*NSET, NSET=BCSET_39
+        13
+*BOUNDARY
+BCSET_39,3, ,0.000600000
+*NSET, NSET=BCSET_40
+        15
+*BOUNDARY
+BCSET_40,1, ,0.000900000
+*NSET, NSET=BCSET_41
+        15
+*BOUNDARY
+BCSET_41,2, ,0.000300000
+*NSET, NSET=BCSET_42
+        15
+*BOUNDARY
+BCSET_42,3, ,0.00220000
+*NSET, NSET=BCSET_43
+        16
+*BOUNDARY
+BCSET_43,1, ,0.00160000
+*NSET, NSET=BCSET_44
+        16
+*BOUNDARY
+BCSET_44,2, ,-0.00110000
+*NSET, NSET=BCSET_45
+        16
+*BOUNDARY
+BCSET_45,3, ,0.000500000
+*NSET, NSET=BCSET_46
+        17
+*BOUNDARY
+BCSET_46,1, ,0.00140000
+*NSET, NSET=BCSET_47
+        17
+*BOUNDARY
+BCSET_47,2, ,-0.000700000
+*NSET, NSET=BCSET_48
+        17
+*BOUNDARY
+BCSET_48,3, ,0.00130000
+*NSET, NSET=BCSET_49
+        18
+*BOUNDARY
+BCSET_49,1, ,0.00120000
+*NSET, NSET=BCSET_50
+        18
+*BOUNDARY
+BCSET_50,2, ,-0.000300000
+*NSET, NSET=BCSET_51
+        18
+*BOUNDARY
+BCSET_51,3, ,0.00210000
+*NSET, NSET=BCSET_52
+        19
+*BOUNDARY
+BCSET_52,1, ,0.00200000
+*NSET, NSET=BCSET_53
+        19
+*BOUNDARY
+BCSET_53,2, ,0.000200000
+*NSET, NSET=BCSET_54
+        19
+*BOUNDARY
+BCSET_54,3, ,0.00140000
+*NSET, NSET=BCSET_55
+        20
+*BOUNDARY
+BCSET_55,1, ,0.00180000
+*NSET, NSET=BCSET_56
+        20
+*BOUNDARY
+BCSET_56,2, ,0.000600000
+*NSET, NSET=BCSET_57
+        20
+*BOUNDARY
+BCSET_57,3, ,0.00220000
+*NSET, NSET=BCSET_58
+        21
+*BOUNDARY
+BCSET_58,1, ,0.00160000
+*NSET, NSET=BCSET_59
+        21
+*BOUNDARY
+BCSET_59,2, ,0.00100000
+*NSET, NSET=BCSET_60
+        21
+*BOUNDARY
+BCSET_60,3, ,0.00300000
+*NSET, NSET=BCSET_61
+        22
+*BOUNDARY
+BCSET_61,1, ,0.00230000
+*NSET, NSET=BCSET_62
+        22
+*BOUNDARY
+BCSET_62,2, ,-0.000400000
+*NSET, NSET=BCSET_63
+        22
+*BOUNDARY
+BCSET_63,3, ,0.00130000
+*NSET, NSET=BCSET_64
+        23
+*BOUNDARY
+BCSET_64,1, ,0.00210000
+*NSET, NSET=BCSET_65
+        23
+*BOUNDARY
+BCSET_65,2, ,5.55112e-20
+*NSET, NSET=BCSET_66
+        23
+*BOUNDARY
+BCSET_66,3, ,0.00210000
+*NSET, NSET=BCSET_67
+        24
+*BOUNDARY
+BCSET_67,1, ,0.00190000
+*NSET, NSET=BCSET_68
+        24
+*BOUNDARY
+BCSET_68,2, ,0.000400000
+*NSET, NSET=BCSET_69
+        24
+*BOUNDARY
+BCSET_69,3, ,0.00290000
+*NSET, NSET=BCSET_70
+        25
+*BOUNDARY
+BCSET_70,1, ,0.00260000
+*NSET, NSET=BCSET_71
+        25
+*BOUNDARY
+BCSET_71,2, ,-0.00100000
+*NSET, NSET=BCSET_72
+        25
+*BOUNDARY
+BCSET_72,3, ,0.00120000
+*NSET, NSET=BCSET_73
+        26
+*BOUNDARY
+BCSET_73,1, ,0.00240000
+*NSET, NSET=BCSET_74
+        26
+*BOUNDARY
+BCSET_74,2, ,-0.000600000
+*NSET, NSET=BCSET_75
+        26
+*BOUNDARY
+BCSET_75,3, ,0.00200000
+*NSET, NSET=BCSET_76
+        27
+*BOUNDARY
+BCSET_76,1, ,0.00220000
+*NSET, NSET=BCSET_77
+        27
+*BOUNDARY
+BCSET_77,2, ,-0.000200000
+*NSET, NSET=BCSET_78
+        27
+*BOUNDARY
+BCSET_78,3, ,0.00280000
+*OUTPUT, FIELD, VARIABLE=PRESELECT
+*OUTPUT, HISTORY, VARIABLE=PRESELECT
+*END STEP

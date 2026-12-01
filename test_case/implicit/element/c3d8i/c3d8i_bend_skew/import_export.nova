@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/element/c3d8i/c3d8i_bend_skew/c3d8i_bend_skew.inp
+info
+save implicit/element/c3d8i/c3d8i_bend_skew/c3d8i_bend_skew.jsonc
