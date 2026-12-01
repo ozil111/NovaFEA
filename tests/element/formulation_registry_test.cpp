@@ -127,7 +127,7 @@ TEST(FormulationRegistry, CapabilitiesDecideAnalysisSupport) {
 }
 
 TEST(FormulationRegistry, RecognisedUnsupportedNamesAreRejectedByName) {
-    for (const char* name : {"C3D8I", "C3D8H", "C3D10M", "C3D20R", "C3D6", "S4R", "B31"}) {
+    for (const char* name : {"C3D8H", "C3D10M", "C3D20R", "C3D6", "S4R", "B31"}) {
         std::string reason;
         EXPECT_TRUE(formulation::recognized_unsupported(name, &reason)) << name;
         EXPECT_FALSE(reason.empty()) << name;
@@ -159,16 +159,29 @@ TEST(FormulationRegistry, ElementResolutionPrefersExplicitIdentity) {
     EXPECT_STREQ(definition->name, "C3D8");
 }
 
-TEST(FormulationRegistry, ElementResolutionRejectsSubstitutedFormulations) {
+TEST(FormulationRegistry, ElementResolutionKeepsIncompatibleModesDistinctFromC3D8) {
     entt::registry registry;
     const entt::entity property = make_property(registry, /*npts=*/8);
     const entt::entity element = make_element(registry, 308, property);
-    // The old parser mapped C3D8I onto 308 + 8 points, i.e. exactly C3D8.
+    // C3D8I and C3D8 share topology 308 and the 8-point rule; the explicit
+    // identity must select the incompatible-modes kernel, not a substituted
+    // full-integration one.
     registry.emplace<Component::ElementFormulation>(
         element, Component::ElementFormulation{"C3D8I", 8, "*ELEMENT,TYPE=C3D8I (line 3)"});
 
     bool legacy = false;
     std::string why;
+    const formulation::Definition* definition =
+        formulation::resolve_element(registry, element, &legacy, &why);
+    ASSERT_NE(definition, nullptr) << why;
+    EXPECT_STREQ(definition->name, "C3D8I");
+    EXPECT_EQ(definition->stiffness, formulation::StiffnessKernel::C3D8I);
+    EXPECT_NE(definition->stiffness, formulation::StiffnessKernel::C3D8);
+
+    // A recognised name without a kernel is still rejected by name.
+    // replace: the element already carries the C3D8I identity above.
+    registry.emplace_or_replace<Component::ElementFormulation>(
+        element, Component::ElementFormulation{"C3D8H", 8, "*ELEMENT,TYPE=C3D8H (line 3)"});
     EXPECT_EQ(formulation::resolve_element(registry, element, &legacy, &why), nullptr);
-    EXPECT_NE(why.find("incompatible-modes"), std::string::npos);
+    EXPECT_NE(why.find("hybrid"), std::string::npos);
 }

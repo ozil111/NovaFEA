@@ -198,7 +198,7 @@ TEST(PrepareAnalysis, RejectsUnsupportedFormulationWithObjectIdentity) {
     fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
     add_topology_binding(fixture.data, fixture.material, {1, 2});
     add_cube(fixture.data, 1, 8, 0.0, "C3D8", fixture.property);
-    add_cube(fixture.data, 2, 8, 2.0, "C3D8I", fixture.property);
+    add_cube(fixture.data, 2, 8, 2.0, "C3D8H", fixture.property);
 
     const prepare::Result result =
         prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic);
@@ -208,11 +208,47 @@ TEST(PrepareAnalysis, RejectsUnsupportedFormulationWithObjectIdentity) {
     bool mentions_element = false;
     for (const auto& error : result.errors) {
         if (error.find("element 2") != std::string::npos &&
-            error.find("C3D8I") != std::string::npos) {
+            error.find("C3D8H") != std::string::npos) {
             mentions_element = true;
         }
     }
     EXPECT_TRUE(mentions_element) << (result.errors.empty() ? "" : result.errors.front());
+}
+
+TEST(PrepareAnalysis, AcceptsC3D8IForLinearStaticAndRejectsNonlinearStatic) {
+    Fixture fixture;
+    add_material(fixture.data);
+    fixture.property = add_section(fixture.data, 8);
+    fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
+    add_topology_binding(fixture.data, fixture.material, {1});
+    add_cube(fixture.data, 1, 8, 0.0, "C3D8I", fixture.property);
+
+    const prepare::Result linear =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic);
+    EXPECT_TRUE(linear.ok) << (linear.errors.empty() ? "" : linear.errors.front());
+    const prepare::SolvePlan* plan = prepare::plan(fixture.data.registry);
+    ASSERT_NE(plan, nullptr);
+    auto view = fixture.data.registry.view<Component::ElementUid>();
+    const prepare::ElementBinding* binding = plan->binding(view.front());
+    ASSERT_NE(binding, nullptr);
+    EXPECT_EQ(binding->stiffness_kernel, formulation::StiffnessKernel::C3D8I);
+
+    // This build implements only the geometrically linear formulation: a
+    // NLGEOM request must fail with the analysis/formulation pair instead of
+    // silently running the small-strain kernel.
+    const prepare::Result nonlinear =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+    EXPECT_FALSE(nonlinear.ok);
+    EXPECT_EQ(prepare::plan(fixture.data.registry), nullptr);
+    bool mentions_pair = false;
+    for (const auto& error : nonlinear.errors) {
+        if (error.find("C3D8I") != std::string::npos &&
+            error.find("nonlinear static") != std::string::npos) {
+            mentions_pair = true;
+        }
+    }
+    EXPECT_TRUE(mentions_pair)
+        << (nonlinear.errors.empty() ? "" : nonlinear.errors.front());
 }
 
 TEST(PrepareAnalysis, RejectsParseTimeErrorsEvenWhenElementsLookValid) {

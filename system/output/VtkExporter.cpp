@@ -16,6 +16,7 @@
 #include "element/tet4/Tet4StiffnessMatrix.h"
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
 #include "element/c3d8/C3D8StiffnessMatrix.h"
+#include "element/c3d8i/C3D8IStiffnessMatrix.h"
 #include "components/element_state_components.h"
 #include "element/stress_utils.h"
 #include "../element/FormulationRegistry.h"
@@ -218,10 +219,20 @@ std::vector<ElementCellData> compute_element_cell_data(
                     if (mat.is_initialized) {
                         Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(mat.D);
                         if (is_hex8r && formulation::element_integration_points(registry, cell_entity) > 1) {
-                            // C3D8 full integration: per-IP field + mean
+                            // C3D8 / C3D8I（同为 308 + 8 点，公式不同）：
+                            // 逐积分点场 + 单元均值，按公式身份分派。
                             double evol = 0.0;
-                            if (compute_c3d8_stress_strain_ip(registry, cell_entity, D,
-                                                              cd.stress_ip, cd.strain_ip, evol)) {
+                            const formulation::Definition* definition =
+                                formulation::resolve_element(registry, cell_entity, nullptr, nullptr);
+                            const bool incompatible_modes =
+                                definition != nullptr &&
+                                definition->stiffness == formulation::StiffnessKernel::C3D8I;
+                            const bool ok = incompatible_modes
+                                ? compute_c3d8i_stress_strain_ip(registry, cell_entity, D,
+                                                                 cd.stress_ip, cd.strain_ip, evol)
+                                : compute_c3d8_stress_strain_ip(registry, cell_entity, D,
+                                                                cd.stress_ip, cd.strain_ip, evol);
+                            if (ok) {
                                 cd.n_ip = 8;
                                 cd.stress = cd.stress_ip.colwise().mean().transpose();
                                 cd.strain = cd.strain_ip.colwise().mean().transpose();

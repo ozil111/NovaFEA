@@ -35,6 +35,15 @@ const Definition kDefinitions[] = {
      StiffnessKernel::C3D8, MassKernel::Hex8, ForceKernel::None,
      NonlinearKernel::C3D8Full},
 
+    // C3D8I: 8-node brick with incompatible modes (13 internal dofs).
+    // Geometrically linear only in this build: no residual/tangent kernel,
+    // so a NLGEOM request is rejected with the analysis/formulation pair.
+    {"C3D8I", "C3D8I", 308, 8, 8,
+     kLinearStiffness,
+     kLinearElastic,
+     StiffnessKernel::C3D8I, MassKernel::None, ForceKernel::None,
+     NonlinearKernel::None},
+
     // C3D8R: single-point EAS hex8 (B-bar + enhanced strain).
     {"C3D8R", "C3D8R", 308, 8, 1,
      kLinearStiffness | kResidual | kTangent | kLumpedMass | kInternalForce,
@@ -69,7 +78,6 @@ constexpr std::size_t kDefinitionCount =
 // substitution the old `default 308` / `npts > 1` paths performed.
 const std::unordered_map<std::string, std::string>& unsupported_solid_types() {
     static const std::unordered_map<std::string, std::string> table = {
-        {"C3D8I",  "incompatible-modes hex8 is not implemented (C3D8 full integration is a different approximation)"},
         {"C3D8H",  "hybrid hex8 is not implemented"},
         {"C3D10M", "modified quadratic tetrahedron is not implemented"},
         {"C3D10H", "hybrid quadratic tetrahedron is not implemented"},
@@ -217,6 +225,10 @@ bool integration_rule_compatible(const Definition& definition, int integration_p
     if (name == "C3D8") {
         // Abaqus states 8 points; Simdroid's "Hex8" states 2 per direction.
         // Both select the 2x2x2 full-integration kernel.
+        return npts >= 2;
+    }
+    if (name == "C3D8I") {
+        // 8-point rule; Simdroid decks state 2 per direction for the same rule.
         return npts >= 2;
     }
     if (name == "C3D8R" || name == "C3D4") return npts == 1;

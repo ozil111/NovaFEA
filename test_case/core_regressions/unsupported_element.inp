@@ -1,7 +1,8 @@
 *HEADING
 core regression: a recognised element formulation without a kernel must be rejected
-** C3D8I (incompatible modes) used to be parsed as type 308 with 8 integration
-** points and silently solved by the C3D8 full-integration kernel.
+** C3D8H (hybrid hex8) shares type 308 and the 8-point rule with C3D8 but has
+** no kernel; it must be rejected by name instead of being silently solved by
+** the C3D8 full-integration kernel.
 *NODE
 1,0,0,0
 2,1,0,0
@@ -11,7 +12,7 @@ core regression: a recognised element formulation without a kernel must be rejec
 6,1,0,1
 7,1,1,1
 8,0,1,1
-*ELEMENT, TYPE=C3D8I
+*ELEMENT, TYPE=C3D8H
 1,1,2,3,4,5,6,7,8
 *ELSET, ELSET=EALL
 1

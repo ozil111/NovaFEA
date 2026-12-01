@@ -114,6 +114,14 @@ test_case/implicit/tie/seg2seg/T02/T02_xtie_solid*
 /test_case/implicit/element/hex20/*/*.vtk
 /test_case/implicit/element/hex20/*/*.csv
 
+# implicit/element/c3d8i: 同 hex20, jsonc/vtk/csv 与回导 INP 由 .nova 管线再生;
+# 冻结的 *.jsonc 回导基准 <case>_expected_export.inp 仍跟踪
+/test_case/implicit/element/c3d8i/*/*.jsonc
+/test_case/implicit/element/c3d8i/*/*.vtk
+/test_case/implicit/element/c3d8i/*/*.csv
+/test_case/implicit/element/c3d8i/*/*_export.inp
+!/test_case/implicit/element/c3d8i/*/*_expected_export.inp
+
 # implicit/tie/seg2seg/suite: jsonc/vtk 由 .nova 管线再生, csv 已由上方 contact* 规则忽略, 回归基准在 baselines/novafea/ 追踪
 /test_case/implicit/tie/seg2seg/suite/*/*.jsonc
 /test_case/implicit/tie/seg2seg/suite/*/*.vtk

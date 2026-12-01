@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/element/c3d8i/c3d8i_bulk_mixed/c3d8i_bulk_mixed.inp
+info
+save implicit/element/c3d8i/c3d8i_bulk_mixed/c3d8i_bulk_mixed.jsonc

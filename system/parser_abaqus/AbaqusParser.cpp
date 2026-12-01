@@ -338,12 +338,12 @@ void process_elements(const AbaqusBlock& block, ParseCtx& ctx) {
             "*ELEMENT,TYPE=" + element_type.name + " (line " + std::to_string(block.line) + ")",
             "element block",
             "unknown element type; no topology is defined for it. Supported solid "
-            "types: C3D8, C3D8R, C3D4, C3D10, C3D20.");
+            "types: C3D8, C3D8I, C3D8R, C3D4, C3D10, C3D20.");
         return;
     }
 
     // Formulation identity is preserved even when no kernel exists for it
-    // (e.g. C3D8I): preparation then rejects the request by name instead of
+    // (e.g. C3D8H): preparation then rejects the request by name instead of
     // silently substituting C3D8 full integration.
     const int default_npts =
         Component::abaqus_solid_element_lookup(element_type.name).first;
