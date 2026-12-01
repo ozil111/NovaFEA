@@ -179,7 +179,8 @@ TEST(FormulationRegistry, ElementResolutionKeepsIncompatibleModesDistinctFromC3D
     EXPECT_NE(definition->stiffness, formulation::StiffnessKernel::C3D8);
 
     // A recognised name without a kernel is still rejected by name.
-    registry.emplace<Component::ElementFormulation>(
+    // replace: the element already carries the C3D8I identity above.
+    registry.emplace_or_replace<Component::ElementFormulation>(
         element, Component::ElementFormulation{"C3D8H", 8, "*ELEMENT,TYPE=C3D8H (line 3)"});
     EXPECT_EQ(formulation::resolve_element(registry, element, &legacy, &why), nullptr);
     EXPECT_NE(why.find("hybrid"), std::string::npos);
