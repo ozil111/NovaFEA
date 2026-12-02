@@ -249,6 +249,19 @@ TEST(PrepareAnalysis, AcceptsC3D8IForLinearStaticAndRejectsNonlinearStatic) {
     }
     EXPECT_TRUE(mentions_pair)
         << (nonlinear.errors.empty() ? "" : nonlinear.errors.front());
+
+    // The brick's lumped mass is independent of the incompatible modes, so the
+    // modal path accepts C3D8I and binds the hex8 mass kernel.
+    const prepare::Result modal =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::Modal);
+    EXPECT_TRUE(modal.ok) << (modal.errors.empty() ? "" : modal.errors.front());
+    const prepare::SolvePlan* modal_plan = prepare::plan(fixture.data.registry);
+    ASSERT_NE(modal_plan, nullptr);
+    auto modal_view = fixture.data.registry.view<Component::ElementUid>();
+    const prepare::ElementBinding* modal_binding =
+        modal_plan->binding(modal_view.front());
+    ASSERT_NE(modal_binding, nullptr);
+    EXPECT_EQ(modal_binding->mass_kernel, formulation::MassKernel::Hex8);
 }
 
 TEST(PrepareAnalysis, RejectsParseTimeErrorsEvenWhenElementsLookValid) {

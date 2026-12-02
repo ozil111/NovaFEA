@@ -121,6 +121,9 @@ TEST(FormulationRegistry, CapabilitiesDecideAnalysisSupport) {
     // C3D8R supports hyperelasticity, C3D8 does not.
     EXPECT_TRUE(formulation::check(require("C3D8R"), nonlinear, false, true, &why));
     EXPECT_FALSE(formulation::check(require("C3D8"), nonlinear, false, true, &why));
+    // C3D8I keeps the brick's lumped mass; only its stiffness is condensed.
+    EXPECT_TRUE(formulation::check(require("C3D8I"), modal, true, false, &why));
+    EXPECT_EQ(require("C3D8I").mass, formulation::MassKernel::Hex8);
     // Linear static/modal require a linear elastic material.
     EXPECT_FALSE(formulation::check(require("C3D8R"), linear, false, true, &why));
     EXPECT_NE(why.find("linear elastic"), std::string::npos); 
