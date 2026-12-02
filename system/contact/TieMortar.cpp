@@ -1397,13 +1397,10 @@ TieWeights assemble_tie_weights(
                 0.5 * (fk.x[1] - fk.x[0]).cross(fk.x[2] - fk.x[0]).norm() :
                 quad_area(fk);
             // Clip-based completeness is only defined for linear master faces;
-            // with a quadratic master every sample must find one of its facets
-            // (accumulate_sample enforces that).
-            if (all_linear_masters &&
-                std::abs(covered_area - area) > 1e-7 * area) {
-                result.error = "equal_weight requires complete, non-overlapping slave coverage";
-                return result;
-            }
+            // with a quadratic master every sample must find one of its facets.
+            const bool complete_coverage =
+                all_linear_masters &&
+                std::abs(covered_area - area) <= 1e-7 * area;
             // Deterministic orthonormal in-plane reference directions of the
             // interface plane (e1 x e2 = normal): the nonlinear gap-rotation
             // samples project the master shape gradients on this basis.
@@ -1422,13 +1419,59 @@ TieWeights assemble_tie_weights(
                 e1.normalize();
                 e2 = normal.cross(e1);
             }
-            auto accumulate_sample = [&](const double Ns[4], double weight) {
-                mortar::Vec3 x = mortar::Vec3::Zero();
-                for (int A = 0; A < fk.nnodes; ++A) {
-                    x += Ns[A] * fk.x[A];
-                    sampling_area[slave_nodes[k][static_cast<size_t>(A)]] +=
-                        weight * Ns[A];
+            // Equal-weight sample rule (S49 triangles, S06/S64_1 quads).
+            // Point weights follow the bilinear surface Jacobian, 4|J(q)|/49
+            // (constant A/49 for parallelograms; the s42-identified native
+            // rule for general planar quads).
+            struct Sample {
+                double Ns[4];
+                double weight;
+            };
+            std::vector<Sample> samples;
+            if (triangle) {
+                const double alpha = std::sqrt(2.0 / 3.0);
+                samples.reserve(28);
+                for (int j = 0; j <= 6; ++j) {
+                    for (int i = 0; i <= 6 - j; ++i) {
+                        Sample s{};
+                        s.Ns[0] = (1.0-alpha)/3.0 + alpha*(6-i-j)/6.0;
+                        s.Ns[1] = (1.0-alpha)/3.0 + alpha*i/6.0;
+                        s.Ns[2] = (1.0-alpha)/3.0 + alpha*j/6.0;
+                        s.Ns[3] = 0.0;
+                        s.weight = area / 28.0;
+                        samples.push_back(s);
+                    }
                 }
+            } else {
+                const double scale = std::sqrt(3.0) / 2.0;
+                samples.reserve(49);
+                for (int j = 0; j < 7; ++j) {
+                    for (int i = 0; i < 7; ++i) {
+                        const mortar::Vec2 xi(scale * (i - 3) / 3.0,
+                                              scale * (j - 3) / 3.0);
+                        Sample s{};
+                        mortar::facet_shape(fk, xi, s.Ns);
+                        s.weight = 4.0 * quad_point_jacobian(fk, xi) / 49.0;
+                        samples.push_back(s);
+                    }
+                }
+            }
+            // Locate the master facet of every sample first. A sample outside
+            // the master surface belongs to a partially covered slave facet
+            // (S64_1): it contributes neither coupling nor node area.
+            struct SampleHit {
+                bool found = false;
+                size_t master = 0;
+                double Nm[8] = {};
+                mortar::Vec3 gap_gm[8] = {};
+                double h = 0.0;
+            };
+            std::vector<SampleHit> hits(samples.size());
+            size_t n_hit = 0;
+            for (size_t q = 0; q < samples.size(); ++q) {
+                const Sample& s = samples[q];
+                mortar::Vec3 x = mortar::Vec3::Zero();
+                for (int A = 0; A < fk.nnodes; ++A) x += s.Ns[A] * fk.x[A];
                 for (size_t l = 0; l < master_facets.size(); ++l) {
                     if (!bbox_overlap(bk, master_bbox[l])) continue;
                     const TieFacet& m = master_facets[l];
@@ -1436,7 +1479,9 @@ TieWeights assemble_tie_weights(
                     mortar::Vec3 gm[8];
                     mortar::Vec2 xi = mortar::Vec2::Zero();
                     if (!projected_master_shape_quad(m, x, origin, normal, Nm,
-                                                     gm, &xi)) continue;
+                                                     gm, &xi)) {
+                        continue;  // outside this master facet
+                    }
                     // Retained master->slave plane gap along the master->slave
                     // normal (zero for touching facets): a master-surface
                     // rotation drags the retained gap vector with the surface
@@ -1444,85 +1489,114 @@ TieWeights assemble_tie_weights(
                     // -g * grad N_B (outer) n_ms (s41 candidate). Quadratic
                     // masters use their corner-node linear gradient (Q8 -> Q4
                     // corners, S55; T6 -> T3 corners, S56); Nm stays quadratic.
-                    mortar::Vec3 gap_gm[8] = {};
+                    SampleHit& hit = hits[q];
+                    hit.found = true;
+                    hit.master = l;
+                    for (int B = 0; B < 8; ++B) hit.Nm[B] = Nm[B];
                     if (!facet_corner_gap_gradient(m, xi, origin, normal,
-                                                   gap_gm)) {
-                        for (int B = 0; B < m.nnodes; ++B) gap_gm[B] = gm[B];
+                                                   hit.gap_gm)) {
+                        for (int B = 0; B < m.nnodes; ++B) hit.gap_gm[B] = gm[B];
                     }
-                    const double h = normal.dot(m.x[0] - origin);
-                    const double gap = std::abs(h);
-                    const mortar::Vec3 n_ms = (h <= 0.0) ? normal : -normal;
-                    for (int A = 0; A < fk.nnodes; ++A) {
-                        double nhat = 0.0;
-                        for (int C = 0; C < fk.nnodes; ++C) nhat += a(A, C) * Ns[C];
-                        for (int B = 0; B < m.nnodes; ++B) {
-                            n2[slave_nodes[k][A]][master_nodes[l][B]] += weight * nhat * Nm[B];
-                        }
-                        if (gap > 0.0) {
-                            auto& rowmap = n_offset[slave_nodes[k][A]];
-                            for (int B = 0; B < m.nnodes; ++B) {
-                                const int mB = master_nodes[l][B];
-                                auto it = rowmap.find(mB);
-                                if (it == rowmap.end()) {
-                                    it = rowmap.emplace(mB, Eigen::Matrix3d::Zero()).first;
-                                }
-                                for (int c = 0; c < 3; ++c) {
-                                    for (int d = 0; d < 3; ++d) {
-                                        it->second(c, d) +=
-                                            weight * nhat * (-gap) * gap_gm[B](c) * n_ms(d);
-                                    }
-                                }
-                            }
-                            // Nonlinear (NLGEOM) form of the same coupling:
-                            // the retained gap vector follows the deformed
-                            // master normal; first order == offset block.
-                            GapRotationSample<int> gs;
-                            gs.nmaster = m.nnodes;
-                            for (int B = 0; B < m.nnodes; ++B) {
-                                gs.master_nodes[static_cast<size_t>(B)] =
-                                    master_nodes[l][static_cast<size_t>(B)];
-                                gs.dn1[static_cast<size_t>(B)] = gap_gm[B].dot(e1);
-                                gs.dn2[static_cast<size_t>(B)] = gap_gm[B].dot(e2);
-                            }
-                            gs.beta = weight * nhat * gap *
-                                      ((h <= 0.0) ? 1.0 : -1.0);
-                            gs.e1 = e1;
-                            gs.e2 = e2;
-                            n_gap_samples[slave_nodes[k][A]].push_back(
-                                std::move(gs));
-                        }
-                    }
-                    return true;  // do not count shared master edges twice
+                    hit.h = normal.dot(m.x[0] - origin);
+                    ++n_hit;
+                    break;  // do not count shared master edges twice
                 }
+            }
+            if (n_hit < samples.size() && !all_linear_masters) {
                 result.error = "equal_weight sample has no master facet";
-                return false;
-            };
-            if (triangle) {
-                const double alpha = std::sqrt(2.0 / 3.0);
-                for (int j = 0; j <= 6; ++j) {
-                    for (int i = 0; i <= 6 - j; ++i) {
-                        const double Ns[4] = {(1.0-alpha)/3.0 + alpha*(6-i-j)/6.0,
-                                              (1.0-alpha)/3.0 + alpha*i/6.0,
-                                              (1.0-alpha)/3.0 + alpha*j/6.0, 0.0};
-                        if (!accumulate_sample(Ns, area / 28.0)) return result;
+                return result;
+            }
+            if (n_hit == 0) {
+                result.degenerate_facets.push_back(k);  // no master coverage
+                continue;
+            }
+            // Local dual transform of the covered part: the analytic facet
+            // dual basis with complete coverage (unchanged), otherwise M and d
+            // are the discrete integrals of the hitting samples only (S64_1
+            // native). The signed weights of nodes outside the coverage come
+            // from this partial local transform, not from the full facet.
+            Eigen::Matrix4d a_local = Eigen::Matrix4d::Zero();
+            const bool sampled_dual =
+                n_hit < samples.size() ||
+                (all_linear_masters && !complete_coverage);
+            if (sampled_dual) {
+                Eigen::Matrix4d m_sampled = Eigen::Matrix4d::Zero();
+                Eigen::Vector4d d_sampled = Eigen::Vector4d::Zero();
+                for (size_t q = 0; q < samples.size(); ++q) {
+                    if (!hits[q].found) continue;
+                    const Sample& s = samples[q];
+                    for (int A = 0; A < fk.nnodes; ++A) {
+                        d_sampled[A] += s.weight * s.Ns[A];
+                        for (int B = 0; B < fk.nnodes; ++B) {
+                            m_sampled(A, B) += s.weight * s.Ns[A] * s.Ns[B];
+                        }
                     }
                 }
-            } else {
-                // Per direction sqrt(3)/2 * {-1,-2/3,...,1}. Point weights
-                // follow the bilinear surface Jacobian, 4|J(q)|/49 (constant
-                // A/49 for parallelograms; the s42-identified native rule for
-                // general planar quads).
-                const double scale = std::sqrt(3.0) / 2.0;
-                for (int j = 0; j < 7; ++j) {
-                    for (int i = 0; i < 7; ++i) {
-                        const mortar::Vec2 xi(scale * (i - 3) / 3.0,
-                                              scale * (j - 3) / 3.0);
-                        double Ns[4];
-                        mortar::facet_shape(fk, xi, Ns);
-                        if (!accumulate_sample(
-                                Ns, 4.0 * quad_point_jacobian(fk, xi) / 49.0)) {
-                            return result;
+                const Eigen::MatrixXd active =
+                    m_sampled.topLeftCorner(fk.nnodes, fk.nnodes);
+                Eigen::FullPivLU<Eigen::MatrixXd> lu(active);
+                lu.setThreshold(kMassEps);
+                if (!active.allFinite() || lu.rank() != fk.nnodes) {
+                    result.degenerate_facets.push_back(k);
+                    continue;
+                }
+                a_local.topLeftCorner(fk.nnodes, fk.nnodes) =
+                    d_sampled.head(fk.nnodes).asDiagonal() * lu.inverse();
+            }
+            const Eigen::Matrix4d& a_used = sampled_dual ? a_local : a;
+            for (size_t q = 0; q < samples.size(); ++q) {
+                if (!hits[q].found) continue;  // uncovered part of the facet
+                const Sample& s = samples[q];
+                const size_t l = hits[q].master;
+                const TieFacet& m = master_facets[l];
+                const double h = hits[q].h;
+                const double gap = std::abs(h);
+                const mortar::Vec3 n_ms = (h <= 0.0) ? normal : -normal;
+                for (int A = 0; A < fk.nnodes; ++A) {
+                    const int sA = slave_nodes[k][static_cast<size_t>(A)];
+                    sampling_area[sA] += s.weight * s.Ns[A];
+                    double nhat = 0.0;
+                    for (int C = 0; C < fk.nnodes; ++C) {
+                        nhat += a_used(A, C) * s.Ns[C];
+                    }
+                    for (int B = 0; B < m.nnodes; ++B) {
+                        n2[sA][master_nodes[l][static_cast<size_t>(B)]] +=
+                            s.weight * nhat * hits[q].Nm[B];
+                    }
+                    if (gap > 0.0) {
+                        auto& rowmap = n_offset[sA];
+                        for (int B = 0; B < m.nnodes; ++B) {
+                            const int mB = master_nodes[l][static_cast<size_t>(B)];
+                            auto it = rowmap.find(mB);
+                            if (it == rowmap.end()) {
+                                it = rowmap.emplace(mB, Eigen::Matrix3d::Zero()).first;
+                            }
+                            for (int c = 0; c < 3; ++c) {
+                                for (int d = 0; d < 3; ++d) {
+                                    it->second(c, d) +=
+                                        s.weight * nhat * (-gap) *
+                                        hits[q].gap_gm[B](c) * n_ms(d);
+                                }
+                            }
                         }
+                        // Nonlinear (NLGEOM) form of the same coupling:
+                        // the retained gap vector follows the deformed
+                        // master normal; first order == offset block.
+                        GapRotationSample<int> gs;
+                        gs.nmaster = m.nnodes;
+                        for (int B = 0; B < m.nnodes; ++B) {
+                            gs.master_nodes[static_cast<size_t>(B)] =
+                                master_nodes[l][static_cast<size_t>(B)];
+                            gs.dn1[static_cast<size_t>(B)] =
+                                hits[q].gap_gm[B].dot(e1);
+                            gs.dn2[static_cast<size_t>(B)] =
+                                hits[q].gap_gm[B].dot(e2);
+                        }
+                        gs.beta = s.weight * nhat * gap *
+                                  ((h <= 0.0) ? 1.0 : -1.0);
+                        gs.e1 = e1;
+                        gs.e2 = e2;
+                        n_gap_samples[sA].push_back(std::move(gs));
                     }
                 }
             }
@@ -1599,6 +1673,12 @@ TieWeights assemble_tie_weights(
             }
             result.rows.push_back(std::move(row));
         }
+    }
+    // A sampled interface without any covered slave node would silently tie
+    // nothing; partial coverage is supported (S64_1), empty coverage is not.
+    if (equal_weight && result.rows.empty()) {
+        result.error = "equal_weight tie has no covered slave nodes";
+        return result;
     }
     return result;
 }
