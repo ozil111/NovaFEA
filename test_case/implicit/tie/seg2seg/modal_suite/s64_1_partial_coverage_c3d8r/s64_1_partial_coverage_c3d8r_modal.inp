@@ -108,7 +108,11 @@
  1001, 1002, 1003, 1004, 1005, 1006, 1008, 1013, 1014, 1015, 1016, 1017, 1018, 1020, 1025, 1026
  1027, 1028, 1029, 1030, 1032, 1037, 1038, 1039, 1040, 1041, 1042, 1044
 **
-*Solid Section, ELSET=P3;PCB, MATERIAL=M3;PCB
+** PCB uses reduced integration with enhanced hourglass control (NovaFEA's
+** C3D8R formulation); without it Abaqus adds stiffness from its default
+** hourglass stabilization and the modal frequencies are not comparable.
+*Section Controls, NAME=HG, HOURGLASS=ENHANCED
+*Solid Section, ELSET=P3;PCB, MATERIAL=M3;PCB, CONTROLS=HG
 *Solid Section, ELSET=P1;ZN, MATERIAL=M1;ZN
 **
 *Material, NAME=M3;PCB
