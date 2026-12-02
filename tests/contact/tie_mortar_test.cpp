@@ -20,6 +20,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <map>
@@ -1799,6 +1800,46 @@ TEST(TieWeights, Quad49SupportsPartialCoverage) {
     const auto none = tiemortar::assemble_tie_weights({s}, {{0,1,2,3}},
                                                       {far}, {{4,5,6,7}}, 7, 0.0, true);
     EXPECT_FALSE(none.error.empty());
+}
+
+TEST(TieWeights, Quad49ClippedButUnsampledCoverageIsUntied) {
+    // A master sliver (x in [0, 0.01]) clips a nonzero overlap out of the
+    // unit slave face, yet none of the 49 samples falls inside it. The
+    // clipped mass must not produce master-less rows: the facet is untied
+    // while the neighbouring covered facet keeps its rows.
+    const Facet covered = rect_facet(0, 0, 1, 1, 0);
+    const Facet sliver = rect_facet(2, 0, 3, 1, 0);
+    const Facet m_full = rect_facet(0, 0, 1, 1, 0);
+    const Facet m_sliver = rect_facet(2, 0, 2.01, 1, 0);
+    const auto w = tiemortar::assemble_tie_weights(
+        {covered, sliver}, {{0, 1, 2, 3}, {4, 5, 6, 7}},
+        {m_full, m_sliver}, {{8, 9, 10, 11}, {12, 13, 14, 15}}, 7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 4u);
+    std::vector<int> untied = w.untied;
+    std::sort(untied.begin(), untied.end());
+    EXPECT_EQ(untied, (std::vector<int>{4, 5, 6, 7}));
+    for (const auto& row : w.rows) {
+        EXPECT_FALSE(row.masters.empty()) << "slave=" << row.slave;
+    }
+}
+
+TEST(TieWeights, Quad49RankDeficientSampleMassIsUntied) {
+    // A master patch containing only the centre sample makes the sampled
+    // mass rank one. No local dual transform exists, so the facet must not
+    // fall back to the clipped diagonal.
+    const Facet covered = rect_facet(0, 0, 1, 1, 0);
+    const Facet patch = rect_facet(2, 0, 3, 1, 0);
+    const Facet m_full = rect_facet(0, 0, 1, 1, 0);
+    const Facet m_patch = rect_facet(2.495, 0.495, 2.505, 0.505, 0);
+    const auto w = tiemortar::assemble_tie_weights(
+        {covered, patch}, {{0, 1, 2, 3}, {4, 5, 6, 7}},
+        {m_full, m_patch}, {{8, 9, 10, 11}, {12, 13, 14, 15}}, 7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 4u);
+    std::vector<int> untied = w.untied;
+    std::sort(untied.begin(), untied.end());
+    EXPECT_EQ(untied, (std::vector<int>{4, 5, 6, 7}));
 }
 
 TEST(TieWeights, EqualWeightSelectsRulePerSlaveFacetWithMixedMastersAndGap) {

@@ -707,14 +707,19 @@ void emit_weight_rows(const std::vector<TieFacet>& slave_facets,
             double diag =
                 (it1 != n1.end() && it1->second.count(s)) ? it1->second[s] : 0.0;
             if (equal_weight) {
-                // Native normalization (s42 evidence): geometric node areas
-                // accumulated from the sample weights. The overlap-assembled
-                // n1 diagonal carries clip+Gauss quadrature error on
-                // distorted (non-parallelogram) quads.
+                // Native normalization (s42/S64_1 evidence): geometric node
+                // areas accumulated from the sample weights. The clipped n1
+                // diagonal is not a substitute: a facet whose clipped overlap
+                // is nonzero but whose samples all miss the master (or whose
+                // sampled mass is rank deficient) has no usable sampled
+                // coupling, so the node is untied instead of receiving a
+                // master-less row.
                 auto ia = sampling_area.find(s);
-                if (ia != sampling_area.end()) {
-                    diag = ia->second;
+                if (ia == sampling_area.end()) {
+                    result.untied.push_back(s);
+                    continue;
                 }
+                diag = ia->second;
             }
             // |D_A| guards degenerate coverage. The sign is kept: a Q8
             // serendipity corner has D_A = -A/12 (the midnodes carry +A/3),
@@ -760,6 +765,14 @@ void emit_weight_rows(const std::vector<TieFacet>& slave_facets,
                 for (auto& gs : row.gap_samples) {
                     gs.beta /= diag;  // same D_A normalization as Eq. 22
                 }
+            }
+            // Sampled coverage exists but every coupling entry is below the
+            // relative threshold: the row would constrain nothing and be
+            // dropped silently downstream. Report the node untied instead.
+            if (equal_weight && row.masters.empty() &&
+                row.offset_masters.empty()) {
+                result.untied.push_back(s);
+                continue;
             }
             result.rows.push_back(std::move(row));
         }
