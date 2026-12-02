@@ -2520,6 +2520,14 @@
     "baselines/novafea/element_c3d8i_bulk_mixed/c3d8i_bulk_mixed_elements.csv": {
       "sha256": "8dc2c2f791ba76fc32d0ebd44ca76de536b7e88a0104b889756301394a602466",
       "validation_record": "docs/validation/20261201T071013284477Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s64_1_partial_coverage_c3d8r/s64_1_partial_coverage_c3d8r_modal_frequency.csv": {
+      "sha256": "c7688d347aa80f79bdbe3dec3bbf03e0969fb0aee7dab26b4dcac96515393805",
+      "validation_record": "docs/validation/20261202T070851422178Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s64_2_partial_coverage_c3d8i/s64_2_partial_coverage_c3d8i_modal_frequency.csv": {
+      "sha256": "a0c99558dc66cb35f9a064293a46ac93840d314eed42b57023a796377bc9d06e",
+      "validation_record": "docs/validation/20261202T070851422178Z.json"
     }
   }
 }
