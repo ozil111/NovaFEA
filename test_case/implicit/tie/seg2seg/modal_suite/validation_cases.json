@@ -3239,6 +3239,168 @@
           }
         ]
       }
+    },
+    {
+      "name": "seg2seg_tie_modal_s64_1_partial_coverage_c3d8r",
+      "description": "模态: T4 部分覆盖复现（C3D8R（与套件其余用例一致） 从面）：两个相邻 PCB 四边形从面（S2, y=4.5）与截断在 x≈1.63 的 28 个 C3D4 主面（S1）绑定，主面底面顶点全约束，Tie 是从面唯一约束来源；第二个四边形只有部分采样点落在主面内。检查部分覆盖是否让从面节点丢失约束、并顺着共享节点传播到已覆盖的四边形。 *FREQUENCY 前 6 阶, *DENSITY 3.0E-09 与 6.0E-09 (tonne/mm^3)；Abaqus .dat 特征值表提取频率 CSV 与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "modal",
+        "validation",
+        "suite"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/modal_suite/s64_1_partial_coverage_c3d8r/s64_1_partial_coverage_c3d8r_modal.jsonc",
+          "implicit/tie/seg2seg/modal_suite/s64_1_partial_coverage_c3d8r/s64_1_partial_coverage_c3d8r_modal_frequency.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/seg2seg/modal_suite/s64_1_partial_coverage_c3d8r/s64_1_partial_coverage_c3d8r_modal.inp",
+              "--modal",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/modal_suite/s64_1_partial_coverage_c3d8r/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/modal_suite/s64_1_partial_coverage_c3d8r/s64_1_partial_coverage_c3d8r_modal.jsonc",
+              "--output-csv",
+              "implicit/tie/seg2seg/modal_suite/s64_1_partial_coverage_c3d8r/s64_1_partial_coverage_c3d8r_modal"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/seg2seg/modal_suite/s64_1_partial_coverage_c3d8r/s64_1_partial_coverage_c3d8r_modal_abaqus_frequency.csv",
+            "actual": "./implicit/tie/seg2seg/modal_suite/s64_1_partial_coverage_c3d8r/s64_1_partial_coverage_c3d8r_modal_frequency.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_modal_s64_2_partial_coverage_c3d8i",
+      "description": "模态: T4 部分覆盖复现（C3D8I（与原始 model22 一致） 从面）：两个相邻 PCB 四边形从面（S2, y=4.5）与截断在 x≈1.63 的 28 个 C3D4 主面（S1）绑定，主面底面顶点全约束，Tie 是从面唯一约束来源；第二个四边形只有部分采样点落在主面内。检查部分覆盖是否让从面节点丢失约束、并顺着共享节点传播到已覆盖的四边形。 *FREQUENCY 前 6 阶, *DENSITY 3.0E-09 与 6.0E-09 (tonne/mm^3)；Abaqus .dat 特征值表提取频率 CSV 与 NovaFEA 输出对比。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "modal",
+        "validation",
+        "suite"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/modal_suite/s64_2_partial_coverage_c3d8i/s64_2_partial_coverage_c3d8i_modal.jsonc",
+          "implicit/tie/seg2seg/modal_suite/s64_2_partial_coverage_c3d8i/s64_2_partial_coverage_c3d8i_modal_frequency.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/seg2seg/modal_suite/s64_2_partial_coverage_c3d8i/s64_2_partial_coverage_c3d8i_modal.inp",
+              "--modal",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/modal_suite/s64_2_partial_coverage_c3d8i/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/modal_suite/s64_2_partial_coverage_c3d8i/s64_2_partial_coverage_c3d8i_modal.jsonc",
+              "--output-csv",
+              "implicit/tie/seg2seg/modal_suite/s64_2_partial_coverage_c3d8i/s64_2_partial_coverage_c3d8i_modal"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/seg2seg/modal_suite/s64_2_partial_coverage_c3d8i/s64_2_partial_coverage_c3d8i_modal_abaqus_frequency.csv",
+            "actual": "./implicit/tie/seg2seg/modal_suite/s64_2_partial_coverage_c3d8i/s64_2_partial_coverage_c3d8i_modal_frequency.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
     }
   ]
 }
