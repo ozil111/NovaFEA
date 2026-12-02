@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/seg2seg/modal_suite/s64_1_partial_coverage_c3d8r/s64_1_partial_coverage_c3d8r_modal.inp
+info
+save implicit/tie/seg2seg/modal_suite/s64_1_partial_coverage_c3d8r/s64_1_partial_coverage_c3d8r_modal.jsonc

@@ -20,6 +20,7 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <map>
@@ -42,6 +43,7 @@
 #include "s48_t6_fixture.h"
 #include "s42_general_quad_fixture.h"
 #include "s51_equal_weight_fixture.h"
+#include "s64_partial_fixture.h"
 #include "s41_gap_fixture.h"
 #include "components/mesh_components.h"
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
@@ -742,7 +744,10 @@ TEST(TieWeights, Triangle28MatchesIndependentlyMeasuredS49) {
     }
 }
 
-TEST(TieWeights, Triangle28RejectsPartialCoverage) {
+TEST(TieWeights, Triangle28SupportsPartialCoverage) {
+    // s64_1 scope: a slave facet covered only in part samples the covered
+    // part only. The local dual is built from the hitting samples, so the rows
+    // still reproduce a linear field (here: the node coordinates).
     Facet s;
     s.nnodes = 3;
     s.x[0] = Vec3(0,0,0); s.x[1] = Vec3(1,0,0); s.x[2] = Vec3(0,1,0);
@@ -750,7 +755,20 @@ TEST(TieWeights, Triangle28RejectsPartialCoverage) {
     m.x[1] *= 0.8;
     const auto w = tiemortar::assemble_tie_weights({s}, {{0,1,2,-1}},
                                                    {m}, {{3,4,5,-1}}, 7, 0.0, true);
-    EXPECT_FALSE(w.error.empty());
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 3u);
+    std::map<int, Vec3> master_xyz = {{3, m.x[0]}, {4, m.x[1]}, {5, m.x[2]}};
+    for (const auto& row : w.rows) {
+        double sum = 0.0;
+        Vec3 x = Vec3::Zero();
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            sum += row.weights[j];
+            x += row.weights[j] * master_xyz.at(row.masters[j]);
+        }
+        EXPECT_NEAR(sum, 1.0, 1e-12);
+        EXPECT_NEAR(x.x(), s.x[static_cast<size_t>(row.slave)].x(), 1e-12);
+        EXPECT_NEAR(x.y(), s.x[static_cast<size_t>(row.slave)].y(), 1e-12);
+    }
 }
 
 TEST(TieWeights, Quad49MatchesIndependentlyMeasuredS06) {
@@ -794,6 +812,81 @@ TEST(TieWeights, Quad49MatchesIndependentlyMeasuredS06) {
         ASSERT_EQ(reordered.rows[i].weights.size(), w.rows[i].weights.size());
         for (size_t j = 0; j < w.rows[i].weights.size(); ++j)
             EXPECT_NEAR(reordered.rows[i].weights[j], w.rows[i].weights[j], 1e-12);
+    }
+}
+
+// s64_1: two adjacent Q4 slave faces tied to 28 T3 master faces, the second
+// face only ~38% covered. Each facet's local dual uses its hitting samples
+// only, so the shared nodes accumulate both faces and the nodes outside the
+// coverage extrapolate with signed weights. Compares the full 6x24 mapping
+// with the measured Abaqus basis-displacement matrix
+// (abaqus-research/evidence/2026-12-02-s64-1-partial-tie).
+TEST(TieWeights, Quad49PartialCoverageMatchesIndependentlyMeasuredS64) {
+    const auto nodes = s64fixture::nodes();
+    std::vector<Facet> sf;
+    for (const auto& conn : s64fixture::slave_faces) {
+        Facet f;
+        f.nnodes = kQuad;
+        for (int i = 0; i < 4; ++i) {
+            f.x[static_cast<size_t>(i)] = nodes.at(conn[static_cast<size_t>(i)]);
+        }
+        sf.push_back(f);
+    }
+    std::vector<Facet> mf;
+    std::vector<std::array<int, 4>> mconn;
+    for (const auto& conn : s64fixture::master_faces()) {
+        Facet f;
+        f.nnodes = 3;
+        for (int i = 0; i < 3; ++i) {
+            f.x[static_cast<size_t>(i)] = nodes.at(conn[static_cast<size_t>(i)]);
+        }
+        mf.push_back(f);
+        mconn.push_back({conn[0], conn[1], conn[2], -1});
+    }
+    const std::vector<std::array<int, 4>> sconn(
+        s64fixture::slave_faces.begin(), s64fixture::slave_faces.end());
+    const auto w = tiemortar::assemble_tie_weights(sf, sconn, mf, mconn, 7, 0.0,
+                                                   true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), s64fixture::slave_ids.size());
+    for (const auto& row : w.rows) {
+        const auto it = std::find(s64fixture::slave_ids.begin(),
+                                  s64fixture::slave_ids.end(), row.slave);
+        ASSERT_NE(it, s64fixture::slave_ids.end());
+        const auto index =
+            static_cast<size_t>(it - s64fixture::slave_ids.begin());
+        EXPECT_NEAR(row.diag_mass, s64fixture::denominator[index], 1e-12)
+            << "slave=" << row.slave;
+        std::map<int, double> actual;
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            actual[row.masters[j]] += row.weights[j];
+        }
+        for (size_t j = 0; j < s64fixture::master_ids.size(); ++j) {
+            EXPECT_NEAR(actual[s64fixture::master_ids[j]],
+                        s64fixture::weights[index][j], 1e-12)
+                << "slave=" << row.slave
+                << " master=" << s64fixture::master_ids[j];
+        }
+    }
+    // The nodes outside the covered part stay constrained only through the
+    // signed extrapolation of the partial local transform.
+    for (const auto& row : w.rows) {
+        if (row.slave != 13 && row.slave != 16) continue;
+        double min_w = 0.0;
+        for (double v : row.weights) min_w = std::min(min_w, v);
+        EXPECT_LT(min_w, -1e-3) << "slave=" << row.slave;
+    }
+    // The pair-screen padding of the real run must not change the hit set.
+    const auto padded = tiemortar::assemble_tie_weights(sf, sconn, mf, mconn, 7,
+                                                        0.2, true);
+    ASSERT_TRUE(padded.error.empty()) << padded.error;
+    ASSERT_EQ(padded.rows.size(), w.rows.size());
+    for (size_t i = 0; i < w.rows.size(); ++i) {
+        ASSERT_EQ(padded.rows[i].masters, w.rows[i].masters);
+        ASSERT_EQ(padded.rows[i].weights.size(), w.rows[i].weights.size());
+        for (size_t j = 0; j < w.rows[i].weights.size(); ++j) {
+            EXPECT_NEAR(padded.rows[i].weights[j], w.rows[i].weights[j], 1e-14);
+        }
     }
 }
 
@@ -1678,12 +1771,75 @@ TEST(TieGapRuntime, ScalarRowsMergeWeightsAndJacobian) {
     }
 }
 
-TEST(TieWeights, Quad49RejectsPartialCoverage) {
+TEST(TieWeights, Quad49SupportsPartialCoverage) {
+    // s64_1 scope: only the covered part contributes, and the rows still
+    // reproduce a linear field (here: the node coordinates).
     const Facet s = rect_facet(0, 0, 1, 1, 0);
     const Facet m = rect_facet(0, 0, 0.8, 1, 0);
     const auto w = tiemortar::assemble_tie_weights({s}, {{0,1,2,3}},
                                                    {m}, {{4,5,6,7}}, 7, 0.0, true);
-    EXPECT_FALSE(w.error.empty());
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 4u);
+    const std::map<int, Vec3> master_xyz = {
+        {4, m.x[0]}, {5, m.x[1]}, {6, m.x[2]}, {7, m.x[3]}};
+    for (const auto& row : w.rows) {
+        double sum = 0.0;
+        Vec3 x = Vec3::Zero();
+        for (size_t j = 0; j < row.masters.size(); ++j) {
+            sum += row.weights[j];
+            x += row.weights[j] * master_xyz.at(row.masters[j]);
+        }
+        EXPECT_NEAR(sum, 1.0, 1e-12) << "slave=" << row.slave;
+        EXPECT_NEAR(x.x(), s.x[static_cast<size_t>(row.slave)].x(), 1e-12)
+            << "slave=" << row.slave;
+        EXPECT_NEAR(x.y(), s.x[static_cast<size_t>(row.slave)].y(), 1e-12)
+            << "slave=" << row.slave;
+    }
+    // No coverage at all stays an error.
+    const Facet far = rect_facet(5, 0, 6, 1, 0);
+    const auto none = tiemortar::assemble_tie_weights({s}, {{0,1,2,3}},
+                                                      {far}, {{4,5,6,7}}, 7, 0.0, true);
+    EXPECT_FALSE(none.error.empty());
+}
+
+TEST(TieWeights, Quad49ClippedButUnsampledCoverageIsUntied) {
+    // A master sliver (x in [0, 0.01]) clips a nonzero overlap out of the
+    // unit slave face, yet none of the 49 samples falls inside it. The
+    // clipped mass must not produce master-less rows: the facet is untied
+    // while the neighbouring covered facet keeps its rows.
+    const Facet covered = rect_facet(0, 0, 1, 1, 0);
+    const Facet sliver = rect_facet(2, 0, 3, 1, 0);
+    const Facet m_full = rect_facet(0, 0, 1, 1, 0);
+    const Facet m_sliver = rect_facet(2, 0, 2.01, 1, 0);
+    const auto w = tiemortar::assemble_tie_weights(
+        {covered, sliver}, {{0, 1, 2, 3}, {4, 5, 6, 7}},
+        {m_full, m_sliver}, {{8, 9, 10, 11}, {12, 13, 14, 15}}, 7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 4u);
+    std::vector<int> untied = w.untied;
+    std::sort(untied.begin(), untied.end());
+    EXPECT_EQ(untied, (std::vector<int>{4, 5, 6, 7}));
+    for (const auto& row : w.rows) {
+        EXPECT_FALSE(row.masters.empty()) << "slave=" << row.slave;
+    }
+}
+
+TEST(TieWeights, Quad49RankDeficientSampleMassIsUntied) {
+    // A master patch containing only the centre sample makes the sampled
+    // mass rank one. No local dual transform exists, so the facet must not
+    // fall back to the clipped diagonal.
+    const Facet covered = rect_facet(0, 0, 1, 1, 0);
+    const Facet patch = rect_facet(2, 0, 3, 1, 0);
+    const Facet m_full = rect_facet(0, 0, 1, 1, 0);
+    const Facet m_patch = rect_facet(2.495, 0.495, 2.505, 0.505, 0);
+    const auto w = tiemortar::assemble_tie_weights(
+        {covered, patch}, {{0, 1, 2, 3}, {4, 5, 6, 7}},
+        {m_full, m_patch}, {{8, 9, 10, 11}, {12, 13, 14, 15}}, 7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 4u);
+    std::vector<int> untied = w.untied;
+    std::sort(untied.begin(), untied.end());
+    EXPECT_EQ(untied, (std::vector<int>{4, 5, 6, 7}));
 }
 
 TEST(TieWeights, EqualWeightSelectsRulePerSlaveFacetWithMixedMastersAndGap) {
