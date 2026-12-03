@@ -366,8 +366,8 @@ void run_modal_solver(DataContext& data_context) {
     bool solved = false;
     if (has_mortar_tie) {
         // Dual mortar S2S tie: K' = T^T K T and M' = T^T M T on the retained
-        // DOFs (non-prescribed, non-slave). SPC priority and chained-tie
-        // rejection follow tiemortar::solve_with_tie_elimination.
+        // DOFs (non-prescribed, non-slave). SPC priority and the substitution
+        // of acyclic chained ties follow tiemortar::solve_with_tie_elimination.
         const std::vector<tiemortar::TieRow> rows =
             ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
         std::vector<int> prescribed_dofs;
@@ -382,7 +382,7 @@ void run_modal_solver(DataContext& data_context) {
         tiemortar::TieEliminationTransform transform;
         if (!transform.init(ndof, rows, prescribed_dofs)) {
             spdlog::error("Modal: mortar tie elimination transform failed "
-                          "(chained tie or invalid rows).");
+                          "(cyclic chain or invalid rows).");
             throw std::runtime_error("Modal: mortar tie elimination transform "
                                      "failed; analysis and result export "
                                      "aborted.");

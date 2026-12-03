@@ -209,7 +209,7 @@ bool run_linearstatic_solver(DataContext& data_context) {
                                                    prescribed_dofs,
                                                    prescribed_vals, u)) {
             spdlog::error("LinearStatic: mortar tie elimination solve failed "
-                          "(chained tie or singular system).");
+                          "(invalid tie rows or singular system).");
             return false;
         }
     } else {
