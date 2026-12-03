@@ -250,7 +250,8 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         }
         if (!tie_transform.init(ndof, tie_rows, prescribed_dofs)) {
             spdlog::error("NonlinearStatic: mortar tie rows invalid "
-                          "(chained tie or out-of-range dof).");
+                          "(cyclic tie chain, duplicate slave or "
+                          "out-of-range dof).");
             return false;
         }
         spdlog::info("NonlinearStatic: {} mortar tie constraint row(s); "
@@ -261,6 +262,63 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             spdlog::info("NonlinearStatic: {} retained-gap tie row(s) use the "
                          "nonlinear deformed-normal constraint.",
                          tie_gap_data.rows.size());
+            // 已展开的 fixed 行只写 terminal master; 间隙行则在每轮迭代后
+            // 用 h(u_m) 覆盖 gap 从节点, 且只重投影 gap 行。若某约束行以某个
+            // gap 从节点为 master, 该行在非线性投影后仍是旧值 (残差为
+            // O(|u|^2) 的间隙旋转项), fixed 约束无法精确满足。此处拒绝,
+            // 而不是接受一个不满足约束的求解。
+            std::vector<char> is_gap_slave(static_cast<size_t>(ndof), 0);
+            for (const auto& row : tie_gap_data.rows) {
+                for (int c = 0; c < 3; ++c) {
+                    const int s = row.slave_dofs[static_cast<size_t>(c)];
+                    if (s >= 0 && s < ndof &&
+                        !cons.is_constrained[static_cast<size_t>(s)]) {
+                        is_gap_slave[static_cast<size_t>(s)] = 1;
+                    }
+                }
+            }
+            const auto depends_on_gap_slave = [&](int dof) {
+                return dof >= 0 && dof < ndof &&
+                       is_gap_slave[static_cast<size_t>(dof)] != 0;
+            };
+            bool nonlinear_chain = false;
+            for (const auto& r : tie_rows) {
+                if (r.slave < 0 || r.slave >= ndof ||
+                    cons.is_constrained[static_cast<size_t>(r.slave)]) {
+                    continue;  // SPC-dropped by tie_transform.init
+                }
+                for (const auto& master : r.masters) {
+                    if (depends_on_gap_slave(master.first)) {
+                        nonlinear_chain = true;
+                        break;
+                    }
+                }
+                if (nonlinear_chain) break;
+            }
+            // 间隙样本的主面节点也可能以 gap 从节点为 master (非线性行
+            // 直接读取该节点位移), 同样需要按依赖顺序投影。
+            for (const auto& row : tie_gap_data.rows) {
+                if (nonlinear_chain) break;
+                for (const auto& entry : row.node_dofs) {
+                    for (int c = 0; c < 3; ++c) {
+                        if (depends_on_gap_slave(
+                                entry.second[static_cast<size_t>(c)])) {
+                            nonlinear_chain = true;
+                            break;
+                        }
+                    }
+                    if (nonlinear_chain) break;
+                }
+            }
+            if (nonlinear_chain) {
+                spdlog::error(
+                    "NonlinearStatic: a tie row depends on the slave of a "
+                    "retained-gap (ADJUST=NO) tie; the nonlinear gap "
+                    "enforcement is not dependency-ordered and would leave the "
+                    "upstream fixed tie violated. Use ADJUST=YES on the gap tie "
+                    "or remove the chain.");
+                return false;
+            }
         }
     }
 
