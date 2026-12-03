@@ -28,9 +28,8 @@
 //     change before any geometry-dependent computation
 //
 // NOT in scope: the alpha < 1 scale-back and 'shift' correction of
-// Section 3.4 (Eqs. 27-29), curved interfaces, Hermite smoothing (§4),
-// cross-point constant multipliers (§3.1) and chained ties (slave of one
-// tie mastered by another tie's slave).
+// Section 3.4 (Eqs. 27-29), curved interfaces, Hermite smoothing (§4) and
+// cross-point constant multipliers (§3.1).
 
 #pragma once
 
@@ -521,15 +520,16 @@ struct TieRow {
  *            update:    du  = T dq      (zero on prescribed dofs)
  *          A Newton update du = T dq keeps the trial state exactly on the
  *          constraint manifold (du_s = sum W du_m). SPC priority and the
- *          chained-tie rejection follow solve_with_tie_elimination.
+ *          substitution of acyclic chained ties follow
+ *          solve_with_tie_elimination.
  */
 class TieEliminationTransform {
 public:
     /**
      * @brief Build the transform bookkeeping
      * @return false on caller errors: negative ndof, out-of-range dof,
-     *         duplicate slave dof or a chained tie (a master dof that is
-     *         itself a slave dof)
+     *         duplicate slave dof or a cyclic chain (a slave dof reachable
+     *         from itself through master links)
      */
     bool init(int ndof, const std::vector<TieRow>& rows,
               const std::vector<int>& prescribed_dofs);
@@ -546,7 +546,8 @@ public:
     bool is_prescribed(int dof) const {
         return dof >= 0 && dof < ndof_ && is_prescribed_[static_cast<size_t>(dof)] != 0;
     }
-    /// Slave rows kept after SPC priority (global dof -> row).
+    /// Slave rows kept after SPC priority (global dof -> row); chained rows
+    /// are substituted down to terminal (non-slave) masters.
     const std::unordered_map<int, const TieRow*>& slave_rows() const {
         return slave_row_;
     }
@@ -558,10 +559,10 @@ public:
     Eigen::SparseMatrix<double, Eigen::RowMajor> apply_tangent(
         const Eigen::SparseMatrix<double, Eigen::RowMajor>& K) const;
     /// du = T dq: dq over the retained dofs; prescribed dofs stay zero;
-    /// slave dofs get sum w dq over the retained masters.
+    /// slave dofs get sum w dq over their terminal masters.
     Eigen::VectorXd recover_update(const Eigen::VectorXd& dq) const;
-    /// u[s] = sum w u[m] over ALL masters of each kept slave row, in place
-    /// on a full displacement vector (constraint re-enforcement).
+    /// u[s] = sum w u[m] over ALL terminal masters of each kept slave row,
+    /// in place on a full displacement vector (constraint re-enforcement).
     void enforce_rows(Eigen::VectorXd& u) const;
 
 private:
@@ -586,7 +587,10 @@ private:
  *          - Prescribed (SPC) dofs keep priority: a tie row whose slave dof
  *            is prescribed is dropped; prescribed masters contribute to u0.
  *          - Chained ties (a master dof that is itself a slave dof) are
- *            rejected: returns false.
+ *            substituted through the slave rows until only terminal
+ *            (non-slave) dofs remain; weights multiply along each path and
+ *            contributions to the same terminal dof add up. A cyclic chain
+ *            is rejected: returns false.
  *          - The reduced system is solved with SimplicialLDLT and falls back
  *            to SparseLU, mirroring linearstatic_runner.
  * @param K  full stiffness (row-major, prescribed and slave dofs included)

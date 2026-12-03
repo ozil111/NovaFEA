@@ -11,6 +11,7 @@
 // direct reduced solve. Moved verbatim out of contact/TieMortar.cpp.
 
 #include <algorithm>
+#include <map>
 #include <utility>
 #include <vector>
 
@@ -64,16 +65,65 @@ bool TieEliminationTransform::init(int ndof, const std::vector<TieRow>& rows,
             return false;  // duplicate slave dof
         }
     }
-    // Chained ties are unsupported (a master dof must not be a slave dof).
     for (const auto& [s, r] : slave_row_) {
         for (const auto& [m, w] : r->masters) {
             if (m < 0 || m >= ndof) {
                 return false;
             }
+        }
+    }
+    // Chained ties (a master dof that is itself a slave dof) are supported by
+    // substitution: expand each slave row through the slave rows it references
+    // until only terminal (non-slave) dofs remain, multiplying the weights
+    // along each path and summing the paths that reach the same terminal dof.
+    // A slave is expanded only after every slave master it references (Kahn
+    // on the slave -> slave-master graph); rows left unexpanded form a cycle,
+    // which makes u = T q inconsistent and stays a caller error.
+    std::vector<int> pending(static_cast<size_t>(ndof), 0);
+    std::vector<std::vector<int>> dependents(static_cast<size_t>(ndof));
+    for (const auto& [s, r] : slave_row_) {
+        for (const auto& [m, w] : r->masters) {
             if (slave_row_.count(m) != 0) {
-                return false;  // chained tie
+                ++pending[static_cast<size_t>(s)];
+                dependents[static_cast<size_t>(m)].push_back(s);
             }
         }
+    }
+    std::vector<int> ready;
+    for (const auto& [s, r] : slave_row_) {
+        if (pending[static_cast<size_t>(s)] == 0) {
+            ready.push_back(s);
+        }
+    }
+    std::unordered_map<int, std::vector<std::pair<int, double>>> expanded_rows;
+    size_t expanded_count = 0;
+    while (!ready.empty()) {
+        const int s = ready.back();
+        ready.pop_back();
+        std::map<int, double> flat;
+        for (const auto& [m, w] : slave_row_.at(s)->masters) {
+            const auto fit = expanded_rows.find(m);
+            if (fit == expanded_rows.end()) {
+                flat[m] += w;  // terminal dof
+            } else {
+                for (const auto& [t, wt] : fit->second) {
+                    flat[t] += w * wt;
+                }
+            }
+        }
+        expanded_rows[s].assign(flat.begin(), flat.end());
+        ++expanded_count;
+        for (int d : dependents[static_cast<size_t>(s)]) {
+            if (--pending[static_cast<size_t>(d)] == 0) {
+                ready.push_back(d);
+            }
+        }
+    }
+    if (expanded_count != slave_row_.size()) {
+        return false;  // cyclic chain
+    }
+    for (TieRow& r : kept_rows_) {
+        r.masters = expanded_rows.at(r.slave);
     }
 
     // Retained dofs (columns of T): non-prescribed, non-slave.
@@ -163,8 +213,9 @@ Eigen::VectorXd TieEliminationTransform::recover_update(
 }
 
 void TieEliminationTransform::enforce_rows(Eigen::VectorXd& u) const {
-    // Each slave writes only its own entry and masters are never slaves
-    // (chained ties rejected by init), so the map order is irrelevant.
+    // init expanded chained rows, so every master here is a terminal
+    // (non-slave) dof: each slave writes only its own entry and the map
+    // order is irrelevant.
     for (const auto& [s, r] : slave_row_) {
         double acc = 0.0;
         for (const auto& [m, w] : r->masters) {
@@ -193,7 +244,7 @@ bool solve_with_tie_elimination(
 
     TieEliminationTransform tf;
     if (!tf.init(ndof, rows, prescribed_dofs)) {
-        return false;  // invalid rows (duplicate/chained slave, bad dof)
+        return false;  // invalid rows (duplicate slave, cycle, bad dof)
     }
     const int nfree = tf.nretained();
 

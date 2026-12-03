@@ -2225,6 +2225,34 @@ TEST(TieElimination, HandCraftedSPDMatchesSaddleSolve) {
     }
 }
 
+TEST(TieElimination, S65_1ChainMatchesAbaqusReduction) {
+    // S65_1 dominant scalar chain, renumbered from nodes 9, 1038, 2007.
+    // Abaqus 2019x PreCore cleared (9, 1038) and returned (9, 2007) with
+    // the weight below in its sorted reduction map. The other coefficients
+    // in the captured row had magnitude at most 2.67e-16.
+    // Evidence: abaqus-research evidence/2026-12-03-s65-row9-reduction/README.md.
+    constexpr int left_slave = 0;
+    constexpr int intermediate = 1;
+    constexpr int right_master = 2;
+    constexpr double left_weight = 1.0000000000000004;
+    constexpr double right_weight = 1.0;
+    constexpr double reduced_weight = 1.0000000000000004;
+    const std::vector<TieRow> rows = {
+        {left_slave, {{intermediate, left_weight}}},
+        {intermediate, {{right_master, right_weight}}},
+    };
+
+    tiemortar::TieEliminationTransform transform;
+    ASSERT_TRUE(transform.init(3, rows, {}));
+    ASSERT_EQ(transform.nretained(), 1);
+
+    const Eigen::VectorXd u = transform.recover_update(Eigen::VectorXd::Ones(1));
+    EXPECT_DOUBLE_EQ(u[right_master], 1.0);
+    EXPECT_NEAR(u[intermediate], right_weight, 1e-14);
+    EXPECT_NEAR(u[left_slave], reduced_weight, 1e-14);
+    EXPECT_NEAR(u[left_slave] - left_weight * u[intermediate], 0.0, 1e-14);
+}
+
 // ===========================================================================
 // 4./5. C3D8R patch tests
 // ===========================================================================
