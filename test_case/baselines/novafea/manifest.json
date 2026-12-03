@@ -2528,6 +2528,22 @@
     "baselines/novafea/seg2seg_tie_modal_s64_2_partial_coverage_c3d8i/s64_2_partial_coverage_c3d8i_modal_frequency.csv": {
       "sha256": "a0c99558dc66cb35f9a064293a46ac93840d314eed42b57023a796377bc9d06e",
       "validation_record": "docs/validation/20261202T070851422178Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s65_1/s65_1_disp.csv": {
+      "sha256": "86ebaeb9a770b7abeafb6f7a9dba23ca02544d152ff50526102154d61487f7d8",
+      "validation_record": "docs/validation/20261203T062118223956Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s65_1/s65_1_elements.csv": {
+      "sha256": "2d9aa2b5835b09cdc306a1a77d24487ac1abce71899ddbf6e5aeab76732b75d7",
+      "validation_record": "docs/validation/20261203T062118223956Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s65_2/s65_2_disp.csv": {
+      "sha256": "7c655c99f0c2970afadd7fc2d1a0ce99a456bc659725d139b32150cc5a29f4bc",
+      "validation_record": "docs/validation/20261203T062118223956Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s65_2/s65_2_elements.csv": {
+      "sha256": "51d3a67afcde2208ea6049658c0e68d19d8dc852e5c2a4b9a0b7967161f8012e",
+      "validation_record": "docs/validation/20261203T062118223956Z.json"
     }
   }
 }
