@@ -479,6 +479,108 @@ TEST_F(TiePreprocessor, ZeroGapAdjustDoesNotMoveNodes) {
     }
 }
 
+TEST_F(TiePreprocessor, RankDeficientQuadOnTrianglesKeepsSharedRowsAndGeometry) {
+    const auto path = dir / "partial_triangles.inp";
+    {
+        std::ofstream out(path);
+        // The master ends at x=1.12. On the right slave quad (x=1..2)
+        // only the leftmost of the seven sample columns hits it, so the
+        // sampled shape functions span two dimensions. The left quad is
+        // fully covered and shares nodes 2 and 5 with the right quad.
+        out << R"(*NODE
+1,0,0,0
+2,1,0,0
+3,2,0,0
+4,0,1,0
+5,1,1,0
+6,2,1,0
+7,0,0,1
+8,1,0,1
+9,2,0,1
+10,0,1,1
+11,1,1,1
+12,2,1,1
+13,0,0,0
+14,1.12,0,0
+15,1.12,1,0
+16,0,1,0
+17,0.56,0.5,-1
+*ELEMENT, TYPE=C3D8I, ELSET=SLAVE
+1,1,2,5,4,7,8,11,10
+2,2,3,6,5,8,9,12,11
+*ELEMENT, TYPE=C3D4, ELSET=MASTER
+3,13,15,14,17
+4,13,16,15,17
+*ELSET, ELSET=SLAVE
+1,2
+*ELSET, ELSET=MASTER
+3,4
+*MATERIAL, NAME=MAT
+*ELASTIC
+1000,0.3
+*SOLID SECTION, ELSET=SLAVE, MATERIAL=MAT
+*SOLID SECTION, ELSET=MASTER, MATERIAL=MAT
+*SURFACE, NAME=S, TYPE=ELEMENT
+SLAVE,S1
+*SURFACE, NAME=M, TYPE=ELEMENT
+MASTER,S1
+*TIE, TYPE=SURFACE TO SURFACE, ADJUST=YES
+S,M
+*STEP
+*STATIC
+1,1
+*END STEP
+)";
+    }
+
+    std::map<int, std::map<int, double>> covered_rows;
+    for (bool include_rank_deficient_face : {false, true}) {
+        SCOPED_TRACE(include_rank_deficient_face);
+        DataContext c;
+        ASSERT_TRUE(AbaqusParser::parse(path.string(), c));
+        auto& r = c.registry;
+        const auto ties = r.view<Component::ContactTie>();
+        ASSERT_EQ(ties.size(), 1u);
+        auto& tie = r.get<Component::ContactTie>(*ties.begin());
+        ASSERT_TRUE(tie.adjust);
+        ASSERT_EQ(tie.slave_faces.size(), 2u);
+        if (!include_rank_deficient_face) {
+            tie.slave_faces.pop_back();
+        }
+        const auto original = node_positions(r);
+        ASSERT_TRUE(ContactPreprocessor::build_tie_mortar(r));
+        const auto& data = r.ctx().get<TieMortarCollection>().ties.at(0);
+        EXPECT_TRUE(data.adjust_applied);
+        EXPECT_LT(data.max_adjust_move, 1e-10);
+        for (const auto& [uid, p] : node_positions(r)) {
+            EXPECT_LT((p - original.at(uid)).norm(), 1e-10) << uid;
+        }
+        std::set<int> untied;
+        for (auto node : data.untied_nodes) {
+            untied.insert(r.get<Component::NodeUid>(node).value);
+        }
+        EXPECT_EQ(untied, include_rank_deficient_face ? (std::set<int>{3, 6})
+                                                     : std::set<int>{});
+        std::map<int, std::map<int, double>> rows;
+        for (const auto& row : data.rows) {
+            auto& weights = rows[r.get<Component::NodeUid>(row.slave_node).value];
+            for (size_t j = 0; j < row.master_nodes.size(); ++j) {
+                weights.emplace(r.get<Component::NodeUid>(row.master_nodes[j]).value,
+                                row.weights[j]);
+            }
+        }
+        ASSERT_EQ(rows.size(), 4u);
+        for (int uid : {1, 2, 4, 5}) {
+            ASSERT_TRUE(rows.contains(uid)) << uid;
+        }
+        if (include_rank_deficient_face) {
+            EXPECT_EQ(rows, covered_rows);
+        } else {
+            covered_rows = rows;
+        }
+    }
+}
+
 TEST_F(TiePreprocessor, AdjustSurvivesJsonRoundTrip) {
     DataContext c;
     ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1));
