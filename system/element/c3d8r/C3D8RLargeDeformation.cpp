@@ -1301,6 +1301,12 @@ C3D8LGElementResult compute_c3d8r_lg_element(
     const Matrix3d jac_np1 = jacobian_center(x_np1);
     Vec6 le_spatial;
     compute_spatial_log_strain(jac_ref, jac_np1, le_spatial);
+    // Abaqus 的 LE 迹使用单元总体积比，而非中心点 Jacobian 体积比。
+    // 只修正输出应变法向分量的各向同性体积部分，不参与应力更新或切线。
+    const double j_center = det3(jac_np1) / detj_ref;
+    const double j_volume = v_np1 / vol_0;
+    const double volume_correction = (std::log(j_volume) - std::log(j_center)) / 3.0;
+    for (int i = 0; i < 3; ++i) le_spatial(i) += volume_correction;
 
     // ---- Phase G: trial 状态 (NEED_STATE_UPDATE 语义, 收敛后由调用方提交) ----
     Component::C3D8LGState& trial = result.trial;
