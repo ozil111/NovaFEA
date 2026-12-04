@@ -8127,7 +8127,7 @@
     },
     {
       "name": "seg2seg_tie_s66_model2",
-      "description": "W6 局部降秩 6/49（秩 3，Tie233 模式）：3×3 从板底面 9 张 Q4 与同平面大 Q4 主面绑定，C3D8I、原支撑、SET-REF 各节点 Z 向 −1；NovaFea 按相邻有效面保留节点 11、15，未绑定集合为 {3,4,7,8,12,16}，与 Abaqus 原生 Tie 的 8 个未绑定节点存在已知的激活集合差异。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "description": "W6 局部降秩 6/49（秩 3，Tie233 模式）：3×3 从板底面 9 张 Q4 与同平面大 Q4 主面绑定，C3D8I、原支撑、SET-REF 各节点 Z 向 −1；NovaFea 按命中采样点的最大形函数激活节点，未绑定集合为 {3,4,7,8,11,12,15,16}，与 Abaqus 原生 Tie 一致。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
       "tags": [
         "seg2seg",
         "tie",

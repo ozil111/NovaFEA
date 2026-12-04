@@ -600,6 +600,7 @@ bool assemble_linear_equal_weight_facet(
     const bool sampled_dual =
         n_hit < samples.size() ||
         (all_linear_masters && !complete_coverage);
+    bool active_nodes[4] = {true, true, true, true};
     if (sampled_dual) {
         Eigen::Matrix4d m_sampled = Eigen::Matrix4d::Zero();
         Eigen::Vector4d d_sampled = Eigen::Vector4d::Zero();
@@ -623,6 +624,22 @@ bool assemble_linear_equal_weight_facet(
         }
         a_local.topLeftCorner(fk.nnodes, fk.nnodes) =
             d_sampled.head(fk.nnodes).asDiagonal() * lu.inverse();
+        // S66 native selection: a partially covered facet only activates
+        // nodes that maximize the slave shape function at a hitting sample.
+        // A full-rank sampled dual alone does not activate extrapolated
+        // nodes. S64_1 still marks all four nodes and keeps its signed
+        // extrapolation rows.
+        for (int A = 0; A < fk.nnodes; ++A) active_nodes[A] = false;
+        for (size_t q = 0; q < samples.size(); ++q) {
+            if (!hits[q].found) continue;
+            const Sample& s = samples[q];
+            const double max_n = *std::max_element(s.Ns, s.Ns + fk.nnodes);
+            for (int A = 0; A < fk.nnodes; ++A) {
+                if (s.Ns[A] >= max_n * 0.9999999999999998) {
+                    active_nodes[A] = true;
+                }
+            }
+        }
     }
     const Eigen::Matrix4d& a_used = sampled_dual ? a_local : a;
     for (size_t q = 0; q < samples.size(); ++q) {
@@ -634,6 +651,7 @@ bool assemble_linear_equal_weight_facet(
         const double gap = std::abs(h);
         const mortar::Vec3 n_ms = (h <= 0.0) ? normal : -normal;
         for (int A = 0; A < fk.nnodes; ++A) {
+            if (!active_nodes[A]) continue;
             const int sA = slave_nodes[k][static_cast<size_t>(A)];
             acc.sampling_area[sA] += s.weight * s.Ns[A];
             double nhat = 0.0;
