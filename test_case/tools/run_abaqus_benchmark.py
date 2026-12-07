@@ -12,7 +12,7 @@
   4. 清理 Abaqus 中间文件, 仅保留 .inp 和 .odb
 
 模态模式 (--modal):
-  2. 解析 .dat 特征值表 -> <stem>_abaqus_frequency.csv
+  2. 读取 ODB 模态历史输出 (EIGVAL/EIGFREQ) -> <stem>_abaqus_frequency.csv
      (extract_frequency_csv.py, 列: mode,eigenvalue,frequency_rad,frequency_hz)
   跳过位移/单元场提取 (频率步的振型存在归一化与符号翻转, 不做数值比较)。
 
@@ -73,8 +73,8 @@ def main(argv=None):
                     help='跳过 Abaqus 求解, 直接从已有 ODB 提取基准 CSV '
                          '(适用于已手工求解过的大模型, 避免每轮验证重跑 Abaqus)')
     ap.add_argument('--modal', action='store_true',
-                    help='模态基准: 从 .dat 特征值表提取频率 CSV, '
-                         '跳过位移/单元场提取')
+                    help='模态基准: 从 ODB 模态历史输出 (EIGVAL/EIGFREQ) '
+                         '提取频率 CSV, 跳过位移/单元场提取')
     ap.add_argument('--odb', default=None,
                     help='ODB 文件路径 (默认 <inp目录>/<job>.odb; --extract-only 时'
                          '可指向外部目录的已有 ODB)')
@@ -137,12 +137,11 @@ def main(argv=None):
             sys.exit(f"错误: ODB 未生成: {odb_file}")
 
     if args.modal:
-        # ---- Step 2 (modal): 解析 .dat 特征值表 -> 频率 CSV ----
-        dat_file = job_dir / f'{job}.dat'
+        # ---- Step 2 (modal): ODB 模态历史输出 -> 频率 CSV ----
         freq_csv = job_dir / f'{job}_abaqus_frequency.csv'
-        if not dat_file.exists():
-            sys.exit(f"错误: .dat 不存在, 无法提取特征值表: {dat_file}")
-        ext_cmd = f'abaqus python "{extract_freq}" "{dat_file}" "{freq_csv}"'
+        if not odb_file.exists():
+            sys.exit(f"错误: ODB 不存在, 无法提取模态历史输出: {odb_file}")
+        ext_cmd = f'abaqus python "{extract_freq}" "{odb_file}" "{freq_csv}"'
         print(f"[*] 提取频率: {ext_cmd}")
         print('-' * 60)
         ext_ret = subprocess.run(ext_cmd, cwd=str(job_dir), shell=True)
