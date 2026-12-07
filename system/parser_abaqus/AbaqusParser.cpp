@@ -221,6 +221,16 @@ inline std::string normalize_hourglass(std::string s) {
 // Parse-context bundle
 // ---------------------------------------------------------------------------
 
+/// One *SURFACE data line: the first field is either an ELSET name or a bare
+/// element label, plus the Abaqus face id. A single surface may mix both forms
+/// and may name several ELSETs, so each line keeps its own reference.
+struct SurfaceFaceRef {
+    bool by_element = false;
+    std::string elset_name;    // valid when !by_element
+    int element_label = 0;     // valid when by_element
+    int face_id = 0;
+};
+
 struct ParseCtx {
     entt::registry& registry;
     std::unordered_map<int, entt::entity> node_id_map;
@@ -229,9 +239,14 @@ struct ParseCtx {
     std::unordered_map<std::string, entt::entity> elset_name_map;
     std::unordered_map<std::string, entt::entity> material_name_map;
     std::unordered_map<std::string, entt::entity> curve_name_map;
-    // *Surface definitions: NAME -> [(elset name, Abaqus face id 1..6)]
-    // Kept parse-context-only; consumed by *DSLOAD to build load entities.
-    std::unordered_map<std::string, std::vector<std::pair<std::string, int>>> surface_name_map;
+    // *Surface definitions: NAME -> data lines (ELSET name or element label,
+    // Abaqus face id 1..6). Kept parse-context-only; consumed by *TIE and
+    // *DSLOAD.
+    std::unordered_map<std::string, std::vector<SurfaceFaceRef>> surface_name_map;
+    // Implicit union EleSets materialised for surfaces that name more than one
+    // ELSET and/or bare element labels, keyed by surface name so repeated
+    // references (several *TIE / *DSLOAD blocks) reuse one entity.
+    std::unordered_map<std::string, entt::entity> surface_union_elsets;
     std::unordered_map<std::string, SectionControlData> section_controls;  // NAME -> controls
     std::unordered_map<entt::entity, std::string> element_abaqus_type;     // element entity -> Abaqus type string
 
@@ -1013,20 +1028,63 @@ void process_surface(const AbaqusBlock& block, ParseCtx& ctx) {
     for (const auto& line : block.data_lines) {
         auto f = split_csv(line);
         if (f.size() < 2) continue;
-        std::string elset_name = trim_copy(f[0]);
+        std::string ref = trim_copy(f[0]);
         int face_id = face_label_to_id(f[1]);
-        if (elset_name.empty() || face_id == 0) {
-            spdlog::warn("SURFACE '{}': malformed data line '{}' (expected 'elset, S<1-6>'), skipping",
+        if (ref.empty() || face_id == 0) {
+            spdlog::warn("SURFACE '{}': malformed data line '{}' (expected 'elset|element, S<1-6>'), skipping",
                          name, line);
             continue;
         }
-        if (ctx.elset_name_map.find(elset_name) == ctx.elset_name_map.end()) {
-            spdlog::warn("SURFACE '{}' references unknown ELSET '{}', skipping line", name, elset_name);
-            continue;
+        SurfaceFaceRef entry;
+        entry.face_id = face_id;
+        // Pure digits: bare element label (Abaqus allows an element number in
+        // place of an ELSET name). Anything else is an ELSET name.
+        if (ref.find_first_not_of("0123456789") == std::string::npos) {
+            int label = 0;
+            const char* begin = ref.data();
+            const char* end = begin + ref.size();
+            const auto [ptr, ec] = std::from_chars(begin, end, label);
+            if (ec != std::errc() || ptr != end) {
+                spdlog::warn("SURFACE '{}': unparsable element label '{}', skipping line",
+                             name, ref);
+                continue;
+            }
+            if (ctx.element_id_map.find(label) == ctx.element_id_map.end()) {
+                spdlog::warn("SURFACE '{}' references unknown element {}, skipping line",
+                             name, label);
+                continue;
+            }
+            entry.by_element = true;
+            entry.element_label = label;
+        } else {
+            if (ctx.elset_name_map.find(ref) == ctx.elset_name_map.end()) {
+                spdlog::warn("SURFACE '{}' references unknown ELSET '{}', skipping line", name, ref);
+                continue;
+            }
+            entry.elset_name = ref;
         }
-        faces.emplace_back(elset_name, face_id);
+        faces.push_back(std::move(entry));
     }
     spdlog::debug("  SURFACE '{}': {} element-face group(s)", name, faces.size());
+}
+
+/// Materialise (or reuse) an implicit EleSet holding exactly `elements`, so a
+/// surface that names several ELSETs and/or bare element labels still resolves
+/// to the single EleSet entity the ContactTie contract requires. The exact
+/// per-element faces stay in ContactTie::slave_faces / master_faces.
+entt::entity surface_union_eleset(ParseCtx& ctx, const std::string& surface_name,
+                                  const std::vector<entt::entity>& elements) {
+    auto it = ctx.surface_union_elsets.find(surface_name);
+    if (it != ctx.surface_union_elsets.end()) {
+        return it->second;
+    }
+    auto set_e = ctx.registry.create();
+    ctx.registry.emplace<Component::SetName>(set_e, "_surface_" + surface_name);
+    ctx.registry.emplace<Component::EleSetID>(set_e, ctx.eleset_id_counter++);
+    auto& members = ctx.registry.emplace<Component::ElementSetMembers>(set_e);
+    members.members = elements;
+    ctx.surface_union_elsets[surface_name] = set_e;
+    return set_e;
 }
 
 /// *TIE: retain the exact element/face selection, rather than replacing a
@@ -1066,31 +1124,65 @@ void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
             spdlog::warn("*TIE: {} surface '{}' is undefined, skipping tie", role, surface);
             return entt::null;
         }
-        const std::string& elset_name = sit->second.front().first;
-        for (const auto& [en, face_id] : sit->second) {
-            if (en != elset_name) {
-                spdlog::warn("*TIE: {} surface '{}' spans multiple ELSETs; "
-                             "unsupported, skipping tie", role, surface);
-                return entt::null;
+        // Expand every data line into exact (element, face id) pairs. A surface
+        // may name several ELSETs and/or bare element labels; the per-element
+        // selection below is what the preprocessors consume, and the union
+        // EleSet only supplies the container the ContactTie contract requires.
+        std::vector<entt::entity> union_members;
+        std::unordered_map<entt::entity, bool> seen_members;
+        for (const auto& ref : sit->second) {
+            std::vector<entt::entity> line_elements;
+            if (ref.by_element) {
+                auto eit = ctx.element_id_map.find(ref.element_label);
+                if (eit == ctx.element_id_map.end()) {
+                    spdlog::warn("*TIE: {} surface '{}' references unknown element {}; "
+                                 "skipping tie", role, surface, ref.element_label);
+                    return entt::null;
+                }
+                line_elements.push_back(eit->second);
+            } else {
+                auto esit = ctx.elset_name_map.find(ref.elset_name);
+                if (esit == ctx.elset_name_map.end()) {
+                    spdlog::warn("*TIE: {} surface '{}' references unknown ELSET '{}'; "
+                                 "skipping tie", role, surface, ref.elset_name);
+                    return entt::null;
+                }
+                const auto& members =
+                    ctx.registry.get<Component::ElementSetMembers>(esit->second).members;
+                line_elements.assign(members.begin(), members.end());
             }
-            const auto set = ctx.elset_name_map.at(en);
-            for (auto element : ctx.registry.get<Component::ElementSetMembers>(set).members) {
+            for (auto element : line_elements) {
                 const int type = ctx.registry.get<Component::ElementType>(element).type_id;
                 const int count = (type == 308 || type == 320) ? 6 :
                                   (type == 304 || type == 310) ? 4 :
                                   type == 306 ? 5 : 0;
-                if (face_id < 1 || face_id > count) {
+                if (ref.face_id < 1 || ref.face_id > count) {
                     spdlog::warn("*TIE: {} surface '{}' has an unsupported element/face; "
                                  "skipping tie", role, surface);
                     return entt::null;
                 }
-                const auto face = std::make_pair(element, face_id);
+                const auto face = std::make_pair(element, ref.face_id);
                 if (std::find(faces.begin(), faces.end(), face) == faces.end()) {
                     faces.push_back(face);
                 }
+                if (seen_members.emplace(element, true).second) {
+                    union_members.push_back(element);
+                }
             }
         }
-        return ctx.elset_name_map.at(elset_name);
+        if (faces.empty()) {
+            spdlog::warn("*TIE: {} surface '{}' resolved to no element faces; skipping tie",
+                         role, surface);
+            return entt::null;
+        }
+        // Single-ELSET surfaces keep referring to the declared EleSet; mixed or
+        // element-label surfaces get an implicit union EleSet.
+        const bool single_elset =
+            sit->second.size() == 1 && !sit->second.front().by_element;
+        if (single_elset) {
+            return ctx.elset_name_map.at(sit->second.front().elset_name);
+        }
+        return surface_union_eleset(ctx, surface, union_members);
     };
 
     Component::ContactTie tie;
@@ -1387,13 +1479,22 @@ void process_step(const AbaqusBlock& block,
                 spl.type_id = 2;
                 spl.value = value;
                 spl.curve_entity = curve_e;
-                for (const auto& [elset_name, face_id] : sit->second) {
-                    auto eit = ctx.elset_name_map.find(elset_name);
-                    if (eit == ctx.elset_name_map.end()) continue;
-                    const auto& members = ctx.registry.get<Component::ElementSetMembers>(eit->second);
-                    for (auto elem : members.members) {
+                for (const auto& ref : sit->second) {
+                    std::vector<entt::entity> line_elements;
+                    if (ref.by_element) {
+                        auto eit = ctx.element_id_map.find(ref.element_label);
+                        if (eit == ctx.element_id_map.end()) continue;
+                        line_elements.push_back(eit->second);
+                    } else {
+                        auto eit = ctx.elset_name_map.find(ref.elset_name);
+                        if (eit == ctx.elset_name_map.end()) continue;
+                        const auto& members =
+                            ctx.registry.get<Component::ElementSetMembers>(eit->second).members;
+                        line_elements.assign(members.begin(), members.end());
+                    }
+                    for (auto elem : line_elements) {
                         auto uid = ctx.registry.get<Component::ElementUid>(elem).value;
-                        spl.faces.emplace_back(uid, face_id);
+                        spl.faces.emplace_back(uid, ref.face_id);
                     }
                 }
                 if (spl.faces.empty()) {
