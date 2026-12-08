@@ -61,6 +61,19 @@ constexpr double kMinRelDetJ = 1.0e-12;
 constexpr int kMaxCondenseIter = 60;
 constexpr double kCondenseTol = 1.0e-12;
 
+// 凝聚平衡残量 Σ_ip detJ_n·Tqᵀ·σ_trial 的相对容差（相对各 IP 投影项绝对值
+// 之和的最大分量）。不动点变化量判据只保证迭代映射自洽，并不蕴含平衡方程
+// 成立（分解/装配与平衡方程不一致时尤其如此），故收敛后须在最终 Δq 处另行
+// 校核；残量超限按 cutback 处理。
+constexpr double kCondenseResTol = 1.0e-8;
+
+// 残量判据的舍入噪声地板系数。ΔF = (I + H/2)(I - H/2)^{-1} 与 f_p - I 都由
+// O(1) 矩阵运算得到，应变带约 eps 的**绝对**噪声，投影残差随之带
+// eps·Σ_ip w·|Tq|ᵀ·(|D| + |σ_rot|) 量级的地板；极小增量下残差相对量级可达
+// 1e-3，纯相对判据会把可解算例误判为 cutback。系数取 1e2 以覆盖 8 个 IP 与
+// 13 个模态之间的抵消放大。
+constexpr double kCondenseResNoise = 1.0e2;
+
 // -------------------------------------------------------------------
 // 形函数导数 ∂N_A/∂ξ, ∂N_A/∂η, ∂N_A/∂ζ（8 个节点；同小应变核）
 // -------------------------------------------------------------------
@@ -380,28 +393,43 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     //   Σ_ip detJ_n·Tᵀ·(σ_rot + C_mat:e) = 0
     // 两者用同一个矩阵会把中点构形的虚功投影到增量末端应力上, 使求出的
     // 内部模态增量有偏差 (bend 算例 S12/LE12 超差的主因)。
+    // 注: 不动点实际满足的投影方程是 Σ_ip detJ_n·Tqᵀ·σ_trial = 0,
+    // σ_trial = σ_rot + C_mat:L (单元内力所用的完整 trial 应力); 它与上面
+    // 写成 e 的形式相差 Kqq·Δq, 下面的残量校核按 σ_trial 执行。
     // L、dR、C、T 都依赖 Δq, 故对 Δq 做不动点迭代 (每次重新组装并求解 13x13)。
-    Vec13 dq = Vec13::Zero();
-    bool converged = false;
-    for (int iter = 0; iter < kMaxCondenseIter; ++iter) {
-        Mat13 Kqq = Mat13::Zero();
-        Vec13 rhs = Vec13::Zero();
+    // 给定 Δq 组装不动点方程 Kqq·Δq_new = rhs 与凝聚平衡残量
+    //   res_eq = Σ_ip detJ_n·Tqᵀ·σ_trial,  σ_trial = dR σ_n dRᵀ + C_mat:L
+    // (σ_trial 与节点内力所用 Cauchy 应力同一表达式; 该式为迭代不动点满足的
+    // 增强模式平衡方程)。res_scale 为各 IP 投影项绝对值之和的最大分量,
+    // res_noise 为舍入噪声地板的参考量 Σ_ip w·|Tq|ᵀ·(|D| + |σ_rot|)。
+    // 几何退化返回 false -> cutback。
+    // 注意 Kqq = Σ w·Tqᵀ·C_mat·Cq 中 Tq (增量末端 F_p^{-1}) 与 Cq (中点
+    // (I+F_p)/2 逆) 不同源, 含剪切增量时一般**非对称**, 分解必须用一般 LU。
+    const auto assemble_condensation = [&](const Vec13& dq_in, Mat13& Kqq,
+                                           Vec13& rhs, Vec13& res_eq,
+                                           double& res_scale,
+                                           double& res_noise) -> bool {
+        Kqq.setZero();
+        rhs.setZero();
+        res_eq.setZero();
+        Vec13 noise = Vec13::Zero();
+        double scale = 0.0;
         for (int ip = 0; ip < 8; ++ip) {
             const double j0j = j0_over_j[ip];
             const Matrix3d dFp = enhanced_primary_tensor(
-                kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_n_inv, j0j, dq);
+                kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_n_inv, j0j, dq_in);
             const Matrix3d dFv =
                 enhanced_volumetric_scalar(kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                                           j0j, dq) * Matrix3d::Identity();
+                                           j0j, dq_in) * Matrix3d::Identity();
             const Matrix3d f_p = dF_compat[ip] + dFp;
             const Matrix3d mid = 0.5 * (Matrix3d::Identity() + f_p);
             const double det_mid = mid.determinant();
             if (!std::isfinite(det_mid) || det_mid <= 0.0) {
-                return core;  // (I + F_p)/2 退化 -> cutback
+                return false;  // (I + F_p)/2 退化 -> cutback
             }
             const double det_fp = f_p.determinant();
             if (!std::isfinite(det_fp) || det_fp <= 0.0) {
-                return core;  // 增量末端 F_p 退化 -> cutback
+                return false;  // 增量末端 F_p 退化 -> cutback
             }
             const Matrix3d inv_mid = mid.inverse();
             const Matrix3d t_eff = t_n_inv * inv_mid;
@@ -415,7 +443,7 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
                                    j0j, Tq);
             const Matrix3d c_dq = enhanced_primary_tensor(
                                       kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                                      t_eff, j0j, dq) + dFv;
+                                      t_eff, j0j, dq_in) + dFv;
             const Matrix3d l_inc = (f_p - Matrix3d::Identity()) * inv_mid + dFv;
             const Matrix3d e_inc = l_inc - c_dq;
 
@@ -427,17 +455,46 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
                 dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
 
             const double w = det_n_ip[ip];
-            const Vec6 sig0 =
-                stress_to_voigt(sig_rot) + D * strain_to_voigt(e_inc);
+            const Vec6 sig_rot_v = stress_to_voigt(sig_rot);
+            const Vec6 sig0 = sig_rot_v + D * strain_to_voigt(e_inc);
             Kqq.noalias() += w * (Tq.transpose() * (D * Cq));
             rhs.noalias() -= w * (Tq.transpose() * sig0);
+
+            // 凝聚平衡残量、各项绝对值量级（相对判据尺度）与舍入噪声参考量
+            const Vec6 sig_trial = sig_rot_v + D * strain_to_voigt(l_inc);
+            res_eq.noalias() += w * (Tq.transpose() * sig_trial);
+            scale = std::max(
+                scale,
+                w * (Tq.cwiseAbs().transpose() * sig_trial.cwiseAbs())
+                        .maxCoeff());
+            const Vec6 mag = D.cwiseAbs() * Vec6::Ones() + sig_rot_v.cwiseAbs();
+            noise.noalias() += w * (Tq.cwiseAbs().transpose() * mag);
+        }
+        res_scale = scale;
+        res_noise = noise.maxCoeff();
+        return true;
+    };
+
+    Vec13 dq = Vec13::Zero();
+    bool converged = false;
+    for (int iter = 0; iter < kMaxCondenseIter; ++iter) {
+        Mat13 Kqq = Mat13::Zero();
+        Vec13 rhs = Vec13::Zero();
+        Vec13 res_eq = Vec13::Zero();
+        double res_scale = 0.0;
+        double res_noise = 0.0;
+        if (!assemble_condensation(dq, Kqq, rhs, res_eq, res_scale,
+                                   res_noise)) {
+            return core;  // 增强模式运动学退化 -> cutback
         }
 
-        Eigen::LDLT<Mat13> ldlt(Kqq);
-        if (ldlt.info() != Eigen::Success) {
+        // Kqq 一般非对称, 用一般 LU 分解; 对称分解 (LDLT) 只读一个三角, 会
+        // 静默求解另一个方程组, 使不动点收敛到并非平衡解的 Δq。
+        const Eigen::FullPivLU<Mat13> lu(Kqq);
+        if (!lu.isInvertible()) {
             return core;  // 不可压缩模式刚度奇异 -> cutback
         }
-        const Vec13 dq_new = ldlt.solve(rhs);
+        const Vec13 dq_new = lu.solve(rhs);
         if (!dq_new.allFinite()) {
             return core;
         }
@@ -451,6 +508,28 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     }
     if (!converged) {
         return core;  // 内部自由度凝聚未收敛 -> cutback
+    }
+
+    // 凝聚平衡残量校核: 收敛后的 Δq 必须满足 Σ_ip detJ_n·Tqᵀ·σ_trial = 0。
+    // 不动点变化量判据只保证迭代映射自洽, 不保证该平衡方程成立, 故在最终 Δq
+    // 处重新装配并校核; 超限按 cutback 处理, 不产出不一致的残量/切线。
+    {
+        Mat13 Kqq = Mat13::Zero();
+        Vec13 rhs = Vec13::Zero();
+        Vec13 res_eq = Vec13::Zero();
+        double res_scale = 0.0;
+        double res_noise = 0.0;
+        if (!assemble_condensation(dq, Kqq, rhs, res_eq, res_scale,
+                                   res_noise)) {
+            return core;
+        }
+        const double res_allow =
+            kCondenseResTol * res_scale
+            + kCondenseResNoise * std::numeric_limits<double>::epsilon()
+                  * res_noise;
+        if (!(res_eq.cwiseAbs().maxCoeff() <= res_allow)) {
+            return core;  // 凝聚平衡残量未满足 -> cutback
+        }
     }
     core.dq = dq;
 

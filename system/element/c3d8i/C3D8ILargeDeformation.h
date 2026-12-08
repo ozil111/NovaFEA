@@ -40,8 +40,11 @@
 //     σ_trial = dR σ_n dRᵀ + C_mat:e, 投影矩阵取**增量末端**的增强主
 //     变形梯度逆 T = B_q(t_t⁻¹·F_p^{-1}) (体积模态列不变)。应力增量用
 //     中点矩阵 C, 虚功投影用末端矩阵 T, 二者不可混用;
-//     L、dR、C、T 都依赖 Δq, 故对 Δq 做不动点迭代 (13x13 LDLT, 收敛准则
-//     kCondenseTol, 未收敛按 cutback 处理);
+//     L、dR、C、T 都依赖 Δq, 故对 Δq 做不动点迭代 (13x13 一般 LU: Kqq =
+//     Σ w·Tᵀ·C_mat·C 中 T 取增量末端、C 取中点, 一般非对称; 收敛准则
+//     kCondenseTol, 未收敛按 cutback 处理)。收敛后在最终 Δq 处校核凝聚平衡
+//     残量 Σ_ip detJ_n·Tᵀ·σ_trial (相对容差 kCondenseResTol + 舍入噪声地板
+//     kCondenseResNoise·eps·Σ w·|T|ᵀ·(|D| + |σ_rot|)), 超限同样 cutback;
 //   - 内力 (当前构形 Cauchy 格式): f_Aa = Σ_ip detJ_end·σ_aj·∂N_A/∂x_j;
 //   - 切线: 对试位移的中心差分 FD + 对称化 (凝聚后的残差对 u_trial
 //     求导, 内部自由度的随动已隐含在每次扰动重新凝聚中; 装配端 LDLT
@@ -72,7 +75,9 @@
 //   3. 凝聚虚功的积分权重仍取增量起点 detJ_n, 节点内力仍按当前构形
 //      (detJ_end, ∂N_A/∂x_j|_end) 组装, 未随投影矩阵一起推到增量末端;
 //   4. 内部自由度凝聚是不动点迭代而非牛顿迭代, 收敛判据为相对 max|Δq|
-//      的变化量 (kCondenseTol), 上限 kMaxCondenseIter, 未收敛按 cutback。
+//      的变化量 (kCondenseTol), 上限 kMaxCondenseIter, 未收敛按 cutback;
+//      变化量判据自洽不蕴含增强模式平衡方程成立, 故收敛后另校核凝聚平衡
+//      残量 (相对容差 kCondenseResTol + 舍入噪声地板), 超限同样按 cutback。
 // -------------------------------------------------------------------
 
 namespace c3d8i_lg {
