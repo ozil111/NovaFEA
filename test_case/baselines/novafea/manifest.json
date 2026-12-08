@@ -62,12 +62,12 @@
       "validation_record": "docs/validation/20261106T070433109951Z.json"
     },
     "baselines/novafea/c3d8r_lg_t07/T07_LG_disp.csv": {
-      "sha256": "a2761d058d9b36a262b3ea538765935d9041856da37089c1b6bee85a6d64b2fb",
-      "validation_record": "docs/validation/20261106T070433109951Z.json"
+      "sha256": "ff69dd1b0d04f9c5fffc83b6c16d85d0f32dd39d3ae6209739615f9555baf87f",
+      "validation_record": "docs/validation/20261204T074650654873Z.json"
     },
     "baselines/novafea/c3d8r_lg_t07/T07_LG_elements.csv": {
-      "sha256": "bc4ac271b7dfc915c230c75c9c2e865f29b0d5954fafc3d436f781908deb71de",
-      "validation_record": "docs/validation/20261106T070433109951Z.json"
+      "sha256": "a22407d094500f3ff2e023452a80324b207a4362ff3b54d4c9784dd9a7bb6b46",
+      "validation_record": "docs/validation/20261204T074650654873Z.json"
     },
     "baselines/novafea/c3d8r_lg_t04a/T04a_LG_disp.csv": {
       "sha256": "2a8737270b6630ea354bd603cd8f761395ba0575862244f8a9193c5a09908cb5",
@@ -86,12 +86,12 @@
       "validation_record": "docs/validation/20261106T070433109951Z.json"
     },
     "baselines/novafea/c3d8r_lg_t05/T05_LG_disp.csv": {
-      "sha256": "0013137fa2a6761d4abf45c5a8c4f9cb0eeac1d1eb55802b74976930726dc0b3",
-      "validation_record": "docs/validation/20261106T070433109951Z.json"
+      "sha256": "c9f4df41e3cd56cff2b58cf74bf8a24114e9a1aff4bfb6bcc2ad186210be368b",
+      "validation_record": "docs/validation/20261204T074650654873Z.json"
     },
     "baselines/novafea/c3d8r_lg_t05/T05_LG_elements.csv": {
-      "sha256": "2bcdc455db03d7d8e6e0d7dab44fb5f1cc904aca0a96998b7b2c7fdbcf027380",
-      "validation_record": "docs/validation/20261106T070433109951Z.json"
+      "sha256": "0806def04bc7910014a717bf01c6cf19d7b5330b64ee99ba757c1da618151dbe",
+      "validation_record": "docs/validation/20261204T074650654873Z.json"
     },
     "baselines/novafea/c3d8r_hyper_t06a_skew_d40/T06a_skew_d40_disp.csv": {
       "sha256": "a01312e506c556ca0fc36915a26d615884748b013d26ce9dfae28363cdf33944",
@@ -1286,12 +1286,12 @@
       "validation_record": "docs/validation/20261109T055401900392Z.json"
     },
     "baselines/novafea/seg2seg_tie_s43_perturb_shear_x_lg/s43_perturb_shear_x_lg_disp.csv": {
-      "sha256": "fce55068fb881903f7deaf11f00e38303b7a06e8e1d513ccab767ee831ea9ff3",
-      "validation_record": "docs/validation/20261109T055401900392Z.json"
+      "sha256": "bee2799bdb8f112b16bca6c6adf79a84e523280a644bf8b57dbbf3d646567a07",
+      "validation_record": "docs/validation/20261204T074650654873Z.json"
     },
     "baselines/novafea/seg2seg_tie_s43_perturb_shear_x_lg/s43_perturb_shear_x_lg_elements.csv": {
-      "sha256": "436343debe416bd89a8ef908e008d7fdd8b3785c9c1e76e6b62c47055b4fd343",
-      "validation_record": "docs/validation/20261109T055401900392Z.json"
+      "sha256": "976653ee506032a619a370c3854e0596cf21b62bd648ae0b6d85d2bb1c24679b",
+      "validation_record": "docs/validation/20261204T074650654873Z.json"
     },
     "baselines/novafea/seg2seg_tie_s31_multi_tie_lg/s31_multi_tie_lg_disp.csv": {
       "sha256": "6824d2c5cf57bc688e7995ed7b5b09f730bde9af1132500b1d3ba05e9e2dbd7c",
@@ -1310,12 +1310,12 @@
       "validation_record": "docs/validation/20261117T045451951505Z.json"
     },
     "baselines/novafea/seg2seg_tie_s42_perturb_tension_lg/s42_perturb_tension_lg_disp.csv": {
-      "sha256": "89ce2349bf63b41f361fbe71a6aa97805a70f86eba68ffae403d43411f1b4b66",
-      "validation_record": "docs/validation/20261109T055401900392Z.json"
+      "sha256": "1c48fbfa227e194f4d2ac90b751a1075ce8292d722ae962fcc4241afd2ab40d8",
+      "validation_record": "docs/validation/20261204T074650654873Z.json"
     },
     "baselines/novafea/seg2seg_tie_s42_perturb_tension_lg/s42_perturb_tension_lg_elements.csv": {
-      "sha256": "60f292f74f78022f5138084566b574ce975cbcc900b2c3d945264572cc3a05b2",
-      "validation_record": "docs/validation/20261109T055401900392Z.json"
+      "sha256": "75bf825c56c67fad2608f0689b6c2b7713378f3a108da923c3fd636f6007968c",
+      "validation_record": "docs/validation/20261204T074650654873Z.json"
     },
     "baselines/novafea/seg2seg_tie_s45_rot30_tension_lg/s45_rot30_tension_lg_disp.csv": {
       "sha256": "6de83437dc60258420fdb1eb4dfd1b6a5d92e5b2d6a3588cc0e88d2fd58f0384",
@@ -1414,12 +1414,12 @@
       "validation_record": "docs/validation/20261109T055401900392Z.json"
     },
     "baselines/novafea/seg2seg_tie_s61_perturb_bend_lg/s61_perturb_bend_lg_disp.csv": {
-      "sha256": "43de5ba4b8d65e687001921148a54e11b5d10ac913ecd86694fa72aa9684e8e7",
-      "validation_record": "docs/validation/20261109T055401900392Z.json"
+      "sha256": "798d96095800bb8221c7c974a4029e73091f7300756e5bd2fc84a63be68f26e1",
+      "validation_record": "docs/validation/20261204T074650654873Z.json"
     },
     "baselines/novafea/seg2seg_tie_s61_perturb_bend_lg/s61_perturb_bend_lg_elements.csv": {
-      "sha256": "40579ee04e534304ff192a493448d861cde877332737f46ea8fadacdfbe59279",
-      "validation_record": "docs/validation/20261109T055401900392Z.json"
+      "sha256": "7effb7f5502b46c2cb52151e5bd952cb3c53e5b494fb748c35176d97dcd00fcb",
+      "validation_record": "docs/validation/20261204T074650654873Z.json"
     },
     "baselines/novafea/seg2seg_tie_s63_matratio10_m2to1_bend_lg/s63_matratio10_m2to1_bend_lg_disp.csv": {
       "sha256": "732bf253671b00e6b859287f8804a53cba4c2ae1cc03df99f04991f41e26be15",
@@ -2544,6 +2544,102 @@
     "baselines/novafea/seg2seg_tie_s65_2/s65_2_elements.csv": {
       "sha256": "51d3a67afcde2208ea6049658c0e68d19d8dc852e5c2a4b9a0b7967161f8012e",
       "validation_record": "docs/validation/20261203T062118223956Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s65_1/s65_1_modal_frequency.csv": {
+      "sha256": "3c25a7c717a57cadf368d78e19ed8c716a491170b5eb17e387275b4972c52a33",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s67_model3/s67_model3_modal_frequency.csv": {
+      "sha256": "de649c4a8252271ab6330c599359666d82a594f7d6f71fa00b33c3c66397b868",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s66_model2/s66_model2_modal_frequency.csv": {
+      "sha256": "d54addc1f3402befd1c506d5c4901397011cb69f97f9c44eb4748ae9bc0ab64c",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s65_2/s65_2_modal_frequency.csv": {
+      "sha256": "677d51c53e63e26cc1c5f58f215047897bf0f6b2a479dc53bdcf3653a477b5e6",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_modal_frequency.csv": {
+      "sha256": "24a0de80ea3da5e774db34ddd0e82280a7861998d0618324df29a2927f8dc4e9",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s66_model2_lg/s66_model2_lg_disp.csv": {
+      "sha256": "fc41dbcbef1945e97db1e6177a3d605456e7244e07fd45025aa8092fb1bce2c0",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s66_model2_lg/s66_model2_lg_elements.csv": {
+      "sha256": "b6938bc27dd355e73413baf6f170e6859029b78a5fdbf0aa39e33b4b048744ae",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s64_1_lg/s64_1_lg_disp.csv": {
+      "sha256": "a94e90639a7247b5c3870bd473216ecdbc7cd13aedc084f8b19180db22ff7c56",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s64_1_lg/s64_1_lg_elements.csv": {
+      "sha256": "03e988aa099834f873f122628a1688d77bb22c0b1afe3493c73851c7068e975d",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s64_1/s64_1_disp.csv": {
+      "sha256": "89ad0577b3bc79659a2fbc9f5cfdb08baf84451262824d97fc102b9931cdf2df",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s64_1/s64_1_elements.csv": {
+      "sha256": "bcf5c5b98186e928d8a5dfc00981901c0d46d84b639df04bf09416fc187a5ffe",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s65_1_lg/s65_1_lg_disp.csv": {
+      "sha256": "6ec371785cdad53d9af70395fb642d367e8a6176511adb2087dd0b88da61c52f",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s65_1_lg/s65_1_lg_elements.csv": {
+      "sha256": "2495dfb6975d7eb287efedea6feae614eb8c33c628fae7e5ae3db243ea4be75f",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_disp.csv": {
+      "sha256": "767daffef8bda6f5e3e8a91b8adec1e1d8f861fddddce3a5d1ed5423ddad6171",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_elements.csv": {
+      "sha256": "81c6d36353643b068b7a54c6f66355c2e75579405a8e708f9400b04728f68fe3",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s64_2/s64_2_disp.csv": {
+      "sha256": "aa30414f55c3e0516589e15b87488f76ff365f13e10b30ae427c663d7ceee66b",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s64_2/s64_2_elements.csv": {
+      "sha256": "2161bae701444e2db8ad9509583bc6552d812a501907692b3c65dd2d3bb972cb",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s66_model2/s66_model2_disp.csv": {
+      "sha256": "692b0934a64ffe46747aa65e8300759f0f8ce94de07050ff30b142eed0522adb",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s66_model2/s66_model2_elements.csv": {
+      "sha256": "53b1224f82e03ec7c293740f894418e23dfa01e74d63c3ccf203ae7c189c0b2c",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s67_model3_lg/s67_model3_lg_disp.csv": {
+      "sha256": "05b433f90ca436d72b68387533f4f89f36e624d8f823f91778a28064d7221be5",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s67_model3_lg/s67_model3_lg_elements.csv": {
+      "sha256": "8e4a3a050208ab27adc4e03aee232e283f937fb24f65052e0cd400c0f4df766c",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s67_model3/s67_model3_disp.csv": {
+      "sha256": "9422baaa0ad4e61416064a6616a531a1bd6fd2a9a72ddaf5fed92e1e54941ef2",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_s67_model3/s67_model3_elements.csv": {
+      "sha256": "b801cacf40ed09a28639525c057f80cfb42a327e63878b2d81502a591a93ad12",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s69_model3_t4/s69_model3_t4_modal_frequency.csv": {
+      "sha256": "0c3fae3bfccffe0201ebcfa1ff3e5b259c25ea5b95e4c100104925d20da19c08",
+      "validation_record": "docs/validation/20261208T021234353965Z.json"
     }
   }
 }

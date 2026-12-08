@@ -1,0 +1,4 @@
+# Abaqus INP -> NovaFEA JSONC
+import implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master.inp
+info
+save implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master.jsonc

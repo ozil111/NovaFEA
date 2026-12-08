@@ -2687,6 +2687,390 @@
           }
         ]
       }
+    },
+    {
+      "name": "seg2seg_tie_modal_s65_1",
+      "description": "模态: 由 suite/s65_1 转换。链式 Tie 最小模型（C3D8R Enhanced），A_BOT→P_LEFT_TOP 与 P_RIGHT_TOP→C_BOT 两条 Tie，共享边节点同时是一条 Tie 的从节点和另一条的主节点；SET-FIX（1001–1025）全约束。 *FREQUENCY 前 6 阶, *DENSITY 7.8500E-09 (tonne/mm^3)；Abaqus .dat 特征值表提取频率 CSV 与 NovaFEA 输出对比。 回归：已通过 Abaqus 模态验证后晋升，冻结 NovaFEA 模态频率 CSV 作数值回归；模型与验收标准同 implicit/tie/seg2seg/modal_suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "modal",
+        "regression",
+        "suite"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/modal_suite/s65_1/s65_1_modal.jsonc",
+          "implicit/tie/seg2seg/modal_suite/s65_1/s65_1_modal_frequency.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/modal_suite/s65_1/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/modal_suite/s65_1/s65_1_modal.jsonc",
+              "--output-csv",
+              "implicit/tie/seg2seg/modal_suite/s65_1/s65_1_modal"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/modal_suite/s65_1/s65_1_modal_frequency.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_modal_s65_1/s65_1_modal_frequency.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_modal_s65_2",
+      "description": "模态: 由 suite/s65_2 转换。链式 Tie 最小模型，原始 C3D8I 公式，几何与连接同 s65_1；SET-FIX（1001–1025）全约束。 *FREQUENCY 前 6 阶, *DENSITY 7.8500E-09 (tonne/mm^3)；Abaqus .dat 特征值表提取频率 CSV 与 NovaFEA 输出对比。 回归：已通过 Abaqus 模态验证后晋升，冻结 NovaFEA 模态频率 CSV 作数值回归；模型与验收标准同 implicit/tie/seg2seg/modal_suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "modal",
+        "regression",
+        "suite"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/modal_suite/s65_2/s65_2_modal.jsonc",
+          "implicit/tie/seg2seg/modal_suite/s65_2/s65_2_modal_frequency.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/modal_suite/s65_2/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/modal_suite/s65_2/s65_2_modal.jsonc",
+              "--output-csv",
+              "implicit/tie/seg2seg/modal_suite/s65_2/s65_2_modal"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/modal_suite/s65_2/s65_2_modal_frequency.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_modal_s65_2/s65_2_modal_frequency.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_modal_s66_model2",
+      "description": "模态: 由 suite/s66_model2 转换。C3D8I 3x3 从板对单个 C3D8I 主单元的部分覆盖 6/49、秩 3（Tie233 模式），ADJUST=YES；主面四节点（101–104）全约束，Tie 是从板唯一约束来源。 *FREQUENCY 前 6 阶, *DENSITY 7.85E-09 (tonne/mm^3)；Abaqus .dat 特征值表提取频率 CSV 与 NovaFEA 输出对比。 回归：已通过 Abaqus 模态验证后晋升，冻结 NovaFEA 模态频率 CSV 作数值回归；模型与验收标准同 implicit/tie/seg2seg/modal_suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "modal",
+        "regression",
+        "suite"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/modal_suite/s66_model2/s66_model2_modal.jsonc",
+          "implicit/tie/seg2seg/modal_suite/s66_model2/s66_model2_modal_frequency.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/modal_suite/s66_model2/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/modal_suite/s66_model2/s66_model2_modal.jsonc",
+              "--output-csv",
+              "implicit/tie/seg2seg/modal_suite/s66_model2/s66_model2_modal"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/modal_suite/s66_model2/s66_model2_modal_frequency.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_modal_s66_model2/s66_model2_modal_frequency.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_modal_s67_model3",
+      "description": "模态: 由 suite/s67_model3 转换。C3D8I 3x3 从板对单个 C3D8I 主单元的部分覆盖 7/49、秩 2（Tie234 模式），ADJUST=YES；主面四节点（101–104）全约束，Tie 是从板唯一约束来源。 *FREQUENCY 前 6 阶, *DENSITY 7.85E-09 (tonne/mm^3)；Abaqus .dat 特征值表提取频率 CSV 与 NovaFEA 输出对比。 回归：已通过 Abaqus 模态验证后晋升，冻结 NovaFEA 模态频率 CSV 作数值回归；模型与验收标准同 implicit/tie/seg2seg/modal_suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "modal",
+        "regression",
+        "suite"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/modal_suite/s67_model3/s67_model3_modal.jsonc",
+          "implicit/tie/seg2seg/modal_suite/s67_model3/s67_model3_modal_frequency.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/modal_suite/s67_model3/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/modal_suite/s67_model3/s67_model3_modal.jsonc",
+              "--output-csv",
+              "implicit/tie/seg2seg/modal_suite/s67_model3/s67_model3_modal"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/modal_suite/s67_model3/s67_model3_modal_frequency.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_modal_s67_model3/s67_model3_modal_frequency.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_modal_s68_rank_deficient_tri_master",
+      "description": "模态: 由 suite/s68_rank_deficient_tri_master 转换（静力版无 *DENSITY，模态版补 7.85E-09）。C3D8I 四边形从面与 C3D4 三角形主面共面，ADJUST=YES，POSITION TOLERANCE=0.05；窄覆盖使右侧 Q4 仅 7/49 命中且降至秩 2，共享边仍绑定。主面节点（13–17）全约束。 *FREQUENCY 前 6 阶；Abaqus .dat 特征值表提取频率 CSV 与 NovaFEA 输出对比。 回归：已通过 Abaqus 模态验证后晋升，冻结 NovaFEA 模态频率 CSV 作数值回归；模型与验收标准同 implicit/tie/seg2seg/modal_suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "modal",
+        "regression",
+        "suite"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/modal_suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_modal.jsonc",
+          "implicit/tie/seg2seg/modal_suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_modal_frequency.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/modal_suite/s68_rank_deficient_tri_master/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/modal_suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_modal.jsonc",
+              "--output-csv",
+              "implicit/tie/seg2seg/modal_suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_modal"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/modal_suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_modal_frequency.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_modal_s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_modal_frequency.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_modal_s69_model3_t4",
+      "description": "模态: 由 solver_simdroid/tasks/simdroid2026112501/model3/abaqus/model3.inp 迁移。model0 的 T4 界面局部模型：1147 节点、191 个 PCB C3D8I 与 441 个 BOT_CASE C3D4，保留原始 S108/S109 面、节点/单元编号与材料卡，固定 BOT_CASE 四面体主面之外的 215 个对顶节点（平动 1–3）。*FREQUENCY 前 6 阶；*DENSITY 6.E-9 (M1;ZN) / 3.E-9 (M3;PCB)。仅新增显式 *ELSET（P1;Zn / P3;PCB），因 NovaFEA 解析器不登记 *ELEMENT, ELSET=。两个 *SURFACE 用单元号声明面且主面混合 S1/S2/S3/S4，由 AbaqusParser 的单元标签面声明与跨多个 ELSET 的 *TIE 支持处理；Abaqus ODB 提取频率 CSV 与 NovaFEA 输出对比。 回归：已通过 Abaqus 模态验证后晋升，冻结 NovaFEA 模态频率 CSV 作数值回归；模型与验收标准同 implicit/tie/seg2seg/modal_suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "modal",
+        "regression",
+        "suite"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/modal_suite/s69_model3_t4/s69_model3_t4_modal.jsonc",
+          "implicit/tie/seg2seg/modal_suite/s69_model3_t4/s69_model3_t4_modal_frequency.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/modal_suite/s69_model3_t4/import_export.nova"
+            ],
+            "timeout": 600,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/modal_suite/s69_model3_t4/s69_model3_t4_modal.jsonc",
+              "--output-csv",
+              "implicit/tie/seg2seg/modal_suite/s69_model3_t4/s69_model3_t4_modal"
+            ],
+            "timeout": 1800,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/modal_suite/s69_model3_t4/s69_model3_t4_modal_frequency.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_modal_s69_model3_t4/s69_model3_t4_modal_frequency.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
     }
   ]
 }

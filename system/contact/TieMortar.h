@@ -416,6 +416,13 @@ struct TieWeights {
  *        integration) must not be rejected by the screen. Pass the tie
  *        position tolerance (0 = touching boxes only, exact for zero-gap
  *        interfaces).
+ * @param node_tolerance  Explicit tie position tolerance used for node
+ *        activation on a partially covered equal-weight facet: a slave node
+ *        within this distance of the finite master face is activated even
+ *        when no hitting sample maximizes the slave shape function there
+ *        (S66 selection), so requested constraints are not dropped. 0 keeps
+ *        the sample-maxima selection only. The AABB screen cannot express
+ *        this, hence the separate parameter.
  * @param equal_weight  use 28 equal-weight points on each linear triangular
  *        slave facet, the identified 45 points on each T6 slave facet, or 49
  *        on each planar linear quad slave facet with bilinear-Jacobian
@@ -434,7 +441,8 @@ TieWeights assemble_tie_weights(
     const std::vector<std::array<int, 4>>& master_nodes,
     int n_gauss = 7,
     double screen_tolerance = 0.0,
-    bool equal_weight = false);
+    bool equal_weight = false,
+    double node_tolerance = 0.0);
 
 /**
  * @brief Same weight assembly over tie facets (linear or quadratic)
@@ -451,6 +459,8 @@ TieWeights assemble_tie_weights(
  *          support and returns an explicit error instead of degrading to the
  *          corner faces.
  * @param slave_nodes / master_nodes  facet-local node ids, indexed to nnodes
+ * @param node_tolerance  see the linear overload: explicit tie position
+ *        tolerance for node activation on partially covered facets.
  */
 TieWeights assemble_tie_weights(
     const std::vector<TieFacet>& slave_facets,
@@ -459,7 +469,8 @@ TieWeights assemble_tie_weights(
     const std::vector<std::array<int, 8>>& master_nodes,
     int n_gauss = 7,
     double screen_tolerance = 0.0,
-    bool equal_weight = false);
+    bool equal_weight = false,
+    double node_tolerance = 0.0);
 
 // ---------------------------------------------------------------------------
 // Mesh initialization (Section 3.4, Eq. 26)

@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/seg2seg/suite/s66_model2/s66_model2.inp
+info
+save implicit/tie/seg2seg/suite/s66_model2/s66_model2.jsonc

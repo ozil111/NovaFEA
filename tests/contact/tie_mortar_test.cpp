@@ -890,6 +890,81 @@ TEST(TieWeights, Quad49PartialCoverageMatchesIndependentlyMeasuredS64) {
     }
 }
 
+TEST(TieWeights, Quad49PartialCoverageActivatesOnlySampleMaxima) {
+    // S66 model2, element 8: 18/49 samples hit the finite master face.
+    // They only maximize at local nodes 0 and 3 (input nodes 10 and 14).
+    // The sampled mass still has rank four, but nodes 11 and 15 must not
+    // receive extrapolated rows (abaqus-research 8728cdfc, S66 node selection).
+    const Vec3 origin(1.884295, 9.836329, 2.0);
+    Facet slave = rect_facet(-0.75, 0.75, 0.75, 2.25, 2.0);
+    for (size_t i = 0; i < 4; ++i) slave.x[i] -= origin;
+    Facet master = rect_facet(0, 0, 1, 1, 0.0);
+    master.x[1] = Vec3(-7.818662, 12.255548, 2.0) - origin;
+    master.x[2] = Vec3(-12.657100, -7.150367, 2.0) - origin;
+    master.x[3] = Vec3(-2.954143, -9.569586, 2.0) - origin;
+    const auto w = tiemortar::assemble_tie_weights(
+        {slave}, {{10, 11, 15, 14}}, {master}, {{101, 102, 103, 104}},
+        7, 0.0, true);
+    ASSERT_TRUE(w.error.empty()) << w.error;
+    ASSERT_EQ(w.rows.size(), 2u);
+    EXPECT_EQ(w.rows[0].slave, 10);
+    EXPECT_EQ(w.rows[1].slave, 14);
+    std::vector<int> untied = w.untied;
+    std::sort(untied.begin(), untied.end());
+    EXPECT_EQ(untied, (std::vector<int>{11, 15}));
+    for (const auto& row : w.rows) {
+        double sum = 0.0;
+        for (double weight : row.weights) sum += weight;
+        EXPECT_NEAR(sum, 1.0, 1e-12) << "slave=" << row.slave;
+    }
+}
+
+// An explicit tie position tolerance must activate slave nodes that are
+// within the requested distance of the finite master face, even when no
+// hitting sample maximizes the slave shape function there. Unit-square slave
+// over a coplanar master covering x = [0, 0.4]: 21 of 49 samples hit, the
+// sampled mass is full rank, and the sample-maxima rule alone activates only
+// the two left nodes. The right nodes sit 0.6 from the master, so a tolerance
+// of 1 must keep their valid extrapolation rows instead of silently dropping
+// the requested constraints.
+TEST(TieWeights, ExplicitToleranceActivatesNodesWithinMasterDistance) {
+    const Facet slave = rect_facet(0.0, 0.0, 1.0, 1.0, 0.0);
+    const Facet master = rect_facet(0.0, 0.0, 0.4, 1.0, 0.0);
+    const std::vector<std::array<int, 4>> slave_ids{{0, 1, 2, 3}};
+    const std::vector<std::array<int, 4>> master_ids{{10, 11, 12, 13}};
+
+    // Default (no explicit tolerance): sample-maxima selection only.
+    const auto strict = tiemortar::assemble_tie_weights(
+        {slave}, slave_ids, {master}, master_ids, 7, 0.0, true);
+    ASSERT_TRUE(strict.error.empty()) << strict.error;
+    ASSERT_EQ(strict.rows.size(), 2u);
+    EXPECT_EQ(strict.rows[0].slave, 0);
+    EXPECT_EQ(strict.rows[1].slave, 3);
+
+    // Explicit tolerance 1 >= 0.6 activates the two right nodes as well.
+    const auto tolerant = tiemortar::assemble_tie_weights(
+        {slave}, slave_ids, {master}, master_ids, 7, 0.0, true, 1.0);
+    ASSERT_TRUE(tolerant.error.empty()) << tolerant.error;
+    EXPECT_TRUE(tolerant.untied.empty());
+    ASSERT_EQ(tolerant.rows.size(), 4u);
+    std::vector<int> slaves;
+    for (const auto& row : tolerant.rows) slaves.push_back(row.slave);
+    std::sort(slaves.begin(), slaves.end());
+    EXPECT_EQ(slaves, (std::vector<int>{0, 1, 2, 3}));
+    for (const auto& row : tolerant.rows) {
+        EXPECT_FALSE(row.masters.empty()) << "slave=" << row.slave;
+        double sum = 0.0;
+        for (double weight : row.weights) sum += weight;
+        EXPECT_NEAR(sum, 1.0, 1e-12) << "slave=" << row.slave;
+    }
+
+    // A tolerance below the 0.6 distance must not activate them.
+    const auto narrow = tiemortar::assemble_tie_weights(
+        {slave}, slave_ids, {master}, master_ids, 7, 0.0, true, 0.5);
+    ASSERT_TRUE(narrow.error.empty()) << narrow.error;
+    EXPECT_EQ(narrow.rows.size(), 2u);
+}
+
 // General planar Q4 interface (s42): 7x7 sampling with bilinear-Jacobian
 // point weights and Newton inversion of the master's own bilinear map must
 // reproduce the natively measured 25x49 mapping (geometric reconstruction
