@@ -2640,6 +2640,70 @@
     "baselines/novafea/seg2seg_tie_modal_s69_model3_t4/s69_model3_t4_modal_frequency.csv": {
       "sha256": "0c3fae3bfccffe0201ebcfa1ff3e5b259c25ea5b95e4c100104925d20da19c08",
       "validation_record": "docs/validation/20261208T021234353965Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear_disp.csv": {
+      "sha256": "6ae3a39e1456b188ff29172f5f17849d369a0dbb48a283d47be2ac008d3940c1",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear_elements.csv": {
+      "sha256": "c24cbe5d720a6fe9c5d35a3e57c128bd5ae768a64ed31e15ec3e1783128694e7",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8_disp.csv": {
+      "sha256": "72de3a62e7a78f0db7b649388f986d352fb102b3510e293e4e72b52a5e4abcef",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8_elements.csv": {
+      "sha256": "718075dcdda965af5672b07a03321e92cb60aef22881e22bb5aaa65ee2d26288",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load_disp.csv": {
+      "sha256": "e2de9a0248030de8587bbbcb160c47754778f8e1a84345c3a2b9433ac9e0b64f",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load_elements.csv": {
+      "sha256": "4009c0133f8e2c69c36d3c31962882e6431699a296b5100ceb5669c257de803f",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_bend/c3d8i_nlgeom_bend_disp.csv": {
+      "sha256": "36440454a32efcb0c101b9137a2c9313de72883bb1727bdb484adb378ca68c8e",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_bend/c3d8i_nlgeom_bend_elements.csv": {
+      "sha256": "df6706c10aaa0477dcca8fff5db3168e5c3d1134ee0670dbc2c8374cd7156679",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear_disp.csv": {
+      "sha256": "75dedaa66bc8495bd8383cfc0ba4c9271c476e9e94678c610920f79a36223dbe",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear_elements.csv": {
+      "sha256": "26bda4a72822723e683b821a36fbe2b86c812bdd956a9cd125dcd86c34850b45",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk_disp.csv": {
+      "sha256": "c435816fc46c1e91fd0ce6b3e3cbb5f38b896d1a3190de944a9c23a77ec571be",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk_elements.csv": {
+      "sha256": "7505ba55b6639d7f24cfa36e7d0a6543936fb9dff644ae6eefc215dc6fca1c0f",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot_disp.csv": {
+      "sha256": "85308b92ef2614c371634cb0497573be6ae645e7602322ced649737d27044e07",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot_elements.csv": {
+      "sha256": "8e3818ffd8884f3aed016aa18f87e5012fec1d1a5e36f27ea85206dd372d774a",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper_disp.csv": {
+      "sha256": "46941701ca4f7def6a29c210339349e4e44440c642b43357409981109fdae339",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
+    },
+    "baselines/novafea/element_c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper_elements.csv": {
+      "sha256": "72d81c73ef18fd738f257a98cc673c1fd7b5e0be200a04e501b006f53df1ca5d",
+      "validation_record": "docs/validation/20261208T072912925890Z.json"
     }
   }
 }
