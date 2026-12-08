@@ -463,7 +463,11 @@ bool ContactPreprocessor::build_tie_mortar(entt::registry& registry) {
 
         tiemortar::TieWeights w = tiemortar::assemble_tie_weights(
             iface.slave_facets, iface.slave_nodes, iface.master_facets, iface.master_nodes, 7,
-            screen_tol, tie.tie_integration == "equal_weight");
+            screen_tol, tie.tie_integration == "equal_weight",
+            // Explicit tolerance only: the derived default (0.25 x max master
+            // face extent) is a pair-screen slack, not a user request to tie
+            // slave nodes that far outside the master coverage.
+            tie.position_tolerance);
         if (!w.error.empty()) {
             spdlog::error("Tie {}: {}", cid.value, w.error);
             return false;

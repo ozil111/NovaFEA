@@ -456,6 +456,84 @@ bool assemble_linear_overlap_facet(
     return true;
 }
 
+// Distance from a point to an axis-aligned box (zero inside).
+double bbox_point_distance(const BBox& b, const mortar::Vec3& p) {
+    double d2 = 0.0;
+    for (int c = 0; c < 3; ++c) {
+        const double v = p[static_cast<ptrdiff_t>(c)];
+        const double lo = b.lo[static_cast<ptrdiff_t>(c)];
+        const double hi = b.hi[static_cast<ptrdiff_t>(c)];
+        const double d = (v < lo) ? (lo - v) : ((v > hi) ? (v - hi) : 0.0);
+        d2 += d * d;
+    }
+    return std::sqrt(d2);
+}
+
+// Euclidean distance from a point to a straight segment.
+double point_segment_distance(const mortar::Vec3& p, const mortar::Vec3& a,
+                              const mortar::Vec3& b) {
+    const mortar::Vec3 ab = b - a;
+    const double len2 = ab.squaredNorm();
+    double t = 0.0;
+    if (len2 > 0.0) {
+        t = (p - a).dot(ab) / len2;
+        t = std::min(1.0, std::max(0.0, t));
+    }
+    return (p - (a + t * ab)).norm();
+}
+
+// Euclidean distance from a point to a finite master facet: the
+// perpendicular distance when the point projects inside the facet,
+// otherwise the distance to the nearest boundary point (the native
+// criterion is the distance to the closest point of the finite master
+// face). Curved T6/Q8 edges are followed through their corner and
+// midside nodes.
+double point_facet_distance(const TieFacet& m, const mortar::Vec3& p) {
+    mortar::Vec3 mo, mn;
+    if (tie_facet_plane(m, mo, mn)) {
+        double Nm[8];
+        if (projected_master_shape_quad(m, p, mo, mn, Nm)) {
+            return std::abs(mn.dot(p - mo));
+        }
+    }
+    static constexpr int kT3[3] = {0, 1, 2};
+    static constexpr int kQ4[4] = {0, 1, 2, 3};
+    static constexpr int kT6[6] = {0, 3, 1, 4, 2, 5};
+    static constexpr int kQ8[8] = {0, 4, 1, 5, 2, 6, 3, 7};
+    const int* loop = nullptr;
+    int n = 0;
+    switch (m.nnodes) {
+        case 3: loop = kT3; n = 3; break;
+        case 4: loop = kQ4; n = 4; break;
+        case 6: loop = kT6; n = 6; break;
+        case 8: loop = kQ8; n = 8; break;
+        default: return std::numeric_limits<double>::infinity();
+    }
+    double best = std::numeric_limits<double>::infinity();
+    for (int i = 0; i < n; ++i) {
+        best = std::min(best, point_segment_distance(
+            p, m.x[static_cast<size_t>(loop[i])],
+            m.x[static_cast<size_t>(loop[(i + 1) % n])]));
+    }
+    return best;
+}
+
+// True when a slave node lies within the requested tolerance of the finite
+// master surface. The padded master boxes are supersets of their facets, so
+// a box farther than the tolerance cannot hold a closer facet.
+bool node_within_master_tolerance(const mortar::Vec3& x,
+                                  const std::vector<TieFacet>& master_facets,
+                                  const std::vector<BBox>& master_bbox,
+                                  double tolerance) {
+    for (size_t l = 0; l < master_facets.size(); ++l) {
+        if (bbox_point_distance(master_bbox[l], x) > tolerance) continue;
+        if (point_facet_distance(master_facets[l], x) <= tolerance) {
+            return true;
+        }
+    }
+    return false;
+}
+
 // Linear slave facets (T3/Q4): equal-weight sampling (S49 triangles,
 // S06/S64_1 quads). Requires parallel planar facets; partial coverage uses the
 // discrete dual transform of the hitting samples only.
@@ -466,7 +544,8 @@ bool assemble_linear_equal_weight_facet(
     const std::vector<std::array<int, 8>>& master_nodes,
     const std::vector<BBox>& master_bbox,
     const std::vector<mortar::Vec3>& master_plane_normal,
-    double covered_area, bool all_linear_masters, Accumulator& acc) {
+    double covered_area, bool all_linear_masters, double node_tolerance,
+    Accumulator& acc) {
     mortar::Vec3 origin, normal;
     if (!mortar::facet_plane(fk, origin, normal) ||
         (fk.nnodes != 3 && fk.nnodes != 4)) {
@@ -636,6 +715,24 @@ bool assemble_linear_equal_weight_facet(
             const double max_n = *std::max_element(s.Ns, s.Ns + fk.nnodes);
             for (int A = 0; A < fk.nnodes; ++A) {
                 if (s.Ns[A] >= max_n * 0.9999999999999998) {
+                    active_nodes[A] = true;
+                }
+            }
+        }
+        // An explicit tie position tolerance is a user request to constrain
+        // every slave node within that distance of the master surface. The
+        // sample-maxima rule above would otherwise drop such a node (its
+        // support lies outside the coverage, so no hitting sample maximizes
+        // there) even though the sampled dual is full rank and its
+        // extrapolation row is valid. Activate those nodes as well; the
+        // bounding-box screen alone cannot express this, so the tolerance is
+        // tested against the node-to-finite-master-face distance.
+        if (node_tolerance > 0.0) {
+            for (int A = 0; A < fk.nnodes; ++A) {
+                if (active_nodes[A]) continue;
+                if (node_within_master_tolerance(fk.x[A], master_facets,
+                                                 master_bbox,
+                                                 node_tolerance)) {
                     active_nodes[A] = true;
                 }
             }
@@ -816,7 +913,8 @@ TieWeights assemble_tie_weights(
     const std::vector<std::array<int, 8>>& master_nodes,
     int n_gauss,
     double screen_tolerance,
-    bool equal_weight) {
+    bool equal_weight,
+    double node_tolerance) {
     TieWeights result;
     if (slave_facets.size() != slave_nodes.size() ||
         master_facets.size() != master_nodes.size()) {
@@ -895,7 +993,7 @@ TieWeights assemble_tie_weights(
             !assemble_linear_equal_weight_facet(
                 fk, a, bk, k, slave_nodes, master_facets, master_nodes,
                 master_bbox, master_plane_normal, covered_area,
-                all_linear_masters, acc)) {
+                all_linear_masters, node_tolerance, acc)) {
             return finish_with_error();
         }
     }
@@ -915,7 +1013,8 @@ TieWeights assemble_tie_weights(
     const std::vector<std::array<int, 4>>& master_nodes,
     int n_gauss,
     double screen_tolerance,
-    bool equal_weight) {
+    bool equal_weight,
+    double node_tolerance) {
     auto promote_facets = [](const std::vector<Facet>& in) {
         std::vector<TieFacet> out;
         out.reserve(in.size());
@@ -945,7 +1044,8 @@ TieWeights assemble_tie_weights(
                                 promote_nodes(slave_nodes),
                                 promote_facets(master_facets),
                                 promote_nodes(master_nodes), n_gauss,
-                                screen_tolerance, equal_weight);
+                                screen_tolerance, equal_weight,
+                                node_tolerance);
 }
 
 }  // namespace tiemortar
