@@ -175,6 +175,25 @@ std::vector<ElementCellData> compute_element_cell_data(
             : -1;
 
         if (is_hex8r && solver_state != nullptr) {
+            // C3D8I NLGEOM: per-IP history with the accumulated enhanced
+            // deformation gradient; LE already includes the incompatible
+            // modes, so it is read as stored (no recomputation).
+            const Component::C3D8ILGState* incomp =
+                solver_state->incompatible_history(eid);
+            if (incomp != nullptr) {
+                for (int ip = 0; ip < 8; ++ip) {
+                    for (int c = 0; c < 6; ++c) {
+                        cd.stress_ip(ip, c) = incomp->stress[ip][c];
+                        cd.strain_ip(ip, c) = incomp->le_strain[ip][c];
+                    }
+                }
+                cd.n_ip = 8;
+                cd.stress = cd.stress_ip.colwise().mean().transpose();
+                cd.strain = cd.strain_ip.colwise().mean().transpose();
+                cd.valid = true;
+                cells.push_back(cd);
+                continue;
+            }
             // C3D8 full-integration NLGEOM: per-IP history state; the
             // single-value arrays hold the Gauss-point mean (same
             // convention as the small-strain C3D8 per-IP field).

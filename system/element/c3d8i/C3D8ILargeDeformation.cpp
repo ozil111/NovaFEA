@@ -181,6 +181,37 @@ void form_enhanced_matrices(
     }
 }
 
+// -------------------------------------------------------------------
+// 完整增强梯度张量 ΔF̃ = Σ_i Σ_m Δq[3i+m]·(e_m ⊗ g_i)
+//                     + Σ_l Δq[9+l]·[j(0)/j(ξ)]·ϑ_l·I
+// 其中 g_i(j) = ξ_i·(t⁻¹)_ij·[j(0)/j(ξ)]（与 form_enhanced_matrices 同一
+// 来源：主模态只有第 m 行非零，ΔF̃(m,j) = g_i(j)）。其对称部分按 Voigt
+// 工程剪展开即 B_q·Δq；这里需要完整张量是因为累计总变形梯度
+// F̄ = Π ΔF̄ 需要 ΔF̄ = I + H + ΔF̃ 的非对称部分。
+// -------------------------------------------------------------------
+Matrix3d enhanced_gradient_tensor(
+    double xi, double eta, double zeta,
+    const Matrix3d& t_inv,
+    double j0_over_j,
+    const Vec13& dq
+) {
+    Matrix3d dF = Matrix3d::Zero();
+    const double par[3] = {xi, eta, zeta};
+    for (int i = 0; i < 3; ++i) {
+        const Eigen::Vector3d g = j0_over_j * par[i] * t_inv.row(i).transpose();
+        for (int m = 0; m < 3; ++m) {
+            dF.row(m) += dq(3 * i + m) * g.transpose();
+        }
+    }
+    const double theta[4] = {xi * eta, xi * zeta, eta * zeta, xi * eta * zeta};
+    double vol = 0.0;
+    for (int l = 0; l < 4; ++l) {
+        vol += dq(9 + l) * j0_over_j * theta[l];
+    }
+    dF += vol * Matrix3d::Identity();
+    return dF;
+}
+
 // 线弹性矩阵（Voigt [11,22,33,12,23,13]，工程剪；同 c3d8_lg / 小应变 D）
 Mat6 c3d8i_dmat(double e, double nu) {
     const double c1 = e / (1.0 + nu) / (1.0 - 2.0 * nu);
@@ -212,6 +243,7 @@ Vec6 stress_to_voigt(const Matrix3d& s) {
 struct C3D8ILGCore {
     bool ok = false;
     std::array<Matrix3d, 8> sigma{};  // trial Cauchy 应力（逐 IP）
+    std::array<Matrix3d, 8> dFbar{}; // 增量变形梯度 ΔF̄ = I + H + ΔF̃（逐 IP）
     double f_int[24] = {};            // 当前构形内力
     double evol = 0.0;                // 当前构形体积 Σ w·detJ_end
     Vec13 dq = Vec13::Zero();         // 凝聚得到的内部自由度增量（诊断用）
@@ -269,6 +301,7 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     Mat6x13 Bq[8];
     Vec6 de_u[8];
     Matrix3d sig_rot[8];
+    Matrix3d h_inc_ip[8];
 
     for (int ip = 0; ip < 8; ++ip) {
         // H = grad_mid(u_trial - u_n)
@@ -281,6 +314,7 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
                 }
             }
         }
+        h_inc_ip[ip] = h_inc;
         // 协调应变增量（Voigt 工程剪 [11,22,33,12,23,13]）
         Vec6& de = de_u[ip];
         de << h_inc(0, 0), h_inc(1, 1), h_inc(2, 2),
@@ -318,8 +352,9 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     }
     core.dq = dq;
 
-    // --- Pass 2: 逐 IP Cauchy 应力 + 当前构形内力 ---
+    // --- Pass 2: 逐 IP Cauchy 应力 + 增量变形梯度 + 当前构形内力 ---
     std::fill(core.sigma.begin(), core.sigma.end(), Matrix3d::Zero());
+    std::fill(core.dFbar.begin(), core.dFbar.end(), Matrix3d::Identity());
     for (int ip = 0; ip < 8; ++ip) {
         const Vec6 ds = D * (de_u[ip] + Bq[ip] * dq);
         Matrix3d& sig = core.sigma[static_cast<size_t>(ip)];
@@ -333,6 +368,13 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         sig(2, 1) += ds(4);
         sig(0, 2) += ds(5);
         sig(2, 0) += ds(5);
+
+        // 增量变形梯度 ΔF̄ = I + H + ΔF̃（增强梯度用与凝聚相同的试算构形
+        // Jacobian）。其对称部分即本增量实际进入应力的应变增量。
+        core.dFbar[static_cast<size_t>(ip)] =
+            Matrix3d::Identity() + h_inc_ip[ip] +
+            enhanced_gradient_tensor(kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+                                     t_end_inv, det_t_end / det_end_ip[ip], dq);
 
         // f_Aa = Σ_ip detJ_end · σ_aj · ∂N_A/∂x_j|_end
         const double w = det_end_ip[ip];
@@ -380,16 +422,15 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
     const double* coords0,
     const double* u_trial,
     const double* u_n,
-    const Component::C3D8FullLGState& state_n,
+    const Component::C3D8ILGState& state_n,
     double E, double nu,
     bool need_tangent)
 {
     C3D8ILGElementResult result;
 
-    // --- 1) 初始构形几何校验 + 参考物理梯度（LE 输出用）---
+    // --- 1) 初始构形几何校验 ---
     // 准则同小应变 C3D8I 核：任一 IP detJ0 非有限/非正或相对奇异
     // -> geom_ok=false（cutback 至步长下限后显式失败，报告单元号）。
-    double g0[8][8][3];  // g0[ip][A][i] = ∂N_A/∂X_i at Gauss point ip
     for (int ip = 0; ip < 8; ++ip) {
         double det0 = 0.0;
         double g[8][3];
@@ -397,16 +438,13 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
                               g, det0)) {
             return result;  // 退化/无效初始单元
         }
-        for (int A = 0; A < 8; ++A) {
-            for (int i = 0; i < 3; ++i) {
-                g0[ip][A][i] = g[A][i];
-            }
-        }
     }
 
-    // --- 2) 已提交逐 IP Cauchy 应力（首增量取零）---
+    // --- 2) 已提交逐 IP Cauchy 应力与累计总变形梯度（首增量取零/单位）---
     std::array<Matrix3d, 8> s_n;
+    std::array<Matrix3d, 8> fbar_n;
     s_n.fill(Matrix3d::Zero());
+    fbar_n.fill(Matrix3d::Identity());
     if (state_n.initialized) {
         for (int ip = 0; ip < 8; ++ip) {
             Matrix3d& s = s_n[static_cast<size_t>(ip)];
@@ -419,6 +457,12 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
             s(2, 1) = state_n.stress[ip][4];
             s(0, 2) = state_n.stress[ip][5];
             s(2, 0) = state_n.stress[ip][5];
+            Matrix3d& f = fbar_n[static_cast<size_t>(ip)];
+            for (int r = 0; r < 3; ++r) {
+                for (int c = 0; c < 3; ++c) {
+                    f(r, c) = state_n.fbar[ip][3 * r + c];
+                }
+            }
         }
     }
 
@@ -501,7 +545,8 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
         result.tangent_valid = true;
     }
 
-    // --- 5) trial 状态: 逐 IP 当前构形 Cauchy 应力、对数应变、体积 ---
+    // --- 5) trial 状态: 逐 IP 当前构形 Cauchy 应力、累计总变形梯度、
+    //        对数应变、体积 ---
     for (int ip = 0; ip < 8; ++ip) {
         const Matrix3d& sig = core.sigma[static_cast<size_t>(ip)];
         result.trial.stress[ip][0] = sig(0, 0);
@@ -511,17 +556,22 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
         result.trial.stress[ip][4] = sig(1, 2);
         result.trial.stress[ip][5] = sig(0, 2);
 
-        // 空间对数应变（相对初始构形）: F_ip = I + grad_0(u_trial)。
-        // 首版只含协调部分（内部自由度只凝聚增量，不保存累计模态）。
-        Matrix3d F = Matrix3d::Identity();
-        for (int A = 0; A < 8; ++A) {
-            for (int a = 0; a < 3; ++a) {
-                for (int b = 0; b < 3; ++b) {
-                    F(a, b) += u_trial[3 * A + a] * g0[ip][A][b];
-                }
+        // 累计总变形梯度 F̄(n+1) = ΔF̄(n+1)·F̄(n)，含不相容模式贡献。
+        const Matrix3d fbar =
+            core.dFbar[static_cast<size_t>(ip)] * fbar_n[static_cast<size_t>(ip)];
+        const double det_fbar = fbar.determinant();
+        if (!std::isfinite(det_fbar) || det_fbar <= 0.0) {
+            return result;  // 累计变形梯度翻转或退化 -> cutback
+        }
+        for (int r = 0; r < 3; ++r) {
+            for (int c = 0; c < 3; ++c) {
+                result.trial.fbar[ip][3 * r + c] = fbar(r, c);
             }
         }
-        spatial_log_strain(F, result.trial.le_strain[ip]);
+
+        // 空间对数应变由累计 F̄ 得到（0.5 log(F̄F̄ᵀ)），因此包含不相容模式
+        // 抵消掉的局部体积变化。
+        spatial_log_strain(fbar, result.trial.le_strain[ip]);
     }
     result.trial.evol = core.evol;
     result.trial.initialized = true;

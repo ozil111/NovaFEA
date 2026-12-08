@@ -50,6 +50,18 @@ Component::C3D8FullLGState* AcceptedState::full_history(ElementKey key) {
                               : std::get_if<Component::C3D8FullLGState>(history);
 }
 
+const Component::C3D8ILGState* AcceptedState::incompatible_history(ElementKey key) const {
+    const ElementHistory* history = element(key);
+    return history == nullptr ? nullptr
+                              : std::get_if<Component::C3D8ILGState>(history);
+}
+
+Component::C3D8ILGState* AcceptedState::incompatible_history(ElementKey key) {
+    ElementHistory* history = element(key);
+    return history == nullptr ? nullptr
+                              : std::get_if<Component::C3D8ILGState>(history);
+}
+
 StateManager& StateManager::register_in(entt::registry& registry) {
     return registry.ctx().insert_or_assign<StateManager>(StateManager{});
 }

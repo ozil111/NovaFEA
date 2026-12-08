@@ -24,11 +24,13 @@
 //     de_u = sym(H) (Voigt 工程剪), W = skew(H),
 //     dR = (I - W/2)^-1 (I + W/2) (Cayley 旋转);
 //   - 不可压缩模式 (Abaqus Theory "Continuum elements with incompatible
-//     modes"): G̃(ξ) = α_i·[j(0)/j(ξ)]·ξ_i·t⁻¹ + β_l·[j(0)/j(ξ)]·ϑ_l·I,
-//     其中 t = ∂x/∂ξ|ξ=0 与 j(ξ) = det(∂x/∂ξ) 均取**试算 (终点) 构形**,
-//     体积因子 j(0)/j(ξ) 保证 ∫G̃ dV ≡ 0 (常应变 patch test);
+//     modes", 几何非线性一节): 不相容模式加在**增量变形梯度**上,
+//       ΔF̄ = ΔF + ΔF̃,  ΔF̃(ξ) = Δα_i·[j(0)/j(ξ)]·ξ_i·t⁻¹
+//                          + Δβ_l·[j(0)/j(ξ)]·ϑ_l·I,
+//     其中 t = ∂x/∂ξ|ξ=0 与 j(ξ) = det(∂x/∂ξ) 取试算构形 (本内核约定,
+//     见「首版限制」第 4 条), 体积因子 j(0)/j(ξ) 保证 ∫G̃ dV ≡ 0;
 //   - 增强应变增量 de_q = B_q(ξ)·Δq (B_q 布局与小应变核一致, 6x13,
-//     Voigt 11,22,33,12,23,13 工程剪);
+//     Voigt 11,22,33,12,23,13 工程剪), 是 ΔF̃ 的对称部分;
 //   - 内部自由度凝聚 (当前构形虚功): Σ_ip detJ_end·B_qᵀ·σ_trial = 0,
 //     σ_trial = dR σ_n dRᵀ + C:(de_u + B_q Δq) 对 Δq 线性, 故
 //       K_qq Δq = -Σ_ip detJ_end·B_qᵀ·(σ_rot + C:de_u),
@@ -38,21 +40,27 @@
 //   - 切线: 对试位移的中心差分 FD + 对称化 (凝聚后的残差对 u_trial
 //     求导, 内部自由度的随动已隐含在每次扰动重新凝聚中; 装配端 LDLT
 //     只读下三角);
-//   - trial 状态写 Component::C3D8FullLGState (8 IP Cauchy 应力 S、
-//     空间对数应变 LE、当前体积 EVOL), 与 C3D8 全积分大变形共用同一
-//     历史载体, 输出层 (Csv/Vtk) 无需区分公式即可按 8 IP 输出。
+//   - **累计总变形梯度** (Abaqus 理论: F̄(n+1) = ΔF̄(n+1)·…·ΔF̄(1)):
+//     逐 IP 累乘 ΔF̄ = I + H + ΔF̃ (H 为中点构形位移梯度, ΔF̃ 为完整
+//     增强梯度张量), 结果存入 Component::C3D8ILGState::fbar, 是继续
+//     计算所必需的历史量;
+//   - trial 状态写 Component::C3D8ILGState (8 IP Cauchy 应力 S、累计
+//     F̄、空间对数应变 LE、当前体积 EVOL)。LE 由**累计 F̄** 得到
+//     (0.5 log(F̄F̄ᵀ)), 因而包含不相容模式的贡献; 只用节点位移构造的
+//     F = I + ∇_X u 会保留本应被体积增强模式抵消的局部体积变化。
 //
 // 几何护栏: 中点/终点构形任一 IP detJ 非有限/非正或相对 Hadamard 上界
-// 近奇异, 或终点构形中心 Jacobian 退化 -> geom_ok=false -> 调用方 cutback
-// (对应 UEL pnewdt 语义)。
+// 近奇异, 或终点构形中心 Jacobian 退化, 或累计 F̄ 的行列式非有限/非正
+// -> geom_ok=false -> 调用方 cutback (对应 UEL pnewdt 语义)。
 //
 // 首版限制 (实现取舍, 不是隐含语义):
-//   1. 内部自由度只凝聚**增量** Δq, 不保存累计模态历史, 因此 LE 输出
-//      只由协调变形梯度 F = I + grad_0(u_trial) 计算, 不含增强部分;
-//   2. 体积模态 β 按小应变核的加性方式进入应变增量 (未采用乘性
-//      exp(Σ ct·ϑ_l·Δβ_l) 形式);
-//   3. 材料为小应变各向同性线弹性 D(E, ν) 的客观增量 (hypoelastic),
-//      无中间构形 push-forward; 超弹材料由准备阶段拒绝。
+//   1. 体积模态 β 按小应变核的加性方式进入应变增量与 ΔF̃ (未采用
+//      Abaqus 的乘性 exp(Σ Δβ_l·[j(0)/j(ξ)]·ϑ_l) 形式);
+//   2. 材料为小应变各向同性线弹性 D(E, ν) 的客观增量 (hypoelastic),
+//      无中间构形 push-forward; 超弹材料由准备阶段拒绝;
+//   3. ΔF 用中点构形位移梯度近似 (I + H), 与本内核的应力增量一致;
+//   4. 增强模式的 Jacobian 取试算构形, 而 Abaqus 公开理论取增量起点
+//      构形 (t_t, j(ξ)|_t)。这影响应力的体积响应, 不在本轮 LE 修复范围。
 // -------------------------------------------------------------------
 
 namespace c3d8i_lg {
@@ -62,7 +70,7 @@ struct C3D8ILGElementResult {
     bool tangent_valid = false;  // need_tangent 且成功计算时为 true
     double ke[24 * 24] = {};     // row-major 切线刚度 K_t
     double f_int[24] = {};       // 内力（正号，对应 UEL rhs 的相反数）
-    Component::C3D8FullLGState trial;  // 收敛候选状态（NEED_STATE_UPDATE 语义）
+    Component::C3D8ILGState trial;  // 收敛候选状态（NEED_STATE_UPDATE 语义）
 };
 
 /**
@@ -70,7 +78,8 @@ struct C3D8ILGElementResult {
  * @param coords0  初始坐标，node-major（A*3+i），24 个 double
  * @param u_trial  增量终点试位移（总位移），node-major
  * @param u_n      增量起点总位移（HW 增量运动学的已提交构形），node-major
- * @param state_n  增量起点的收敛状态（sigma_n 取自 state_n.stress[ip]）
+ * @param state_n  增量起点的收敛状态（sigma_n 取自 state_n.stress[ip]，
+ *                 累计 F̄ 取自 state_n.fbar[ip]；首增量为零状态）
  * @param E, nu    线弹性材料参数
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
  * @return 结果结构体；geom_ok=false 时其余输出无意义
@@ -79,7 +88,7 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
     const double* coords0,
     const double* u_trial,
     const double* u_n,
-    const Component::C3D8FullLGState& state_n,
+    const Component::C3D8ILGState& state_n,
     double E, double nu,
     bool need_tangent);
 
