@@ -34,6 +34,8 @@ c3d8i_nlgeom_bend_taper
 *Material, name=MAT
 *Elastic
 1000.0, 0.3
+*AMPLITUDE, NAME=BEND_RAMP
+0.0, 0.0, 1.0, 1.0
 *Step, name=BEND, nlgeom=YES, inc=200
 *Static
 0.025, 1., 1.e-8, 0.025
@@ -42,7 +44,7 @@ c3d8i_nlgeom_bend_taper
 2, 1, 3
 3, 1, 3
 4, 1, 3
-*Cload
+*Cload, amplitude=BEND_RAMP
 17, 2, -0.225
 18, 2, -0.225
 19, 2, -0.225

@@ -34,6 +34,8 @@ c3d8i_nlgeom_small_load_linear
 *Material, name=MAT
 *Elastic
 1000.0, 0.3
+*AMPLITUDE, NAME=BEND_RAMP
+0.0, 0.0, 1.0, 1.0
 *Step, name=BEND, nlgeom=NO, inc=200
 *Static
 0.025, 1., 1.e-8, 0.025
@@ -42,7 +44,7 @@ c3d8i_nlgeom_small_load_linear
 2, 1, 3
 3, 1, 3
 4, 1, 3
-*Cload
+*Cload, amplitude=BEND_RAMP
 17, 2, -2.25e-05
 18, 2, -2.25e-05
 19, 2, -2.25e-05

@@ -27,6 +27,10 @@ Conventions (design doc):
     boundaries (no single linear ramp to the rotated end configuration);
     *STATIC, DIRECT keeps the accepted times on those breakpoints.
   - BC magnitude 1.0 with raw-value amplitude tables.
+  - Cantilever tip *CLOAD carries an explicit linear ramp amplitude
+    (BEND_RAMP) so NovaFEA and Abaqus/Standard share the loading history;
+    Abaqus ramps an amplitude-less *CLOAD linearly over a static step,
+    NovaFEA applies the full value from the first increment.
   - Element output always carries EVOL next to S/LE (YES) or S/E (NO),
     because the NovaFEA CSV exporter writes EVOL rows for every solid
     element and the element_fields comparator requires identical rows.
@@ -173,6 +177,11 @@ def emit_output(lines, strain_var):
 
 
 def emit_cantilever_step(lines, *, nlgeom, load, strain_var, step_name='BEND'):
+    # Explicit linear ramp for the tip loads: Abaqus/Standard ramps a
+    # *CLOAD without AMPLITUDE linearly over a static step, while NovaFEA
+    # applies the full value from the first increment.  Declaring the ramp
+    # makes both solvers follow the same loading history.
+    emit_amplitude(lines, 'BEND_RAMP', [(0.0, 0.0), (1.0, 1.0)])
     lines.append('*Step, name=%s, nlgeom=%s, inc=200'
                  % (step_name, 'YES' if nlgeom else 'NO'))
     lines.append('*Static')
@@ -180,7 +189,7 @@ def emit_cantilever_step(lines, *, nlgeom, load, strain_var, step_name='BEND'):
     lines.append('*Boundary')
     for nid in ROOT_NODES:
         lines.append('%d, 1, 3' % nid)
-    lines.append('*Cload')
+    lines.append('*Cload, amplitude=BEND_RAMP')
     for nid in TIP_NODES:
         lines.append('%d, 2, %s' % (nid, num(load)))
     emit_output(lines, strain_var)
