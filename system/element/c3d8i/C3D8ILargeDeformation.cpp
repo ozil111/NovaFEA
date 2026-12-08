@@ -374,9 +374,13 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     //   dR    = Cayley(skew(L)),  σ_rot = dR σ_n dRᵀ
     //   C     = B_q(t_n⁻¹·((I + F_p)/2)^{-1})          (中点构形增强应变矩阵)
     //   e     = L - C·Δq                              (协调应变增量)
-    // 内部自由度虚功在**增量起点**构形上积分:
-    //   Σ_ip detJ_n·Cᵀ·(σ_rot + C_mat:e) = 0
-    // L、dR、C 都依赖 Δq, 故对 Δq 做不动点迭代 (每次重新组装并求解 13x13)。
+    // 应力增量用中点矩阵 C, 而**内部自由度虚功的投影矩阵**按 Abaqus 理论取
+    // 增量末端的增强主变形梯度逆:
+    //   T     = B_q(t_n⁻¹·F_p^{-1})                   (体积模态列不变)
+    //   Σ_ip detJ_n·Tᵀ·(σ_rot + C_mat:e) = 0
+    // 两者用同一个矩阵会把中点构形的虚功投影到增量末端应力上, 使求出的
+    // 内部模态增量有偏差 (bend 算例 S12/LE12 超差的主因)。
+    // L、dR、C、T 都依赖 Δq, 故对 Δq 做不动点迭代 (每次重新组装并求解 13x13)。
     Vec13 dq = Vec13::Zero();
     bool converged = false;
     for (int iter = 0; iter < kMaxCondenseIter; ++iter) {
@@ -395,12 +399,20 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
             if (!std::isfinite(det_mid) || det_mid <= 0.0) {
                 return core;  // (I + F_p)/2 退化 -> cutback
             }
+            const double det_fp = f_p.determinant();
+            if (!std::isfinite(det_fp) || det_fp <= 0.0) {
+                return core;  // 增量末端 F_p 退化 -> cutback
+            }
             const Matrix3d inv_mid = mid.inverse();
             const Matrix3d t_eff = t_n_inv * inv_mid;
+            const Matrix3d t_end = t_n_inv * f_p.inverse();
 
             Mat6x13 Cq;
             form_enhanced_matrices(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_eff,
                                    j0j, Cq);
+            Mat6x13 Tq;
+            form_enhanced_matrices(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_end,
+                                   j0j, Tq);
             const Matrix3d c_dq = enhanced_primary_tensor(
                                       kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                                       t_eff, j0j, dq) + dFv;
@@ -417,8 +429,8 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
             const double w = det_n_ip[ip];
             const Vec6 sig0 =
                 stress_to_voigt(sig_rot) + D * strain_to_voigt(e_inc);
-            Kqq.noalias() += w * (Cq.transpose() * (D * Cq));
-            rhs.noalias() -= w * (Cq.transpose() * sig0);
+            Kqq.noalias() += w * (Tq.transpose() * (D * Cq));
+            rhs.noalias() -= w * (Tq.transpose() * sig0);
         }
 
         Eigen::LDLT<Mat13> ldlt(Kqq);
