@@ -187,7 +187,7 @@ void form_enhanced_matrices(
 // 其中 g_i(j) = ξ_i·(t⁻¹)_ij·[j(0)/j(ξ)]（与 form_enhanced_matrices 同一
 // 来源：主模态只有第 m 行非零，ΔF̃(m,j) = g_i(j)）。其对称部分按 Voigt
 // 工程剪展开即 B_q·Δq；这里需要完整张量是因为累计总变形梯度
-// F̄ = Π ΔF̄ 需要 ΔF̄ = I + H + ΔF̃ 的非对称部分。
+// F̄ = Π ΔF̄ 需要 ΔF̄ = ΔF + ΔF̃ 的非对称部分。
 // -------------------------------------------------------------------
 Matrix3d enhanced_gradient_tensor(
     double xi, double eta, double zeta,
@@ -243,7 +243,7 @@ Vec6 stress_to_voigt(const Matrix3d& s) {
 struct C3D8ILGCore {
     bool ok = false;
     std::array<Matrix3d, 8> sigma{};  // trial Cauchy 应力（逐 IP）
-    std::array<Matrix3d, 8> dFbar{}; // 增量变形梯度 ΔF̄ = I + H + ΔF̃（逐 IP）
+    std::array<Matrix3d, 8> dFbar{}; // 增量变形梯度 ΔF̄ = ΔF + ΔF̃（逐 IP）
     double f_int[24] = {};            // 当前构形内力
     double evol = 0.0;                // 当前构形体积 Σ w·detJ_end
     Vec13 dq = Vec13::Zero();         // 凝聚得到的内部自由度增量（诊断用）
@@ -379,10 +379,23 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         sig(0, 2) += ds(5);
         sig(2, 0) += ds(5);
 
-        // 增量变形梯度 ΔF̄ = I + H + ΔF̃（增强梯度用与凝聚相同的增量起点
-        // 构形 Jacobian）。其对称部分即本增量实际进入应力的应变增量。
+        // 增量变形梯度 ΔF̄ = ΔF + ΔF̃（增强梯度用与凝聚相同的增量起点
+        // 构形 Jacobian）。协调部分 ΔF = ∂x_{n+1}/∂x_n = I + G，
+        // G = ∂Δu/∂x_n 取增量起点构形梯度。中点梯度 H 与 G 的关系由
+        // J_mid = (I + G/2)·J_n 精确给出 H = G·(I + G/2)^{-1}，故
+        //   ΔF = I + G = (I + H/2)·(I - H/2)^{-1}
+        // 纯转动下 H 反对称, 该式退化为 Cayley 正交旋转; 直接取 I + H
+        // 会在转动平面内引入长度放大, 把刚体转动累计成假应变。
+        const Matrix3d h_half = 0.5 * h_inc_ip[ip];
+        const Matrix3d amat = Matrix3d::Identity() - h_half;
+        const double det_amat = amat.determinant();
+        if (!std::isfinite(det_amat) || det_amat <= 0.0) {
+            return core;  // I - H/2 = (I + G/2)^{-1} 退化 -> cutback
+        }
+        const Matrix3d dF_compat =
+            (Matrix3d::Identity() + h_half) * amat.inverse();
         core.dFbar[static_cast<size_t>(ip)] =
-            Matrix3d::Identity() + h_inc_ip[ip] +
+            dF_compat +
             enhanced_gradient_tensor(kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                                      t_n_inv, det_t_n / det_n_ip[ip], dq);
 
