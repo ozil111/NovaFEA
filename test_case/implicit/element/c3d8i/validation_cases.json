@@ -592,6 +592,889 @@
           }
         ]
       }
+    },
+    {
+      "name": "element_c3d8i_nlgeom_bend",
+      "description": "C3D8I 线弹性大变形悬臂弯曲（首例红测）：8×1×1 mm 梁、4 个 C3D8I、E=1000 MPa、ν=0.3，根部节点 1–4 固定，端部节点 17–20 各施加全局 Y 向 −0.225 N 定向节点力，NLGEOM=YES、*STATIC 0.025/1/1e-8/0.025。Abaqus/Standard R2019x 参考：末帧自由端平均 U1=−0.216729 mm、U2=−1.705768 mm、根部合反力 RF2=+0.899992 N。验收全场节点 U（1e-6 mm + 1%·|参考|）与 4×8 个积分点 S/LE（rtol 2%、S atol 0.01 MPa、LE atol 1e-5）及 EVOL 与本次 Abaqus 结果一致；U1 可识别误走小变形路径，U2 可识别误走普通 C3D8 全积分路径。设计来自 Obsidian 2026-12-08「C3D8I 线弹性大变形 TDD 设计」。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8i_lg",
+        "validation",
+        "bend",
+        "multi-element"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend.jsonc",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend.vtk",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend_disp.csv",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend_disp.csv",
+            "type": "csv",
+            "rtol": 0.01,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_bend/c3d8i_nlgeom_bend_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-05
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8i_nlgeom_bend_linear",
+      "description": "首例的 NLGEOM=NO 对照（同一网格与载荷）：Abaqus 参考末帧自由端平均 U1=0、U2=−1.800028 mm、RF2=+0.900000 N。用于校验首例判据的区分能力并隔离 YES/NO 分派差异；按小变形线性容差与 Abaqus 对齐（U rtol 1e-4 / atol 1e-8，S atol 1e-6、E atol 1e-9）。设计来自 Obsidian 2026-12-08「C3D8I 线弹性大变形 TDD 设计」。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "linear-static",
+        "c3d8i_lg",
+        "validation",
+        "bend",
+        "multi-element",
+        "control"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,E,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear.jsonc",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear.vtk",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear_disp.csv",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear_disp.csv",
+            "type": "csv",
+            "rtol": 0.0001,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_linear/c3d8i_nlgeom_bend_linear_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.0001,
+            "atol": 1e-06,
+            "channels": {
+              "S": {
+                "atol": 1e-06
+              },
+              "E": {
+                "atol": 1e-09
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8i_nlgeom_bend_c3d8",
+      "description": "首例的普通全积分对照（TYPE=C3D8、NLGEOM=YES，同网格同载荷）：Abaqus 参考末帧自由端平均 U1=−0.060757 mm、U2=−0.915764 mm。用于证明首例判据能区分 C3D8I 增强模式与普通 C3D8 全积分。设计来自 Obsidian 2026-12-08「C3D8I 线弹性大变形 TDD 设计」。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8i_lg",
+        "validation",
+        "bend",
+        "multi-element",
+        "control"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8.jsonc",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8.vtk",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8_disp.csv",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8_disp.csv",
+            "type": "csv",
+            "rtol": 0.01,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_c3d8/c3d8i_nlgeom_bend_c3d8_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-05
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8i_nlgeom_small_load",
+      "description": "同一悬臂的小载荷极限（每节点 −2.25e−5 N，总力 −9e−5 N），NLGEOM=YES：自由端平均 U2 约 −1.80e−4 mm。覆盖增强模式及其凝聚后刚度在零变形附近与现有 C3D8I 小变形路径的衔接。设计中的跨分支差值判据（1e-8 mm + 0.2%·|U2_NO|）需要新增比较器，本轮未注册。设计来自 Obsidian 2026-12-08「C3D8I 线弹性大变形 TDD 设计」。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8i_lg",
+        "validation",
+        "bend",
+        "multi-element",
+        "small-load"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load.jsonc",
+          "implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load.vtk",
+          "implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load_disp.csv",
+          "implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_nlgeom_small_load/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load_disp.csv",
+            "type": "csv",
+            "rtol": 0.01,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_small_load/c3d8i_nlgeom_small_load_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-05
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8i_nlgeom_small_load_linear",
+      "description": "小载荷极限的 NLGEOM=NO 分支（每节点 −2.25e−5 N），作为 YES 分支的线性参照，按小变形线性容差与 Abaqus 对齐。设计来自 Obsidian 2026-12-08「C3D8I 线弹性大变形 TDD 设计」。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "linear-static",
+        "c3d8i_lg",
+        "validation",
+        "bend",
+        "multi-element",
+        "small-load",
+        "control"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,E,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear.jsonc",
+          "implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear.vtk",
+          "implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear_disp.csv",
+          "implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear_disp.csv",
+            "type": "csv",
+            "rtol": 0.0001,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.0001,
+            "atol": 1e-06,
+            "channels": {
+              "S": {
+                "atol": 1e-06
+              },
+              "E": {
+                "atol": 1e-09
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8i_nlgeom_patch_rot",
+      "description": "畸变 patch 刚体转动：复用 c3d8i_patch_warped 的 2×2×2 网格与材料，14 号中心节点三个自由度自由，其余 26 个节点按 u_k=c+Rz(kπ/2N)(X−c)−X 施加绕 z 轴、过点 (1,1,1) 的 90° 转动，N=40 等增量（*STATIC, DIRECT；逐节点逐分量表格幅值，断点即增量边界，避免单一线性 ramp 走弦线）。14 号节点末帧解析位移 (−0.05, 0.39, 0) mm（analytic_disp，各分量 atol 1e-6 mm）；全场 U 与 64 个积分点 S/LE/EVOL 对照 Abaqus，通道 atol 收紧到 |S|/E≈1e-6、|LE|≈1e-6 量级。近零 S/LE 的绝对判据需先做 40/80 增量预跑量化离散转动路径误差后冻结，本轮仅以 Abaqus 对照注册。设计来自 Obsidian 2026-12-08「C3D8I 线弹性大变形 TDD 设计」。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8i_lg",
+        "validation",
+        "patch",
+        "large-rotation",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot.jsonc",
+          "implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot.vtk",
+          "implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot_disp.csv",
+          "implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot_disp.csv",
+            "type": "csv",
+            "rtol": 0.01,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.001,
+            "channels": {
+              "S": {
+                "atol": 0.001
+              },
+              "LE": {
+                "atol": 1e-06
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          },
+          {
+            "type": "analytic_disp",
+            "actual": "implicit/element/c3d8i/c3d8i_nlgeom_patch_rot/c3d8i_nlgeom_patch_rot_disp.csv",
+            "options": {
+              "targets": [
+                {
+                  "name": "center_u1",
+                  "node": 14,
+                  "component": "u1",
+                  "target": -0.05,
+                  "atol": 1e-06
+                },
+                {
+                  "name": "center_u2",
+                  "node": 14,
+                  "component": "u2",
+                  "target": 0.39,
+                  "atol": 1e-06
+                },
+                {
+                  "name": "center_u3",
+                  "node": 14,
+                  "component": "u3",
+                  "target": 0.0,
+                  "atol": 1e-06
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8i_nlgeom_bulk",
+      "description": "体积增强模式 NLGEOM：单个砖块 [-1,1]×[-0.5,0.5]×[-0.75,0.75]、ν=0.49，全节点规定 u=(0.01xyz, 0, 0)，NLGEOM=YES（*STATIC, DIRECT，10 等增量）。验收 8 个积分点 S/LE/EVOL 与 Abaqus 一致（rtol 2%、S atol 0.01 MPa、LE atol 1e-5）；设计要求的静水应力与偏应变分项报告需要新增比较器，本轮未注册。小应变极限仍由 element_c3d8i_bulk_mixed 覆盖。设计来自 Obsidian 2026-12-08「C3D8I 线弹性大变形 TDD 设计」。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8i_lg",
+        "validation",
+        "bulk",
+        "single-element",
+        "displacement-controlled"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk.jsonc",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk.vtk",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk_disp.csv",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bulk/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk_disp.csv",
+            "type": "csv",
+            "rtol": 0.01,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_bulk/c3d8i_nlgeom_bulk_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-05
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8i_nlgeom_bend_taper",
+      "description": "网格畸变：复用 c3d8i_bend_taper 的非仿射网格与首例相同的悬臂边界和载荷（每节点 −0.225 N），NLGEOM=YES。验收全场节点 U 与积分点 S/LE/EVOL 对照 Abaqus，覆盖非仿射映射随构型改变的影响。设计标注该例在首例通过后再启用，本轮按 TDD 红灯一并注册。设计来自 Obsidian 2026-12-08「C3D8I 线弹性大变形 TDD 设计」。",
+      "tags": [
+        "c3d8i",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8i_lg",
+        "validation",
+        "bend",
+        "taper",
+        "multi-element"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper.jsonc",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper.vtk",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper_disp.csv",
+          "implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper.jsonc",
+              "--output",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper.vtk",
+              "--output-csv",
+              "implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper_disp.csv",
+            "type": "csv",
+            "rtol": 0.01,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8i/c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper_elements.csv",
+            "type": "element_fields",
+            "rtol": 0.02,
+            "atol": 0.01,
+            "channels": {
+              "S": {
+                "atol": 0.01
+              },
+              "LE": {
+                "atol": 1e-05
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
     }
   ]
 }

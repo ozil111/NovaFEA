@@ -1,0 +1,60 @@
+*Heading
+c3d8i_nlgeom_bend_linear
+** C3D8I NLGEOM=NO control of the large-displacement cantilever
+*Node
+1, 0.0, -0.5, -0.5
+2, 0.0, -0.5, 0.5
+3, 0.0, 0.5, -0.5
+4, 0.0, 0.5, 0.5
+5, 2.0, -0.5, -0.5
+6, 2.0, -0.5, 0.5
+7, 2.0, 0.5, -0.5
+8, 2.0, 0.5, 0.5
+9, 4.0, -0.5, -0.5
+10, 4.0, -0.5, 0.5
+11, 4.0, 0.5, -0.5
+12, 4.0, 0.5, 0.5
+13, 6.0, -0.5, -0.5
+14, 6.0, -0.5, 0.5
+15, 6.0, 0.5, -0.5
+16, 6.0, 0.5, 0.5
+17, 8.0, -0.5, -0.5
+18, 8.0, -0.5, 0.5
+19, 8.0, 0.5, -0.5
+20, 8.0, 0.5, 0.5
+*Element, type=C3D8I
+1, 1, 5, 7, 3, 2, 6, 8, 4
+2, 5, 9, 11, 7, 6, 10, 12, 8
+3, 9, 13, 15, 11, 10, 14, 16, 12
+4, 13, 17, 19, 15, 14, 18, 20, 16
+*ELSET, ELSET=SOLID
+1, 2, 3, 4
+*Solid Section, elset=SOLID, material=MAT
+,
+*Material, name=MAT
+*Elastic
+1000.0, 0.3
+*AMPLITUDE, NAME=BEND_RAMP
+0.0, 0.0, 1.0, 1.0
+*Step, name=BEND, nlgeom=NO, inc=200
+*Static
+0.025, 1., 1.e-8, 0.025
+*Boundary
+1, 1, 3
+2, 1, 3
+3, 1, 3
+4, 1, 3
+*Cload, amplitude=BEND_RAMP
+17, 2, -0.225
+18, 2, -0.225
+19, 2, -0.225
+20, 2, -0.225
+*Output, field, frequency=1
+*Node Output
+U, RF
+*Element Output, position=INTEGRATION POINTS
+S, E
+*Output, field, frequency=1
+*Element Output
+EVOL
+*End Step

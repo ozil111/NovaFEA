@@ -42,10 +42,12 @@ using ElementKey = int;
 using NodeKey = int;
 
 /// Element history payload. One element holds exactly one alternative, chosen
-/// by its formulation: C3D8R/EAS/Tet4 reduced history or C3D8 full-integration
-/// per-IP history. A different alternative means "no usable history".
+/// by its formulation: C3D8R/EAS/Tet4 reduced history, C3D8 full-integration
+/// per-IP history, or C3D8I per-IP history with the accumulated enhanced
+/// deformation gradient. A different alternative means "no usable history".
 using ElementHistory =
-    std::variant<Component::C3D8LGState, Component::C3D8FullLGState>;
+    std::variant<Component::C3D8LGState, Component::C3D8FullLGState,
+                 Component::C3D8ILGState>;
 
 struct AcceptedState {
     /// Analysis progress. Output and restart read these, never runner locals.
@@ -69,6 +71,8 @@ struct AcceptedState {
     Component::C3D8LGState* reduced_history(ElementKey key);
     const Component::C3D8FullLGState* full_history(ElementKey key) const;
     Component::C3D8FullLGState* full_history(ElementKey key);
+    const Component::C3D8ILGState* incompatible_history(ElementKey key) const;
+    Component::C3D8ILGState* incompatible_history(ElementKey key);
 };
 
 struct CommitResult {

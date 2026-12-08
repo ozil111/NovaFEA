@@ -154,9 +154,27 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             ed.type_id = type_id;
 
             // LG 分支: 从状态层的已接受单元历史输出 (对应 UEL SVARS 提交值)。
+            // C3D8I LG: 8 IP × S/LE + EVOL (历史含累计 F̄, LE 由它得到)
             // C3D8 全积分 LG: 8 IP × S/LE + EVOL
             // (97 行/单元, 行序对齐 Abaqus 提取; LG 套件 gap#1)
             if (type_id == 308) {
+                const Component::C3D8ILGState* incomp =
+                    solver_state != nullptr ? solver_state->incompatible_history(eid) : nullptr;
+                if (incomp != nullptr) {
+                    const auto& st = *incomp;
+                    ed.is_lg = true;
+                    ed.valid = true;
+                    ed.n_ip = 8;
+                    for (int ip = 0; ip < 8; ++ip) {
+                        for (int c = 0; c < 6; ++c) {
+                            ed.stress_ip(ip, c) = st.stress[ip][c];
+                            ed.strain_ip(ip, c) = st.le_strain[ip][c];
+                        }
+                    }
+                    ed.evol = st.evol;
+                    elem_data.push_back(ed);
+                    continue;
+                }
                 const Component::C3D8FullLGState* full =
                     solver_state != nullptr ? solver_state->full_history(eid) : nullptr;
                 if (full != nullptr) {

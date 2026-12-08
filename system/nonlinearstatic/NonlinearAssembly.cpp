@@ -20,6 +20,7 @@
 #include "contact/ImplicitContact.h"
 #include "contact/ImplicitMortarContact.h"
 #include "element/c3d8/C3D8LargeDeformation.h"
+#include "element/c3d8i/C3D8ILargeDeformation.h"
 #include "element/c3d8r/C3D8RLargeDeformation.h"
 #include "element/c3d8r/C3D8RHyper53.h"
 #include "element/tet4/Tet4LargeDeformation.h"
@@ -102,6 +103,8 @@ struct ElementCompute {
     Component::C3D8LGState trial_state{};
     bool full_lg = false;            // C3D8 全积分内核: 写 full_trial_state 而非 trial_state
     Component::C3D8FullLGState full_trial_state{};  // 8 IP trial 状态 (full_lg)
+    bool incomp_lg = false;          // C3D8I 内核: 写 incomp_trial_state
+    Component::C3D8ILGState incomp_trial_state{};  // 8 IP + 累计 F̄ (incomp_lg)
     std::array<double, 24> f_int{};
     std::array<int, 24> dof{};       // 全局 dof 索引; <0 表示该分量不计入
 };
@@ -420,6 +423,47 @@ AssembleResult assemble_nonlinear(
                     continue;
                 }
 
+                // C3D8I 公式大变形: 8 高斯点 + 当前构形不可压缩模式 (13 个
+                // 内部自由度在内核内逐次求值凝聚)。历史载体是 C3D8ILGState:
+                // 除逐 IP 应力外还保存累计总变形梯度 F̄（含不相容模式），
+                // LE 输出由它得到。
+                if (kernel == formulation::NonlinearKernel::C3D8ILinearElastic) {
+                    const auto* incomp_history = accepted.incompatible_history(eid);
+                    Component::C3D8ILGState incomp_state_n;
+                    if (incomp_history != nullptr) {
+                        incomp_state_n = *incomp_history;
+                    }
+                    const auto ilg_result = c3d8i_lg::compute_c3d8i_lg_element(
+                        coords0.data(), u_e.data(), u_n_e.data(), incomp_state_n,
+                        E_mat, nu_mat, need_tangent);
+                    if (!ilg_result.geom_ok) {
+                        out.geom_ok = false;
+                        continue;
+                    }
+                    std::copy(ilg_result.f_int, ilg_result.f_int + 24,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.incomp_trial_state = ilg_result.trial;
+                    out.incomp_lg = true;
+                    if (want_K) {
+                        for (int i = 0; i < 24; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 24; ++j) {
+                                const double v = ilg_result.ke[i * 24 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
+                }
+
                 const auto lg_result = c3d8r_lg::compute_c3d8r_lg_element(
                     coords0.data(), u_e.data(), u_n_e.data(), state_n,
                     E_mat, nu_mat, /*invert_method=*/1, need_tangent);
@@ -544,7 +588,9 @@ AssembleResult assemble_nonlinear(
         for (int idx = 0; idx < n_elem; ++idx) {
             const ElementCompute& r = results[static_cast<size_t>(idx)];
             if (!r.valid || r.uid < 0) continue;
-            if (r.full_lg) {
+            if (r.incomp_lg) {
+                trial->set_element(r.uid, r.incomp_trial_state);
+            } else if (r.full_lg) {
                 trial->set_element(r.uid, r.full_trial_state);
             } else {
                 trial->set_element(r.uid, r.trial_state);
