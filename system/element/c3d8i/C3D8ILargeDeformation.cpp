@@ -260,25 +260,34 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
                           double e, double nu) {
     C3D8ILGCore core;
 
-    double x_mid[24], x_end[24];
+    double x_n[24], x_mid[24], x_end[24];
     for (int i = 0; i < 24; ++i) {
         const double x_n_i = coords0[i] + u_n[i];
+        x_n[i] = x_n_i;
         x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
         x_end[i] = coords0[i] + u_trial[i];
     }
 
-    // --- 终点构形中心 Jacobian（不可压缩模式梯度用）---
-    Matrix3d t_end = Matrix3d::Zero();
-    double det_t_end = 0.0;
-    if (!center_jacobian(x_end, t_end, det_t_end)) {
-        return core;  // 终点构形中心 Jacobian 退化 -> cutback
+    // --- 增量起点构形中心 Jacobian（不可压缩模式梯度用）---
+    // Abaqus 理论: ΔF̃(ξ) = [j(0)/j(ξ)]|_t · Δg̃(ξ) · t_t⁻¹, 其中
+    // t_t = ∂x_t/∂ξ|ξ=0 与 j(ξ)|_t 均取**增量起点**构形。
+    Matrix3d t_n = Matrix3d::Zero();
+    double det_t_n = 0.0;
+    if (!center_jacobian(x_n, t_n, det_t_n)) {
+        return core;  // 增量起点构形中心 Jacobian 退化 -> cutback
     }
-    const Matrix3d t_end_inv = t_end.inverse();
+    const Matrix3d t_n_inv = t_n.inverse();
 
-    // --- 中点/终点构形逐 IP 梯度与 detJ（几何护栏）---
+    // --- 起点/中点/终点构形逐 IP 梯度与 detJ（几何护栏）---
+    // 起点构形只需 detJ（模式体积因子与凝聚权重），梯度用临时数组接收。
     double g_mid[8][8][3], g_end[8][8][3];
-    double det_end_ip[8];
+    double det_n_ip[8], det_end_ip[8];
     for (int ip = 0; ip < 8; ++ip) {
+        double g_n_tmp[8][3];
+        if (!config_gradients(x_n, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+                              g_n_tmp, det_n_ip[ip])) {
+            return core;  // 增量起点构形翻转或退化 -> cutback
+        }
         double det_mid = 0.0;
         if (!config_gradients(x_mid, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g_mid[ip], det_mid)) {
@@ -293,9 +302,10 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     const Mat6 D = c3d8i_dmat(e, nu);
 
     // --- Pass 1: 逐 IP HW 增量运动学 + 凝聚方程组装 ---
-    // 内部自由度虚功（当前构形）: Σ_ip detJ_end·B_qᵀ·σ_trial = 0,
+    // 内部自由度虚功按 Abaqus 理论在**增量起点**构形上积分:
+    //   Σ_ip detJ_n·B_qᵀ·σ_trial = 0,
     // σ_trial = σ_rot + C:(de_u + B_q Δq) 对 Δq 线性 =>
-    //   K_qq Δq = -Σ_ip detJ_end·B_qᵀ·(σ_rot + C:de_u)
+    //   K_qq Δq = -Σ_ip detJ_n·B_qᵀ·(σ_rot + C:de_u)
     Mat13 Kqq = Mat13::Zero();
     Vec13 rhs = Vec13::Zero();
     Mat6x13 Bq[8];
@@ -331,11 +341,11 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         // 客观应力增量更新的旋转部分: σ_rot = dR σ_n dRᵀ
         sig_rot[ip] = dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
 
-        // 增强应变矩阵（终点构形 Jacobian）
-        form_enhanced_matrices(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_end_inv,
-                               det_t_end / det_end_ip[ip], Bq[ip]);
+        // 增强应变矩阵（增量起点构形 Jacobian）
+        form_enhanced_matrices(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_n_inv,
+                               det_t_n / det_n_ip[ip], Bq[ip]);
 
-        const double w = det_end_ip[ip];
+        const double w = det_n_ip[ip];
         const Vec6 sig0 = stress_to_voigt(sig_rot[ip]) + D * de;
         Kqq.noalias() += w * (Bq[ip].transpose() * (D * Bq[ip]));
         rhs.noalias() -= w * (Bq[ip].transpose() * sig0);
@@ -369,12 +379,12 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         sig(0, 2) += ds(5);
         sig(2, 0) += ds(5);
 
-        // 增量变形梯度 ΔF̄ = I + H + ΔF̃（增强梯度用与凝聚相同的试算构形
-        // Jacobian）。其对称部分即本增量实际进入应力的应变增量。
+        // 增量变形梯度 ΔF̄ = I + H + ΔF̃（增强梯度用与凝聚相同的增量起点
+        // 构形 Jacobian）。其对称部分即本增量实际进入应力的应变增量。
         core.dFbar[static_cast<size_t>(ip)] =
             Matrix3d::Identity() + h_inc_ip[ip] +
             enhanced_gradient_tensor(kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                                     t_end_inv, det_t_end / det_end_ip[ip], dq);
+                                     t_n_inv, det_t_n / det_n_ip[ip], dq);
 
         // f_Aa = Σ_ip detJ_end · σ_aj · ∂N_A/∂x_j|_end
         const double w = det_end_ip[ip];
