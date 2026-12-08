@@ -55,6 +55,12 @@ constexpr double kGpZeta[8] = {-kGauss, -kGauss, -kGauss, -kGauss,
 // detJ 相对奇异性准则（同小应变 C3D8I 核 / kMinRelDetJ）
 constexpr double kMinRelDetJ = 1.0e-12;
 
+// 内部自由度凝聚的不动点迭代上限与收敛准则（相对 max|Δq| 的变化量）。
+// 中点梯度 L、增强应变矩阵 C 与旋转 dR 都依赖 Δq，需迭代到自洽；
+// 未收敛按 cutback 处理，不产出不一致的残量/切线。
+constexpr int kMaxCondenseIter = 60;
+constexpr double kCondenseTol = 1.0e-12;
+
 // -------------------------------------------------------------------
 // 形函数导数 ∂N_A/∂ξ, ∂N_A/∂η, ∂N_A/∂ζ（8 个节点；同小应变核）
 // -------------------------------------------------------------------
@@ -182,14 +188,13 @@ void form_enhanced_matrices(
 }
 
 // -------------------------------------------------------------------
-// 完整增强梯度张量 ΔF̃ = Σ_i Σ_m Δq[3i+m]·(e_m ⊗ g_i)
-//                     + Σ_l Δq[9+l]·[j(0)/j(ξ)]·ϑ_l·I
-// 其中 g_i(j) = ξ_i·(t⁻¹)_ij·[j(0)/j(ξ)]（与 form_enhanced_matrices 同一
-// 来源：主模态只有第 m 行非零，ΔF̃(m,j) = g_i(j)）。其对称部分按 Voigt
-// 工程剪展开即 B_q·Δq；这里需要完整张量是因为累计总变形梯度
-// F̄ = Π ΔF̄ 需要 ΔF̄ = ΔF + ΔF̃ 的非对称部分。
+// 增强梯度张量的主模态部分 ΔF̃_p = Σ_i Σ_m Δq[3i+m]·(e_m ⊗ g_i)
+//   g_i(j) = ξ_i·(t⁻¹)_ij·[j(0)/j(ξ)]
+// 与 form_enhanced_matrices 同一来源 (主模态只有第 m 行非零)。t_inv 传入
+// t_n⁻¹ 时得到增量起点构形上的增强梯度; 传入 t_n⁻¹·inv_mid 时得到中点
+// 运动学使用的 C·Δq (见 c3d8i_lg_core)。
 // -------------------------------------------------------------------
-Matrix3d enhanced_gradient_tensor(
+Matrix3d enhanced_primary_tensor(
     double xi, double eta, double zeta,
     const Matrix3d& t_inv,
     double j0_over_j,
@@ -203,13 +208,43 @@ Matrix3d enhanced_gradient_tensor(
             dF.row(m) += dq(3 * i + m) * g.transpose();
         }
     }
+    return dF;
+}
+
+// 增强梯度张量的体积模态部分 ΔF̃_v = vol·I, vol = Σ_l Δq[9+l]·[j(0)/j(ξ)]·ϑ_l
+double enhanced_volumetric_scalar(
+    double xi, double eta, double zeta,
+    double j0_over_j,
+    const Vec13& dq
+) {
     const double theta[4] = {xi * eta, xi * zeta, eta * zeta, xi * eta * zeta};
     double vol = 0.0;
     for (int l = 0; l < 4; ++l) {
         vol += dq(9 + l) * j0_over_j * theta[l];
     }
-    dF += vol * Matrix3d::Identity();
-    return dF;
+    return vol;
+}
+
+// 完整增强梯度张量 ΔF̃ = ΔF̃_p + ΔF̃_v (累计总变形梯度 ΔF̄ 用)。
+Matrix3d enhanced_gradient_tensor(
+    double xi, double eta, double zeta,
+    const Matrix3d& t_inv,
+    double j0_over_j,
+    const Vec13& dq
+) {
+    return enhanced_primary_tensor(xi, eta, zeta, t_inv, j0_over_j, dq)
+         + enhanced_volumetric_scalar(xi, eta, zeta, j0_over_j, dq)
+               * Matrix3d::Identity();
+}
+
+// 对称张量 -> Voigt 应变向量 [11,22,33,12,23,13] (工程剪)
+Vec6 strain_to_voigt(const Matrix3d& a) {
+    Vec6 v;
+    v << a(0, 0), a(1, 1), a(2, 2),
+        a(0, 1) + a(1, 0),
+        a(1, 2) + a(2, 1),
+        a(0, 2) + a(2, 0);
+    return v;
 }
 
 // 线弹性矩阵（Voigt [11,22,33,12,23,13]，工程剪；同 c3d8_lg / 小应变 D）
@@ -301,20 +336,16 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
 
     const Mat6 D = c3d8i_dmat(e, nu);
 
-    // --- Pass 1: 逐 IP HW 增量运动学 + 凝聚方程组装 ---
-    // 内部自由度虚功按 Abaqus 理论在**增量起点**构形上积分:
-    //   Σ_ip detJ_n·B_qᵀ·σ_trial = 0,
-    // σ_trial = σ_rot + C:(de_u + B_q Δq) 对 Δq 线性 =>
-    //   K_qq Δq = -Σ_ip detJ_n·B_qᵀ·(σ_rot + C:de_u)
-    Mat13 Kqq = Mat13::Zero();
-    Vec13 rhs = Vec13::Zero();
-    Mat6x13 Bq[8];
-    Vec6 de_u[8];
-    Matrix3d sig_rot[8];
-    Matrix3d h_inc_ip[8];
-
+    // --- 逐 IP 协调增量变形梯度 ΔF 与增强模式体积因子 ---
+    // 协调部分 ΔF = ∂x_{n+1}/∂x_n = I + G，G = ∂Δu/∂x_n 取增量起点构形梯度。
+    // 中点梯度 H 与 G 的关系由 J_mid = (I + G/2)·J_n 精确给出
+    // H = G·(I + G/2)^{-1}，故沿用中点梯度 H 的等价表达式为
+    //   ΔF = I + G = (I + H/2)·(I - H/2)^{-1}
+    // 纯转动下 H 反对称, 该式退化为 Cayley 正交旋转; 直接取 I + H 会在
+    // 转动平面内引入长度放大, 把刚体转动累计成假应变。
+    Matrix3d dF_compat[8];
+    double j0_over_j[8];
     for (int ip = 0; ip < 8; ++ip) {
-        // H = grad_mid(u_trial - u_n)
         Matrix3d h_inc = Matrix3d::Zero();
         for (int A = 0; A < 8; ++A) {
             for (int a = 0; a < 3; ++a) {
@@ -324,51 +355,121 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
                 }
             }
         }
-        h_inc_ip[ip] = h_inc;
-        // 协调应变增量（Voigt 工程剪 [11,22,33,12,23,13]）
-        Vec6& de = de_u[ip];
-        de << h_inc(0, 0), h_inc(1, 1), h_inc(2, 2),
-            h_inc(0, 1) + h_inc(1, 0),
-            h_inc(1, 2) + h_inc(2, 1),
-            h_inc(0, 2) + h_inc(2, 0);
-
-        // Cayley 旋转: dR = (I - W/2)^-1 (I + W/2), W = skew(H)
-        const Matrix3d dw = 0.5 * (h_inc - h_inc.transpose());
-        const Matrix3d amat = Matrix3d::Identity() - 0.5 * dw;
-        const Matrix3d bmat = Matrix3d::Identity() + 0.5 * dw;
-        const Matrix3d dr = amat.inverse() * bmat;
-
-        // 客观应力增量更新的旋转部分: σ_rot = dR σ_n dRᵀ
-        sig_rot[ip] = dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
-
-        // 增强应变矩阵（增量起点构形 Jacobian）
-        form_enhanced_matrices(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_n_inv,
-                               det_t_n / det_n_ip[ip], Bq[ip]);
-
-        const double w = det_n_ip[ip];
-        const Vec6 sig0 = stress_to_voigt(sig_rot[ip]) + D * de;
-        Kqq.noalias() += w * (Bq[ip].transpose() * (D * Bq[ip]));
-        rhs.noalias() -= w * (Bq[ip].transpose() * sig0);
+        const Matrix3d h_half = 0.5 * h_inc;
+        const Matrix3d amat = Matrix3d::Identity() - h_half;
+        const double det_amat = amat.determinant();
+        if (!std::isfinite(det_amat) || det_amat <= 0.0) {
+            return core;  // I - H/2 = (I + G/2)^{-1} 退化 -> cutback
+        }
+        dF_compat[ip] = (Matrix3d::Identity() + h_half) * amat.inverse();
+        j0_over_j[ip] = det_t_n / det_n_ip[ip];
     }
 
-    // --- 静力凝聚: 13 个内部自由度的增量 ---
-    Eigen::LDLT<Mat13> ldlt(Kqq);
-    if (ldlt.info() != Eigen::Success) {
-        return core;  // 不可压缩模式刚度奇异 -> cutback
+    // --- 不动点凝聚: 13 个内部自由度的增量 ---
+    // 不可压缩模式同时参与中点运动学与应力旋转 (Abaqus 理论: 增强应变加在
+    // 增量变形梯度上, 中点梯度与旋转都作用在含增强梯度的总梯度上):
+    //   ΔF̃_p = 主模态增强梯度, ΔF̃_v = 体积模态增强梯度,
+    //   F_p   = ΔF + ΔF̃_p                 (含主模态的增量总梯度)
+    //   L     = (F_p - I)·((I + F_p)/2)^{-1} + ΔF̃_v   (中点梯度)
+    //   dR    = Cayley(skew(L)),  σ_rot = dR σ_n dRᵀ
+    //   C     = B_q(t_n⁻¹·((I + F_p)/2)^{-1})          (中点构形增强应变矩阵)
+    //   e     = L - C·Δq                              (协调应变增量)
+    // 内部自由度虚功在**增量起点**构形上积分:
+    //   Σ_ip detJ_n·Cᵀ·(σ_rot + C_mat:e) = 0
+    // L、dR、C 都依赖 Δq, 故对 Δq 做不动点迭代 (每次重新组装并求解 13x13)。
+    Vec13 dq = Vec13::Zero();
+    bool converged = false;
+    for (int iter = 0; iter < kMaxCondenseIter; ++iter) {
+        Mat13 Kqq = Mat13::Zero();
+        Vec13 rhs = Vec13::Zero();
+        for (int ip = 0; ip < 8; ++ip) {
+            const double j0j = j0_over_j[ip];
+            const Matrix3d dFp = enhanced_primary_tensor(
+                kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_n_inv, j0j, dq);
+            const Matrix3d dFv =
+                enhanced_volumetric_scalar(kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+                                           j0j, dq) * Matrix3d::Identity();
+            const Matrix3d f_p = dF_compat[ip] + dFp;
+            const Matrix3d mid = 0.5 * (Matrix3d::Identity() + f_p);
+            const double det_mid = mid.determinant();
+            if (!std::isfinite(det_mid) || det_mid <= 0.0) {
+                return core;  // (I + F_p)/2 退化 -> cutback
+            }
+            const Matrix3d inv_mid = mid.inverse();
+            const Matrix3d t_eff = t_n_inv * inv_mid;
+
+            Mat6x13 Cq;
+            form_enhanced_matrices(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_eff,
+                                   j0j, Cq);
+            const Matrix3d c_dq = enhanced_primary_tensor(
+                                      kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+                                      t_eff, j0j, dq) + dFv;
+            const Matrix3d l_inc = (f_p - Matrix3d::Identity()) * inv_mid + dFv;
+            const Matrix3d e_inc = l_inc - c_dq;
+
+            // Cayley 旋转: dR = (I - W/2)^-1 (I + W/2), W = skew(L)
+            const Matrix3d dw = 0.5 * (l_inc - l_inc.transpose());
+            const Matrix3d dr = (Matrix3d::Identity() - 0.5 * dw).inverse()
+                              * (Matrix3d::Identity() + 0.5 * dw);
+            const Matrix3d sig_rot =
+                dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
+
+            const double w = det_n_ip[ip];
+            const Vec6 sig0 =
+                stress_to_voigt(sig_rot) + D * strain_to_voigt(e_inc);
+            Kqq.noalias() += w * (Cq.transpose() * (D * Cq));
+            rhs.noalias() -= w * (Cq.transpose() * sig0);
+        }
+
+        Eigen::LDLT<Mat13> ldlt(Kqq);
+        if (ldlt.info() != Eigen::Success) {
+            return core;  // 不可压缩模式刚度奇异 -> cutback
+        }
+        const Vec13 dq_new = ldlt.solve(rhs);
+        if (!dq_new.allFinite()) {
+            return core;
+        }
+        const double change = (dq_new - dq).cwiseAbs().maxCoeff();
+        dq = dq_new;
+        const double scale = std::max(1.0, dq.cwiseAbs().maxCoeff());
+        if (change <= kCondenseTol * scale) {
+            converged = true;
+            break;
+        }
     }
-    const Vec13 dq = ldlt.solve(rhs);
-    if (!dq.allFinite()) {
-        return core;
+    if (!converged) {
+        return core;  // 内部自由度凝聚未收敛 -> cutback
     }
     core.dq = dq;
 
-    // --- Pass 2: 逐 IP Cauchy 应力 + 增量变形梯度 + 当前构形内力 ---
+    // --- 逐 IP Cauchy 应力 + 增量变形梯度 + 当前构形内力 ---
+    // 用收敛后的 Δq 重算 L 与 dR (上面循环内的量对应上一轮 Δq)。
     std::fill(core.sigma.begin(), core.sigma.end(), Matrix3d::Zero());
     std::fill(core.dFbar.begin(), core.dFbar.end(), Matrix3d::Identity());
     for (int ip = 0; ip < 8; ++ip) {
-        const Vec6 ds = D * (de_u[ip] + Bq[ip] * dq);
+        const double j0j = j0_over_j[ip];
+        const Matrix3d dFp = enhanced_primary_tensor(
+            kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_n_inv, j0j, dq);
+        const Matrix3d dFv =
+            enhanced_volumetric_scalar(kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+                                       j0j, dq) * Matrix3d::Identity();
+        const Matrix3d f_p = dF_compat[ip] + dFp;
+        const Matrix3d mid = 0.5 * (Matrix3d::Identity() + f_p);
+        const double det_mid = mid.determinant();
+        if (!std::isfinite(det_mid) || det_mid <= 0.0) {
+            return core;
+        }
+        const Matrix3d inv_mid = mid.inverse();
+        const Matrix3d l_inc = (f_p - Matrix3d::Identity()) * inv_mid + dFv;
+
+        const Matrix3d dw = 0.5 * (l_inc - l_inc.transpose());
+        const Matrix3d dr = (Matrix3d::Identity() - 0.5 * dw).inverse()
+                          * (Matrix3d::Identity() + 0.5 * dw);
+
+        // σ = dR σ_n dRᵀ + C_mat:sym(L)  (L 含增强模式贡献)
+        const Vec6 ds = D * strain_to_voigt(l_inc);
         Matrix3d& sig = core.sigma[static_cast<size_t>(ip)];
-        sig = sig_rot[ip];
+        sig = dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
         sig(0, 0) += ds(0);
         sig(1, 1) += ds(1);
         sig(2, 2) += ds(2);
@@ -379,25 +480,9 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         sig(0, 2) += ds(5);
         sig(2, 0) += ds(5);
 
-        // 增量变形梯度 ΔF̄ = ΔF + ΔF̃（增强梯度用与凝聚相同的增量起点
-        // 构形 Jacobian）。协调部分 ΔF = ∂x_{n+1}/∂x_n = I + G，
-        // G = ∂Δu/∂x_n 取增量起点构形梯度。中点梯度 H 与 G 的关系由
-        // J_mid = (I + G/2)·J_n 精确给出 H = G·(I + G/2)^{-1}，故
-        //   ΔF = I + G = (I + H/2)·(I - H/2)^{-1}
-        // 纯转动下 H 反对称, 该式退化为 Cayley 正交旋转; 直接取 I + H
-        // 会在转动平面内引入长度放大, 把刚体转动累计成假应变。
-        const Matrix3d h_half = 0.5 * h_inc_ip[ip];
-        const Matrix3d amat = Matrix3d::Identity() - h_half;
-        const double det_amat = amat.determinant();
-        if (!std::isfinite(det_amat) || det_amat <= 0.0) {
-            return core;  // I - H/2 = (I + G/2)^{-1} 退化 -> cutback
-        }
-        const Matrix3d dF_compat =
-            (Matrix3d::Identity() + h_half) * amat.inverse();
-        core.dFbar[static_cast<size_t>(ip)] =
-            dF_compat +
-            enhanced_gradient_tensor(kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                                     t_n_inv, det_t_n / det_n_ip[ip], dq);
+        // 增量变形梯度 ΔF̄ = ΔF + ΔF̃（增强梯度取增量起点构形 Jacobian，
+        // 与 Abaqus 理论一致；累计 F̄ 逐增量累乘）。
+        core.dFbar[static_cast<size_t>(ip)] = dF_compat[ip] + dFp + dFv;
 
         // f_Aa = Σ_ip detJ_end · σ_aj · ∂N_A/∂x_j|_end
         const double w = det_end_ip[ip];
