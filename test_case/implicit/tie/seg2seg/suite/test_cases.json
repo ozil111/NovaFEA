@@ -6633,6 +6633,720 @@
           }
         ]
       }
+    },
+    {
+      "name": "seg2seg_tie_s64_1",
+      "description": "W6 部分覆盖+带符号外推（静力，C3D8R enhanced）：由模态 s64_1 派生，一张 19/49 命中的 PCB 从面绑到 C3D4 主面，MASTER_APEX 固定，节点 21–26 施加全局 Y 向 +0.25。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/tie/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w6"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite/s64_1/s64_1.jsonc",
+          "implicit/tie/seg2seg/suite/s64_1/s64_1.vtk",
+          "implicit/tie/seg2seg/suite/s64_1/s64_1_disp.csv",
+          "implicit/tie/seg2seg/suite/s64_1/s64_1_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite/s64_1/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite/s64_1/s64_1.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite/s64_1/s64_1.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite/s64_1/s64_1"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/suite/s64_1/s64_1_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s64_1/s64_1_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/tie/seg2seg/suite/s64_1/s64_1_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s64_1/s64_1_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s64_2",
+      "description": "W6 部分覆盖+带符号外推（静力，C3D8I）：由模态 s64_2 派生，工况同 s64_1，PCB 保持 C3D8I 公式；约束节点与权重应与 s64_1 一致。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/tie/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w6"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite/s64_2/s64_2.jsonc",
+          "implicit/tie/seg2seg/suite/s64_2/s64_2.vtk",
+          "implicit/tie/seg2seg/suite/s64_2/s64_2_disp.csv",
+          "implicit/tie/seg2seg/suite/s64_2/s64_2_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite/s64_2/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite/s64_2/s64_2.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite/s64_2/s64_2.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite/s64_2/s64_2"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/suite/s64_2/s64_2_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s64_2/s64_2_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/tie/seg2seg/suite/s64_2/s64_2_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s64_2/s64_2_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s66_model2",
+      "description": "W6 局部降秩 6/49（秩 3，Tie233 模式）：3×3 从板底面 9 张 Q4 与同平面大 Q4 主面绑定，C3D8I、原支撑、SET-REF 各节点 Z 向 −1；NovaFea 按命中采样点的最大形函数激活节点，未绑定集合为 {3,4,7,8,11,12,15,16}，与 Abaqus 原生 Tie 一致。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/tie/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w6"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite/s66_model2/s66_model2.jsonc",
+          "implicit/tie/seg2seg/suite/s66_model2/s66_model2.vtk",
+          "implicit/tie/seg2seg/suite/s66_model2/s66_model2_disp.csv",
+          "implicit/tie/seg2seg/suite/s66_model2/s66_model2_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite/s66_model2/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite/s66_model2/s66_model2.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite/s66_model2/s66_model2.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite/s66_model2/s66_model2"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/suite/s66_model2/s66_model2_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s66_model2/s66_model2_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/tie/seg2seg/suite/s66_model2/s66_model2_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s66_model2/s66_model2_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s67_model3",
+      "description": "W6 局部降秩 7/49（秩 2，Tie234 模式）：3×3 从板底面 9 张 Q4 与同平面大 Q4 主面绑定，C3D8I、原支撑、SET-REF 各节点 Z 向 −1；Abaqus 与 NovaFea 均解绑 8 个节点。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/tie/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w6"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite/s67_model3/s67_model3.jsonc",
+          "implicit/tie/seg2seg/suite/s67_model3/s67_model3.vtk",
+          "implicit/tie/seg2seg/suite/s67_model3/s67_model3_disp.csv",
+          "implicit/tie/seg2seg/suite/s67_model3/s67_model3_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite/s67_model3/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite/s67_model3/s67_model3.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite/s67_model3/s67_model3.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite/s67_model3/s67_model3"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/suite/s67_model3/s67_model3_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s67_model3/s67_model3_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/tie/seg2seg/suite/s67_model3/s67_model3_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s67_model3/s67_model3_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s64_1_lg",
+      "description": "W6-LG：s64_1 开启 NLGEOM，节点 21–26 全局 Y 向 +50，检验部分覆盖的带符号外推行在有限变形下成立。单元场按本轮实测误差分布分通道定稿：S 绝对容差 3（约最大应力 0.3%），LE 绝对容差 4e-4，EVOL 保持 1e-8。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/tie/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "regression",
+        "suite",
+        "w6",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite/s64_1_lg/s64_1_lg.jsonc",
+          "implicit/tie/seg2seg/suite/s64_1_lg/s64_1_lg.vtk",
+          "implicit/tie/seg2seg/suite/s64_1_lg/s64_1_lg_disp.csv",
+          "implicit/tie/seg2seg/suite/s64_1_lg/s64_1_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite/s64_1_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite/s64_1_lg/s64_1_lg.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite/s64_1_lg/s64_1_lg.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite/s64_1_lg/s64_1_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/suite/s64_1_lg/s64_1_lg_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s64_1_lg/s64_1_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/tie/seg2seg/suite/s64_1_lg/s64_1_lg_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s64_1_lg/s64_1_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s65_1_lg",
+      "description": "W6-LG：沿用 s65_1 的 C3D8R enhanced、两组链式 Tie 与固定条件，开启 NLGEOM，SET-REF 各节点 Z 向 −40000，检验两级约束在非线性迭代中成立。单元场按本轮实测误差分布分通道定稿：S 绝对容差 10（约最大应力 0.3%），LE 绝对容差 6e-4，EVOL 保持 1e-8。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/tie/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "regression",
+        "suite",
+        "w6",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite/s65_1_lg/s65_1_lg.jsonc",
+          "implicit/tie/seg2seg/suite/s65_1_lg/s65_1_lg.vtk",
+          "implicit/tie/seg2seg/suite/s65_1_lg/s65_1_lg_disp.csv",
+          "implicit/tie/seg2seg/suite/s65_1_lg/s65_1_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite/s65_1_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite/s65_1_lg/s65_1_lg.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite/s65_1_lg/s65_1_lg.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite/s65_1_lg/s65_1_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/suite/s65_1_lg/s65_1_lg_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s65_1_lg/s65_1_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/tie/seg2seg/suite/s65_1_lg/s65_1_lg_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s65_1_lg/s65_1_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s66_model2_lg",
+      "description": "W6-LG：s66_model2 同几何与支撑，全部 Hex8 改用 C3D8R enhanced，开启 NLGEOM，SET-REF 各节点 Z 向 −120；保持与线性 model2 一致的约束拓扑。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/tie/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "regression",
+        "suite",
+        "w6",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg.jsonc",
+          "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg.vtk",
+          "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_disp.csv",
+          "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite/s66_model2_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s66_model2_lg/s66_model2_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s66_model2_lg/s66_model2_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s67_model3_lg",
+      "description": "W6-LG：s67_model3 同几何与支撑，全部 Hex8 改用 C3D8R enhanced，开启 NLGEOM，SET-REF 各节点 Z 向 −100；保持与线性 model3 一致的约束拓扑。单元场按本轮实测误差分布分通道定稿：S 绝对容差 2（约最大应力 0.6%），LE 绝对容差 1.5e-4，EVOL 保持 1e-8。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/tie/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "nonlinear-static",
+        "regression",
+        "suite",
+        "w6",
+        "seg2segLG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite/s67_model3_lg/s67_model3_lg.jsonc",
+          "implicit/tie/seg2seg/suite/s67_model3_lg/s67_model3_lg.vtk",
+          "implicit/tie/seg2seg/suite/s67_model3_lg/s67_model3_lg_disp.csv",
+          "implicit/tie/seg2seg/suite/s67_model3_lg/s67_model3_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite/s67_model3_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite/s67_model3_lg/s67_model3_lg.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite/s67_model3_lg/s67_model3_lg.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite/s67_model3_lg/s67_model3_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/suite/s67_model3_lg/s67_model3_lg_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s67_model3_lg/s67_model3_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/tie/seg2seg/suite/s67_model3_lg/s67_model3_lg_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s67_model3_lg/s67_model3_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "seg2seg_tie_s68_rank_deficient_tri_master",
+      "description": "W6 模态 model0/T4 的静力集成回归：C3D8I 四边形从面与 C3D4 三角形主面共面，ADJUST=YES。窄覆盖使右侧 Q4 仅 7/49 命中且降至秩 2；共享边仍绑定，外缘受载。与 Abaqus 的位移、单元场及体积对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/tie/seg2seg/suite/validation_cases.json。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "regression",
+        "suite",
+        "w6"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master.jsonc",
+          "implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master.vtk",
+          "implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_disp.csv",
+          "implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master.jsonc",
+              "--output",
+              "implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master.vtk",
+              "--output-csv",
+              "implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully",
+                "Linear static solver completed.",
+                "mortar tie materialized: 4 tied / 2 untied slave node(s)",
+                "node 3 is an untied slave node",
+                "node 6 is an untied slave node"
+              ],
+              "output_matches": "ADJUST relocated 4 slave node\\(s\\), max move (?:0|\\d+(?:\\.\\d+)?e-(?:1[1-9]|[2-9]\\d|\\d{3,}))\\."
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_disp.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/tie/seg2seg/suite/s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_elements.csv",
+            "baseline": "baselines/novafea/seg2seg_tie_s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
     }
   ]
 }

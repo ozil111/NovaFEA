@@ -3809,7 +3809,7 @@
     },
     {
       "name": "seg2seg_tie_modal_s69_model3_t4",
-      "description": "模态: 由 solver_simdroid/tasks/simdroid2026112501/model3/abaqus/model3.inp 迁移。model0 的 T4 界面局部模型：1147 节点、191 个 PCB C3D8I 与 441 个 BOT_CASE C3D4，保留原始 S108/S109 面、节点/单元编号与材料卡，固定 BOT_CASE 四面体主面之外的 215 个对顶节点（平动 1–3）。*FREQUENCY 前 6 阶；*DENSITY 6.E-9 (M1;ZN) / 3.E-9 (M3;PCB)。仅新增显式 *ELSET（P1;Zn / P3;PCB），因 NovaFEA 解析器不登记 *ELEMENT, ELSET=。已知 gap：两个 *SURFACE 用单元号声明面，NovaFEA 只接受 ELSET 名，且主面混合 S1/S2/S3/S4，*TIE 被整条跳过；Abaqus ODB 提取频率 CSV 与 NovaFEA 输出对比，本例当前不追求通过。",
+      "description": "模态: 由 solver_simdroid/tasks/simdroid2026112501/model3/abaqus/model3.inp 迁移。model0 的 T4 界面局部模型：1147 节点、191 个 PCB C3D8I 与 441 个 BOT_CASE C3D4，保留原始 S108/S109 面、节点/单元编号与材料卡，固定 BOT_CASE 四面体主面之外的 215 个对顶节点（平动 1–3）。*FREQUENCY 前 6 阶；*DENSITY 6.E-9 (M1;ZN) / 3.E-9 (M3;PCB)。仅新增显式 *ELSET（P1;Zn / P3;PCB），因 NovaFEA 解析器不登记 *ELEMENT, ELSET=。两个 *SURFACE 用单元号声明面且主面混合 S1/S2/S3/S4，由 AbaqusParser 的单元标签面声明与跨多个 ELSET 的 *TIE 支持处理；Abaqus ODB 提取频率 CSV 与 NovaFEA 输出对比。",
       "tags": [
         "seg2seg",
         "tie",
