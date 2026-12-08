@@ -36,15 +36,18 @@ const Definition kDefinitions[] = {
      NonlinearKernel::C3D8Full},
 
     // C3D8I: 8-node brick with incompatible modes (13 internal dofs).
-    // Geometrically linear only in this build: no residual/tangent kernel,
-    // so a NLGEOM request is rejected with the analysis/formulation pair.
+    // Large deformation uses the c3d8i_lg kernel: 8 Gauss points with
+    // per-IP Cauchy stress history, the incompatible modes evaluated on the
+    // trial configuration and condensed per residual evaluation. The
+    // history payload is the same C3D8FullLGState the full-integration
+    // kernel writes, so output reads it without a formulation branch.
     // Lumped mass uses the standard 8-node brick shape functions: the
     // incompatible modes change the stiffness condensation only, not inertia.
     {"C3D8I", "C3D8I", 308, 8, 8,
-     kLinearStiffness | kLumpedMass,
+     kLinearStiffness | kResidual | kTangent | kLumpedMass,
      kLinearElastic,
      StiffnessKernel::C3D8I, MassKernel::Hex8, ForceKernel::None,
-     NonlinearKernel::None},
+     NonlinearKernel::C3D8ILinearElastic},
 
     // C3D8R: single-point EAS hex8 (B-bar + enhanced strain).
     {"C3D8R", "C3D8R", 308, 8, 1,

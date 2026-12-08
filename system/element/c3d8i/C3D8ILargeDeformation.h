@@ -1,0 +1,86 @@
+// C3D8ILargeDeformation.h
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Copyright (c) 2026 NovaFEA. All rights reserved.
+ */
+
+#pragma once
+
+#include "components/element_state_components.h"
+
+// -------------------------------------------------------------------
+// **C3D8I 大变形 (NLGEOM) 单元内核 — 8 高斯点 Hughes-Winget 中点增量
+//   + 当前构形不可压缩模式 (13 个内部自由度逐增量静力凝聚)**
+//
+// 首版目标: 让 C3D8I + NLGEOM 能被求解、被输出并进入与 Abaqus 的结果
+// 对比阶段, 不追求与 Abaqus 逐点一致。已知简化见下方「首版限制」。
+//
+// 算法约定 (与 c3d8_lg / 小应变 C3D8I 核同源):
+//   - 8 个高斯点 (2x2x2, IP 编号与 Abaqus 六面体一致: ζ 外层、η 中层、
+//     ξ 内层), 每点独立运动学与 Cauchy 应力历史;
+//   - 增量运动学: x_mid = x_n + (u_trial - u_n)/2, H = grad_mid(Δu),
+//     de_u = sym(H) (Voigt 工程剪), W = skew(H),
+//     dR = (I - W/2)^-1 (I + W/2) (Cayley 旋转);
+//   - 不可压缩模式 (Abaqus Theory "Continuum elements with incompatible
+//     modes"): G̃(ξ) = α_i·[j(0)/j(ξ)]·ξ_i·t⁻¹ + β_l·[j(0)/j(ξ)]·ϑ_l·I,
+//     其中 t = ∂x/∂ξ|ξ=0 与 j(ξ) = det(∂x/∂ξ) 均取**试算 (终点) 构形**,
+//     体积因子 j(0)/j(ξ) 保证 ∫G̃ dV ≡ 0 (常应变 patch test);
+//   - 增强应变增量 de_q = B_q(ξ)·Δq (B_q 布局与小应变核一致, 6x13,
+//     Voigt 11,22,33,12,23,13 工程剪);
+//   - 内部自由度凝聚 (当前构形虚功): Σ_ip detJ_end·B_qᵀ·σ_trial = 0,
+//     σ_trial = dR σ_n dRᵀ + C:(de_u + B_q Δq) 对 Δq 线性, 故
+//       K_qq Δq = -Σ_ip detJ_end·B_qᵀ·(σ_rot + C:de_u),
+//       K_qq = Σ_ip detJ_end·B_qᵀ·C·B_q  (13x13, LDLT);
+//     凝聚在每次残差求值内完成, 试算/接受边界由状态层管理 (P5);
+//   - 内力 (当前构形 Cauchy 格式): f_Aa = Σ_ip detJ_end·σ_aj·∂N_A/∂x_j;
+//   - 切线: 对试位移的中心差分 FD + 对称化 (凝聚后的残差对 u_trial
+//     求导, 内部自由度的随动已隐含在每次扰动重新凝聚中; 装配端 LDLT
+//     只读下三角);
+//   - trial 状态写 Component::C3D8FullLGState (8 IP Cauchy 应力 S、
+//     空间对数应变 LE、当前体积 EVOL), 与 C3D8 全积分大变形共用同一
+//     历史载体, 输出层 (Csv/Vtk) 无需区分公式即可按 8 IP 输出。
+//
+// 几何护栏: 中点/终点构形任一 IP detJ 非有限/非正或相对 Hadamard 上界
+// 近奇异, 或终点构形中心 Jacobian 退化 -> geom_ok=false -> 调用方 cutback
+// (对应 UEL pnewdt 语义)。
+//
+// 首版限制 (实现取舍, 不是隐含语义):
+//   1. 内部自由度只凝聚**增量** Δq, 不保存累计模态历史, 因此 LE 输出
+//      只由协调变形梯度 F = I + grad_0(u_trial) 计算, 不含增强部分;
+//   2. 体积模态 β 按小应变核的加性方式进入应变增量 (未采用乘性
+//      exp(Σ ct·ϑ_l·Δβ_l) 形式);
+//   3. 材料为小应变各向同性线弹性 D(E, ν) 的客观增量 (hypoelastic),
+//      无中间构形 push-forward; 超弹材料由准备阶段拒绝。
+// -------------------------------------------------------------------
+
+namespace c3d8i_lg {
+
+struct C3D8ILGElementResult {
+    bool geom_ok = false;        // false -> 调用方触发 cutback (同 UEL pnewdt)
+    bool tangent_valid = false;  // need_tangent 且成功计算时为 true
+    double ke[24 * 24] = {};     // row-major 切线刚度 K_t
+    double f_int[24] = {};       // 内力（正号，对应 UEL rhs 的相反数）
+    Component::C3D8FullLGState trial;  // 收敛候选状态（NEED_STATE_UPDATE 语义）
+};
+
+/**
+ * @brief 计算 C3D8I 单元的大变形 (NLGEOM) 内力、切线与逐 IP trial 状态
+ * @param coords0  初始坐标，node-major（A*3+i），24 个 double
+ * @param u_trial  增量终点试位移（总位移），node-major
+ * @param u_n      增量起点总位移（HW 增量运动学的已提交构形），node-major
+ * @param state_n  增量起点的收敛状态（sigma_n 取自 state_n.stress[ip]）
+ * @param E, nu    线弹性材料参数
+ * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
+ * @return 结果结构体；geom_ok=false 时其余输出无意义
+ */
+C3D8ILGElementResult compute_c3d8i_lg_element(
+    const double* coords0,
+    const double* u_trial,
+    const double* u_n,
+    const Component::C3D8FullLGState& state_n,
+    double E, double nu,
+    bool need_tangent);
+
+}  // namespace c3d8i_lg

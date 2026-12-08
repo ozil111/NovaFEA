@@ -20,6 +20,7 @@
 #include "contact/ImplicitContact.h"
 #include "contact/ImplicitMortarContact.h"
 #include "element/c3d8/C3D8LargeDeformation.h"
+#include "element/c3d8i/C3D8ILargeDeformation.h"
 #include "element/c3d8r/C3D8RLargeDeformation.h"
 #include "element/c3d8r/C3D8RHyper53.h"
 #include "element/tet4/Tet4LargeDeformation.h"
@@ -407,6 +408,46 @@ AssembleResult assemble_nonlinear(
                             if (gi < 0 || gi >= ndof) continue;
                             for (int j = 0; j < 24; ++j) {
                                 const double v = flg_result.ke[i * 24 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
+                }
+
+                // C3D8I 公式大变形: 8 高斯点 + 当前构形不可压缩模式 (13 个
+                // 内部自由度在内核内逐次求值凝聚)。历史载体与 C3D8 全积分
+                // 相同 (C3D8FullLGState), 输出层无需区分公式。
+                if (kernel == formulation::NonlinearKernel::C3D8ILinearElastic) {
+                    const auto* incomp_history = accepted.full_history(eid);
+                    Component::C3D8FullLGState incomp_state_n;
+                    if (incomp_history != nullptr) {
+                        incomp_state_n = *incomp_history;
+                    }
+                    const auto ilg_result = c3d8i_lg::compute_c3d8i_lg_element(
+                        coords0.data(), u_e.data(), u_n_e.data(), incomp_state_n,
+                        E_mat, nu_mat, need_tangent);
+                    if (!ilg_result.geom_ok) {
+                        out.geom_ok = false;
+                        continue;
+                    }
+                    std::copy(ilg_result.f_int, ilg_result.f_int + 24,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.full_trial_state = ilg_result.trial;
+                    out.full_lg = true;
+                    if (want_K) {
+                        for (int i = 0; i < 24; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 24; ++j) {
+                                const double v = ilg_result.ke[i * 24 + j];
                                 if (std::abs(v) > 1.0e-15) {
                                     const int gj = dof_g[static_cast<size_t>(j)];
                                     if (gj >= 0 && gj < ndof) {

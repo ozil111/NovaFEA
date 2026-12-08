@@ -1,0 +1,533 @@
+// C3D8ILargeDeformation.cpp
+/**
+ * This Source Code Form is subject to the terms of the Mozilla Public License, v. 2.0.
+ * If a copy of the MPL was not distributed with this file, You can obtain one at http://mozilla.org/MPL/2.0/.
+ *
+ * Copyright (c) 2026 NovaFEA. All rights reserved.
+ *
+ * C3D8I 大变形 (NLGEOM) 单元内核 — 8 高斯点 Hughes-Winget 中点增量
+ * + 当前构形不可压缩模式 (13 个内部自由度逐增量静力凝聚)。
+ *
+ * 几何机械（高斯表、形函数导数、相对 Hadamard detJ 准则、增强模态矩阵
+ * B_q 的布局）复用小应变 C3D8I 核 (C3D8IStiffnessMatrix.cpp)；增量运动学、
+ * Cauchy 客观应力更新、当前构形内力与 FD 切线复用 C3D8 全积分大变形核
+ * (C3D8LargeDeformation.cpp)。与两者的差别只有一处: 不可压缩模式的
+ * Jacobian (t, j(ξ)) 取试算终点构形, 且内部自由度在每次残差求值内
+ * 按当前构形虚功凝聚。
+ */
+
+#include "C3D8ILargeDeformation.h"
+
+#include <Eigen/Dense>
+#include <Eigen/Eigenvalues>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+
+namespace c3d8i_lg {
+namespace {
+
+using Eigen::Matrix3d;
+using Vec6 = Eigen::Matrix<double, 6, 1>;
+using Mat6 = Eigen::Matrix<double, 6, 6>;
+using Mat24 = Eigen::Matrix<double, 24, 24>;
+using Mat13 = Eigen::Matrix<double, 13, 13>;
+using Mat6x13 = Eigen::Matrix<double, 6, 13>;
+using Vec13 = Eigen::Matrix<double, 13, 1>;
+
+// 节点参数坐标（与 C3D8I / C3D8 核一致，Abaqus 六面体节点编号）
+constexpr double kXiNode[8]   = {-1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0, -1.0};
+constexpr double kEtaNode[8]  = {-1.0, -1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0};
+constexpr double kZetaNode[8] = {-1.0, -1.0, -1.0, -1.0,  1.0,  1.0,  1.0,  1.0};
+
+// 2×2×2 高斯点，顺序与 Abaqus 六面体积分点编号一致（ζ 外层、η 中层、
+// ξ 内层），与小应变 C3D8I 核同一张表。权重恒为 1。
+constexpr double kGauss = 0.57735026918962576451;  // 1/√3
+constexpr double kGpXi[8]   = {-kGauss,  kGauss, -kGauss,  kGauss,
+                               -kGauss,  kGauss, -kGauss,  kGauss};
+constexpr double kGpEta[8]  = {-kGauss, -kGauss,  kGauss,  kGauss,
+                               -kGauss, -kGauss,  kGauss,  kGauss};
+constexpr double kGpZeta[8] = {-kGauss, -kGauss, -kGauss, -kGauss,
+                                kGauss,  kGauss,  kGauss,  kGauss};
+
+// detJ 相对奇异性准则（同小应变 C3D8I 核 / kMinRelDetJ）
+constexpr double kMinRelDetJ = 1.0e-12;
+
+// -------------------------------------------------------------------
+// 形函数导数 ∂N_A/∂ξ, ∂N_A/∂η, ∂N_A/∂ζ（8 个节点；同小应变核）
+// -------------------------------------------------------------------
+void shape_derivatives(
+    double xi, double eta, double zeta,
+    double (&dNdxi)[8], double (&dNdeta)[8], double (&dNdzeta)[8]
+) {
+    for (int A = 0; A < 8; ++A) {
+        const double xi_A   = kXiNode[A];
+        const double eta_A  = kEtaNode[A];
+        const double zeta_A = kZetaNode[A];
+        dNdxi[A]   = 0.125 * xi_A   * (1.0 + eta  * eta_A)  * (1.0 + zeta * zeta_A);
+        dNdeta[A]  = 0.125 * eta_A  * (1.0 + xi   * xi_A)   * (1.0 + zeta * zeta_A);
+        dNdzeta[A] = 0.125 * zeta_A * (1.0 + xi   * xi_A)   * (1.0 + eta  * eta_A);
+    }
+}
+
+// -------------------------------------------------------------------
+// 任一构形 x (node-major 24 double) 在参数坐标处的 Jacobian 与物理梯度。
+// 物理梯度: grad(A,i) = ∂N_A/∂x_i = Σ_j J^{-1}(j,i) · ∂N_A/∂ξ_j。
+// detJ 非有限/非正或相对 Hadamard 上界近奇异时返回 false。
+// -------------------------------------------------------------------
+bool config_gradients(const double* x, double xi, double eta, double zeta,
+                      double (&grad)[8][3], double& detJ) {
+    double dNdxi[8], dNdeta[8], dNdzeta[8];
+    shape_derivatives(xi, eta, zeta, dNdxi, dNdeta, dNdzeta);
+
+    Matrix3d J = Matrix3d::Zero();
+    for (int A = 0; A < 8; ++A) {
+        J(0, 0) += x[3 * A + 0] * dNdxi[A];
+        J(0, 1) += x[3 * A + 0] * dNdeta[A];
+        J(0, 2) += x[3 * A + 0] * dNdzeta[A];
+        J(1, 0) += x[3 * A + 1] * dNdxi[A];
+        J(1, 1) += x[3 * A + 1] * dNdeta[A];
+        J(1, 2) += x[3 * A + 1] * dNdzeta[A];
+        J(2, 0) += x[3 * A + 2] * dNdxi[A];
+        J(2, 1) += x[3 * A + 2] * dNdeta[A];
+        J(2, 2) += x[3 * A + 2] * dNdzeta[A];
+    }
+
+    detJ = J.determinant();
+    if (!std::isfinite(detJ) || detJ <= 0.0) {
+        return false;
+    }
+    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
+    if (detJ < kMinRelDetJ * hadamard) {
+        return false;  // 近奇异 Jacobian（相对意义下）
+    }
+
+    const Matrix3d Jinv = J.inverse();
+    for (int A = 0; A < 8; ++A) {
+        for (int i = 0; i < 3; ++i) {
+            grad[A][i] = dNdxi[A] * Jinv(0, i)
+                       + dNdeta[A] * Jinv(1, i)
+                       + dNdzeta[A] * Jinv(2, i);
+        }
+    }
+    return true;
+}
+
+// -------------------------------------------------------------------
+// 单元中心 Jacobian t = ∂x/∂ξ|ξ=0（不可压缩模式梯度用）。
+// 准则同小应变 C3D8I 核 center_jacobian: det 非有限/非正或相对 Hadamard
+// 上界近奇异时返回 false。
+// -------------------------------------------------------------------
+bool center_jacobian(const double* x, Matrix3d& t, double& det_t) {
+    double dNdxi[8], dNdeta[8], dNdzeta[8];
+    shape_derivatives(0.0, 0.0, 0.0, dNdxi, dNdeta, dNdzeta);
+
+    t.setZero();
+    for (int A = 0; A < 8; ++A) {
+        t(0, 0) += x[3 * A + 0] * dNdxi[A];
+        t(0, 1) += x[3 * A + 0] * dNdeta[A];
+        t(0, 2) += x[3 * A + 0] * dNdzeta[A];
+        t(1, 0) += x[3 * A + 1] * dNdxi[A];
+        t(1, 1) += x[3 * A + 1] * dNdeta[A];
+        t(1, 2) += x[3 * A + 1] * dNdzeta[A];
+        t(2, 0) += x[3 * A + 2] * dNdxi[A];
+        t(2, 1) += x[3 * A + 2] * dNdeta[A];
+        t(2, 2) += x[3 * A + 2] * dNdzeta[A];
+    }
+    det_t = t.determinant();
+    if (!std::isfinite(det_t) || det_t <= 0.0) return false;
+    const double hadamard = t.col(0).norm() * t.col(1).norm() * t.col(2).norm();
+    if (det_t < kMinRelDetJ * hadamard) return false;
+    return true;
+}
+
+// -------------------------------------------------------------------
+// 不可压缩模式应变矩阵 B_q = [B_α (6×9), B_β (6×4)]（布局同小应变核）。
+//   主模态（列 3·i+m：参数方向 i、位移分量 m）：
+//     G̃_mj = ξ_i·(t⁻¹)_ij·[j(0)/j(ξ)]·α_{i,m}
+//   体积模态（列 9+l）：ε_11 = ε_22 = ε_33 = ϑ_l·[j(0)/j(ξ)]
+// Voigt 行序：0->XX, 1->YY, 2->ZZ, 3->XY, 4->YZ, 5->XZ（工程剪应变）。
+// -------------------------------------------------------------------
+void form_enhanced_matrices(
+    double xi, double eta, double zeta,
+    const Matrix3d& t_inv,
+    double j0_over_j,
+    Mat6x13& Bq
+) {
+    Bq.setZero();
+    const double par[3] = {xi, eta, zeta};
+    for (int i = 0; i < 3; ++i) {
+        // g_j = ξ_i·(t⁻¹)_ij·j(0)/j(ξ)
+        const Eigen::Vector3d g = j0_over_j * par[i] * t_inv.row(i).transpose();
+        for (int m = 0; m < 3; ++m) {
+            const int col = 3 * i + m;
+            Bq(m, col) += g(m);
+            if (m == 1) Bq(3, col) += g(0);  // γ_12: ∂u_2/∂x_1
+            if (m == 0) Bq(3, col) += g(1);  // γ_12: ∂u_1/∂x_2
+            if (m == 2) Bq(4, col) += g(1);  // γ_23: ∂u_3/∂x_2
+            if (m == 1) Bq(4, col) += g(2);  // γ_23: ∂u_2/∂x_3
+            if (m == 2) Bq(5, col) += g(0);  // γ_13: ∂u_3/∂x_1
+            if (m == 0) Bq(5, col) += g(2);  // γ_13: ∂u_1/∂x_3
+        }
+    }
+    const double theta[4] = {xi * eta, xi * zeta, eta * zeta, xi * eta * zeta};
+    for (int l = 0; l < 4; ++l) {
+        const double value = j0_over_j * theta[l];
+        Bq(0, 9 + l) = value;
+        Bq(1, 9 + l) = value;
+        Bq(2, 9 + l) = value;
+    }
+}
+
+// 线弹性矩阵（Voigt [11,22,33,12,23,13]，工程剪；同 c3d8_lg / 小应变 D）
+Mat6 c3d8i_dmat(double e, double nu) {
+    const double c1 = e / (1.0 + nu) / (1.0 - 2.0 * nu);
+    const double c2 = e / (2.0 * (1.0 + nu));
+    Mat6 d = Mat6::Zero();
+    d(0, 0) = c1 * (1.0 - nu);
+    d(1, 1) = d(0, 0);
+    d(2, 2) = d(0, 0);
+    d(0, 1) = c1 * nu;
+    d(0, 2) = d(0, 1);
+    d(1, 0) = d(0, 1);
+    d(1, 2) = d(0, 1);
+    d(2, 0) = d(0, 1);
+    d(2, 1) = d(0, 1);
+    d(3, 3) = c2;
+    d(4, 4) = c2;
+    d(5, 5) = c2;
+    return d;
+}
+
+// 对称张量 -> Voigt 应力向量 [11,22,33,12,23,13]
+Vec6 stress_to_voigt(const Matrix3d& s) {
+    Vec6 v;
+    v << s(0, 0), s(1, 1), s(2, 2), s(0, 1), s(1, 2), s(0, 2);
+    return v;
+}
+
+// HW 核心计算结果（FD 切线复用；LE 仅 trial 输出需要，不在核心内计算）。
+struct C3D8ILGCore {
+    bool ok = false;
+    std::array<Matrix3d, 8> sigma{};  // trial Cauchy 应力（逐 IP）
+    double f_int[24] = {};            // 当前构形内力
+    double evol = 0.0;                // 当前构形体积 Σ w·detJ_end
+    Vec13 dq = Vec13::Zero();         // 凝聚得到的内部自由度增量（诊断用）
+};
+
+// 8 点 HW 中点增量 + 不可压缩模式凝聚 + 逐 IP Cauchy 应力更新 + 当前构形内力。
+// 纯函数: 每次试算均从已提交状态 (u_n, sigma_n^ip) 出发, 全部几何量按
+// 试算构形重算 (不做 rank-1 增量更新), 因此 FD 扰动与直接求值代数等价,
+// 且内部自由度凝聚随扰动一致变化 -> FD 切线是凝聚残差的一致线性化。
+C3D8ILGCore c3d8i_lg_core(const double* coords0,
+                          const double* u_n,
+                          const std::array<Matrix3d, 8>& s_n,
+                          const double* u_trial,
+                          double e, double nu) {
+    C3D8ILGCore core;
+
+    double x_mid[24], x_end[24];
+    for (int i = 0; i < 24; ++i) {
+        const double x_n_i = coords0[i] + u_n[i];
+        x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
+        x_end[i] = coords0[i] + u_trial[i];
+    }
+
+    // --- 终点构形中心 Jacobian（不可压缩模式梯度用）---
+    Matrix3d t_end = Matrix3d::Zero();
+    double det_t_end = 0.0;
+    if (!center_jacobian(x_end, t_end, det_t_end)) {
+        return core;  // 终点构形中心 Jacobian 退化 -> cutback
+    }
+    const Matrix3d t_end_inv = t_end.inverse();
+
+    // --- 中点/终点构形逐 IP 梯度与 detJ（几何护栏）---
+    double g_mid[8][8][3], g_end[8][8][3];
+    double det_end_ip[8];
+    for (int ip = 0; ip < 8; ++ip) {
+        double det_mid = 0.0;
+        if (!config_gradients(x_mid, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+                              g_mid[ip], det_mid)) {
+            return core;  // 中点构形翻转或退化 -> cutback
+        }
+        if (!config_gradients(x_end, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+                              g_end[ip], det_end_ip[ip])) {
+            return core;  // 终点构形翻转或退化 -> cutback
+        }
+    }
+
+    const Mat6 D = c3d8i_dmat(e, nu);
+
+    // --- Pass 1: 逐 IP HW 增量运动学 + 凝聚方程组装 ---
+    // 内部自由度虚功（当前构形）: Σ_ip detJ_end·B_qᵀ·σ_trial = 0,
+    // σ_trial = σ_rot + C:(de_u + B_q Δq) 对 Δq 线性 =>
+    //   K_qq Δq = -Σ_ip detJ_end·B_qᵀ·(σ_rot + C:de_u)
+    Mat13 Kqq = Mat13::Zero();
+    Vec13 rhs = Vec13::Zero();
+    Mat6x13 Bq[8];
+    Vec6 de_u[8];
+    Matrix3d sig_rot[8];
+
+    for (int ip = 0; ip < 8; ++ip) {
+        // H = grad_mid(u_trial - u_n)
+        Matrix3d h_inc = Matrix3d::Zero();
+        for (int A = 0; A < 8; ++A) {
+            for (int a = 0; a < 3; ++a) {
+                for (int b = 0; b < 3; ++b) {
+                    h_inc(a, b) +=
+                        (u_trial[3 * A + a] - u_n[3 * A + a]) * g_mid[ip][A][b];
+                }
+            }
+        }
+        // 协调应变增量（Voigt 工程剪 [11,22,33,12,23,13]）
+        Vec6& de = de_u[ip];
+        de << h_inc(0, 0), h_inc(1, 1), h_inc(2, 2),
+            h_inc(0, 1) + h_inc(1, 0),
+            h_inc(1, 2) + h_inc(2, 1),
+            h_inc(0, 2) + h_inc(2, 0);
+
+        // Cayley 旋转: dR = (I - W/2)^-1 (I + W/2), W = skew(H)
+        const Matrix3d dw = 0.5 * (h_inc - h_inc.transpose());
+        const Matrix3d amat = Matrix3d::Identity() - 0.5 * dw;
+        const Matrix3d bmat = Matrix3d::Identity() + 0.5 * dw;
+        const Matrix3d dr = amat.inverse() * bmat;
+
+        // 客观应力增量更新的旋转部分: σ_rot = dR σ_n dRᵀ
+        sig_rot[ip] = dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
+
+        // 增强应变矩阵（终点构形 Jacobian）
+        form_enhanced_matrices(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_end_inv,
+                               det_t_end / det_end_ip[ip], Bq[ip]);
+
+        const double w = det_end_ip[ip];
+        const Vec6 sig0 = stress_to_voigt(sig_rot[ip]) + D * de;
+        Kqq.noalias() += w * (Bq[ip].transpose() * (D * Bq[ip]));
+        rhs.noalias() -= w * (Bq[ip].transpose() * sig0);
+    }
+
+    // --- 静力凝聚: 13 个内部自由度的增量 ---
+    Eigen::LDLT<Mat13> ldlt(Kqq);
+    if (ldlt.info() != Eigen::Success) {
+        return core;  // 不可压缩模式刚度奇异 -> cutback
+    }
+    const Vec13 dq = ldlt.solve(rhs);
+    if (!dq.allFinite()) {
+        return core;
+    }
+    core.dq = dq;
+
+    // --- Pass 2: 逐 IP Cauchy 应力 + 当前构形内力 ---
+    std::fill(core.sigma.begin(), core.sigma.end(), Matrix3d::Zero());
+    for (int ip = 0; ip < 8; ++ip) {
+        const Vec6 ds = D * (de_u[ip] + Bq[ip] * dq);
+        Matrix3d& sig = core.sigma[static_cast<size_t>(ip)];
+        sig = sig_rot[ip];
+        sig(0, 0) += ds(0);
+        sig(1, 1) += ds(1);
+        sig(2, 2) += ds(2);
+        sig(0, 1) += ds(3);
+        sig(1, 0) += ds(3);
+        sig(1, 2) += ds(4);
+        sig(2, 1) += ds(4);
+        sig(0, 2) += ds(5);
+        sig(2, 0) += ds(5);
+
+        // f_Aa = Σ_ip detJ_end · σ_aj · ∂N_A/∂x_j|_end
+        const double w = det_end_ip[ip];
+        core.evol += w;
+        for (int A = 0; A < 8; ++A) {
+            for (int a = 0; a < 3; ++a) {
+                double acc = 0.0;
+                for (int j = 0; j < 3; ++j) {
+                    acc += sig(a, j) * g_end[ip][A][j];
+                }
+                core.f_int[3 * A + a] += w * acc;
+            }
+        }
+    }
+
+    core.ok = true;
+    return core;
+}
+
+// 空间对数应变 LE = 0.5 Q diag(ln λ_i) Q^T（b = FF^T 谱分解），
+// 剪分量输出工程剪（约定同 c3d8_lg / tet4_lg）。
+void spatial_log_strain(const Matrix3d& F, double (&le6)[6]) {
+    for (int c = 0; c < 6; ++c) le6[c] = 0.0;
+    Eigen::SelfAdjointEigenSolver<Matrix3d> es(F * F.transpose());
+    if (es.info() != Eigen::Success) {
+        return;  // 谱分解失败：输出零（同 c3d8_lg 兜底）
+    }
+    Matrix3d le_diag = Matrix3d::Zero();
+    for (int i = 0; i < 3; ++i) {
+        const double c = es.eigenvalues()(i);
+        le_diag(i, i) = (c > 1.0e-300) ? 0.5 * std::log(c) : -345.0;
+    }
+    const Matrix3d le = es.eigenvectors() * le_diag * es.eigenvectors().transpose();
+    le6[0] = le(0, 0);
+    le6[1] = le(1, 1);
+    le6[2] = le(2, 2);
+    le6[3] = 2.0 * le(0, 1);
+    le6[4] = 2.0 * le(1, 2);
+    le6[5] = 2.0 * le(0, 2);
+}
+
+}  // namespace
+
+C3D8ILGElementResult compute_c3d8i_lg_element(
+    const double* coords0,
+    const double* u_trial,
+    const double* u_n,
+    const Component::C3D8FullLGState& state_n,
+    double E, double nu,
+    bool need_tangent)
+{
+    C3D8ILGElementResult result;
+
+    // --- 1) 初始构形几何校验 + 参考物理梯度（LE 输出用）---
+    // 准则同小应变 C3D8I 核：任一 IP detJ0 非有限/非正或相对奇异
+    // -> geom_ok=false（cutback 至步长下限后显式失败，报告单元号）。
+    double g0[8][8][3];  // g0[ip][A][i] = ∂N_A/∂X_i at Gauss point ip
+    for (int ip = 0; ip < 8; ++ip) {
+        double det0 = 0.0;
+        double g[8][3];
+        if (!config_gradients(coords0, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
+                              g, det0)) {
+            return result;  // 退化/无效初始单元
+        }
+        for (int A = 0; A < 8; ++A) {
+            for (int i = 0; i < 3; ++i) {
+                g0[ip][A][i] = g[A][i];
+            }
+        }
+    }
+
+    // --- 2) 已提交逐 IP Cauchy 应力（首增量取零）---
+    std::array<Matrix3d, 8> s_n;
+    s_n.fill(Matrix3d::Zero());
+    if (state_n.initialized) {
+        for (int ip = 0; ip < 8; ++ip) {
+            Matrix3d& s = s_n[static_cast<size_t>(ip)];
+            s(0, 0) = state_n.stress[ip][0];
+            s(1, 1) = state_n.stress[ip][1];
+            s(2, 2) = state_n.stress[ip][2];
+            s(0, 1) = state_n.stress[ip][3];
+            s(1, 0) = state_n.stress[ip][3];
+            s(1, 2) = state_n.stress[ip][4];
+            s(2, 1) = state_n.stress[ip][4];
+            s(0, 2) = state_n.stress[ip][5];
+            s(2, 0) = state_n.stress[ip][5];
+        }
+    }
+
+    // --- 3) 8 点 HW 中点增量 + 凝聚 + 当前构形内力 ---
+    const C3D8ILGCore core =
+        c3d8i_lg_core(coords0, u_n, s_n, u_trial, E, nu);
+    if (!core.ok) {
+        return result;  // 中点/终点构形翻转或凝聚失败 -> cutback
+    }
+    for (int i = 0; i < 24; ++i) {
+        result.f_int[i] = core.f_int[i];
+    }
+
+    // --- 4) 切线: FD 中心差分 + 对称化（凝聚残差对试位移线性化；
+    //        每次扰动重新凝聚内部自由度，dq/du 已隐含在差分中）---
+    if (need_tangent) {
+        // FD 步长由单元局部几何导出，与绝对坐标量级解耦：
+        //   h = 1e-5 * l_max（当前提交构形 coords0 + u_n 的最大边长）；
+        // 数值下限 h_floor = 1e4 * eps * x_mag 仅在大坐标（x±h 舍入后
+        // 无差别，中心差分失效）时生效。
+        double x_n_cur[24];
+        double l_max2 = 0.0, x_mag = 0.0;
+        for (int i = 0; i < 24; ++i) {
+            x_n_cur[i] = coords0[i] + u_n[i];
+            x_mag = std::max(x_mag, std::abs(x_n_cur[i]));
+        }
+        static constexpr int kEdges[12][2] = {
+            {0, 1}, {1, 2}, {2, 3}, {3, 0},
+            {4, 5}, {5, 6}, {6, 7}, {7, 4},
+            {0, 4}, {1, 5}, {2, 6}, {3, 7}};
+        for (const auto& edge : kEdges) {
+            double l2 = 0.0;
+            for (int d = 0; d < 3; ++d) {
+                const double dd =
+                    x_n_cur[3 * edge[0] + d] - x_n_cur[3 * edge[1] + d];
+                l2 += dd * dd;
+            }
+            l_max2 = std::max(l_max2, l2);
+        }
+        const double l_max = std::sqrt(l_max2);
+        const double h_floor =
+            1.0e4 * std::numeric_limits<double>::epsilon() * x_mag;
+        const double h_step = std::max(1.0e-5 * l_max, h_floor);
+        if (!std::isfinite(l_max) || !(h_step > 0.0) || !std::isfinite(h_step)) {
+            return result;  // 无有效局部尺度 -> cutback, 不产出无意义切线
+        }
+        Mat24 ke = Mat24::Zero();
+        double u_plus[24], u_minus[24];
+        for (int j = 0; j < 24; ++j) {
+            std::copy(u_trial, u_trial + 24, u_plus);
+            std::copy(u_trial, u_trial + 24, u_minus);
+            const double h = h_step;
+            u_plus[j] += h;
+            u_minus[j] -= h;
+            const C3D8ILGCore rp =
+                c3d8i_lg_core(coords0, u_n, s_n, u_plus, E, nu);
+            const C3D8ILGCore rm =
+                c3d8i_lg_core(coords0, u_n, s_n, u_minus, E, nu);
+            if (!rp.ok || !rm.ok) {
+                return result;  // 扰动构形失效 -> cutback, 不产出不一致切线
+            }
+            for (int i = 0; i < 24; ++i) {
+                ke(i, j) = (rp.f_int[i] - rm.f_int[i]) / (2.0 * h);
+            }
+        }
+        // 对称化（装配端 LDLT 只读下三角会静默对称化）
+        for (int i = 0; i < 24; ++i) {
+            for (int j = i + 1; j < 24; ++j) {
+                const double k_sym = 0.5 * (ke(i, j) + ke(j, i));
+                ke(i, j) = k_sym;
+                ke(j, i) = k_sym;
+            }
+        }
+        // 行主序拷贝（装配端 NonlinearAssembly.cpp 按 ke[i*24+j] 读取）
+        for (int r = 0; r < 24; ++r) {
+            for (int c = 0; c < 24; ++c) {
+                result.ke[r * 24 + c] = ke(r, c);
+            }
+        }
+        result.tangent_valid = true;
+    }
+
+    // --- 5) trial 状态: 逐 IP 当前构形 Cauchy 应力、对数应变、体积 ---
+    for (int ip = 0; ip < 8; ++ip) {
+        const Matrix3d& sig = core.sigma[static_cast<size_t>(ip)];
+        result.trial.stress[ip][0] = sig(0, 0);
+        result.trial.stress[ip][1] = sig(1, 1);
+        result.trial.stress[ip][2] = sig(2, 2);
+        result.trial.stress[ip][3] = sig(0, 1);
+        result.trial.stress[ip][4] = sig(1, 2);
+        result.trial.stress[ip][5] = sig(0, 2);
+
+        // 空间对数应变（相对初始构形）: F_ip = I + grad_0(u_trial)。
+        // 首版只含协调部分（内部自由度只凝聚增量，不保存累计模态）。
+        Matrix3d F = Matrix3d::Identity();
+        for (int A = 0; A < 8; ++A) {
+            for (int a = 0; a < 3; ++a) {
+                for (int b = 0; b < 3; ++b) {
+                    F(a, b) += u_trial[3 * A + a] * g0[ip][A][b];
+                }
+            }
+        }
+        spatial_log_strain(F, result.trial.le_strain[ip]);
+    }
+    result.trial.evol = core.evol;
+    result.trial.initialized = true;
+
+    result.geom_ok = true;
+    return result;
+}
+
+}  // namespace c3d8i_lg

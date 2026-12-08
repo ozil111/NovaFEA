@@ -215,7 +215,7 @@ TEST(PrepareAnalysis, RejectsUnsupportedFormulationWithObjectIdentity) {
     EXPECT_TRUE(mentions_element) << (result.errors.empty() ? "" : result.errors.front());
 }
 
-TEST(PrepareAnalysis, AcceptsC3D8IForLinearStaticAndRejectsNonlinearStatic) {
+TEST(PrepareAnalysis, AcceptsC3D8IForLinearAndNonlinearStaticAndModal) {
     Fixture fixture;
     add_material(fixture.data);
     fixture.property = add_section(fixture.data, 8);
@@ -233,22 +233,18 @@ TEST(PrepareAnalysis, AcceptsC3D8IForLinearStaticAndRejectsNonlinearStatic) {
     ASSERT_NE(binding, nullptr);
     EXPECT_EQ(binding->stiffness_kernel, formulation::StiffnessKernel::C3D8I);
 
-    // This build implements only the geometrically linear formulation: a
-    // NLGEOM request must fail with the analysis/formulation pair instead of
-    // silently running the small-strain kernel.
+    // NLGEOM binds the incompatible-modes large-deformation kernel; the
+    // formulation identity must not fall back to the full-integration one.
     const prepare::Result nonlinear =
         prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
-    EXPECT_FALSE(nonlinear.ok);
-    EXPECT_EQ(prepare::plan(fixture.data.registry), nullptr);
-    bool mentions_pair = false;
-    for (const auto& error : nonlinear.errors) {
-        if (error.find("C3D8I") != std::string::npos &&
-            error.find("nonlinear static") != std::string::npos) {
-            mentions_pair = true;
-        }
-    }
-    EXPECT_TRUE(mentions_pair)
-        << (nonlinear.errors.empty() ? "" : nonlinear.errors.front());
+    EXPECT_TRUE(nonlinear.ok) << (nonlinear.errors.empty() ? "" : nonlinear.errors.front());
+    const prepare::SolvePlan* nl_plan = prepare::plan(fixture.data.registry);
+    ASSERT_NE(nl_plan, nullptr);
+    const prepare::ElementBinding* nl_binding =
+        nl_plan->binding(fixture.data.registry.view<Component::ElementUid>().front());
+    ASSERT_NE(nl_binding, nullptr);
+    EXPECT_EQ(nl_binding->nonlinear_kernel,
+              formulation::NonlinearKernel::C3D8ILinearElastic);
 
     // The brick's lumped mass is independent of the incompatible modes, so the
     // modal path accepts C3D8I and binds the hex8 mass kernel.
