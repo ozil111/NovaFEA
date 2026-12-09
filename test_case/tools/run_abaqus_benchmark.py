@@ -9,7 +9,8 @@
   1. cd 到 inp 所在目录, 运行 `abaqus job=<stem> int ask=off`
   2. 提取位移 CSV -> <stem>_abaqus_disp.csv
   3. 提取单元场 CSV -> <stem>_abaqus_elements.csv
-  4. 清理 Abaqus 中间文件, 仅保留 .inp 和 .odb
+  4. 采集增量步 (每次尝试) CSV -> <stem>_abaqus_increments.csv (来自 .sta)
+  5. 清理 Abaqus 中间文件, 仅保留 .inp 和 .odb
 
 模态模式 (--modal):
   2. 读取 ODB 模态历史输出 (EIGVAL/EIGFREQ) -> <stem>_abaqus_frequency.csv
@@ -26,6 +27,8 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+
+from increment_steps import parse_abaqus_sta, write_csv
 
 # Abaqus 运行产生的中间文件后缀 (将被清理)
 ABAQUS_SCRATCH_EXTS = {
@@ -112,7 +115,8 @@ def main(argv=None):
                 else job_dir / f'{job}.odb')
     # 仅删除旧基准 CSV; ODB 是否删除取决于运行模式
     stale_suffixes = (('_abaqus_frequency.csv',) if args.modal
-                      else ('_abaqus_disp.csv', '_abaqus_elements.csv'))
+                      else ('_abaqus_disp.csv', '_abaqus_elements.csv',
+                            '_abaqus_increments.csv'))
     for suffix in stale_suffixes:
         (job_dir / f'{job}{suffix}').unlink(missing_ok=True)
 
@@ -183,6 +187,23 @@ def main(argv=None):
     for output in required_outputs:
         if not output.is_file() or output.stat().st_size == 0:
             sys.exit(f'错误: 提取结果不存在或为空: {output}')
+
+    # ---- Step 3.5: 增量步 (每次尝试) 采集 ----
+    # .sta 记录每次增量尝试的步长、完成时间、迭代数与接受结果;
+    # 它属于会被清理的中间文件, 必须在清理前转成 CSV 保留。
+    if not args.modal:
+        sta_file = job_dir / f'{job}.sta'
+        increments_csv = job_dir / f'{job}_abaqus_increments.csv'
+        if sta_file.is_file():
+            rows = parse_abaqus_sta(sta_file)
+            if not rows:
+                sys.exit(f'错误: 未能从 {sta_file} 解析出增量尝试记录')
+            write_csv(increments_csv, rows)
+            print(f'[*] 增量步采集: {len(rows)} 次尝试 -> {increments_csv.name}')
+        elif args.extract_only:
+            print(f'[!] 跳过增量步采集: .sta 不存在 ({sta_file})')
+        else:
+            sys.exit(f'错误: .sta 未生成, 无法采集增量步: {sta_file}')
 
     # ---- Step 4: 清理 ----
     removed = cleanup(job_dir, job)
