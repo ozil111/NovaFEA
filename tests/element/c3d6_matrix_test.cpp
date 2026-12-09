@@ -165,7 +165,10 @@ Eigen::MatrixXd element_stiffness(entt::registry& registry, entt::entity element
 /// 6 个刚体位移模式（3 平动 + 3 转动），按节点顺序排列。
 Eigen::MatrixXd rigid_body_modes(const double (&coords)[kNodes][3]) {
     Eigen::MatrixXd q = Eigen::MatrixXd::Zero(kDofs, 6);
-    for (int d = 0; d < 3; ++d) q(d, d) = 1.0;  // 平动
+    // 平动：全体节点沿同一方向的单位位移（刚体平动，不是只平移单个节点）
+    for (int n = 0; n < kNodes; ++n) {
+        for (int d = 0; d < 3; ++d) q(3 * n + d, d) = 1.0;
+    }
     const Eigen::Vector3d omega[3] = {
         Eigen::Vector3d(1.0, 0.0, 0.0),
         Eigen::Vector3d(0.0, 1.0, 0.0),

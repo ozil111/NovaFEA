@@ -86,8 +86,13 @@ TEST(FormulationRegistry, LegacyDerivationRejectsUnimplementedRules) {
     EXPECT_EQ(name, "C3D20R");
     EXPECT_FALSE(why.empty());
 
-    EXPECT_FALSE(formulation::derive_legacy(306, 2, &name, &why));
+    // C3D6 now has a kernel (2-point rule); other declared rules stay rejected
+    // while preserving the derived name so the rejection can name it.
+    ASSERT_TRUE(formulation::derive_legacy(306, 2, &name, &why));
     EXPECT_EQ(name, "C3D6");
+    EXPECT_FALSE(formulation::derive_legacy(306, 1, &name, &why));
+    EXPECT_EQ(name, "C3D6");
+    EXPECT_FALSE(why.empty());
 
     EXPECT_FALSE(formulation::derive_legacy(999, 1, &name, &why));
     EXPECT_TRUE(name.empty());
@@ -130,7 +135,7 @@ TEST(FormulationRegistry, CapabilitiesDecideAnalysisSupport) {
 }
 
 TEST(FormulationRegistry, RecognisedUnsupportedNamesAreRejectedByName) {
-    for (const char* name : {"C3D8H", "C3D10M", "C3D20R", "C3D6", "S4R", "B31"}) {
+    for (const char* name : {"C3D8H", "C3D10M", "C3D20R", "C3D6R", "S4R", "B31"}) {
         std::string reason;
         EXPECT_TRUE(formulation::recognized_unsupported(name, &reason)) << name;
         EXPECT_FALSE(reason.empty()) << name;

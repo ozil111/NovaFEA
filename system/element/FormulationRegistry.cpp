@@ -73,6 +73,15 @@ const Definition kDefinitions[] = {
      kLinearStiffness, kLinearElastic,
      StiffnessKernel::Hex20, MassKernel::None, ForceKernel::None,
      NonlinearKernel::None},
+
+    // C3D6: 6 节点楔形（penta）。Abaqus 积分规则：三角形重心 × 轴向
+    // t=±1/√3 两点；集中质量用行和 ρ∫N_i dV。只有小应变刚度与质量核，
+    // 大变形（residual/tangent）未实现，由 check() 按能力拒绝。
+    {"C3D6", "C3D6", 306, 6, 2,
+     kLinearStiffness | kLumpedMass,
+     kLinearElastic,
+     StiffnessKernel::C3D6, MassKernel::Wedge6, ForceKernel::None,
+     NonlinearKernel::None},
 };
 
 constexpr std::size_t kDefinitionCount =
@@ -89,8 +98,7 @@ const std::unordered_map<std::string, std::string>& unsupported_solid_types() {
         {"C3D10I", "incompatible-modes quadratic tetrahedron is not implemented"},
         {"C3D20R", "reduced quadratic hex20 is not implemented"},
         {"C3D20H", "hybrid quadratic hex20 is not implemented"},
-        {"C3D6",   "wedge/penta element is not implemented"},
-        {"C3D6R",  "wedge/penta element is not implemented"},
+        {"C3D6R",  "reduced wedge/penta element is not implemented"},
         {"S3",     "shell formulation is not implemented"},
         {"S3R",    "shell formulation is not implemented"},
         {"STRI3",  "shell formulation is not implemented"},
@@ -203,9 +211,16 @@ bool derive_legacy(int topology_type_id, int integration_points,
             }
             return false;
         case 306:
+            if (npts != 2) {
+                if (name) *name = "C3D6";
+                if (why) {
+                    *why = "wedge declares " + std::to_string(npts) +
+                           " integration point(s); only the 2-point rule is implemented";
+                }
+                return false;
+            }
             if (name) *name = "C3D6";
-            if (why) *why = "wedge/penta element is not implemented";
-            return false;
+            return true;
         default:
             if (why) {
                 *why = "unknown element topology id " + std::to_string(topology_type_id);

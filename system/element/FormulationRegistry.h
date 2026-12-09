@@ -59,8 +59,8 @@ enum MaterialBit : unsigned {
 };
 
 /// Concrete kernel bound to a formulation capability (consumers switch on it).
-enum class StiffnessKernel { None, C3D8R, C3D8, C3D8I, Tet4, Tet10, Hex20 };
-enum class MassKernel { None, Hex8, Tet4 };
+enum class StiffnessKernel { None, C3D8R, C3D8, C3D8I, Tet4, Tet10, Hex20, C3D6 };
+enum class MassKernel { None, Hex8, Tet4, Wedge6 };
 enum class ForceKernel { None, C3D8R, Tet4 };
 enum class NonlinearKernel {
     None,
