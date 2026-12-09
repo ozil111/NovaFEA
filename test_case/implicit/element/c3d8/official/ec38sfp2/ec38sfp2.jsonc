@@ -2,7 +2,18 @@
     "analysis": [
         {
             "aid": 1,
-            "analysis_type": "static"
+            "analysis_type": "static",
+            "convergence_control": {
+                "correction_ratio": 0.01,
+                "flux_epsilon": 1e-05,
+                "initial_avg_flux": 0.01,
+                "residual_ratio": 0.005,
+                "user_avg_flux": 0.0,
+                "zero_flux_correction": 0.001,
+                "zero_flux_residual": 1e-05
+            },
+            "extrapolation": true,
+            "extrapolation_min_increment_ratio": 0.1
         }
     ],
     "boundary": [
