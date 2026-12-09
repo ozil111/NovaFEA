@@ -14,7 +14,10 @@
  *   4. cutback: 单元几何翻转(单元 detJ 失效) 或迭代不收敛时步长 x0.25 重试
  *      (对应 UEL pnewdt=0.25 语义); 步长低于下限 1e-5 则报错终止。
  *      丢弃整个试算对象, 下一次尝试从同一已接受状态重建 (docs/state.md)
- *   5. 增量收敛后一次性提交 (位移、时间、增量、单元与接触历史),
+ *   5. 涨步 (自动增量): 连续两个已接受增量各用不超过 I_G 次平衡迭代收敛时,
+ *      下一增量的候选步长 x1.5 (Abaqus 默认 I_G=4, D_D=1.5), 并受最大增量约束;
+ *      条件持续满足时每个增量都涨, 无需重新等待两个增量。DIRECT 不涨步
+ *   6. 增量收敛后一次性提交 (位移、时间、增量、单元与接触历史),
  *      对应 UEL NEED_STATE_UPDATE
  *
  * 边界条件缩放: 指定位移 (SPC) 按 Abaqus 默认 RAMP 幅值随 lambda=t/endtime
@@ -64,6 +67,11 @@ namespace {
 constexpr int kMaxAlmOuter = 30;
 constexpr double kMinTimeStep = 1.0e-5;       // 最小增量步长默认值 (未提供 *STATIC 数据行第 3 项时)
 constexpr double kCutbackFactor = 0.25;       // 对应 UEL pnewdt = 0.25
+// 自动增量的涨步控制 (Abaqus *CONTROLS, PARAMETERS=TIME INCREMENTATION):
+// 连续两个已接受增量各用不超过 kIncreaseIterations 次平衡迭代收敛时,
+// 下一增量的候选步长乘以 kIncreaseFactor (默认 I_G=4, D_D=1.5)。
+constexpr int kIncreaseIterations = 4;
+constexpr double kIncreaseFactor = 1.5;
 // Newton 迭代上限与收敛容差在 nonlinearstatic/NonlinearNewton.h/.cpp
 
 }  // namespace
@@ -329,6 +337,9 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     //    不再用 runner 局部变量作为权威来源。
     double dt = dt_fixed;
     int alm_outer = 0;  // 当前增量尝试内的 ALM 外层增广次数
+    // 连续以不超过 I_G 次平衡迭代收敛的已接受增量数 (涨步控制器历史)。
+    // 它不能由模型或离散问题重建; 当前没有续算入口, 先由本流程持有。
+    int consecutive_fast_increments = 0;
 
     // 端点完成判定: t 距 endtime 的剩余量低于相对容差 1e-9 视为完成。
     // 旧的绝对容差 1e-14 小于多次增量浮点累加的残差 (lg09_mesh50 实测
@@ -469,6 +480,21 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                     "NonlinearStatic: state commit failed: " + committed.error);
             }
             dt = dt_try;  // 下一增量沿用当前(可能折减后的)步长
+            // 自动增量涨步: 连续两个已接受增量各用不超过 I_G 次平衡迭代收敛时,
+            // 下一增量的候选步长乘以 D_D, 并受最大增量约束。条件持续满足时
+            // 每个增量都涨 (计数器不清零)。DIRECT 固定增量, 不涨步。
+            if (iter <= kIncreaseIterations) {
+                ++consecutive_fast_increments;
+            } else {
+                consecutive_fast_increments = 0;
+            }
+            if (!direct_mode && consecutive_fast_increments >= 2) {
+                const double dt_grown = std::min(dt * kIncreaseFactor, dt_max);
+                if (dt_grown > dt) {
+                    spdlog::info("  Time increment may now increase to {}", dt_grown);
+                    dt = dt_grown;
+                }
+            }
             increment_done = true;
             spdlog::info("Increment {} converged in {} iteration(s).", increment, iter);
 
