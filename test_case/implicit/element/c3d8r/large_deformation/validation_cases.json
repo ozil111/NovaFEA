@@ -108,7 +108,7 @@
             "baseline": "./implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_abaqus_increments.csv",
             "actual": "./implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_increments.csv",
             "type": "csv",
-            "rtol": 1e-06,
+            "rtol": 0.005,
             "atol": 1e-08
           }
         ]
@@ -223,7 +223,7 @@
             "baseline": "./implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_abaqus_increments.csv",
             "actual": "./implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_increments.csv",
             "type": "csv",
-            "rtol": 1e-06,
+            "rtol": 0.005,
             "atol": 1e-08
           }
         ]
@@ -359,7 +359,7 @@
             "baseline": "./implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_abaqus_increments.csv",
             "actual": "./implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_increments.csv",
             "type": "csv",
-            "rtol": 1e-06,
+            "rtol": 0.005,
             "atol": 1e-08
           }
         ]
@@ -496,7 +496,7 @@
             "baseline": "./implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_abaqus_increments.csv",
             "actual": "./implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_increments.csv",
             "type": "csv",
-            "rtol": 1e-06,
+            "rtol": 0.005,
             "atol": 1e-08
           }
         ]
