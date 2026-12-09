@@ -1790,6 +1790,36 @@ void JsonParser::parse_analysis(const nlohmann::json& j, entt::registry& registr
         if (a.contains("direct") && a["direct"].is_boolean()) {
             registry.emplace_or_replace<Component::DirectIncrement>(e, a["direct"].get<bool>());
         }
+        // Abaqus 收敛判据与外推控制: 缺省时模型沿用求解器原有紧容差判据
+        if (a.contains("convergence_control") && a["convergence_control"].is_object()) {
+            const auto& c = a["convergence_control"];
+            Component::ConvergenceControl cc;
+            const auto num = [&](const char* key, double& target) {
+                if (c.contains(key) && c[key].is_number()) {
+                    target = c[key].get<double>();
+                }
+            };
+            num("residual_ratio", cc.residual_ratio);
+            num("correction_ratio", cc.correction_ratio);
+            num("initial_avg_flux", cc.initial_avg_flux);
+            num("user_avg_flux", cc.user_avg_flux);
+            num("flux_epsilon", cc.flux_epsilon);
+            num("zero_flux_residual", cc.zero_flux_residual);
+            num("zero_flux_correction", cc.zero_flux_correction);
+            registry.emplace_or_replace<Component::ConvergenceControl>(e, cc);
+        }
+        if (a.contains("extrapolation") || a.contains("extrapolation_min_increment_ratio")) {
+            Component::ExtrapolationControl ec;
+            if (a.contains("extrapolation") && a["extrapolation"].is_boolean()) {
+                ec.enabled = a["extrapolation"].get<bool>();
+            }
+            if (a.contains("extrapolation_min_increment_ratio") &&
+                a["extrapolation_min_increment_ratio"].is_number()) {
+                ec.min_increment_ratio =
+                    a["extrapolation_min_increment_ratio"].get<double>();
+            }
+            registry.emplace_or_replace<Component::ExtrapolationControl>(e, ec);
+        }
 
         analysis_id_map[aid] = e;
         spdlog::debug("  Created Analysis {}: type={}", aid, analysis_type_str);

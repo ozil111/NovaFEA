@@ -506,7 +506,13 @@ AssembleResult assemble_nonlinear(
         if (!r.valid) continue;
         for (int i = 0; i < 24; ++i) {
             const int gi = r.dof[static_cast<size_t>(i)];
-            if (gi >= 0 && gi < ndof) F_int[gi] += r.f_int[static_cast<size_t>(i)];
+            if (gi >= 0 && gi < ndof) {
+                F_int[gi] += r.f_int[static_cast<size_t>(i)];
+                // 空间平均力统计: 每个单元在每个节点自由度上施加的力分量
+                result.element_flux_abs_sum +=
+                    std::abs(r.f_int[static_cast<size_t>(i)]);
+                ++result.element_flux_count;
+            }
         }
     }
 

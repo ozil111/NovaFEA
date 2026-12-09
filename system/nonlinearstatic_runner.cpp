@@ -179,6 +179,11 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     double dt_min = kMinTimeStep;   // *STATIC 数据行第 3 项, 默认 1e-5
     double dt_max = endtime;        // *STATIC 数据行第 4 项, 默认为总时长
     bool direct_mode = false;       // *STATIC, DIRECT: 固定增量, 无自动 cutback
+    // Abaqus 公开收敛判据与增量初值外推控制 (解析器在 inp 缺省时填默认值);
+    // 模型未提供 ConvergenceControl 时 has_criteria=false, Newton 沿用原判据。
+    nonlinearstatic::ConvergenceCriteria criteria;
+    bool has_criteria = false;
+    nonlinearstatic::PredictorControl predictor;
     {
         auto analysis_view = registry.view<Component::AnalysisType, Component::EndTime>();
         for (auto e : analysis_view) {
@@ -195,6 +200,25 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
             }
             if (registry.all_of<Component::DirectIncrement>(e)) {
                 direct_mode = registry.get<Component::DirectIncrement>(e).value;
+            }
+            if (registry.all_of<Component::ConvergenceControl>(e)) {
+                const auto& cc = registry.get<Component::ConvergenceControl>(e);
+                criteria.residual_ratio = cc.residual_ratio;
+                criteria.correction_ratio = cc.correction_ratio;
+                criteria.initial_avg_flux = cc.initial_avg_flux;
+                criteria.user_avg_flux = cc.user_avg_flux;
+                criteria.flux_epsilon = cc.flux_epsilon;
+                criteria.zero_flux_residual = cc.zero_flux_residual;
+                criteria.zero_flux_correction = cc.zero_flux_correction;
+                has_criteria = true;
+                spdlog::info("NonlinearStatic: Abaqus convergence criteria "
+                             "(residual ratio {}, correction ratio {}).",
+                             criteria.residual_ratio, criteria.correction_ratio);
+            }
+            if (registry.all_of<Component::ExtrapolationControl>(e)) {
+                const auto& ec = registry.get<Component::ExtrapolationControl>(e);
+                predictor.extrapolate = ec.enabled;
+                predictor.min_increment_ratio = ec.min_increment_ratio;
             }
             break;
         }
@@ -340,6 +364,11 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     // 连续以不超过 I_G 次平衡迭代收敛的已接受增量数 (涨步控制器历史)。
     // 它不能由模型或离散问题重建; 当前没有续算入口, 先由本流程持有。
     int consecutive_fast_increments = 0;
+    // 增量初值外推所需的控制器历史: 上一已接受增量的起点位移与步长。
+    // 同样无法由模型重建, 由本流程持有 (docs/state.md: 控制器历史)。
+    Eigen::VectorXd u_prev_increment_start;
+    double dt_prev_accepted = 0.0;
+    bool has_prev_increment = false;
 
     // 端点完成判定: t 距 endtime 的剩余量低于相对容差 1e-9 视为完成。
     // 旧的绝对容差 1e-14 小于多次增量浮点累加的残差 (lg09_mesh50 实测
@@ -351,6 +380,8 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
         const int increment = solver_state.accepted().increment + 1;
         double dt_try = std::min(dt, endtime - t);
         bool increment_done = false;
+        // 本增量起点位移: 提交后成为下一增量的外推历史
+        const Eigen::VectorXd u_increment_start = solver_state.accepted().u;
 
         // 每个增量从同一已接受状态开始。trial 引用绑定到状态层的试算对象,
         // discard/begin 只替换其内容, 引用保持有效。
@@ -370,12 +401,16 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
 
             // Newton-Raphson 单次尝试 (试位移构造、迭代、收敛判定与
             // cutback/fatal 判定; 接受与提交仍由本 runner 负责)
+            predictor.dt_current = t_new - t;
+            predictor.dt_prev = dt_prev_accepted;
+            predictor.u_prev = has_prev_increment ? &u_prev_increment_start : nullptr;
             auto attempt = nonlinearstatic::run_newton_attempt(
                 registry, cons, solver_state.accepted(), trial,
                 has_mortar_tie ? &tie_transform : nullptr,
                 has_mortar_tie ? &tie_gap_data : nullptr,
                 has_general_contact, has_mortar_contact,
-                solver_state.accepted().u, t_new, endtime);
+                solver_state.accepted().u, t_new, endtime,
+                has_criteria ? &criteria : nullptr, &predictor);
             if (attempt.status == nonlinearstatic::NewtonStatus::kFatal) {
                 solver_state.discard_trial();
                 return analysis::Outcome::failure(
@@ -480,6 +515,14 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                     "NonlinearStatic: state commit failed: " + committed.error);
             }
             dt = dt_try;  // 下一增量沿用当前(可能折减后的)步长
+            // 控制器历史: 时间平均力的增量统计 (收敛迭代上的 q_bar) 与
+            // 下一增量外推所需的上一增量起点位移和步长。
+            if (has_criteria) {
+                criteria.avg_flux_history.push_back(attempt.average_flux);
+            }
+            u_prev_increment_start = u_increment_start;
+            dt_prev_accepted = t_new - t;
+            has_prev_increment = true;
             // 自动增量涨步: 连续两个已接受增量各用不超过 I_G 次平衡迭代收敛时,
             // 下一增量的候选步长乘以 D_D, 并受最大增量约束。条件持续满足时
             // 每个增量都涨 (计数器不清零)。DIRECT 固定增量, 不涨步。

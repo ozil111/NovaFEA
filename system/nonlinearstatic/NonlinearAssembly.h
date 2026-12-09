@@ -28,6 +28,11 @@ struct AssembleResult {
     std::string first_error;
     int geom_fail_uid = -1;   // 首个几何失败单元的 uid (诊断用)
     int geom_fail_count = 0;  // 几何失败单元总数 (诊断用)
+    // 空间平均力统计 (Abaqus 收敛判据的分母): 单元施加到其节点自由度上的
+    // 力分量绝对值之和, 以及参与统计的单元自由度条目数。接触/罚 tie 贡献
+    // 不计入 (它们按约束反力处理, 不属于单元通量)。
+    double element_flux_abs_sum = 0.0;
+    int element_flux_count = 0;
 };
 
 /**

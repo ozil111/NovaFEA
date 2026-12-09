@@ -12,6 +12,8 @@
 #include <Eigen/Dense>
 #include <entt/entt.hpp>
 
+#include <vector>
+
 #include "NonlinearStaticConstraints.h"
 
 namespace tiemortar {
@@ -39,11 +41,55 @@ enum class NewtonStatus {
     kFatal          // 装配失败 (材料/连接等): 直接终止求解
 };
 
+/**
+ * @brief Abaqus/Standard 公开收敛判据参数与控制器输入
+ * @details 由 runner 从模型组件 (Component::ConvergenceControl) 填充, 并持有
+ *          无法由模型或离散问题重建的增量间历史 (已完成增量的空间平均力)。
+ *          传入该结构时, 平衡检查按 Abaqus 语义在**应用本次修正之后**的试算
+ *          构形上取值:
+ *            - r_max   : 自由自由度上最大节点残差;
+ *            - c_max   : 本次迭代的最大位移修正;
+ *            - du_max  : 本增量节点变量最大变化 |u_trial - u_n|;
+ *            - q_bar   : 空间平均力 (单元节点力分量与外力分量的绝对值平均);
+ *            - q_tilde : 时间平均力 (已完成增量与本次迭代 q_bar 的平均)。
+ *          判据: r_max <= residual_ratio * q_tilde, 且
+ *          c_max <= correction_ratio * du_max 或估计修正
+ *          c_est = (r_i / min(r_{i-1}, r_{i-2})) * c_max <= correction_ratio * du_max。
+ */
+struct ConvergenceCriteria {
+    double residual_ratio = 5.0e-3;
+    double correction_ratio = 1.0e-2;
+    double initial_avg_flux = 1.0e-2;
+    double user_avg_flux = 0.0;
+    double flux_epsilon = 1.0e-5;
+    double zero_flux_residual = 1.0e-5;
+    double zero_flux_correction = 1.0e-3;
+    /// 已完成增量各自最后一次迭代的空间平均力 (只读; 由 runner 维护)
+    std::vector<double> avg_flux_history;
+};
+
+/**
+ * @brief 增量初值外推输入 (*STEP, EXTRAPOLATION=LINEAR 默认 100% 线性外推)
+ * @details u_prev 为上一已接受增量的起点位移; dt_prev 为上一成功增量步长;
+ *          dt_current 为本次尝试步长。dt_current <= min_increment_ratio * dt_prev
+ *          时放弃外推 (Abaqus D_E 默认 0.1)。u_prev 为空或 dt_prev <= 0 时
+ *          (首增量) 不外推, 沿用求解器原有初值构造。
+ */
+struct PredictorControl {
+    const Eigen::VectorXd* u_prev = nullptr;
+    double dt_prev = 0.0;
+    double dt_current = 0.0;
+    bool extrapolate = false;
+    double min_increment_ratio = 0.1;
+};
+
 struct NewtonAttemptResult {
     NewtonStatus status = NewtonStatus::kFatal;
     Eigen::VectorXd u_trial;  // 试位移 (kConverged: 收敛试算, 未应用最后一次校正)
     Eigen::VectorXd F_ext;    // 收敛试算的外力向量 (ALM 检查取力尺度)
     int iterations = 0;
+    /// 收敛迭代上的空间平均力 q_bar (runner 记入时间平均力历史)
+    double average_flux = 0.0;
 };
 
 /**
@@ -70,6 +116,9 @@ struct NewtonAttemptResult {
  *                表示无此约束, mortar tie 保持固定线性消元
  * @param has_general_contact 启用宽松收敛容差与残差滞留接受
  * @param has_mortar_contact 触发非对称 LU 求解 (与跟随压力切线一同)
+ * @param criteria Abaqus 公开收敛判据; null 表示沿用求解器原有紧容差判据
+ *                 (此时收敛判定仍在应用修正之前, 收敛时不应用最后一次校正)
+ * @param predictor 增量初值外推输入; null 表示不外推
  */
 NewtonAttemptResult run_newton_attempt(
     entt::registry& registry,
@@ -82,6 +131,8 @@ NewtonAttemptResult run_newton_attempt(
     bool has_mortar_contact,
     const Eigen::VectorXd& u_n,
     double t_new,
-    double endtime);
+    double endtime,
+    const ConvergenceCriteria* criteria = nullptr,
+    const PredictorControl* predictor = nullptr);
 
 }  // namespace nonlinearstatic

@@ -20,6 +20,7 @@
 #include "state/StateManager.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <vector>
 
@@ -36,6 +37,42 @@ constexpr double kForceTolerance = 1.0e-10;   // 残差力相对容差
 constexpr double kAbsoluteForceTolerance = 1.0e-8; // 近零载荷下的残差力绝对容差
 constexpr double kDispTolerance = 1.0e-9;     // 位移增量相对容差
 
+/// 时间平均力 q_tilde 与"是否已建立非零通量"。
+struct TimeAverageFlux {
+    double value = 0.0;
+    bool established = false;
+};
+
+/**
+ * @brief Abaqus 时间平均力: 已完成增量各自最后一次迭代的空间平均力与本次
+ *        迭代空间平均力的算术平均; q_bar <= eps * q_tilde 的增量视为零通量,
+ *        不参与统计; 全部为零通量时保留初值 (首步 1e-2)。
+ */
+TimeAverageFlux time_average_flux(const std::vector<double>& history,
+                                  double q_bar,
+                                  const ConvergenceCriteria& c) {
+    TimeAverageFlux out;
+    if (c.user_avg_flux > 0.0) {
+        out.value = c.user_avg_flux;
+        out.established = true;
+        return out;
+    }
+    double sum = 0.0;
+    int n = 0;
+    double running = c.initial_avg_flux;
+    const auto include = [&](double q) {
+        if (q <= c.flux_epsilon * running) return;
+        sum += q;
+        ++n;
+        running = sum / static_cast<double>(n);
+    };
+    for (const double q : history) include(q);
+    include(q_bar);
+    out.established = (n > 0);
+    out.value = out.established ? running : c.initial_avg_flux;
+    return out;
+}
+
 }  // namespace
 
 NewtonAttemptResult run_newton_attempt(
@@ -49,8 +86,11 @@ NewtonAttemptResult run_newton_attempt(
     bool has_mortar_contact,
     const Eigen::VectorXd& u_n,
     double t_new,
-    double endtime) {
+    double endtime,
+    const ConvergenceCriteria* criteria,
+    const PredictorControl* predictor) {
     NewtonAttemptResult result;
+    const bool use_abaqus_criteria = (criteria != nullptr);
     const bool has_mortar_tie = (tie_transform != nullptr);
     const bool has_gap_tie = (tie_gap != nullptr && !tie_gap->empty());
     const int ndof = static_cast<int>(u_n.size());
@@ -77,16 +117,39 @@ NewtonAttemptResult run_newton_attempt(
             u_trial[i] = u_presc[i];
         }
     }
-    // 平衡预测器 (对应 Abaqus 首轮边界处理语义: 在方程中处理规定运动
-    // 校正, 解方程后整体更新自由/规定节点, 而非先把端角硬跳到本步
-    // 终点再装配): 在已收敛构形 u_n 上装配切线, 由
-    //   K_ff Δu_f = -K_fc Δu_c
-    // 求自由位移增量; u_trial = u_n + [Δu_f, Δu_c] 同时更新两类节点,
-    // 作为本步非线性迭代的初值。预测阶段 write_trial=false, 不写
-    // trial 历史即不提交材料历史。 mortar tie 路径约束权重随动语义
-    // 不同, 保持原有 enforce_rows 行为不变。
-    if (need_tangent && !has_mortar_tie &&
-        du_presc.cwiseAbs().maxCoeff() > 0.0) {
+
+    // ---- 增量初值 ----
+    // Abaqus 默认对首增量之后的每个增量做 100% 线性外推 (时间外推):
+    //   u = u_n + (dt / dt_prev) (u_n - u_prev)
+    // 建议步长与上次成功步长之比不超过 D_E (默认 0.1) 时放弃外推。
+    // 规定自由度始终取目标值; 无外推输入时沿用原有平衡预测器。
+    const bool extrapolated =
+        predictor != nullptr && predictor->extrapolate &&
+        predictor->u_prev != nullptr &&
+        predictor->u_prev->size() == u_n.size() && predictor->dt_prev > 0.0 &&
+        predictor->dt_current > predictor->min_increment_ratio * predictor->dt_prev;
+    if (extrapolated) {
+        const double ratio = predictor->dt_current / predictor->dt_prev;
+        double max_du_prev = 0.0;
+        for (int i = 0; i < ndof; ++i) {
+            if (cons.is_constrained[static_cast<size_t>(i)]) continue;
+            const double du_prev = u_n[i] - (*predictor->u_prev)[i];
+            max_du_prev = std::max(max_du_prev, std::abs(du_prev));
+            u_trial[i] = u_n[i] + ratio * du_prev;
+        }
+        spdlog::info("  Newton predictor: linear extrapolation (dt ratio {:.4g}, "
+                     "|u_n - u_prev|max = {:.3e})",
+                     ratio, max_du_prev);
+    } else if (need_tangent && !has_mortar_tie &&
+               du_presc.cwiseAbs().maxCoeff() > 0.0) {
+        // 平衡预测器 (对应 Abaqus 首轮边界处理语义: 在方程中处理规定运动
+        // 校正, 解方程后整体更新自由/规定节点, 而非先把端角硬跳到本步
+        // 终点再装配): 在已收敛构形 u_n 上装配切线, 由
+        //   K_ff Δu_f = -K_fc Δu_c
+        // 求自由位移增量; u_trial = u_n + [Δu_f, Δu_c] 同时更新两类节点,
+        // 作为本步非线性迭代的初值。预测阶段 write_trial=false, 不写
+        // trial 历史即不提交材料历史。 mortar tie 路径约束权重随动语义
+        // 不同, 保持原有 enforce_rows 行为不变。
         Eigen::VectorXd F_int_pred;  // 预测阶段不使用内力 (u_n 为平衡态)
         AssemblySystem::SparseMatrix K_pred;
         const AssembleResult asm_pred = assemble_nonlinear(
@@ -159,21 +222,32 @@ NewtonAttemptResult run_newton_attempt(
         }
     }
 
-    double prev_residual = 1.0e300;  // 滞留检测用 (接触路径)
-    for (result.iterations = 1; result.iterations <= kMaxNewtonIterations;
-         ++result.iterations) {
-        std::vector<Eigen::Triplet<double>> force_derivative;
-        result.F_ext = build_force_vector_at(registry, ndof, t_new, &u_trial,
-                                             need_tangent ? &force_derivative : nullptr);
+    // ---- 试算构形评估: 外力、内力、切线、残差与空间平均力 ----
+    struct TrialState {
+        Eigen::VectorXd F_ext;
         Eigen::VectorXd F_int;
         AssemblySystem::SparseMatrix K;
+        std::vector<Eigen::Triplet<double>> force_derivative;
+        Eigen::VectorXd rhs;  // 缩减后的残差 (mortar tie: T^T(F_ext - F_int))
+        tiemortar::TieEliminationTransform gap_transform;
+        const tiemortar::TieEliminationTransform* transform = nullptr;
+        double residual_norm = 0.0;  // 平衡方程上最大节点残差 |r|
+        double force_scale = 0.0;    // |F_ext| 与 |F_int| 的最大分量 (原判据用)
+        double avg_flux = 0.0;       // 空间平均力 q_bar
+    };
+
+    // 失败时返回 false, failure 给出终止/折减状态
+    const auto evaluate = [&](TrialState& s, NewtonStatus& failure) -> bool {
+        s.force_derivative.clear();
+        s.F_ext = build_force_vector_at(registry, ndof, t_new, &u_trial,
+                                        need_tangent ? &s.force_derivative : nullptr);
         const AssembleResult asm_result = assemble_nonlinear(
             registry, accepted, &trial, u_n, u_trial, need_tangent,
-            /*write_trial=*/true, F_int, need_tangent ? &K : nullptr);
+            /*write_trial=*/true, s.F_int, need_tangent ? &s.K : nullptr);
         if (!asm_result.ok) {
             spdlog::error("NonlinearStatic: assembly failed: {}", asm_result.first_error);
-            result.status = NewtonStatus::kFatal;
-            return result;
+            failure = NewtonStatus::kFatal;
+            return false;
         }
         if (!asm_result.geom_ok) {
             // 注意: 此处只报告几何失败事实, 步长折减或 DIRECT 终止由
@@ -185,7 +259,7 @@ NewtonAttemptResult run_newton_attempt(
                          asm_result.geom_fail_count, asm_result.geom_fail_uid,
                          u_trial.cwiseAbs().maxCoeff(), t_new);
             spdlog::warn("  force diag: |F_ext|max = {:.3e}, |F_int|max = {:.3e}",
-                         result.F_ext.cwiseAbs().maxCoeff(), F_int.cwiseAbs().maxCoeff());
+                         s.F_ext.cwiseAbs().maxCoeff(), s.F_int.cwiseAbs().maxCoeff());
             // 定位最大位移节点 (区分整体机构 vs 局部病态)
             {
                 auto node_view = registry.view<Component::Position>();
@@ -216,161 +290,116 @@ NewtonAttemptResult run_newton_attempt(
                                  nu, x0.x, x0.y, x0.z, ux, uy, uz);
                 }
             }
-            result.status = NewtonStatus::kCutback;
-            return result;
+            failure = NewtonStatus::kCutback;
+            return false;
         }
 
         // 残差与缩减。位移控制时，约束自由度上的反力给出物理力尺度；
         // 若只看自由自由度，无外加节点力时会把 R=-F_int 除以自身。
-        Eigen::VectorXd rhs(
-            has_mortar_tie ? tie_transform->nretained() : nfree);
-        double force_scale = 0.0;
+        s.force_scale = 0.0;
         for (int gi = 0; gi < ndof; ++gi) {
-            force_scale = std::max(force_scale, std::abs(result.F_ext[gi]));
-            force_scale = std::max(force_scale, std::abs(F_int[gi]));
+            s.force_scale = std::max(s.force_scale, std::abs(s.F_ext[gi]));
+            s.force_scale = std::max(s.force_scale, std::abs(s.F_int[gi]));
         }
         // 非线性保留间隙: 以当前 u_trial 的 W ⊕ dh/du 重建消元变换
         // (固定行只提供 SPC/拓扑书, 权重随构形变化)。
-        tiemortar::TieEliminationTransform tf_iter;
-        const tiemortar::TieEliminationTransform* iter_transform = tie_transform;
+        s.transform = tie_transform;
         if (has_gap_tie) {
             const std::vector<tiemortar::TieRow> iter_rows =
                 tiegap::scalar_rows(*tie_gap, u_trial, gap_base_rows);
-            if (!tf_iter.init(ndof, iter_rows, gap_prescribed)) {
+            if (!s.gap_transform.init(ndof, iter_rows, gap_prescribed)) {
                 spdlog::warn("NonlinearStatic: nonlinear tie rows invalid, cutting back.");
-                result.status = NewtonStatus::kCutback;
-                return result;
+                failure = NewtonStatus::kCutback;
+                return false;
             }
-            iter_transform = &tf_iter;
+            s.transform = &s.gap_transform;
         }
         if (has_mortar_tie) {
             // 变换后残差 rhs = T^T (F_ext - F_int): slave 行残差按约束
             // Jacobian 权重折入 master 行 (约束变分形式)。F_int 已在完整
             // u_trial (含约束位移与 slave 位移) 下算出, 约束列的贡献
             // 天然包含在残差里。
-            rhs = iter_transform->apply_residual(result.F_ext - F_int);
+            s.rhs = s.transform->apply_residual(s.F_ext - s.F_int);
         } else {
+            s.rhs.resize(nfree);
             for (int fi = 0; fi < nfree; ++fi) {
                 const int gi = free_to_old[static_cast<size_t>(fi)];
-                rhs[fi] = result.F_ext[gi] - F_int[gi];
+                s.rhs[fi] = s.F_ext[gi] - s.F_int[gi];
             }
         }
+        s.residual_norm = 0.0;
+        for (int i = 0; i < s.rhs.size(); ++i) {
+            s.residual_norm = std::max(s.residual_norm, std::abs(s.rhs[i]));
+        }
 
-        // 位移约束行贡献: u_trial 的约束值已在 u_presc 中, 直接取自由行
-        // (K 只在自由行上有意义; 约束行的反力不参与收敛判定)
-        Eigen::VectorXd du_free;
-        if (need_tangent) {
+        // 空间平均力 q_bar: 单元施加到节点自由度上的力分量与外力分量的
+        // 绝对值平均 (外力按装配后的非零分量计数)。
+        double ext_sum = 0.0;
+        int ext_count = 0;
+        for (int gi = 0; gi < ndof; ++gi) {
+            const double v = s.F_ext[gi];
+            if (v != 0.0) {
+                ext_sum += std::abs(v);
+                ++ext_count;
+            }
+        }
+        const int flux_count = asm_result.element_flux_count + ext_count;
+        s.avg_flux = flux_count > 0
+                         ? (asm_result.element_flux_abs_sum + ext_sum) /
+                               static_cast<double>(flux_count)
+                         : 0.0;
+        return true;
+    };
+
+    // ---- 本次修正的线性求解 (切线取自当前试算构形) ----
+    const auto solve = [&](TrialState& s, Eigen::VectorXd& du_free) -> bool {
+        if (!s.force_derivative.empty()) {
+            AssemblySystem::SparseMatrix D(ndof, ndof);
+            D.setFromTriplets(s.force_derivative.begin(), s.force_derivative.end());
+            s.K -= D;
+        }
+        bool linear_solve_ok = false;
+        if (has_mortar_tie) {
+            // Dual mortar tie (Puso 2004):
+            //   (T^T K T) dq = T^T R, du = T dq (slave 随动)
+            // T^T K T 一般非对称, 直接走 SparseLU。含非线性保留间隙
+            // 时, 减去约束曲率项 G = sum_i R_i d2u_i/du/du (约束反力
+            // 对应的切线贡献): K' = T^T (K - G) T。
+            AssemblySystem::SparseMatrix Kmod = s.K;
+            if (has_gap_tie) {
+                const std::vector<Eigen::Triplet<double>> gt =
+                    tiegap::curvature_triplets(*tie_gap, u_trial, s.F_ext - s.F_int);
+                if (!gt.empty()) {
+                    AssemblySystem::SparseMatrix G(ndof, ndof);
+                    G.setFromTriplets(gt.begin(), gt.end());
+                    Kmod -= G;
+                }
+            }
+            const AssemblySystem::SparseMatrix Kt = s.transform->apply_tangent(Kmod);
+            Eigen::VectorXd du_q;
+            linear_solve_ok = solve_reduced(Kt, s.rhs, du_q, true);
+            if (linear_solve_ok) {
+                du_free = s.transform->recover_update(du_q);
+            }
+        } else {
             // 自由度缩减: 自由行平衡方程为
             //   R_f = F_ext_f - F_int_f(u_trial) = 0
             // 其中 F_int 已由单元在完整 u_trial (含约束位移) 下算出,
             // 因此约束列的贡献天然包含在残差里, Newton 线性化只需 K_ff.
-            if (!force_derivative.empty()) {
-                AssemblySystem::SparseMatrix D(ndof, ndof);
-                D.setFromTriplets(force_derivative.begin(), force_derivative.end());
-                K -= D;
-            }
-            bool linear_solve_ok = false;
-            if (has_mortar_tie) {
-                // Dual mortar tie (Puso 2004):
-                //   (T^T K T) dq = T^T R, du = T dq (slave 随动)
-                // T^T K T 一般非对称, 直接走 SparseLU。含非线性保留间隙
-                // 时, 减去约束曲率项 G = sum_i R_i d2u_i/du/du (约束反力
-                // 对应的切线贡献): K' = T^T (K - G) T。
-                AssemblySystem::SparseMatrix Kmod = K;
-                if (has_gap_tie) {
-                    const std::vector<Eigen::Triplet<double>> gt =
-                        tiegap::curvature_triplets(
-                            *tie_gap, u_trial, result.F_ext - F_int);
-                    if (!gt.empty()) {
-                        AssemblySystem::SparseMatrix G(ndof, ndof);
-                        G.setFromTriplets(gt.begin(), gt.end());
-                        Kmod -= G;
-                    }
-                }
-                const AssemblySystem::SparseMatrix Kt =
-                    iter_transform->apply_tangent(Kmod);
-                Eigen::VectorXd du_q;
-                linear_solve_ok = solve_reduced(Kt, rhs, du_q, true);
-                if (linear_solve_ok) {
-                    du_free = iter_transform->recover_update(du_q);
-                }
-            } else {
-                const AssemblySystem::SparseMatrix Kff =
-                    reduce_to_free(K, old_to_free, nfree);
-                linear_solve_ok = solve_reduced(Kff, rhs, du_free,
-                                                has_mortar_contact ||
-                                                    !force_derivative.empty());
-            }
-            if (!linear_solve_ok) {
-                spdlog::warn("NonlinearStatic: linear solve failed.");
-                result.status = NewtonStatus::kCutback;
-                return result;
-            }
-        } else {
-            du_free.resize(0);
-            // 全部自由度被约束: 几何有效且状态更新完成即视为收敛
-            result.status = NewtonStatus::kConverged;
-            return result;
+            const AssemblySystem::SparseMatrix Kff =
+                reduce_to_free(s.K, old_to_free, nfree);
+            linear_solve_ok = solve_reduced(Kff, s.rhs, du_free,
+                                            has_mortar_contact ||
+                                                !s.force_derivative.empty());
         }
-
-        // 收敛判定 (以当前 u_trial 的残差为准, 收敛则不应用本次校正)
-        double residual_norm = 0.0;
-        double du_norm = 0.0;
-        double u_scale = 0.0;
-        if (has_mortar_tie) {
-            // 变换后残差按保留行取范数; du 与 u 的尺度含随动 slave dof
-            for (int qi = 0; qi < tie_transform->nretained(); ++qi) {
-                residual_norm = std::max(residual_norm, std::abs(rhs[qi]));
-            }
-            for (int gi = 0; gi < ndof; ++gi) {
-                if (cons.is_constrained[static_cast<size_t>(gi)]) {
-                    continue;
-                }
-                du_norm = std::max(du_norm, std::abs(du_free[gi]));
-                u_scale = std::max(u_scale, std::abs(u_trial[gi]));
-            }
-        } else {
-            for (int fi = 0; fi < nfree; ++fi) {
-                residual_norm = std::max(residual_norm, std::abs(rhs[fi]));
-                du_norm = std::max(du_norm, std::abs(du_free[fi]));
-                const double uv = std::abs(u_trial[free_to_old[static_cast<size_t>(fi)]]);
-                u_scale = std::max(u_scale, uv);
-            }
+        if (!linear_solve_ok) {
+            spdlog::warn("NonlinearStatic: linear solve failed.");
+            return false;
         }
-        // 收敛判据: 接触问题 (激活集线性化 + FD 均值场切线) 的残差
-        // 无法达到无接触路径的 1e-10 相对水平 (解尺度微米级、非均匀
-        // 载荷激发的沙漏稳定化力引入切线近似), 采用工程惯例的宽松
-        // 判据 (力 1e-4 相对 + 1e-6 绝对, 位移 1e-6 相对), 与验收
-        // 测试的平衡量容差 (1e-3) 一致; 无接触路径保持原判据不变。
-        const double force_threshold =
-            has_general_contact
-                ? 1.0e-6 + 1.0e-4 * force_scale
-                : kAbsoluteForceTolerance + kForceTolerance * force_scale;
-        const double force_ratio = force_scale > 0.0 ? residual_norm / force_scale : 0.0;
-        const double disp_ratio = du_norm / std::max(u_scale, 1.0e-8);
-        spdlog::debug("  Newton iter {}: |R|/|F| = {:.3e}, |du|/|u| = {:.3e}",
-                      result.iterations, force_ratio, disp_ratio);
+        return true;
+    };
 
-        const double disp_tolerance =
-            has_general_contact ? 1.0e-6 : kDispTolerance;
-        // 滞留检测 (仅接触路径): 切线在沙漏主导模态上的近似使 Newton
-        // 进入等幅振荡而非收敛; 残差已低于判据且不再下降 (≥90% 上次
-        // 值) 时接受当前状态 (残差水平 ~1e-5 相对, 远低于验收容差)。
-        const bool residual_stagnated =
-            has_general_contact && residual_norm > 0.9 * prev_residual;
-        prev_residual = residual_norm;
-        if (result.iterations >= 1 && residual_norm <= force_threshold &&
-            (disp_ratio < disp_tolerance || residual_stagnated)) {
-            if (disp_ratio >= disp_tolerance) {
-                spdlog::info("  Newton stagnated at contact residual floor "
-                             "(|R|/|F| = {:.3e}); accepting state.",
-                             force_ratio);
-            }
-            result.status = NewtonStatus::kConverged;
-            return result;
-        }
-
-        // 未收敛: 应用位移增量进入下一迭代
+    const auto apply_update = [&](const Eigen::VectorXd& du_free) {
         if (has_mortar_tie) {
             // du_free = T dq 已含 slave 分量 (du_s = sum (W+dh/du) du_m),
             // prescribed dof 上为零; 非线性保留间隙在更新后精确重投影,
@@ -385,6 +414,174 @@ NewtonAttemptResult run_newton_attempt(
             for (int fi = 0; fi < nfree; ++fi) {
                 u_trial[free_to_old[static_cast<size_t>(fi)]] += du_free[fi];
             }
+        }
+    };
+
+    // ---- 原收敛判据 (无 ConvergenceCriteria 时): 以当前 u_trial 的残差为准,
+    //      收敛时不应用本次校正 ----
+    double prev_residual = 1.0e300;  // 滞留检测用 (接触路径)
+    const auto legacy_converged = [&](const TrialState& s,
+                                      const Eigen::VectorXd& du_free) -> bool {
+        double du_norm = 0.0;
+        double u_scale = 0.0;
+        if (has_mortar_tie) {
+            // 变换后残差按保留行取范数; du 与 u 的尺度含随动 slave dof
+            for (int gi = 0; gi < ndof; ++gi) {
+                if (cons.is_constrained[static_cast<size_t>(gi)]) {
+                    continue;
+                }
+                du_norm = std::max(du_norm, std::abs(du_free[gi]));
+                u_scale = std::max(u_scale, std::abs(u_trial[gi]));
+            }
+        } else {
+            for (int fi = 0; fi < nfree; ++fi) {
+                du_norm = std::max(du_norm, std::abs(du_free[fi]));
+                const double uv = std::abs(u_trial[free_to_old[static_cast<size_t>(fi)]]);
+                u_scale = std::max(u_scale, uv);
+            }
+        }
+        // 收敛判据: 接触问题 (激活集线性化 + FD 均值场切线) 的残差
+        // 无法达到无接触路径的 1e-10 相对水平 (解尺度微米级、非均匀
+        // 载荷激发的沙漏稳定化力引入切线近似), 采用工程惯例的宽松
+        // 判据 (力 1e-4 相对 + 1e-6 绝对, 位移 1e-6 相对), 与验收
+        // 测试的平衡量容差 (1e-3) 一致; 无接触路径保持原判据不变。
+        const double force_threshold =
+            has_general_contact
+                ? 1.0e-6 + 1.0e-4 * s.force_scale
+                : kAbsoluteForceTolerance + kForceTolerance * s.force_scale;
+        const double force_ratio =
+            s.force_scale > 0.0 ? s.residual_norm / s.force_scale : 0.0;
+        const double disp_ratio = du_norm / std::max(u_scale, 1.0e-8);
+        spdlog::debug("  Newton iter {}: |R|/|F| = {:.3e}, |du|/|u| = {:.3e}",
+                      result.iterations, force_ratio, disp_ratio);
+
+        const double disp_tolerance =
+            has_general_contact ? 1.0e-6 : kDispTolerance;
+        // 滞留检测 (仅接触路径): 切线在沙漏主导模态上的近似使 Newton
+        // 进入等幅振荡而非收敛; 残差已低于判据且不再下降 (≥90% 上次
+        // 值) 时接受当前状态 (残差水平 ~1e-5 相对, 远低于验收容差)。
+        const bool residual_stagnated =
+            has_general_contact && s.residual_norm > 0.9 * prev_residual;
+        prev_residual = s.residual_norm;
+        if (s.residual_norm <= force_threshold &&
+            (disp_ratio < disp_tolerance || residual_stagnated)) {
+            if (disp_ratio >= disp_tolerance) {
+                spdlog::info("  Newton stagnated at contact residual floor "
+                             "(|R|/|F| = {:.3e}); accepting state.",
+                             force_ratio);
+            }
+            return true;
+        }
+        return false;
+    };
+
+    // ---- Abaqus 公开判据: 在应用本次修正之后的试算构形上取值 ----
+    double prev_residual_1 = 0.0;  // 上一迭代的最大节点残差
+    double prev_residual_2 = 0.0;  // 上上迭代的最大节点残差
+    const auto abaqus_converged = [&](const TrialState& s,
+                                      const Eigen::VectorXd& du_free) -> bool {
+        const ConvergenceCriteria& c = *criteria;
+        double c_max = 0.0;   // 本次迭代的最大位移修正
+        if (has_mortar_tie) {
+            for (int gi = 0; gi < ndof; ++gi) {
+                if (cons.is_constrained[static_cast<size_t>(gi)]) continue;
+                c_max = std::max(c_max, std::abs(du_free[gi]));
+            }
+        } else {
+            for (int fi = 0; fi < nfree; ++fi) {
+                c_max = std::max(c_max, std::abs(du_free[fi]));
+            }
+        }
+        double du_max = 0.0;  // 本增量节点变量最大变化
+        for (int gi = 0; gi < ndof; ++gi) {
+            du_max = std::max(du_max, std::abs(u_trial[gi] - u_n[gi]));
+        }
+
+        const TimeAverageFlux q = time_average_flux(c.avg_flux_history, s.avg_flux, c);
+        const double r_max = s.residual_norm;
+        const bool residual_ok = q.established
+                                     ? (r_max <= c.residual_ratio * q.value)
+                                     : (r_max <= c.zero_flux_residual);
+        const double correction_ratio =
+            q.established ? c.correction_ratio : c.zero_flux_correction;
+        const double correction_tol = correction_ratio * du_max;
+
+        bool converged = false;
+        bool via_estimate = false;
+        if (residual_ok) {
+            if (c_max <= correction_tol) {
+                converged = true;
+            } else if (result.iterations >= 3) {
+                // 估计再做一次迭代的修正量 (残差下降趋势外推)
+                const double denom = std::min(prev_residual_1, prev_residual_2);
+                const double c_est =
+                    denom > 0.0 ? (r_max / denom) * c_max : 0.0;
+                if (c_est <= correction_tol) {
+                    converged = true;
+                    via_estimate = true;
+                }
+            }
+        }
+
+        spdlog::info("  CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION {}",
+                     result.iterations);
+        spdlog::info("    AVERAGE FORCE {:.3E}   TIME AVG. FORCE {:.3E}{}",
+                     s.avg_flux, q.value, q.established ? "" : " (zero flux)");
+        spdlog::info("    LARGEST RESIDUAL FORCE {:.3E}", r_max);
+        spdlog::info("    LARGEST INCREMENT OF DISP. {:.3E}", du_max);
+        spdlog::info("    LARGEST CORRECTION TO DISP. {:.3E}", c_max);
+        spdlog::info("    {}",
+                     converged ? (via_estimate
+                                      ? "EQUILIBRIUM ACHIEVED WITH ESTIMATED CORRECTION"
+                                      : "THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED")
+                               : "FORCE EQUILIBRIUM NOT ACHIEVED WITHIN TOLERANCE.");
+
+        prev_residual_2 = prev_residual_1;
+        prev_residual_1 = r_max;
+        return converged;
+    };
+
+    // ---- 迭代 ----
+    TrialState st;
+    NewtonStatus failure = NewtonStatus::kConverged;
+    if (!evaluate(st, failure)) {
+        result.status = failure;
+        return result;
+    }
+    result.F_ext = st.F_ext;
+    result.average_flux = st.avg_flux;
+    if (!need_tangent) {
+        // 全部自由度被约束: 几何有效且状态更新完成即视为收敛
+        result.status = NewtonStatus::kConverged;
+        result.iterations = 1;
+        return result;
+    }
+
+    for (result.iterations = 1; result.iterations <= kMaxNewtonIterations;
+         ++result.iterations) {
+        Eigen::VectorXd du_free;
+        if (!solve(st, du_free)) {
+            result.status = NewtonStatus::kCutback;
+            return result;
+        }
+        if (!use_abaqus_criteria && legacy_converged(st, du_free)) {
+            result.status = NewtonStatus::kConverged;
+            return result;
+        }
+
+        apply_update(du_free);
+        if (!use_abaqus_criteria && result.iterations == kMaxNewtonIterations) {
+            break;  // 原判据不在最后一次迭代后再装配
+        }
+        if (!evaluate(st, failure)) {
+            result.status = failure;
+            return result;
+        }
+        result.F_ext = st.F_ext;
+        result.average_flux = st.avg_flux;
+        if (use_abaqus_criteria && abaqus_converged(st, du_free)) {
+            result.status = NewtonStatus::kConverged;
+            return result;
         }
     }
 
