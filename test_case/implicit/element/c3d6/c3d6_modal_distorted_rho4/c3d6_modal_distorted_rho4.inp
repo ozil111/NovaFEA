@@ -1,0 +1,31 @@
+*Heading
+c3d6_modal_distorted_rho4
+** 与 c3d6_modal_distorted 完全相同的网格、约束与模态请求，仅密度变为 4*rho。
+** 频率应逐阶减半（f ~ 1/sqrt(rho)）。
+** 单位 N, mm, MPa, s；E=1000 MPa, nu=0.3, rho=3.14e-8 tonne/mm^3。
+*Node
+1, 0.0, 0.0, 0.0
+2, 2.0, 0.0, 0.0
+3, 0.0, 1.0, 0.0
+4, 0.15, -0.10, 1.30
+5, 2.25, 0.15, 1.75
+6, -0.20, 1.15, 1.40
+*Element, type=C3D6
+101, 1, 2, 3, 4, 5, 6
+*ELSET, ELSET=SOLID
+101
+*Solid Section, elset=SOLID, material=MAT
+,
+*Material, name=MAT
+*Elastic
+1000., 0.3
+*Density
+3.14e-8
+*Step, nlgeom=NO
+*Frequency
+6
+*Boundary
+1, 1, 3, 0.0
+2, 1, 3, 0.0
+3, 1, 3, 0.0
+*End Step

@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted.inp
+info
+save implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted.jsonc

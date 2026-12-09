@@ -1,0 +1,42 @@
+*Heading
+c3d6_static_distorted
+** 单个畸变楔形（单元 101），固定节点 1-3 的 123 自由度。
+** 节点 5 加 Fx=0.005 N，节点 6 加 Fy=-0.002 N，节点 4 加 Fz=0.003 N。
+** 固定端合反力应为 (-0.005, 0.002, -0.003) N。
+** 单位 N, mm, MPa, s；E=1000 MPa, nu=0.3。
+*Node
+1, 0.0, 0.0, 0.0
+2, 2.0, 0.0, 0.0
+3, 0.0, 1.0, 0.0
+4, 0.15, -0.10, 1.30
+5, 2.25, 0.15, 1.75
+6, -0.20, 1.15, 1.40
+*Element, type=C3D6
+101, 1, 2, 3, 4, 5, 6
+*ELSET, ELSET=SOLID
+101
+*Solid Section, elset=SOLID, material=MAT
+,
+*Material, name=MAT
+*Elastic
+1000., 0.3
+*Step, nlgeom=NO
+*Static
+1.,1.
+*Boundary
+1, 1, 3, 0.0
+2, 1, 3, 0.0
+3, 1, 3, 0.0
+*Cload
+5, 1, 0.005
+6, 2, -0.002
+4, 3, 0.003
+*Output, field
+*Node Output
+U, RF
+*Element Output, position=INTEGRATION POINTS
+S, E
+*Output, field
+*Element Output
+EVOL
+*End Step
