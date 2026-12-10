@@ -3887,6 +3887,87 @@
           }
         ]
       }
+    },
+    {
+      "name": "seg2seg_tie_modal_s70",
+      "description": "模态: 由 solver_simdroid/tasks/simdroid2026112501/model4/abaqus/model4.inp 原样迁移（整模，未裁剪）。23301 节点、60 个 C3D6 与 13352 个 C3D8I（同属 ELSET P2;Cu，材料 M2;Cu：E=110000 MPa、ν=0.34、ρ=5.0E-9 tonne/mm^3）；T16 为 S142;S:HS_CuHold（从）对 S143;S:Bot_HeatSink:1（主）的 SURFACE TO SURFACE Tie，POSITION TOLERANCE=0.05、ADJUST=NO；NSET LOADS_2147483624_AUTO_SET 三个节点约束 1-3。*FREQUENCY LANCZOS 前 20 阶；Abaqus ODB 提取频率 CSV 与 NovaFEA 输出对比。本轮仅注册，亮红灯即可。",
+      "tags": [
+        "seg2seg",
+        "tie",
+        "modal",
+        "validation",
+        "suite"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/seg2seg/modal_suite/s70/s70_modal.jsonc",
+          "implicit/tie/seg2seg/modal_suite/s70/s70_modal_frequency.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/seg2seg/modal_suite/s70/s70_modal.inp",
+              "--modal",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 3600,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/seg2seg/modal_suite/s70/import_export.nova"
+            ],
+            "timeout": 1800,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/seg2seg/modal_suite/s70/s70_modal.jsonc",
+              "--output-csv",
+              "implicit/tie/seg2seg/modal_suite/s70/s70_modal"
+            ],
+            "timeout": 3600,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/seg2seg/modal_suite/s70/s70_modal_abaqus_frequency.csv",
+            "actual": "./implicit/tie/seg2seg/modal_suite/s70/s70_modal_frequency.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          }
+        ]
+      }
     }
   ]
 }
