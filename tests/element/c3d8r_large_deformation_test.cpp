@@ -2,9 +2,11 @@
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
+#include "c3d8r_t05_lbricd_fixture.h"
 #include "element/c3d8r/C3D8RLargeDeformation.h"
 
 namespace {
@@ -139,4 +141,50 @@ TEST(C3D8RLargeDeformation, AffineDeformationKeepsCenterLogarithmicStrainOnDisto
     const Vec6 expected = expected_log_strain(x0, x1);
     EXPECT_LT((actual - expected).cwiseAbs().maxCoeff(), 1.0e-12)
         << "actual: " << actual.transpose() << "\nexpected: " << expected.transpose();
+}
+
+TEST(C3D8RLargeDeformation, T05MeanGeometryMatchesAbaqusLbricd) {
+    constexpr int dof_count = t05_lbricd_fixture::dof_count;
+    // The native capture and analytical replay agree within 1e-9. Allow numerical
+    // margin for the production evaluation while bounding every entry, including zeros.
+    constexpr double absolute_tolerance = 1.0e-5;
+    const std::array<double, dof_count> accepted_displacement{};
+    const Component::C3D8LGState initial;
+
+    for (const auto& element : t05_lbricd_fixture::elements) {
+        SCOPED_TRACE(::testing::Message() << "T05 element " << element.label);
+        const auto result = c3d8r_lg::compute_c3d8r_lg_element(
+            element.coordinates.data(), element.trial_displacement.data(),
+            accepted_displacement.data(), initial, 21000000.0, 0.3, 1, true);
+        ASSERT_TRUE(result.geom_ok);
+        ASSERT_TRUE(result.tangent_valid);
+        ASSERT_TRUE(result.mean_split_valid);
+
+        double max_error = 0.0;
+        double worst_expected = 0.0;
+        double worst_actual = 0.0;
+        int worst_row = 0;
+        int worst_col = 0;
+        for (int row = 0; row < dof_count; ++row) {
+            for (int col = 0; col < dof_count; ++col) {
+                const int packed_row = std::max(row, col);
+                const int packed_index = packed_row * (packed_row + 1) / 2 + std::min(row, col);
+                const double expected = element.geometry_tangent[packed_index];
+                const double actual = result.ke_mean_geometry[row * dof_count + col];
+                ASSERT_TRUE(std::isfinite(actual)) << "local DOFs " << row + 1 << ", " << col + 1;
+                const double error = std::abs(actual - expected);
+                if (error > max_error) {
+                    max_error = error;
+                    worst_expected = expected;
+                    worst_actual = actual;
+                    worst_row = row;
+                    worst_col = col;
+                }
+            }
+        }
+
+        EXPECT_LE(max_error, absolute_tolerance)
+            << "local DOFs " << worst_row + 1 << ", " << worst_col + 1
+            << ", Abaqus lbricd: " << worst_expected << ", NovaFea: " << worst_actual;
+    }
 }
