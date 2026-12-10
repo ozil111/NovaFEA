@@ -1039,12 +1039,24 @@ void compute_puso51_recursive_stab(const Mat83& x_start, const Vec24& du_inc,
 // FD 均值场切线 (uel_implicit_tangent.for)
 // ===================================================================
 
+// 均值内力 f0 = F(应力, 几何量) 的两条导数路径。两条路径都只让一半依赖随
+// du_trial 变化，另一半固定在增量试算值上：
+//   StressDerivative   几何量 (B-bar 梯度、当前体积、参考分裂的 F_bar) 固定，
+//                      只让应力更新随 du_trial 变化。
+//   GeometryDerivative 应力固定在试算应力，只让力表达中的几何量随 du_trial 变化。
+// 两条路径之和还原对整个均值内力差分的切线。分项与 Abaqus 的配对按计算边界:
+// 应力导数对应 elgenk -> abtdb 的乘积贡献, 几何导数对应其后的 elinis -> lbricd
+// 初始应力刚度更新; 两边的线性化拆分约定未必相同。
+enum class MeanfieldPath { StressDerivative, GeometryDerivative };
+
 // Fortran COMPUTE_MEANFIELD_RESIDUAL_TRIAL
+// sigma_trial / du_base 是增量试算值 (未扰动), 供被冻结的一侧使用。
 void compute_meanfield_residual_trial(const Mat83& x0, const Mat83& bii_0,
                                       const Mat83& x_start, const Vec24& du_trial,
                                       const Vec6& sigma_n, const Mat66& dmat,
                                       bool ref_stress, bool ref_split,
-                                      Vec24& f_trial) {
+                                      const Vec6& sigma_trial, const Vec24& du_base,
+                                      MeanfieldPath path, Vec24& f_trial) {
     Mat83 x_mid, x_end;
     Vec24 u_n_t, u_np1_t;
     for (int a = 0; a < 8; ++a) {
@@ -1067,6 +1079,20 @@ void compute_meanfield_residual_trial(const Mat83& x0, const Mat83& bii_0,
     }
     Vec6 sigma_end;
     update_stress_cauchy_hw(sigma_n, dr, de, dmat, sigma_end);
+    // 冻结必须发生在应力更新之后: 应力导数路径仍需扰动后的运动学,
+    // 几何导数路径仍需扰动后的构形。
+    if (path == MeanfieldPath::GeometryDerivative) {
+        sigma_end = sigma_trial;
+    } else {
+        for (int a = 0; a < 8; ++a) {
+            for (int i = 0; i < 3; ++i) {
+                const int idof = 3 * a + i;
+                x_end(a, i) = x_start(a, i) + du_base(idof);
+                u_np1_t(idof) = x_end(a, i) - x0(a, i);
+            }
+        }
+        compute_mean_gradient_nl(x_end, b_end, v_end);
+    }
     if (ref_split) {
         compute_f0_reference_split(bii_0, u_np1_t, x_end, sigma_end, v_end, f_trial);
     } else {
@@ -1074,11 +1100,12 @@ void compute_meanfield_residual_trial(const Mat83& x0, const Mat83& bii_0,
     }
 }
 
-// Fortran COMPUTE_MEANFIELD_FD_TANGENT (中心差分 + 对称化)
+// Fortran COMPUTE_MEANFIELD_FD_TANGENT (中心差分 + 对称化), 按路径分别求值
 void compute_meanfield_fd_tangent(const Mat83& x0, const Mat83& bii_0,
                                   const Mat83& x_start, const Vec24& du_inc,
                                   const Vec6& sigma_n, const Mat66& dmat,
                                   bool ref_stress, bool ref_split,
+                                  const Vec6& sigma_trial, MeanfieldPath path,
                                   Mat2424& k_fd) {
     double x_scale = 1.0;
     for (int a = 0; a < 8; ++a) {
@@ -1095,9 +1122,11 @@ void compute_meanfield_fd_tangent(const Mat83& x0, const Mat83& bii_0,
         du_plus(j) += h;
         du_minus(j) -= h;
         compute_meanfield_residual_trial(x0, bii_0, x_start, du_plus, sigma_n,
-                                         dmat, ref_stress, ref_split, f_plus);
+                                         dmat, ref_stress, ref_split,
+                                         sigma_trial, du_inc, path, f_plus);
         compute_meanfield_residual_trial(x0, bii_0, x_start, du_minus, sigma_n,
-                                         dmat, ref_stress, ref_split, f_minus);
+                                         dmat, ref_stress, ref_split,
+                                         sigma_trial, du_inc, path, f_minus);
         k_fd.col(j) = (f_plus - f_minus) / (2.0 * h);
     }
     // 对称化 (UEL 未声明 UNSYMM)
@@ -1284,17 +1313,27 @@ C3D8LGElementResult compute_c3d8r_lg_element(
     for (int i = 0; i < 24; ++i) result.f_int[i] = f_int(i);
 
     if (need_tangent) {
-        Mat2424 k_uu;
+        // 均值场切线按两条导数路径分别差分后相加 (Abaqus 先 abtdb 再 lbricd)。
+        Mat2424 k_stress, k_geometry;
         compute_meanfield_fd_tangent(x0, bii_0, x_n, du_inc, s_n, dmat,
                                      kUseRefbarStressUpdate,
-                                     kUseReferenceSplitMeanforce, k_uu);
+                                     kUseReferenceSplitMeanforce, s_np1,
+                                     MeanfieldPath::StressDerivative, k_stress);
+        compute_meanfield_fd_tangent(x0, bii_0, x_n, du_inc, s_n, dmat,
+                                     kUseRefbarStressUpdate,
+                                     kUseReferenceSplitMeanforce, s_np1,
+                                     MeanfieldPath::GeometryDerivative, k_geometry);
+        const Mat2424 k_uu = k_stress + k_geometry;
         const Mat2424 k_t = k_uu + k_hg;
         for (int i = 0; i < 24; ++i) {
             for (int j = 0; j < 24; ++j) {
                 result.ke[i * 24 + j] = k_t(i, j);
+                result.ke_mean_stress[i * 24 + j] = k_stress(i, j);
+                result.ke_mean_geometry[i * 24 + j] = k_geometry(i, j);
             }
         }
         result.tangent_valid = true;
+        result.mean_split_valid = true;
     }
 
     // ---- 诊断输出: 空间对数应变与当前体积 ----

@@ -15,7 +15,8 @@
 // 生产路径（Puso §5.1 当前构形递推稳定化 + Hughes-Winget 均值场应力更新
 // + FD 均值场切线）。与 UEL 的语义映射：
 //   UEL rhs    = -f_int
-//   UEL amatrx = ke = K_uu(FD, 对称化) + K_hg
+//   UEL amatrx = ke = K_stress(FD) + K_geometry(FD) + K_hg
+//                （均值场切线按应力导数与几何导数两条路径分别差分后相加）
 //   UEL SVARS  = C3D8LGState（trial 由调用方在增量收敛后提交）
 //   UEL pnewdt = geom_ok == false 时由调用方执行 cutback
 // -------------------------------------------------------------------
@@ -25,8 +26,17 @@ namespace c3d8r_lg {
 struct C3D8LGElementResult {
     bool geom_ok = false;        // false -> 调用方触发 cutback（对应 UEL pnewdt=0.25）
     bool tangent_valid = false;  // need_tangent 且成功计算时为 true
+    bool mean_split_valid = false;  // 均值场两条导数路径分项已填充
     double ke[24 * 24] = {};     // row-major 切线刚度 K_t
     double f_int[24] = {};       // 内力（正号，对应 UEL rhs 的相反数）
+    // 均值场切线的两条导数路径分项（row-major，仅诊断与对照使用，装配不读取）：
+    //   ke_mean_stress   冻结力表达几何量、只让应力随试算位移变化
+    //                    （按计算边界对应 Abaqus elgenk -> abtdb 的乘积贡献）
+    //   ke_mean_geometry 冻结试算应力、只让几何量随试算位移变化
+    //                    （按计算边界对应 Abaqus elinis -> lbricd 的后续更新）
+    // ke = ke_mean_stress + ke_mean_geometry + 增强沙漏切线。
+    double ke_mean_stress[24 * 24] = {};
+    double ke_mean_geometry[24 * 24] = {};
     Component::C3D8LGState trial;  // 收敛候选状态（NEED_STATE_UPDATE 语义）
 };
 
