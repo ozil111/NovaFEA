@@ -13,6 +13,8 @@
 #include <Eigen/Dense>
 #include <spdlog/spdlog.h>
 #include <cmath>
+#include <stdexcept>
+#include <string>
 
 namespace {
 
@@ -128,9 +130,17 @@ bool compute_c3d6_mass(entt::registry& registry, entt::entity element_entity) {
             shape_functions(tri[0], tri[1], t, N);
             const double detJ = jacobian_det(coords, tri[0], tri[1], t);
             if (!std::isfinite(detJ) || detJ <= 0.0) {
-                spdlog::warn("C3D6 element {}: invalid Jacobian (detJ = {:.6e}). Skipping mass.",
-                             eid, detJ);
-                return false;
+                // 几何非法不能静默跳过：缺失该单元质量会让模态/显式求解在只有
+                // 刚度没有质量的情况下继续。与 C3D6 刚度核一致，抛带单元编号的
+                // 异常，经 MassSystem::compute_lumped_mass 传到求解入口。
+                throw std::runtime_error(
+                    "C3D6 element " + std::to_string(eid) +
+                    ": invalid geometry at mass quadrature point (r = " +
+                    std::to_string(tri[0]) + ", s = " + std::to_string(tri[1]) +
+                    ", t = " + std::to_string(t) + ") (detJ = " +
+                    std::to_string(detJ) +
+                    "). Element is degenerate or has a non-positive Jacobian; "
+                    "lumped mass assembly aborted.");
             }
             const double w = kTriWeight * detJ;
             volume += w;
