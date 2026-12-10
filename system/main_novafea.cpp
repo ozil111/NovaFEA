@@ -24,6 +24,7 @@
 #include "components/analysis_component.h"
 #include "output/VtkExporter.h"           // Legacy VTK result output
 #include "output/CsvExporter.h"           // CSV result output (Abaqus format)
+#include "output/ElementResults.h"        // Shared element result extraction
 #include "explicit_runner.h"              // Explicit solver logic
 #include "linearstatic_runner.h"          // Linear static solver logic
 #include "nonlinearstatic_runner.h"       // Nonlinear static (NLGEOM) solver logic
@@ -37,6 +38,7 @@
 #include <sstream>
 #include <string>
 #include <memory>
+#include <optional>
 #include <vector>
 #include <filesystem>
 #include <cstdlib>
@@ -561,9 +563,18 @@ int main(int argc, char* argv[]) {
             }
 
             // --- Export result if an output file is specified ---
+            // 终态同时写 VTK 与 CSV 时共用一次单元结果提取（output/ElementResults.h）。
+            std::optional<output::ElementResultCache> shared_element_results;
+            if (!output_result_path.empty() && !output_csv_prefix.empty()) {
+                shared_element_results.emplace(data_context.registry);
+            }
+            output::ElementResultCache* element_results =
+                shared_element_results ? &*shared_element_results : nullptr;
+
             if (!output_result_path.empty()) {
                 spdlog::info("Exporting legacy VTK result to: {}", output_result_path);
-                bool export_ok = VtkExporter::save(output_result_path, data_context, data_context.output_entity);
+                bool export_ok = VtkExporter::save(output_result_path, data_context,
+                                                   data_context.output_entity, element_results);
                 if (export_ok) {
                     spdlog::info("Successfully exported result.");
                 } else {
@@ -575,7 +586,7 @@ int main(int argc, char* argv[]) {
             // --- Export CSV result if --output-csv is specified ---
             if (!output_csv_prefix.empty()) {
                 spdlog::info("Exporting CSV results with prefix: {}", output_csv_prefix);
-                if (CsvExporter::save(output_csv_prefix, data_context)) {
+                if (CsvExporter::save(output_csv_prefix, data_context, element_results)) {
                     spdlog::info("Successfully exported CSV results.");
                 } else {
                     spdlog::error("Failed to export CSV results.");

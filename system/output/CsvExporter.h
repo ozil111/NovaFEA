@@ -14,6 +14,10 @@
 struct DataContext;
 struct ContactHistoryRow;
 
+namespace output {
+class ElementResultCache;
+}
+
 /**
  * @brief Abaqus-compatible CSV exporter
  * @details Writes displacement and element field CSVs in the same format
@@ -32,9 +36,14 @@ public:
      * @brief Export post-solve results to CSV files
      * @param prefix    Output file prefix (produces <prefix>_disp.csv and <prefix>_elements.csv)
      * @param data_context  DataContext with registry containing solved displacement
+     * @param element_results  Optional shared element-result cache (see output/ElementResults.h).
+     *                         Pass one cache when CSV and VTK/VTU are written for the same
+     *                         accepted state so the element results are extracted once;
+     *                         nullptr builds a private cache for this call.
      * @return true on success, false on failure
      */
-    static bool save(const std::string& prefix, const DataContext& data_context);
+    static bool save(const std::string& prefix, const DataContext& data_context,
+                     output::ElementResultCache* element_results = nullptr);
 
     /**
      * @brief Write the contact diagnostics history to <path> (one row per step)
