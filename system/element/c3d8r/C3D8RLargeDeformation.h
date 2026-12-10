@@ -29,11 +29,6 @@ struct C3D8LGElementResult {
     bool mean_split_valid = false;  // 均值场两条导数路径分项已填充
     double ke[24 * 24] = {};     // row-major 切线刚度 K_t
     double f_int[24] = {};       // 内力（正号，对应 UEL rhs 的相反数）
-    // 均值场切线的两条导数路径分项（row-major，仅诊断与对照使用，装配不读取）：
-    //   ke_mean_stress   冻结力表达几何量、只让应力随试算位移变化
-    //                    （按计算边界对应 Abaqus elgenk -> abtdb 的乘积贡献）
-    //   ke_mean_geometry 冻结试算应力、只让几何量随试算位移变化
-    //                    （按计算边界对应 Abaqus elinis -> lbricd 的后续更新）
     // ke = ke_mean_stress + ke_mean_geometry + 增强沙漏切线。
     double ke_mean_stress[24 * 24] = {};
     double ke_mean_geometry[24 * 24] = {};

@@ -1139,6 +1139,130 @@ void compute_meanfield_fd_tangent(const Mat83& x0, const Mat83& bii_0,
     }
 }
 
+// 单元体积对节点坐标的二阶导数。2x2x2 求积对三线性六面体体积精确，
+// det(J) 对 J 的两个不同行元素求导给出下面的 Levi-Civita 形式。
+void compute_volume_hessian(const Mat83& X, Mat2424& hessian) {
+    hessian.setZero();
+    const double g = 1.0 / std::sqrt(3.0);
+    const double pts[2] = {-g, g};
+    for (int ig = 0; ig < 2; ++ig) {
+        for (int jg = 0; jg < 2; ++jg) {
+            for (int kg = 0; kg < 2; ++kg) {
+                Mat83 dn;
+                for (int a = 0; a < 8; ++a) {
+                    dn(a, 0) = kOneOverEight * kXiI[0][a]
+                        * (1.0 + pts[jg] * kXiI[1][a]) * (1.0 + pts[kg] * kXiI[2][a]);
+                    dn(a, 1) = kOneOverEight * kXiI[1][a]
+                        * (1.0 + pts[ig] * kXiI[0][a]) * (1.0 + pts[kg] * kXiI[2][a]);
+                    dn(a, 2) = kOneOverEight * kXiI[2][a]
+                        * (1.0 + pts[ig] * kXiI[0][a]) * (1.0 + pts[jg] * kXiI[1][a]);
+                }
+                // J(i,j) = sum_a X(a,i) * dN_a/dxi_j
+                const Matrix3d jac = X.transpose() * dn;
+                for (int a = 0; a < 8; ++a) {
+                    const Eigen::Vector3d ga = dn.row(a).transpose();
+                    for (int b = 0; b < 8; ++b) {
+                        const Eigen::Vector3d cross = ga.cross(dn.row(b).transpose());
+                        for (int i = 0; i < 3; ++i) {
+                            for (int k = 0; k < 3; ++k) {
+                                if (i == k) continue;
+                                const int m = 3 - i - k;
+                                // Levi-Civita(i,k,m): (0,1,2) 及其轮换为 +1
+                                const double sign = ((i + 1) % 3 == k) ? 1.0 : -1.0;
+                                hessian(3 * a + i, 3 * b + k) +=
+                                    sign * cross.dot(jac.row(m).transpose());
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+void compute_meanfield_lbricd_tangent(const Mat83& bii_0, const Vec24& u_np1,
+                                      const Mat83& x_end, const Vec6& sigma,
+                                      Mat2424& k_geometry) {
+    // 偏应力梯度: 参考均值梯度按 F_bar 推前 (与 compute_f0_reference_split
+    // 中的 b_dev 同一表达式)
+    Matrix3d fbar = Matrix3d::Identity();
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            for (int a = 0; a < 8; ++a) {
+                fbar(i, j) += u_np1(3 * a + i) * bii_0(a, j);
+            }
+        }
+    }
+    double det_fbar = 0.0;
+    Matrix3d fbar_inv;
+    jacobian_inverse(fbar, det_fbar, fbar_inv);
+    Mat83 gd;
+    for (int a = 0; a < 8; ++a) {
+        gd.row(a).noalias() = bii_0.row(a) * fbar_inv;
+    }
+
+    // 当前体积与归一化体积梯度
+    Mat83 gv;
+    double volume = 0.0;
+    calc_bbar_matrix(x_end, gv, volume);
+
+    Mat2424 hessian;
+    compute_volume_hessian(x_end, hessian);
+
+    Matrix3d s_ten = Matrix3d::Zero();
+    s_ten(0, 0) = sigma(0);
+    s_ten(1, 1) = sigma(1);
+    s_ten(2, 2) = sigma(2);
+    s_ten(0, 1) = sigma(3);
+    s_ten(1, 0) = sigma(3);
+    s_ten(1, 2) = sigma(4);
+    s_ten(2, 1) = sigma(4);
+    s_ten(0, 2) = sigma(5);
+    s_ten(2, 0) = sigma(5);
+    const double pressure = (s_ten(0, 0) + s_ten(1, 1) + s_ten(2, 2)) / 3.0;
+    const Matrix3d q = -volume * (s_ten - pressure * Matrix3d::Identity());
+
+    k_geometry.setZero();
+    for (int a = 0; a < 8; ++a) {
+        const Eigen::Vector3d ga = gd.row(a).transpose();
+        for (int b = 0; b < 8; ++b) {
+            const Eigen::Vector3d gb = gd.row(b).transpose();
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 0; j < 3; ++j) {
+                    double value = 0.0;
+                    if (i == j) {
+                        const int o1 = (i + 1) % 3;
+                        const int o2 = (i + 2) % 3;
+                        value = q(i, i) * ga(i) * gb(i)
+                            + 0.5 * (q(i, i) - q(o1, o1)) * ga(o1) * gb(o1)
+                            + 0.5 * (q(i, i) - q(o2, o2)) * ga(o2) * gb(o2)
+                            - 0.5 * q(o1, o2) * (ga(o1) * gb(o2) + ga(o2) * gb(o1));
+                    } else {
+                        const int k = 3 - i - j;
+                        value = 0.5 * (q(i, i) + q(j, j)) * ga(j) * gb(i)
+                            + 0.5 * q(j, k) * ga(k) * gb(i)
+                            + q(i, j) * (ga(i) * gb(i) + ga(j) * gb(j)
+                                         + 0.5 * ga(k) * gb(k))
+                            + 0.5 * q(i, k) * ga(j) * gb(k);
+                    }
+                    const int row = 3 * a + i;
+                    const int col = 3 * b + j;
+                    k_geometry(row, col) = value
+                        + pressure * (hessian(row, col) - volume * gv(a, i) * gv(b, j));
+                }
+            }
+        }
+    }
+    // 对称化 (UEL 未声明 UNSYMM)
+    for (int i = 0; i < 24; ++i) {
+        for (int j = i + 1; j < 24; ++j) {
+            const double k_sym = 0.5 * (k_geometry(i, j) + k_geometry(j, i));
+            k_geometry(i, j) = k_sym;
+            k_geometry(j, i) = k_sym;
+        }
+    }
+}
+
 // ===================================================================
 // 诊断输出: 空间对数应变
 // ===================================================================
@@ -1313,16 +1437,22 @@ C3D8LGElementResult compute_c3d8r_lg_element(
     for (int i = 0; i < 24; ++i) result.f_int[i] = f_int(i);
 
     if (need_tangent) {
-        // 均值场切线按两条导数路径分别差分后相加 (Abaqus 先 abtdb 再 lbricd)。
+        // 均值场切线按两条导数路径分别求值后相加 。
         Mat2424 k_stress, k_geometry;
         compute_meanfield_fd_tangent(x0, bii_0, x_n, du_inc, s_n, dmat,
                                      kUseRefbarStressUpdate,
                                      kUseReferenceSplitMeanforce, s_np1,
                                      MeanfieldPath::StressDerivative, k_stress);
-        compute_meanfield_fd_tangent(x0, bii_0, x_n, du_inc, s_n, dmat,
-                                     kUseRefbarStressUpdate,
-                                     kUseReferenceSplitMeanforce, s_np1,
-                                     MeanfieldPath::GeometryDerivative, k_geometry);
+        if (kUseReferenceSplitMeanforce) {
+            compute_meanfield_lbricd_tangent(bii_0, u_np1_vec, x_np1, s_np1,
+                                             k_geometry);
+        } else {
+            compute_meanfield_fd_tangent(x0, bii_0, x_n, du_inc, s_n, dmat,
+                                         kUseRefbarStressUpdate,
+                                         kUseReferenceSplitMeanforce, s_np1,
+                                         MeanfieldPath::GeometryDerivative,
+                                         k_geometry);
+        }
         const Mat2424 k_uu = k_stress + k_geometry;
         const Mat2424 k_t = k_uu + k_hg;
         for (int i = 0; i < 24; ++i) {
