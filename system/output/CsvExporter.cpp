@@ -18,6 +18,7 @@
 #include "element/tet4/Tet4StiffnessMatrix.h"
 #include "element/tet10/Tet10StiffnessMatrix.h"
 #include "element/hex20/Hex20StiffnessMatrix.h"
+#include "element/c3d6/C3D6StiffnessMatrix.h"
 #include "TopologyData.h"
 #include "state/StateManager.h"
 #include "../element/FormulationRegistry.h"
@@ -130,10 +131,12 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         //   the Abaqus extract).
         // Small-strain elements compute EVOL geometrically (Abaqus EVOL
         //   measure): C3D8R as detJ(中心)*WG, C3D8 as the 8-IP volume sum,
-        //   Tet4 as the exact tetrahedron volume.
+        //   Tet4 as the exact tetrahedron volume, C3D6 as the 2-IP volume sum.
         // C3D8 (full integration, IntegrationPoints > 1) elements carry the
         //   per-integration-point field: 8 IPs per element (96 data rows for
         //   a single element, matching the Abaqus extract).
+        // C3D6 (306) carries 2 IPs per element (2×6 S + 2×6 E + 1 EVOL =
+        //   25 data rows, matching the Abaqus extract).
         struct ElemData {
             int eid = 0; Eigen::Vector<double, 6> stress; Eigen::Vector<double, 6> strain;
             double evol = 0.0; bool valid = false; bool is_lg = false;
@@ -147,7 +150,8 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         std::vector<ElemData> elem_data;
 
         for (const auto& [eid, entity, type_id] : sorted_elems) {
-            if (type_id != 308 && type_id != 304 && type_id != 310 && type_id != 320) continue;
+            if (type_id != 308 && type_id != 304 && type_id != 310 && type_id != 320 &&
+                type_id != 306) continue;
 
             ElemData ed;
             ed.eid = eid;
@@ -264,6 +268,18 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
                 ed.n_ip = 27;
                 ed.valid = compute_hex20_stress_strain_ip(registry, entity, D,
                                                           ed.stress_ip, ed.strain_ip, ed.evol);
+            } else if (type_id == 306) {
+                // 306 C3D6 (楔形)：三角形重心 × 轴向两点 Gauss，2 个积分点 + EVOL
+                // （EVOL = Σ w·detJ，与 Abaqus EVOL 同定义）
+                Eigen::Matrix<double, 2, 6> stress2;
+                Eigen::Matrix<double, 2, 6> strain2;
+                ed.valid = compute_c3d6_stress_strain_ip(registry, entity, D,
+                                                         stress2, strain2, ed.evol);
+                if (ed.valid) {
+                    ed.n_ip = 2;
+                    ed.stress_ip.topRows<2>() = stress2;
+                    ed.strain_ip.topRows<2>() = strain2;
+                }
             } else {
                 // 304 Tet4 (constant strain, single integration point at centroid)
                 ed.valid = compute_tet4_stress_strain(registry, entity, D,

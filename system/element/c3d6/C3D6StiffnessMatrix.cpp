@@ -219,3 +219,67 @@ void compute_c3d6_stiffness_matrix(
 
     std::memcpy(Ke_output, Ke.data(), kDofs * kDofs * sizeof(double));
 }
+
+// -------------------------------------------------------------------
+// **后处理：2 个积分点的应力 / 应变 + 单元体积**
+// -------------------------------------------------------------------
+bool compute_c3d6_stress_strain_ip(
+    const entt::registry& registry,
+    entt::entity element_entity,
+    const Eigen::Matrix<double, 6, 6>& D,
+    Eigen::Matrix<double, 2, 6>& stress,
+    Eigen::Matrix<double, 2, 6>& strain,
+    double& evol
+) {
+    stress.setZero();
+    strain.setZero();
+    evol = 0.0;
+
+    if (!registry.all_of<Component::Connectivity>(element_entity))
+        return false;
+    const auto& connectivity = registry.get<Component::Connectivity>(element_entity);
+    if (connectivity.nodes.size() != static_cast<size_t>(kNodes))
+        return false;
+
+    int eid = -1;
+    if (registry.all_of<Component::ElementUid>(element_entity)) {
+        eid = registry.get<Component::ElementUid>(element_entity).value;
+    }
+
+    Eigen::Matrix<double, kNodes, 3> coords;
+    if (!gather_reference_coords(registry, connectivity, coords))
+        return false;
+
+    // 单元节点位移（当前位移场）
+    Eigen::Vector<double, kDofs> u_elem = Eigen::Vector<double, kDofs>::Zero();
+    for (size_t i = 0; i < static_cast<size_t>(kNodes); ++i) {
+        const entt::entity node = connectivity.nodes[i];
+        if (registry.all_of<Component::Displacement>(node)) {
+            const auto& disp = registry.get<Component::Displacement>(node);
+            const Eigen::Index base = 3 * static_cast<Eigen::Index>(i);
+            u_elem(base + 0) = disp.dx;
+            u_elem(base + 1) = disp.dy;
+            u_elem(base + 2) = disp.dz;
+        }
+    }
+
+    // 与刚度核相同的积分点：IP1 对应 t<0，IP2 对应 t>0
+    const double kT[2] = {-kGauss, kGauss};
+
+    Eigen::Matrix<double, kNodes, 3> dNdx;
+    Eigen::Matrix<double, 6, kDofs> B;
+    for (int ip = 0; ip < 2; ++ip) {
+        double detJ = 0.0;
+        if (!gradients_at_point(kCentroid, kCentroid, kT[ip], coords, dNdx, detJ)) {
+            throw_invalid_geometry(eid, ip, detJ);
+        }
+        evol += kWeight * detJ;
+
+        form_b_matrix(dNdx, B);
+        Eigen::Vector<double, 6> strain_ip = B * u_elem;
+        strain.row(ip) = strain_ip.transpose();
+        stress.row(ip) = (D * strain_ip).transpose();
+    }
+
+    return true;
+}

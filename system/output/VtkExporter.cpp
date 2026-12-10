@@ -17,6 +17,7 @@
 #include "element/c3d8r/C3D8RStiffnessMatrix.h"
 #include "element/c3d8/C3D8StiffnessMatrix.h"
 #include "element/c3d8i/C3D8IStiffnessMatrix.h"
+#include "element/c3d6/C3D6StiffnessMatrix.h"
 #include "components/element_state_components.h"
 #include "element/stress_utils.h"
 #include "../element/FormulationRegistry.h"
@@ -110,9 +111,11 @@ struct ElementCellData {
     bool valid = false;
     Eigen::Vector<double, 6> stress; // Voigt: xx, yy, zz, xy, yz, xz
     Eigen::Vector<double, 6> strain;
-    // C3D8 (full integration): per-integration-point field in Abaqus IP order.
-    // n_ip > 1 marks full-integration hexes; stress/strain above then hold the
-    // arithmetic mean over the 8 Gauss points (cell-averaged field).
+    // Multi-integration-point cells (C3D8 full integration: 8 Gauss points,
+    // C3D6: 2 Gauss points): per-integration-point field in Abaqus IP order.
+    // n_ip > 1 marks such cells; stress/strain above then hold the arithmetic
+    // mean over the n_ip points (cell-averaged field). Rows beyond n_ip are
+    // never read.
     int n_ip = 1;
     Eigen::Matrix<double, 8, 6> stress_ip;
     Eigen::Matrix<double, 8, 6> strain_ip;
@@ -129,7 +132,7 @@ const char* strain_comp_name(int c) {
 }
 
 // Compute stress/strain for all cells in the same iteration order the cells
-// are written. Supported: Tet4 (304) and Hex8 (308).
+// are written. Supported: Tet4 (304), Hex8 (308) and C3D6 (306).
 //   - Hex8 (308) with an accepted C3D8FullLGState (C3D8 full-integration
 //     NLGEOM path): per-IP history at the 8 Gauss points; the single-value
 //     arrays hold the Gauss-point mean.
@@ -142,6 +145,9 @@ const char* strain_comp_name(int c) {
 //   - Hex8R (308) small-strain fallback: B-bar uniform-strain recovery
 //     (volume-averaged gradients, uel_implicit.for stress recovery).
 //   - Tet4 (304): constant-strain recovery from current-configuration B.
+//   - C3D6 (306): small-strain recovery at the 2 Gauss points (triangle
+//     centroid x axial t = -/+1/sqrt(3)); the single-value arrays hold the
+//     mean over the 2 points.
 // Element histories are read from the accepted solver state by element UID
 // (docs/state.md), never from ad-hoc registry components.
 // Unsupported types / lookup failures yield invalid entries (written as zeros).
@@ -170,6 +176,7 @@ std::vector<ElementCellData> compute_element_cell_data(
         const auto& etype = cell_view.get<Component::ElementType>(cell_entity);
         const bool is_tet4  = etype.type_id == 304;
         const bool is_hex8r = etype.type_id == 308;
+        const bool is_wedge = etype.type_id == 306;
         const int eid = registry.all_of<Component::ElementUid>(cell_entity)
             ? registry.get<Component::ElementUid>(cell_entity).value
             : -1;
@@ -230,14 +237,28 @@ std::vector<ElementCellData> compute_element_cell_data(
             }
         }
 
-        if ((is_tet4 || is_hex8r) && topology != nullptr) {
+        if ((is_tet4 || is_hex8r || is_wedge) && topology != nullptr) {
             if (eid >= 0 && static_cast<size_t>(eid) < topology->element_uid_to_material_map.size()) {
                 entt::entity mat_entity = topology->element_uid_to_material_map[static_cast<size_t>(eid)];
                 if (mat_entity != entt::null && registry.all_of<Component::LinearElasticMatrix>(mat_entity)) {
                     const auto& mat = registry.get<Component::LinearElasticMatrix>(mat_entity);
                     if (mat.is_initialized) {
                         Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(mat.D);
-                        if (is_hex8r && formulation::element_integration_points(registry, cell_entity) > 1) {
+                        if (is_wedge) {
+                            // C3D6：2 个积分点逐点场 + 两点均值
+                            Eigen::Matrix<double, 2, 6> stress2;
+                            Eigen::Matrix<double, 2, 6> strain2;
+                            double evol = 0.0;
+                            if (compute_c3d6_stress_strain_ip(registry, cell_entity, D,
+                                                              stress2, strain2, evol)) {
+                                cd.stress_ip.topRows<2>() = stress2;
+                                cd.strain_ip.topRows<2>() = strain2;
+                                cd.n_ip = 2;
+                                cd.stress = stress2.colwise().mean().transpose();
+                                cd.strain = strain2.colwise().mean().transpose();
+                                cd.valid = true;
+                            }
+                        } else if (is_hex8r && formulation::element_integration_points(registry, cell_entity) > 1) {
                             // C3D8 / C3D8I（同为 308 + 8 点，公式不同）：
                             // 逐积分点场 + 单元均值，按公式身份分派。
                             double evol = 0.0;
@@ -273,31 +294,35 @@ std::vector<ElementCellData> compute_element_cell_data(
 
 // --- CellData writers (shared by legacy and XML exporters) -------------------
 
-// True if any cell carries per-integration-point data (C3D8 full integration).
-bool has_ip_data(const std::vector<ElementCellData>& cell_data) {
+// Largest per-cell integration-point count among valid cells (1 when no cell
+// carries per-IP data). The per-IP arrays are written for ip < this value;
+// cells with fewer points fall back to their single (averaged) value.
+int max_ip_count(const std::vector<ElementCellData>& cell_data) {
+    int n = 1;
     for (const auto& cd : cell_data)
-        if (cd.valid && cd.n_ip > 1)
-            return true;
-    return false;
+        if (cd.valid && cd.n_ip > n)
+            n = cd.n_ip;
+    return n;
 }
 
-// Value of component c at integration point ip (0-based) for a full-integration
-// cell; cells without per-IP data fall back to their single (averaged) value so
-// the arrays stay defined for every cell in mixed meshes.
+// Value of component c at integration point ip (0-based) for a multi-point
+// cell; cells without a value at that point (fewer IPs, or no per-IP data)
+// fall back to their single (averaged) value so the arrays stay defined for
+// every cell in mixed meshes.
 double ip_value_or_single(const ElementCellData& cd,
                           const Eigen::Matrix<double, 8, 6>& ip_field,
                           int ip, int c, double single_value) {
-    if (cd.valid && cd.n_ip > 1)
+    if (cd.valid && cd.n_ip > 1 && ip < cd.n_ip)
         return ip_field(ip, c);
     return cd.valid ? single_value : 0.0;
 }
 
-// Von Mises at integration point ip (0-based) for a full-integration cell;
+// Von Mises at integration point ip (0-based) for a multi-point cell;
 // fallback to the cell value otherwise.
 double ip_von_mises_or_single(const ElementCellData& cd, int ip) {
     if (!cd.valid)
         return 0.0;
-    if (cd.n_ip > 1) {
+    if (cd.n_ip > 1 && ip < cd.n_ip) {
         Eigen::Vector<double, 6> s = cd.stress_ip.row(ip).transpose();
         return compute_von_mises(s);
     }
@@ -334,11 +359,13 @@ void write_legacy_cell_data(std::ostream& out, size_t count,
                 out << (cd.valid ? cd.strain[c] : 0.0) << '\n';
         }
     }
-    // Per-integration-point arrays for full-integration hexes (C3D8).
-    // Cells without 8 IPs repeat their single (averaged) value.
-    if (has_ip_data(cell_data)) {
+    // Per-integration-point arrays for multi-point cells (C3D8: 8 points,
+    // C3D6: 2 points). Cells without a value at that point repeat their
+    // single (averaged) value.
+    const int max_ip = max_ip_count(cell_data);
+    if (max_ip > 1) {
         if (req.stress) {
-            for (int ip = 0; ip < 8; ++ip) {
+            for (int ip = 0; ip < max_ip; ++ip) {
                 for (int c = 0; c < 6; ++c) {
                     out << "SCALARS " << stress_comp_name(c) << "_IP" << (ip + 1) << " float 1\n";
                     out << "LOOKUP_TABLE default\n";
@@ -348,7 +375,7 @@ void write_legacy_cell_data(std::ostream& out, size_t count,
             }
         }
         if (req.vonmises) {
-            for (int ip = 0; ip < 8; ++ip) {
+            for (int ip = 0; ip < max_ip; ++ip) {
                 out << "SCALARS VonMises_IP" << (ip + 1) << " float 1\n";
                 out << "LOOKUP_TABLE default\n";
                 for (const auto& cd : cell_data)
@@ -356,7 +383,7 @@ void write_legacy_cell_data(std::ostream& out, size_t count,
             }
         }
         if (req.strain) {
-            for (int ip = 0; ip < 8; ++ip) {
+            for (int ip = 0; ip < max_ip; ++ip) {
                 for (int c = 0; c < 6; ++c) {
                     out << "SCALARS " << strain_comp_name(c) << "_IP" << (ip + 1) << " float 1\n";
                     out << "LOOKUP_TABLE default\n";
@@ -405,11 +432,13 @@ void write_xml_cell_data(std::ostream& out, std::vector<ElementCellData> cell_da
             write_array(strain_comp_name(c), vals);
         }
     }
-    // Per-integration-point arrays for full-integration hexes (C3D8).
-    // Cells without 8 IPs repeat their single (averaged) value.
-    if (has_ip_data(cell_data)) {
+    // Per-integration-point arrays for multi-point cells (C3D8: 8 points,
+    // C3D6: 2 points). Cells without a value at that point repeat their
+    // single (averaged) value.
+    const int max_ip = max_ip_count(cell_data);
+    if (max_ip > 1) {
         if (req.stress) {
-            for (int ip = 0; ip < 8; ++ip) {
+            for (int ip = 0; ip < max_ip; ++ip) {
                 for (int c = 0; c < 6; ++c) {
                     std::vector<double> vals;
                     vals.reserve(cell_data.size());
@@ -421,7 +450,7 @@ void write_xml_cell_data(std::ostream& out, std::vector<ElementCellData> cell_da
             }
         }
         if (req.vonmises) {
-            for (int ip = 0; ip < 8; ++ip) {
+            for (int ip = 0; ip < max_ip; ++ip) {
                 std::vector<double> vals;
                 vals.reserve(cell_data.size());
                 for (const auto& cd : cell_data)
@@ -431,7 +460,7 @@ void write_xml_cell_data(std::ostream& out, std::vector<ElementCellData> cell_da
             }
         }
         if (req.strain) {
-            for (int ip = 0; ip < 8; ++ip) {
+            for (int ip = 0; ip < max_ip; ++ip) {
                 for (int c = 0; c < 6; ++c) {
                     std::vector<double> vals;
                     vals.reserve(cell_data.size());

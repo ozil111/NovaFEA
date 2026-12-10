@@ -46,3 +46,25 @@ void compute_c3d6_stiffness_matrix(
     const Eigen::Matrix<double, 6, 6>& D,
     double* Ke_output
 );
+
+/**
+ * @brief 从当前位移场计算 C3D6 单元 2 个积分点的应力和应变（后处理用）
+ * @param registry EnTT registry
+ * @param element_entity 单元实体句柄
+ * @param D 材料的本构矩阵 (6x6)，Voigt 顺序 XX,YY,ZZ,XY,YZ,XZ
+ * @param stress 输出: 应力分量，行=积分点(1..2)，列=Voigt XX,YY,ZZ,XY,YZ,XZ
+ * @param strain 输出: 应变分量（工程剪应变），布局同 stress
+ * @param evol 输出: 单元体积（Σ w·detJ，与 Abaqus EVOL 同定义）
+ * @return true 成功, false 失败（缺少必要组件）
+ *
+ * @note 积分点顺序与刚度核一致：IP1 对应 t<0（靠近底面 1-2-3），IP2 对应
+ *   t>0，与 Abaqus C3D6 积分点编号相同。几何非法时与刚度核一样抛出异常。
+ */
+bool compute_c3d6_stress_strain_ip(
+    const entt::registry& registry,
+    entt::entity element_entity,
+    const Eigen::Matrix<double, 6, 6>& D,
+    Eigen::Matrix<double, 2, 6>& stress,
+    Eigen::Matrix<double, 2, 6>& strain,
+    double& evol
+);
