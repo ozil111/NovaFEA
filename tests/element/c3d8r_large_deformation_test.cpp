@@ -5,7 +5,9 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 
+#include "c3d8r_t05_abtdb_fixture.h"
 #include "c3d8r_t05_lbricd_fixture.h"
 #include "element/c3d8r/C3D8RLargeDeformation.h"
 
@@ -101,6 +103,41 @@ Vec6 evaluate_le(const Vec24& x0, const Vec24& x1) {
         le(component) = result.trial.le_strain[component];
     return le;
 }
+
+void expect_t05_tangent_matches(
+    const double (&actual)[24 * 24],
+    const std::array<double, 300>& expected_packed,
+    const char* abaqus_path) {
+    constexpr int dof_count = t05_lbricd_fixture::dof_count;
+    // Native replays agree at roundoff scale. Leave room for numerical variation
+    // in the production evaluation while bounding every entry, including zeros.
+    constexpr double absolute_tolerance = 1.0e-5;
+    double max_error = 0.0;
+    int worst_row = 0;
+    int worst_col = 0;
+    const auto expected_at = [&](int row, int col) {
+        const int packed_row = std::max(row, col);
+        return expected_packed[packed_row * (packed_row + 1) / 2 + std::min(row, col)];
+    };
+
+    for (int row = 0; row < dof_count; ++row) {
+        for (int col = 0; col < dof_count; ++col) {
+            const double value = actual[row * dof_count + col];
+            ASSERT_TRUE(std::isfinite(value)) << "local DOFs " << row + 1 << ", " << col + 1;
+            const double error = std::abs(value - expected_at(row, col));
+            if (error > max_error) {
+                max_error = error;
+                worst_row = row;
+                worst_col = col;
+            }
+        }
+    }
+
+    EXPECT_LE(max_error, absolute_tolerance)
+        << "local DOFs " << worst_row + 1 << ", " << worst_col + 1
+        << ", Abaqus " << abaqus_path << ": " << expected_at(worst_row, worst_col)
+        << ", NovaFea: " << actual[worst_row * dof_count + worst_col];
+}
 }  // namespace
 
 TEST(C3D8RLargeDeformation, LogarithmicStrainTraceUsesIntegratedVolumeOnDistortedHex) {
@@ -145,9 +182,6 @@ TEST(C3D8RLargeDeformation, AffineDeformationKeepsCenterLogarithmicStrainOnDisto
 
 TEST(C3D8RLargeDeformation, T05MeanGeometryMatchesAbaqusLbricd) {
     constexpr int dof_count = t05_lbricd_fixture::dof_count;
-    // The native capture and analytical replay agree within 1e-9. Allow numerical
-    // margin for the production evaluation while bounding every entry, including zeros.
-    constexpr double absolute_tolerance = 1.0e-5;
     const std::array<double, dof_count> accepted_displacement{};
     const Component::C3D8LGState initial;
 
@@ -160,31 +194,29 @@ TEST(C3D8RLargeDeformation, T05MeanGeometryMatchesAbaqusLbricd) {
         ASSERT_TRUE(result.tangent_valid);
         ASSERT_TRUE(result.mean_split_valid);
 
-        double max_error = 0.0;
-        double worst_expected = 0.0;
-        double worst_actual = 0.0;
-        int worst_row = 0;
-        int worst_col = 0;
-        for (int row = 0; row < dof_count; ++row) {
-            for (int col = 0; col < dof_count; ++col) {
-                const int packed_row = std::max(row, col);
-                const int packed_index = packed_row * (packed_row + 1) / 2 + std::min(row, col);
-                const double expected = element.geometry_tangent[packed_index];
-                const double actual = result.ke_mean_geometry[row * dof_count + col];
-                ASSERT_TRUE(std::isfinite(actual)) << "local DOFs " << row + 1 << ", " << col + 1;
-                const double error = std::abs(actual - expected);
-                if (error > max_error) {
-                    max_error = error;
-                    worst_expected = expected;
-                    worst_actual = actual;
-                    worst_row = row;
-                    worst_col = col;
-                }
-            }
-        }
+        expect_t05_tangent_matches(result.ke_mean_geometry, element.geometry_tangent, "lbricd");
+    }
+}
 
-        EXPECT_LE(max_error, absolute_tolerance)
-            << "local DOFs " << worst_row + 1 << ", " << worst_col + 1
-            << ", Abaqus lbricd: " << worst_expected << ", NovaFea: " << worst_actual;
+TEST(C3D8RLargeDeformation, T05MeanStressMatchesAbaqusAbtdb) {
+    const auto& elements = t05_lbricd_fixture::elements;
+    const auto& references = t05_abtdb_fixture::references;
+    static_assert(std::size(elements) == std::size(references));
+    const std::array<double, t05_abtdb_fixture::dof_count> accepted_displacement{};
+    const Component::C3D8LGState initial;
+
+    for (std::size_t index = 0; index < std::size(elements); ++index) {
+        const auto& element = elements[index];
+        const auto& reference = references[index];
+        SCOPED_TRACE(::testing::Message() << "T05 element " << element.label);
+        ASSERT_EQ(element.label, reference.label);
+        const auto result = c3d8r_lg::compute_c3d8r_lg_element(
+            element.coordinates.data(), element.trial_displacement.data(),
+            accepted_displacement.data(), initial, 21000000.0, 0.3, 1, true);
+        ASSERT_TRUE(result.geom_ok);
+        ASSERT_TRUE(result.tangent_valid);
+        ASSERT_TRUE(result.mean_split_valid);
+
+        expect_t05_tangent_matches(result.ke_mean_stress, reference.stress_tangent, "abtdb");
     }
 }
