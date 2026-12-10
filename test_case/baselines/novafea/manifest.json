@@ -2704,6 +2704,38 @@
     "baselines/novafea/element_c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper_elements.csv": {
       "sha256": "0ac4483b7e1fed9071232c258d7d713d122f72024cbc2d35c424ff7f72cb4570",
       "validation_record": "docs/validation/20261208T080118386625Z.json"
+    },
+    "baselines/novafea/element_c3d6_patch_warped/c3d6_patch_warped_disp.csv": {
+      "sha256": "1140feefaff89a20ee15e52d74ac87e9a36d779678401c649e710da3152f1ca1",
+      "validation_record": "docs/validation/20261210T022227223753Z.json"
+    },
+    "baselines/novafea/element_c3d6_patch_warped/c3d6_patch_warped_elements.csv": {
+      "sha256": "b55867f7ef9d9da2744b3b2d3fefe4f3475ff8e93a2cda1e9e9b03ad0a7a6b45",
+      "validation_record": "docs/validation/20261210T022227223753Z.json"
+    },
+    "baselines/novafea/element_c3d6_patch_warped/c3d6_patch_warped_export.inp": {
+      "sha256": "30f206404608108461ffb88afaa0bd8e7326442f64ce548f56879bdcafac649b",
+      "validation_record": "docs/validation/20261210T022227223753Z.json"
+    },
+    "baselines/novafea/element_c3d6_static_distorted/c3d6_static_distorted_disp.csv": {
+      "sha256": "36c80a2bdb36e71f760dceb76586725f4f02c881683f013c06342a88aefd6600",
+      "validation_record": "docs/validation/20261210T022227223753Z.json"
+    },
+    "baselines/novafea/element_c3d6_static_distorted/c3d6_static_distorted_elements.csv": {
+      "sha256": "a6eeb17643a4ab778a73bdc43bf07bcc1f052f95979392d62d7d6c1fa40c5616",
+      "validation_record": "docs/validation/20261210T022227223753Z.json"
+    },
+    "baselines/novafea/element_c3d6_modal_distorted/c3d6_modal_distorted_frequency.csv": {
+      "sha256": "636fed917c5e7f5b1b2d8721b7227b781051b40a3e0f68f9dd6f61ec197798ae",
+      "validation_record": "docs/validation/20261210T022227223753Z.json"
+    },
+    "baselines/novafea/element_c3d6_modal_distorted_rho4/c3d6_modal_distorted_rho4_frequency.csv": {
+      "sha256": "4c1f5c182f158b3641523c988216736c8cfb7641b04a8994d4851222f63981ef",
+      "validation_record": "docs/validation/20261210T022227223753Z.json"
+    },
+    "baselines/novafea/seg2seg_tie_modal_s70/s70_modal_frequency.csv": {
+      "sha256": "ca18dca0b479902a502e1f6629529c267416ba2c9ea7543b59a8f1a5baa8072d",
+      "validation_record": "docs/validation/20261210T022227223753Z.json"
     }
   }
 }

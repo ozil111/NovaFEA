@@ -15,6 +15,7 @@
 #include "../element/tet4/Tet4StiffnessMatrix.h"
 #include "../element/tet10/Tet10StiffnessMatrix.h"
 #include "../element/hex20/Hex20StiffnessMatrix.h"
+#include "../element/c3d6/C3D6StiffnessMatrix.h"
 #include "../../data_center/DofMap.h"
 #include "../../data_center/TopologyData.h"
 #include "../../data_center/components/mesh_components.h"
@@ -190,6 +191,15 @@ bool AssemblySystem::compute_element_stiffness_dispatcher(
             // 几何非法（退化 / 负 Jacobian）时核内抛异常并中止分析。
             compute_hex20_stiffness_matrix(registry, element_entity, D, Ke_raw);
             element_dofs = 60;
+            return true;
+        }
+
+        case formulation::StiffnessKernel::C3D6: {
+            // 6 节点楔形（penta）：三角形重心 × 轴向 t=±1/√3 两点积分。
+            // 几何非法（退化 / 负 Jacobian）时核内抛异常并中止分析
+            //（与 C3D8 的 t09 约定一致）。
+            compute_c3d6_stiffness_matrix(registry, element_entity, D, Ke_raw);
+            element_dofs = 18;
             return true;
         }
 

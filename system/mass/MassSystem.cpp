@@ -14,6 +14,7 @@
 #include "../prepare/PrepareAnalysis.h"
 #include "c3d8/C3D8Mass.h"
 #include "tet4/Tet4Mass.h"
+#include "c3d6/C3D6Mass.h"
 #include <spdlog/spdlog.h>
 
 void MassSystem::compute_lumped_mass(entt::registry& registry) {
@@ -76,6 +77,11 @@ void MassSystem::compute_lumped_mass(entt::registry& registry) {
                 break;
             case formulation::MassKernel::Tet4:
                 if (compute_tet4_mass(registry, element_entity)) {
+                    element_count++;
+                }
+                break;
+            case formulation::MassKernel::Wedge6:
+                if (compute_c3d6_mass(registry, element_entity)) {
                     element_count++;
                 }
                 break;

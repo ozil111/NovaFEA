@@ -132,6 +132,10 @@
       "import": "implicit/element/c3d8i/validation_cases.json"
     },
     {
+      "tags": ["c3d6", "element"],
+      "import": "implicit/element/c3d6/validation_cases.json"
+    },
+    {
       "tags": ["hex20", "element"],
       "import": "implicit/element/hex20/validation_cases.json"
     },

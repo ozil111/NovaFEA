@@ -1,0 +1,5 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped.inp
+info
+save implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped.jsonc
+export_abaqus implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped_export.inp

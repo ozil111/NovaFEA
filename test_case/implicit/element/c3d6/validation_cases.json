@@ -1,0 +1,566 @@
+{
+  "test_cases": [
+    {
+      "name": "element_c3d6_patch_warped",
+      "description": "C3D6 畸变 patch test：6 个共享节点的楔形单元（101-106），中层节点 8 移到 (0.77,0.29,0.83) 且三个自由度自由，其余 11 个节点按真实坐标施加仿射位移 u=1e-3(x+0.3y-0.2z, 0.1x-0.6y+0.4z, 0.7x-0.1y+0.8z)，E=1000 MPa、ν=0.3、NLGEOM=NO。验收自由节点 8 位移与解析解一致（U atol 1e-8 mm），全场 U 与 12 个积分点 S/E 对照 Abaqus C3D6（rtol 1e-5、S atol 1e-6、E atol 1e-9），并回导 INP 仍为 TYPE=C3D6、保留外部标签与六节点顺序。设计还要求用解析解验收 12 个积分点的完整 S/E（应变 (0.001,-0.0006,0.0008,0.0004,0.0005,0.0003)、应力 (1.46153846,0.23076923,1.30769231,0.15384615,0.19230769,0.11538462) MPa），现有比较器无解析单元场入口，本轮未注册。模型与验收来自 Obsidian 2026-12-09「C3D6 线弹性小变形 TDD」。",
+      "tags": [
+        "c3d6",
+        "element",
+        "implicit",
+        "linear-static",
+        "multi-element",
+        "validation",
+        "patch"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped.jsonc",
+          "implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped.vtk",
+          "implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped_disp.csv",
+          "implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped_elements.csv",
+          "implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped_export.inp"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d6/c3d6_patch_warped/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped.jsonc",
+              "--output",
+              "implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped.vtk",
+              "--output-csv",
+              "implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped_elements.csv",
+            "type": "element_fields",
+            "rtol": 1e-05,
+            "atol": 1e-06,
+            "channels": {
+              "S": {"atol": 1e-06},
+              "E": {"atol": 1e-09}
+            }
+          },
+          {
+            "type": "analytic_disp",
+            "actual": "implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped_disp.csv",
+            "options": {
+              "targets": [
+                {
+                  "name": "node8_u1",
+                  "node": 8,
+                  "component": "u1",
+                  "target": 0.000691,
+                  "atol": 1e-08
+                },
+                {
+                  "name": "node8_u2",
+                  "node": 8,
+                  "component": "u2",
+                  "target": 0.000235,
+                  "atol": 1e-08
+                },
+                {
+                  "name": "node8_u3",
+                  "node": 8,
+                  "component": "u3",
+                  "target": 0.001174,
+                  "atol": 1e-08
+                }
+              ]
+            }
+          },
+          {
+            "baseline": "./implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped_expected_export.inp",
+            "actual": "./implicit/element/c3d6/c3d6_patch_warped/c3d6_patch_warped_export.inp",
+            "type": "text"
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d6_static_distorted",
+      "description": "C3D6 畸变楔形静力：单个畸变楔形（单元 101），固定节点 1-3 的 123 自由度，节点 5 加 Fx=0.005 N、节点 6 加 Fy=-0.002 N、节点 4 加 Fz=0.003 N，E=1000 MPa、ν=0.3、NLGEOM=NO。验收 9 个自由位移分量与两个积分点的全部 S/E 对照 Abaqus C3D6（rtol 1e-5、U atol 1e-8、S atol 1e-6、E atol 1e-9）；逐积分点比较可检出点号互换。设计还要求固定端合反力为 (-0.005, 0.002, -0.003) N 作为平衡诊断，NovaFEA 的 --output-csv 不写 RF 列、现有比较器也不读反力，本轮未注册。模型与验收来自 Obsidian 2026-12-09「C3D6 线弹性小变形 TDD」。",
+      "tags": [
+        "c3d6",
+        "element",
+        "implicit",
+        "linear-static",
+        "single-element",
+        "validation",
+        "distorted"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted.jsonc",
+          "implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted.vtk",
+          "implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted_disp.csv",
+          "implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d6/c3d6_static_distorted/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted.jsonc",
+              "--output",
+              "implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted.vtk",
+              "--output-csv",
+              "implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d6/c3d6_static_distorted/c3d6_static_distorted_elements.csv",
+            "type": "element_fields",
+            "rtol": 1e-05,
+            "atol": 1e-06,
+            "channels": {
+              "S": {"atol": 1e-06},
+              "E": {"atol": 1e-09}
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d6_modal_distorted",
+      "description": "C3D6 畸变楔形模态：复用 c3d6_static_distorted 的网格与约束，去掉载荷，ρ=7.85e-9 tonne/mm³，Lanczos 请求前 6 阶。验收前 6 阶频率对照 Abaqus .dat 提取的频率 CSV（rtol 5e-5 覆盖 .dat 的低精度打印）。设计还要求输出 6 个有限、按阶递增的正频率，并优先与矩阵参考算出的双精度频率（2421.88183, 9884.39791, 13809.86595, 39396.70394, 42959.37886, 57691.57799 Hz）按 rtol 1e-6 比较；现有比较器无模态谱形态与跨参考入口，本轮仅注册与 Abaqus 频率 CSV 的比较。模型与验收来自 Obsidian 2026-12-09「C3D6 线弹性小变形 TDD」。",
+      "tags": [
+        "c3d6",
+        "element",
+        "implicit",
+        "modal",
+        "single-element",
+        "validation",
+        "distorted"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d6/c3d6_modal_distorted/c3d6_modal_distorted.jsonc",
+          "implicit/element/c3d6/c3d6_modal_distorted/c3d6_modal_distorted_frequency.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d6/c3d6_modal_distorted/c3d6_modal_distorted.inp",
+              "--modal",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d6/c3d6_modal_distorted/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d6/c3d6_modal_distorted/c3d6_modal_distorted.jsonc",
+              "--output-csv",
+              "implicit/element/c3d6/c3d6_modal_distorted/c3d6_modal_distorted"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d6/c3d6_modal_distorted/c3d6_modal_distorted_abaqus_frequency.csv",
+            "actual": "./implicit/element/c3d6/c3d6_modal_distorted/c3d6_modal_distorted_frequency.csv",
+            "type": "csv",
+            "rtol": 5e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d6_modal_distorted_rho4",
+      "description": "C3D6 畸变楔形模态的 4ρ 对照：与 element_c3d6_modal_distorted 完全相同的网格、约束与模态请求，仅密度变为 4ρ=3.14e-8 tonne/mm³。验收前 6 阶频率对照同密度 Abaqus 参考（rtol 5e-5）。设计要求该案与 ρ 案逐阶满足频率减半（f ∝ 1/√ρ），跨案比值需要新增比较器，本轮仅注册与自身 Abaqus 参考的比较；ρ 与 4ρ 两份 Abaqus 参考已分别确认逐阶减半。模型与验收来自 Obsidian 2026-12-09「C3D6 线弹性小变形 TDD」。",
+      "tags": [
+        "c3d6",
+        "element",
+        "implicit",
+        "modal",
+        "single-element",
+        "validation",
+        "distorted",
+        "control"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d6/c3d6_modal_distorted_rho4/c3d6_modal_distorted_rho4.jsonc",
+          "implicit/element/c3d6/c3d6_modal_distorted_rho4/c3d6_modal_distorted_rho4_frequency.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d6/c3d6_modal_distorted_rho4/c3d6_modal_distorted_rho4.inp",
+              "--modal",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d6/c3d6_modal_distorted_rho4/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d6/c3d6_modal_distorted_rho4/c3d6_modal_distorted_rho4.jsonc",
+              "--output-csv",
+              "implicit/element/c3d6/c3d6_modal_distorted_rho4/c3d6_modal_distorted_rho4"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/element/c3d6/c3d6_modal_distorted_rho4/c3d6_modal_distorted_rho4_abaqus_frequency.csv",
+            "actual": "./implicit/element/c3d6/c3d6_modal_distorted_rho4/c3d6_modal_distorted_rho4_frequency.csv",
+            "type": "csv",
+            "rtol": 5e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d6_inverted_rejected",
+      "description": "C3D6 无效几何拒绝：规则楔形中同时交换局部节点 2↔3 与 5↔6（单元 101 连接 1,3,2,4,6,5），使单元体积为负。终端求解入口必须返回失败（退出码 1），诊断指出可定位的单元 101 与无效几何，且不得产生可用的成功结果。实现 C3D6 内核后本例应转绿；当前因公式未实现而在准备阶段按名拒绝，诊断文本不含无效几何，故为红灯。模型与验收来自 Obsidian 2026-12-09「C3D6 线弹性小变形 TDD」。",
+      "tags": [
+        "c3d6",
+        "element",
+        "implicit",
+        "linear-static",
+        "validation",
+        "failure-path",
+        "invalid-geometry"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d6/c3d6_inverted/c3d6_inverted_disp.csv",
+          "implicit/element/c3d6/c3d6_inverted/c3d6_inverted_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d6/c3d6_inverted/c3d6_inverted.inp",
+              "--output-csv",
+              "implicit/element/c3d6/c3d6_inverted/c3d6_inverted"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 1,
+              "output_contains": [
+                "element 101",
+                "invalid geometry"
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "core_regressions/assert_regression.py",
+              "absent",
+              "implicit/element/c3d6/c3d6_inverted/c3d6_inverted_disp.csv",
+              "implicit/element/c3d6/c3d6_inverted/c3d6_inverted_elements.csv"
+            ],
+            "timeout": 120,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d6_nlgeom_unsupported_rejected",
+      "description": "C3D6 与大变形组合缺失能力：与 element_c3d6_static_distorted 相同的有效静力案，仅把 NLGEOM 改为 YES。终端求解入口必须返回失败（退出码 1），诊断指出 C3D6 缺少非线性静力所需的 residual/tangent 能力（formulation::check 的 \"does not provide [...]\" 文本），且不得产生可用的成功结果。实现 C3D6 小变形内核后本例应转绿；当前因公式未实现而在准备阶段按名拒绝，诊断文本是 \"wedge/penta element is not implemented\" 而非能力缺失，故为红灯。模型与验收来自 Obsidian 2026-12-09「C3D6 线弹性小变形 TDD」。",
+      "tags": [
+        "c3d6",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "validation",
+        "failure-path"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d6/c3d6_nlgeom_unsupported/c3d6_nlgeom_unsupported_disp.csv",
+          "implicit/element/c3d6/c3d6_nlgeom_unsupported/c3d6_nlgeom_unsupported_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d6/c3d6_nlgeom_unsupported/c3d6_nlgeom_unsupported.inp",
+              "--output-csv",
+              "implicit/element/c3d6/c3d6_nlgeom_unsupported/c3d6_nlgeom_unsupported"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 1,
+              "output_contains": [
+                "C3D6",
+                "nonlinear static (NLGEOM)",
+                "does not provide"
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "core_regressions/assert_regression.py",
+              "absent",
+              "implicit/element/c3d6/c3d6_nlgeom_unsupported/c3d6_nlgeom_unsupported_disp.csv",
+              "implicit/element/c3d6/c3d6_nlgeom_unsupported/c3d6_nlgeom_unsupported_elements.csv"
+            ],
+            "timeout": 120,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d6r_rejected",
+      "description": "C3D6R 保持原有拒绝行为：减缩积分楔形不在本轮实现范围内，必须继续在准备阶段按公式名 C3D6R 拒绝（退出码 1），不得因实现 C3D6 而被静默替换为 C3D6 内核，也不得产生可用的成功结果。模型与验收来自 Obsidian 2026-12-09「C3D6 线弹性小变形 TDD」。",
+      "tags": [
+        "c3d6",
+        "element",
+        "implicit",
+        "linear-static",
+        "validation",
+        "failure-path"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d6/c3d6r_rejected/c3d6r_rejected_disp.csv",
+          "implicit/element/c3d6/c3d6r_rejected/c3d6r_rejected_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d6/c3d6r_rejected/c3d6r_rejected.inp",
+              "--output-csv",
+              "implicit/element/c3d6/c3d6r_rejected/c3d6r_rejected"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 1,
+              "output_contains": [
+                "C3D6R",
+                "wedge/penta element is not implemented",
+                "Analysis preparation failed"
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "core_regressions/assert_regression.py",
+              "absent",
+              "implicit/element/c3d6/c3d6r_rejected/c3d6r_rejected_disp.csv",
+              "implicit/element/c3d6/c3d6r_rejected/c3d6r_rejected_elements.csv"
+            ],
+            "timeout": 120,
+            "expected": {
+              "return_code": 0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

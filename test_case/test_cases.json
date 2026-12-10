@@ -189,6 +189,13 @@
     },
     {
       "tags": [
+        "c3d6",
+        "element"
+      ],
+      "import": "implicit/element/c3d6/test_cases.json"
+    },
+    {
+      "tags": [
         "hex20",
         "element"
       ],

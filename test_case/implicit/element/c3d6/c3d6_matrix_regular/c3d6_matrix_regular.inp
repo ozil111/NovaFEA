@@ -1,0 +1,27 @@
+*Heading
+c3d6_matrix_regular
+** 单个无约束 C3D6（单元标签 101，节点 1-6），仅用于生成刚度/质量矩阵参考。
+** 底面 (0,0,0)-(2,0,0)-(0,1,0)，顶面为底面沿 z 平移 1.5 mm。
+** 单位 N, mm, MPa, s；E=1000 MPa, nu=0.3, rho=7.85e-9 tonne/mm^3。
+*Node
+1, 0.0, 0.0, 0.0
+2, 2.0, 0.0, 0.0
+3, 0.0, 1.0, 0.0
+4, 0.0, 0.0, 1.5
+5, 2.0, 0.0, 1.5
+6, 0.0, 1.0, 1.5
+*Element, type=C3D6
+101, 1, 2, 3, 4, 5, 6
+*ELSET, ELSET=SOLID
+101
+*Solid Section, elset=SOLID, material=MAT
+,
+*Material, name=MAT
+*Elastic
+1000., 0.3
+*Density
+7.85e-9
+*Step, nlgeom=NO
+*MATRIX GENERATE, STIFFNESS, MASS
+*MATRIX OUTPUT, STIFFNESS, MASS, FORMAT=MATRIX INPUT
+*End Step
