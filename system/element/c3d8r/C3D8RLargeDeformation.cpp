@@ -1180,6 +1180,56 @@ void compute_volume_hessian(const Mat83& X, Mat2424& hessian) {
     }
 }
 
+// 当前构形材料切线 V Bᵀ D B。
+// B 为终点试算构形的应变算子: 偏应变取参考均值梯度按 F_bar 推前 (与
+// compute_f0_reference_split 中的 b_dev 同一表达式), 体积应变取归一化的
+// 当前体积梯度。Abaqus 的 abtdb 在两端都用该终点算子, 不含中点应变更新
+// 的导数, 也不含旧应力旋转项的导数。
+void compute_meanfield_abtdb_tangent(const Mat83& bii_0, const Vec24& u_np1,
+                                     const Mat83& x_end, const Mat66& dmat,
+                                     Mat2424& k_stress) {
+    Matrix3d fbar = Matrix3d::Identity();
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            for (int a = 0; a < 8; ++a) {
+                fbar(i, j) += u_np1(3 * a + i) * bii_0(a, j);
+            }
+        }
+    }
+    double det_fbar = 0.0;
+    Matrix3d fbar_inv;
+    jacobian_inverse(fbar, det_fbar, fbar_inv);
+    Mat83 gd;
+    for (int a = 0; a < 8; ++a) {
+        gd.row(a).noalias() = bii_0.row(a) * fbar_inv;
+    }
+
+    Mat83 gv;
+    double volume = 0.0;
+    calc_bbar_matrix(x_end, gv, volume);
+
+    // Voigt 顺序 11,22,33,12,23,13, 剪切为工程剪应变 (与 form_b_matrix 一致)
+    Mat624 b = Mat624::Zero();
+    for (int a = 0; a < 8; ++a) {
+        for (int k = 0; k < 3; ++k) {
+            const int col = 3 * a + k;
+            const double iso = (gv(a, k) - gd(a, k)) / 3.0;
+            b(0, col) = iso;
+            b(1, col) = iso;
+            b(2, col) = iso;
+            b(k, col) += gd(a, k);
+        }
+        b(3, 3 * a + 0) = gd(a, 1);
+        b(3, 3 * a + 1) = gd(a, 0);
+        b(4, 3 * a + 1) = gd(a, 2);
+        b(4, 3 * a + 2) = gd(a, 1);
+        b(5, 3 * a + 0) = gd(a, 2);
+        b(5, 3 * a + 2) = gd(a, 0);
+    }
+
+    k_stress.noalias() = volume * (b.transpose() * (dmat * b));
+}
+
 void compute_meanfield_lbricd_tangent(const Mat83& bii_0, const Vec24& u_np1,
                                       const Mat83& x_end, const Vec6& sigma,
                                       Mat2424& k_geometry) {
@@ -1439,10 +1489,15 @@ C3D8LGElementResult compute_c3d8r_lg_element(
     if (need_tangent) {
         // 均值场切线按两条导数路径分别求值后相加 。
         Mat2424 k_stress, k_geometry;
-        compute_meanfield_fd_tangent(x0, bii_0, x_n, du_inc, s_n, dmat,
-                                     kUseRefbarStressUpdate,
-                                     kUseReferenceSplitMeanforce, s_np1,
-                                     MeanfieldPath::StressDerivative, k_stress);
+        if (kUseReferenceSplitMeanforce) {
+            compute_meanfield_abtdb_tangent(bii_0, u_np1_vec, x_np1, dmat,
+                                            k_stress);
+        } else {
+            compute_meanfield_fd_tangent(x0, bii_0, x_n, du_inc, s_n, dmat,
+                                         kUseRefbarStressUpdate,
+                                         kUseReferenceSplitMeanforce, s_np1,
+                                         MeanfieldPath::StressDerivative, k_stress);
+        }
         if (kUseReferenceSplitMeanforce) {
             compute_meanfield_lbricd_tangent(bii_0, u_np1_vec, x_np1, s_np1,
                                              k_geometry);
