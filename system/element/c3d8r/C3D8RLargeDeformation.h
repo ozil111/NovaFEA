@@ -23,6 +23,18 @@
 
 namespace c3d8r_lg {
 
+/**
+ * @brief 几何切线 (初始应力刚度) 使用的应力来源
+ * @details Abaqus/Standard 由增量内的线性求解计数选择材料阶段的输出
+ *          (控制字段 ctrl[+0x11c] ← count[+0x68] <= 1 ? 2 : 1): 本增量尚未
+ *          做过线性求解时, 传给 lbricd 的应力只有旋转后的收敛应力; 之后的
+ *          求解才用含弹性增量的完整试算应力。两种情况下内力与材料切线
+ *          (BᵀDB) 相同, 只有几何切线不同。
+ *          依据: abaqus-research 2026-12-11-t05-lbricd-stress-origin 与
+ *          2026-12-11-t05-ctrl11c-writer (T05, R2019x)。
+ */
+enum class GeometryStressSource { TrialStress, RotatedCommittedStress };
+
 struct C3D8LGElementResult {
     bool geom_ok = false;        // false -> 调用方触发 cutback（对应 UEL pnewdt=0.25）
     bool tangent_valid = false;  // need_tangent 且成功计算时为 true
@@ -44,6 +56,8 @@ struct C3D8LGElementResult {
  * @param E, nu    线弹性材料参数（MAT_MODEL=0）
  * @param invert_method  EAS K_aa 求逆方式：0=全逆，1=对角逆（props(2)）
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
+ * @param geometry_stress 几何切线使用的应力来源（见 GeometryStressSource）；
+ *                        由分析流程按增量内线性求解计数选择
  * @return 结果结构体；geom_ok=false 时其余输出无意义
  */
 C3D8LGElementResult compute_c3d8r_lg_element(
@@ -53,6 +67,7 @@ C3D8LGElementResult compute_c3d8r_lg_element(
     const Component::C3D8LGState& state_n,
     double E, double nu,
     int invert_method,
-    bool need_tangent);
+    bool need_tangent,
+    GeometryStressSource geometry_stress = GeometryStressSource::TrialStress);
 
 }  // namespace c3d8r_lg

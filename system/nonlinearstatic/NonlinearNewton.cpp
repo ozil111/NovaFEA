@@ -17,6 +17,7 @@
 #include "contact/TieGapRuntime.h"
 #include "contact/ContactPreprocessor.h"
 #include "prepare/PrepareAnalysis.h"
+#include "element/c3d8r/C3D8RLargeDeformation.h"
 #include "state/StateManager.h"
 
 #include <algorithm>
@@ -118,6 +119,19 @@ NewtonAttemptResult run_newton_attempt(
         }
     }
 
+    // ---- Abaqus 增量内线性求解计数 ----
+    // count[+0x68] 由 inc 在每个增量初始化时置 1, 由 execs 在每次线性求解
+    // 返回后 (进入下一轮平衡检查前) 加 1, 包括增量被接受前的最后一次求解。
+    // 材料阶段控制 ctrl[+0x11c] ← count[+0x68] <= 1 ? 2 : 1: 计数仍为 1 时
+    // 几何切线只用旋转后的收敛应力, 之后的装配用完整试算应力。
+    // 依据: abaqus-research 2026-12-11-t05-count68-writer / -ctrl11c-writer。
+    int solve_count = 1;
+    const auto geometry_stress_source = [&solve_count]() {
+        return solve_count <= 1
+                   ? c3d8r_lg::GeometryStressSource::RotatedCommittedStress
+                   : c3d8r_lg::GeometryStressSource::TrialStress;
+    };
+
     // ---- 增量初值 ----
     // Abaqus 默认对首增量之后的每个增量做 100% 线性外推 (时间外推):
     //   u = u_n + (dt / dt_prev) (u_n - u_prev)
@@ -155,7 +169,7 @@ NewtonAttemptResult run_newton_attempt(
         const AssembleResult asm_pred = assemble_nonlinear(
             registry, accepted, &trial, u_n, u_n,
             /*need_tangent=*/true, /*write_trial=*/false,
-            F_int_pred, &K_pred);
+            F_int_pred, &K_pred, geometry_stress_source());
         if (!asm_pred.ok) {
             spdlog::error("NonlinearStatic: predictor assembly failed: {}",
                           asm_pred.first_error);
@@ -190,6 +204,8 @@ NewtonAttemptResult run_newton_attempt(
             spdlog::warn("NonlinearStatic: predictor linear solve failed; "
                          "falling back to prescribed-only initial trial.");
         }
+        // 平衡预测器的线性求解同样计入增量内的求解次数
+        ++solve_count;
     }
     if (has_mortar_tie) {
         // 约束线性于总位移且权重固定: prescribed 值随增量 RAMP 变化,
@@ -243,7 +259,8 @@ NewtonAttemptResult run_newton_attempt(
                                         need_tangent ? &s.force_derivative : nullptr);
         const AssembleResult asm_result = assemble_nonlinear(
             registry, accepted, &trial, u_n, u_trial, need_tangent,
-            /*write_trial=*/true, s.F_int, need_tangent ? &s.K : nullptr);
+            /*write_trial=*/true, s.F_int, need_tangent ? &s.K : nullptr,
+            geometry_stress_source());
         if (!asm_result.ok) {
             spdlog::error("NonlinearStatic: assembly failed: {}", asm_result.first_error);
             failure = NewtonStatus::kFatal;
@@ -564,6 +581,8 @@ NewtonAttemptResult run_newton_attempt(
             result.status = NewtonStatus::kCutback;
             return result;
         }
+        // 线性求解已返回: 下一次装配与平衡检查看到递增后的计数
+        ++solve_count;
         if (!use_abaqus_criteria && legacy_converged(st, du_free)) {
             result.status = NewtonStatus::kConverged;
             return result;

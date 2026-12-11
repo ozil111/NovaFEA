@@ -484,9 +484,8 @@ void compute_mean_gradient_nl(const Mat83& X, Mat624& B, double& V) {
     B = form_b_matrix(bii);
 }
 
-// Fortran UPDATE_STRESS_CAUCHY_HW (Hughes-Winget 客观 Cauchy 应力更新)
-void update_stress_cauchy_hw(const Vec6& sigma_n, const Matrix3d& DR,
-                             const Vec6& de, const Mat66& dmat, Vec6& sigma_np1) {
+// Hughes-Winget 客观更新中的旋转项 R σ_n Rᵀ
+void rotate_stress_cauchy(const Vec6& sigma_n, const Matrix3d& DR, Vec6& sigma_rot) {
     Matrix3d sn = Matrix3d::Zero();
     sn(0, 0) = sigma_n(0);
     sn(1, 1) = sigma_n(1);
@@ -498,8 +497,14 @@ void update_stress_cauchy_hw(const Vec6& sigma_n, const Matrix3d& DR,
     sn(0, 2) = sigma_n(5);
     sn(2, 0) = sigma_n(5);
     const Matrix3d srot = DR * sn * DR.transpose();
+    sigma_rot << srot(0, 0), srot(1, 1), srot(2, 2), srot(0, 1), srot(1, 2), srot(0, 2);
+}
+
+// Fortran UPDATE_STRESS_CAUCHY_HW (Hughes-Winget 客观 Cauchy 应力更新)
+void update_stress_cauchy_hw(const Vec6& sigma_n, const Matrix3d& DR,
+                             const Vec6& de, const Mat66& dmat, Vec6& sigma_np1) {
     Vec6 srot_v;
-    srot_v << srot(0, 0), srot(1, 1), srot(2, 2), srot(0, 1), srot(1, 2), srot(0, 2);
+    rotate_stress_cauchy(sigma_n, DR, srot_v);
     const Vec6 sinc = dmat * de;
     sigma_np1 = srot_v + sinc;
 }
@@ -1349,7 +1354,8 @@ void compute_spatial_log_strain(const Matrix3d& jac_ref, const Matrix3d& jac_end
 C3D8LGElementResult compute_c3d8r_lg_element(
     const double* coords0, const double* u_trial, const double* u_n,
     const Component::C3D8LGState& state_n,
-    double E, double nu, int invert_method, bool need_tangent) {
+    double E, double nu, int invert_method, bool need_tangent,
+    GeometryStressSource geometry_stress) {
 
     C3D8LGElementResult result;
 
@@ -1438,6 +1444,12 @@ C3D8LGElementResult compute_c3d8r_lg_element(
             if (std::abs(s_np1(i)) < cutoff) s_np1(i) = 0.0;
         }
     }
+    // 几何切线的应力来源: 由分析流程按增量内线性求解计数选择 (见头文件)。
+    // 旋转后的收敛应力取自同一次应力更新的旋转项, 不含弹性增量。
+    Vec6 s_geometry = s_np1;
+    if (geometry_stress == GeometryStressSource::RotatedCommittedStress) {
+        rotate_stress_cauchy(s_n, dr_nl, s_geometry);
+    }
 
     // ---- Phase D/E: Puso §5.1 递推稳定化 ----
     // F_OLD: svars(49:60) / detJ_center(X_start)
@@ -1499,12 +1511,12 @@ C3D8LGElementResult compute_c3d8r_lg_element(
                                          MeanfieldPath::StressDerivative, k_stress);
         }
         if (kUseReferenceSplitMeanforce) {
-            compute_meanfield_lbricd_tangent(bii_0, u_np1_vec, x_np1, s_np1,
+            compute_meanfield_lbricd_tangent(bii_0, u_np1_vec, x_np1, s_geometry,
                                              k_geometry);
         } else {
             compute_meanfield_fd_tangent(x0, bii_0, x_n, du_inc, s_n, dmat,
                                          kUseRefbarStressUpdate,
-                                         kUseReferenceSplitMeanforce, s_np1,
+                                         kUseReferenceSplitMeanforce, s_geometry,
                                          MeanfieldPath::GeometryDerivative,
                                          k_geometry);
         }

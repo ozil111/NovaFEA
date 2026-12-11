@@ -118,7 +118,8 @@ AssembleResult assemble_nonlinear(
     bool need_tangent,
     bool write_trial,
     Eigen::VectorXd& F_int,
-    AssemblySystem::SparseMatrix* K_global
+    AssemblySystem::SparseMatrix* K_global,
+    c3d8r_lg::GeometryStressSource geometry_stress
 ) {
     AssembleResult result;
     const prepare::SolvePlan* plan = prepare::plan(registry);
@@ -435,7 +436,8 @@ AssembleResult assemble_nonlinear(
 
                 const auto lg_result = c3d8r_lg::compute_c3d8r_lg_element(
                     coords0.data(), u_e.data(), u_n_e.data(), state_n,
-                    E_mat, nu_mat, /*invert_method=*/1, need_tangent);
+                    E_mat, nu_mat, /*invert_method=*/1, need_tangent,
+                    geometry_stress);
 
                 if (!lg_result.geom_ok) {
                     out.geom_ok = false;
