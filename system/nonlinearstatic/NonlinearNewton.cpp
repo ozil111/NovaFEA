@@ -493,6 +493,8 @@ NewtonAttemptResult run_newton_attempt(
     };
 
     // ---- Abaqus 公开判据: 在应用本次修正之后的试算构形上取值 ----
+    // 估计修正 c_est = c_max * r_i / min(r_{i-1}, r_{i-2}) 中的 r_0 是本次
+    // 增量试算第一次线性求解前 (首次装配) 的残差, 由下方首次 evaluate 写入。
     double prev_residual_1 = 0.0;  // 上一迭代的最大节点残差
     double prev_residual_2 = 0.0;  // 上上迭代的最大节点残差
     const auto abaqus_converged = [&](const TrialState& s,
@@ -528,8 +530,8 @@ NewtonAttemptResult run_newton_attempt(
         if (residual_ok) {
             if (c_max <= correction_tol) {
                 converged = true;
-            } else if (result.iterations >= 3) {
-                // 估计再做一次迭代的修正量 (残差下降趋势外推)
+            } else if (result.iterations >= 2) {
+                // 估计再做一次迭代的修正量 (残差下降趋势外推); r_0 为首次装配残差
                 const double denom = std::min(prev_residual_1, prev_residual_2);
                 const double c_est =
                     denom > 0.0 ? (r_max / denom) * c_max : 0.0;
@@ -567,6 +569,12 @@ NewtonAttemptResult run_newton_attempt(
     }
     result.F_ext = st.F_ext;
     result.average_flux = st.avg_flux;
+    // 估计修正判据的 r_0: 本次试算第一次线性求解前的残差 (首次装配)。
+    // 第 1 轮检查结束时 prev_residual_2 取到该值, 第 2 轮即可以
+    // min(r_1, r_0) 作分母估计下一轮修正。
+    prev_residual_1 = st.residual_norm;
+    spdlog::info("  LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE {:.3E}",
+                 st.residual_norm);
     if (!need_tangent) {
         // 全部自由度被约束: 几何有效且状态更新完成即视为收敛
         result.status = NewtonStatus::kConverged;
