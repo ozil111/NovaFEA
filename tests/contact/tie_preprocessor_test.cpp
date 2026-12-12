@@ -302,6 +302,36 @@ std::map<int, Eigen::Vector3d> node_positions(entt::registry& r) {
     return out;
 }
 
+// 重新准备必须得到同一离散问题: 第二次 ADJUST 在原始参考几何上重新积分权重,
+// 而不是在上一次调整后的几何上 (docs/state.md, prepare 幂等)。
+TEST_F(TiePreprocessor, RepeatedPreparationIsIdempotent) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1));
+    auto& r = c.registry;
+
+    const auto original = node_positions(r);
+    ASSERT_TRUE(prepare::prepare(c, formulation::AnalysisKind::LinearStatic).ok);
+    const auto first = node_positions(r);
+    // 第二次准备会丢弃并重建集合, 因此这里先取值, 不保留引用。
+    const bool first_adjust_applied = r.ctx().get<TieMortarCollection>().ties.at(0).adjust_applied;
+    const std::size_t first_rows = r.ctx().get<TieMortarCollection>().ties.at(0).rows.size();
+    ASSERT_TRUE(first_adjust_applied);
+    ASSERT_EQ(first_rows, 4u);
+
+    // 第二次准备先还原参考几何, 再重新 ADJUST。
+    ASSERT_TRUE(prepare::prepare(c, formulation::AnalysisKind::LinearStatic).ok);
+    const auto second = node_positions(r);
+    const auto& second_data = r.ctx().get<TieMortarCollection>().ties.at(0);
+    ASSERT_TRUE(second_data.adjust_applied);
+    ASSERT_EQ(second_data.rows.size(), first_rows);
+
+    for (const auto& [uid, p] : first) {
+        EXPECT_LT((p - second.at(uid)).norm(), 1e-12) << uid;
+    }
+    // 调整确实发生过 (否则本用例无法检出"未还原"的实现)。
+    EXPECT_GT((first.at(9) - original.at(9)).norm(), 1e-6);
+}
+
 TEST_F(TiePreprocessor, AdjustYesMovesOnlySlaveNodesToMasterPlane) {
     DataContext c;
     ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1));

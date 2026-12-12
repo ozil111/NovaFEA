@@ -128,11 +128,15 @@ void invalidate_previous_preparation(entt::registry& registry) {
         manager->reset();  // 清空已接受状态与试算, epoch 递增
     }
 
-    // 还原上一次准备改写过的参考几何 (Tie ADJUST)。
-    auto adjusted = registry.view<Component::Position, Component::PreAdjustPosition>();
-    for (auto node : adjusted) {
-        const auto& before = adjusted.get<Component::PreAdjustPosition>(node);
-        auto& position = adjusted.get<Component::Position>(node);
+    // 还原上一次准备改写过的参考几何 (Tie ADJUST)。先收集再修改: 遍历期间不能
+    // 擦除视图中的组件。
+    std::vector<entt::entity> adjusted_nodes;
+    for (auto node : registry.view<Component::Position, Component::PreAdjustPosition>()) {
+        adjusted_nodes.push_back(node);
+    }
+    for (auto node : adjusted_nodes) {
+        const auto& before = registry.get<Component::PreAdjustPosition>(node);
+        auto& position = registry.get<Component::Position>(node);
         position.x = before.x;
         position.y = before.y;
         position.z = before.z;
