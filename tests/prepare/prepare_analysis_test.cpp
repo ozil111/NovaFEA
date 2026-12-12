@@ -334,7 +334,8 @@ TEST(PrepareAnalysis, RePreparingDropsDerivedDataAndResetsState) {
 
     ASSERT_TRUE(prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic).ok);
 
-    EXPECT_FALSE(registry.ctx().contains<DofMap>());
+    // 上一份派生数据与状态全部失效; 新的准备会重建它自己的自由度映射。
+    EXPECT_TRUE(registry.ctx().contains<DofMap>());
     EXPECT_FALSE(registry.ctx().contains<ContactSurfaceCollection>());
     EXPECT_FALSE(registry.ctx().contains<ContactHistory>());
     const state::StateManager* after = state::StateManager::find(registry);

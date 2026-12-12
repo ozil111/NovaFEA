@@ -18,6 +18,9 @@
 
 #include "element/FormulationRegistry.h"
 #include "load/LoadSystem.h"
+#include "SpcConstraints.h"
+#include "contact/TieMortar.h"
+#include "contact/TieGapRuntime.h"
 
 struct DataContext;
 
@@ -93,6 +96,17 @@ struct SolvePlan {
     std::vector<SurfacePressureBinding> surface_pressures;
     ContributionBinding base_acceleration;
 
+    // 实际计算绑定 (P6): 一旦在准备阶段确定, 后续模块只消费这些绑定, 不再
+    // 重新解释模型。
+    SpcInfo spc_binding;  ///< 需要 DofMap; 各 runner 只决定如何施加数值
+    std::vector<NodalLoadBinding> nodal_load_bindings;
+    std::vector<tiemortar::TieRow> tie_mortar_rows;
+    tiegap::Data tie_gap;
+    /// 接触/Tie 集合已由准备阶段物化 (registry.ctx() 中的
+    /// ContactSurfaceCollection / MortarSurfaceCollection / TiePairCollection /
+    /// TieMortarCollection 属于本次离散问题), runner 不得重复构建。
+    bool contact_materialized = false;
+
     const ElementBinding* binding(entt::entity element) const {
         const auto it = element_index.find(element);
         return it == element_index.end() ? nullptr : &elements[it->second];
@@ -106,6 +120,19 @@ struct Result {
 };
 
 /**
+ * @brief How far preparation materializes the discrete problem
+ * @details BindOnly resolves and validates every binding without side effects
+ *          on the model geometry or the derived collections — this is what
+ *          --explain uses. Materialize additionally builds the DofMap, the
+ *          contact/tie collections (including a Tie ADJUST reference-geometry
+ *          correction) and the dof-space constraint rows the runners consume.
+ */
+enum class PrepareMode {
+    BindOnly,
+    Materialize,
+};
+
+/**
  * @brief Resolve the discrete problem and store the SolvePlan in ctx()
  * @details Steps: promote parse-time Error diagnostics; ensure TopologyData;
  *          resolve every element's formulation; check the requested analysis
@@ -113,7 +140,8 @@ struct Result {
  *          On failure the registry is left without a SolvePlan and the caller
  *          must abort before solving or exporting results.
  */
-Result prepare(DataContext& data_context, formulation::AnalysisKind analysis);
+Result prepare(DataContext& data_context, formulation::AnalysisKind analysis,
+               PrepareMode mode = PrepareMode::Materialize);
 
 /// Stored plan, or nullptr when preparation has not run (transitional paths).
 const SolvePlan* plan(const entt::registry& registry);

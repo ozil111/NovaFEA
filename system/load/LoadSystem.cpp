@@ -30,66 +30,79 @@ void LoadSystem::reset_external_forces(entt::registry& registry) {
     }
 }
 
-void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
-    // Reset external forces first
-    reset_external_forces(registry);
-
-    // Traverse nodes with AppliedLoadRef
+std::vector<NodalLoadBinding> LoadSystem::bind_nodal_loads(const entt::registry& registry) {
+    std::vector<NodalLoadBinding> bindings;
     auto node_view = registry.view<Component::AppliedLoadRef>();
-    size_t load_count = 0;
-
     for (auto node_entity : node_view) {
         const auto& load_ref = registry.get<Component::AppliedLoadRef>(node_entity);
-
-        // Ensure ExternalForce component exists (get_or_emplace: single lookup,
-        // no storage migration once present)
-        auto& external_force = registry.get_or_emplace<Component::ExternalForce>(
-            node_entity, 0.0, 0.0, 0.0);
-
-        // Apply all loads attached to this node
         for (const auto load_entity : load_ref.load_entities) {
-            if (!registry.valid(load_entity) || !registry.all_of<Component::NodalLoad>(load_entity)) {
-                spdlog::warn("Load entity missing NodalLoad component. Skipping.");
+            if (!registry.valid(load_entity) ||
+                !registry.all_of<Component::NodalLoad>(load_entity)) {
                 continue;
             }
-
             const auto& nodal_load = registry.get<Component::NodalLoad>(load_entity);
-
-            // Calculate scaling factor from curve if available
-            double scale_factor = 1.0;
-            entt::entity curve_ent = nodal_load.curve_entity;
-            if (registry.valid(curve_ent)) {
-                scale_factor = CurveSystem::evaluate_curve(registry, curve_ent, t);
-            }
-
-            // Calculate scaled load value
-            const double scaled_value = nodal_load.value * scale_factor;
-
             // DOF mask is parsed at parse time; fall back to on-the-fly parsing
             // only for components created without a mask.
             const unsigned char mask = nodal_load.dof_mask != 0
                 ? nodal_load.dof_mask
                 : Component::parse_dof_mask(nodal_load.dof);
-
             if (mask == 0) {
-                // Current explicit solver applies translational forces only.
-                // Rotational dofs (rx/ry/rz) are ignored here.
+                // Current solver applies translational forces only; rotational
+                // dofs (rx/ry/rz) are ignored.
                 continue;
             }
-
-            // Apply load based on the parsed DOF mask
-            if (mask & Component::DOF_MASK_X) {
-                external_force.fx += scaled_value;
-            }
-            if (mask & Component::DOF_MASK_Y) {
-                external_force.fy += scaled_value;
-            }
-            if (mask & Component::DOF_MASK_Z) {
-                external_force.fz += scaled_value;
-            }
-
-            load_count++;
+            NodalLoadBinding binding;
+            binding.node = node_entity;
+            binding.load = load_entity;
+            binding.dof_mask = mask;
+            binding.value = nodal_load.value;
+            binding.curve = registry.valid(nodal_load.curve_entity)
+                ? nodal_load.curve_entity
+                : entt::null;
+            bindings.push_back(binding);
         }
+    }
+    return bindings;
+}
+
+void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
+    // Reset external forces first
+    reset_external_forces(registry);
+
+    size_t load_count = 0;
+
+    // The prepared discrete problem supplies the resolved (node, load, mask)
+    // bindings; direct kernel callers without a plan resolve them here.
+    std::vector<NodalLoadBinding> standalone_bindings;
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    if (plan == nullptr) {
+        standalone_bindings = bind_nodal_loads(registry);
+    }
+    const std::vector<NodalLoadBinding>& bindings =
+        plan != nullptr ? plan->nodal_load_bindings : standalone_bindings;
+
+    for (const NodalLoadBinding& binding : bindings) {
+        auto& external_force = registry.get_or_emplace<Component::ExternalForce>(
+            binding.node, 0.0, 0.0, 0.0);
+
+        double scale_factor = 1.0;
+        if (binding.curve != entt::null) {
+            scale_factor = CurveSystem::evaluate_curve(registry, binding.curve, t);
+        }
+        const double scaled_value = binding.value * scale_factor;
+
+        const unsigned char mask = binding.dof_mask;
+        if (mask & Component::DOF_MASK_X) {
+            external_force.fx += scaled_value;
+        }
+        if (mask & Component::DOF_MASK_Y) {
+            external_force.fy += scaled_value;
+        }
+        if (mask & Component::DOF_MASK_Z) {
+            external_force.fz += scaled_value;
+        }
+
+        load_count++;
     }
 
     if (load_count > 0) {

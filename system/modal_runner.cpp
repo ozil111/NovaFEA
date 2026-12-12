@@ -22,6 +22,7 @@
 #include "contact/TieMortar.h"
 #include "dof/DofNumberingSystem.h"
 #include "mass/MassSystem.h"
+#include "prepare/PrepareAnalysis.h"
 #include "prepare/SpcConstraints.h"
 #include "material/dmatMain.h"
 #include "mesh/TopologySystems.h"
@@ -250,9 +251,11 @@ analysis::Outcome run_modal_solver(DataContext& data_context) {
         spdlog::info("Computed D matrices for {} material(s).", material_count);
     }
 
-    // 2) DOF map
+    // 2) DOF map (prepared; rebuilt only for direct callers without a plan)
     spdlog::info("Building DOF map...");
-    DofNumberingSystem::build_dof_map(registry);
+    if (!registry.ctx().contains<DofMap>()) {
+        DofNumberingSystem::build_dof_map(registry);
+    }
     if (!registry.ctx().contains<DofMap>()) {
         spdlog::error("Modal: Failed to build DofMap.");
         return analysis::Outcome::failure("Modal: DofMap build failed.");
@@ -280,7 +283,10 @@ analysis::Outcome run_modal_solver(DataContext& data_context) {
             }
         }
     }
-    if (has_mortar_tie) {
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    const bool materialized = plan != nullptr && plan->contact_materialized;
+
+    if (has_mortar_tie && !materialized) {
         if (!ContactPreprocessor::build_tie_mortar(registry)) {
             return analysis::Outcome::failure(
                 "Modal: mortar tie preprocessing failed (including an ADJUST move "
@@ -318,7 +324,7 @@ analysis::Outcome run_modal_solver(DataContext& data_context) {
     }
 
     {
-        if (!ContactPreprocessor::build_tie_pairs(registry)) {
+        if (!materialized && !ContactPreprocessor::build_tie_pairs(registry)) {
             spdlog::error("Modal: tie preprocessing failed.");
             return analysis::Outcome::failure("Modal: tie preprocessing failed.");
         }
@@ -338,7 +344,9 @@ analysis::Outcome run_modal_solver(DataContext& data_context) {
     // 7) Constraints (SPC). Nonzero prescribed values act as zero for the
     //    linear perturbation extraction (red-phase simplification).
     spdlog::info("Collecting SPC constraints...");
-    const prepare::SpcInfo cons = prepare::SpcInfo::build(registry, ndof);
+    const prepare::SpcInfo local_spc =
+        plan != nullptr ? prepare::SpcInfo{} : prepare::SpcInfo::build(registry, ndof);
+    const prepare::SpcInfo& cons = plan != nullptr ? plan->spc_binding : local_spc;
 
     // 8) Requested mode count (from the dispatched analysis entity, matching
     //    main_novafea.cpp; inactive analysis entries are ignored)
@@ -365,8 +373,11 @@ analysis::Outcome run_modal_solver(DataContext& data_context) {
         // Dual mortar S2S tie: K' = T^T K T and M' = T^T M T on the retained
         // DOFs (non-prescribed, non-slave). SPC priority and the substitution
         // of acyclic chained ties follow tiemortar::solve_with_tie_elimination.
-        const std::vector<tiemortar::TieRow> rows =
-            ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        const std::vector<tiemortar::TieRow> local_rows =
+            plan != nullptr ? std::vector<tiemortar::TieRow>{}
+                            : ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        const std::vector<tiemortar::TieRow>& rows =
+            plan != nullptr ? plan->tie_mortar_rows : local_rows;
         std::vector<int> prescribed_dofs;
         for (int d = 0; d < ndof; ++d) {
             if (cons.is_constrained[static_cast<size_t>(d)]) {

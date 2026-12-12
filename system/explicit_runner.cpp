@@ -21,6 +21,7 @@
 #include "explicit/ExplicitSolver.h"
 #include "material/dmatMain.h"
 #include "mesh/TopologySystems.h"
+#include "prepare/PrepareAnalysis.h"
 #include "contact/ContactPreprocessor.h"
 #include "contact/ContactSystem.h"
 #include "components/contact_components.h"
@@ -53,9 +54,11 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
         spdlog::info("Computed D matrices for {} material(s).", material_count);
     }
     
-    // 2. Build DOF map (needed for boundary conditions)
+    // 2. Build DOF map (prepared; rebuilt only for direct callers without a plan)
     spdlog::info("Building DOF map...");
-    DofNumberingSystem::build_dof_map(data_context.registry);
+    if (!data_context.registry.ctx().contains<DofMap>()) {
+        DofNumberingSystem::build_dof_map(data_context.registry);
+    }
 
     // Mass/internal force systems need TopologyData for the (element -> material)
     // mapping. Build it lazily like the implicit solver does before assembly.
@@ -73,12 +76,16 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
     //     unknown elesets etc. are reported by the preprocessor).
     bool has_contact = data_context.registry.view<Component::ContactID>().size() > 0;
     if (has_contact) {
-        spdlog::info("Preprocessing contact definitions...");
-        if (!ContactPreprocessor::build_contact_surfaces(data_context.registry)) {
-            spdlog::error("Explicit solver aborted: contact preprocessing failed.");
-            return analysis::Outcome::failure(
-                "Explicit: contact preprocessing failed (empty surface, unknown "
-                "eleset or invalid contact definition).");
+        const prepare::SolvePlan* plan = prepare::plan(data_context.registry);
+        const bool materialized = plan != nullptr && plan->contact_materialized;
+        if (!materialized) {
+            spdlog::info("Preprocessing contact definitions...");
+            if (!ContactPreprocessor::build_contact_surfaces(data_context.registry)) {
+                spdlog::error("Explicit solver aborted: contact preprocessing failed.");
+                return analysis::Outcome::failure(
+                    "Explicit: contact preprocessing failed (empty surface, unknown "
+                    "eleset or invalid contact definition).");
+            }
         }
     }
 

@@ -25,6 +25,7 @@
 #include "contact/ImplicitContact.h"
 #include "contact/TieMortar.h"
 #include "mesh/TopologySystems.h"
+#include "prepare/PrepareAnalysis.h"
 #include "prepare/SpcConstraints.h"
 #include "output/VtkExporter.h"
 
@@ -85,9 +86,11 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
         spdlog::info("Computed D matrices for {} material(s).", material_count);
     }
 
-    // 2) DOF map
+    // 2) DOF map (prepared; rebuilt only for direct callers without a plan)
     spdlog::info("Building DOF map...");
-    DofNumberingSystem::build_dof_map(registry);
+    if (!registry.ctx().contains<DofMap>()) {
+        DofNumberingSystem::build_dof_map(registry);
+    }
     if (!registry.ctx().contains<DofMap>()) {
         spdlog::error("LinearStatic: Failed to build DofMap.");
         return analysis::Outcome::failure("LinearStatic: failed to build the DOF map.");
@@ -114,7 +117,10 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
             }
         }
     }
-    if (has_mortar_tie) {
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    const bool materialized = plan != nullptr && plan->contact_materialized;
+
+    if (has_mortar_tie && !materialized) {
         if (!ContactPreprocessor::build_tie_mortar(registry)) {
             return analysis::Outcome::failure(
                 "LinearStatic: mortar tie preprocessing failed (including an ADJUST "
@@ -165,7 +171,7 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
     //     (Materialized above in step 2.5, before geometry-dependent work.)
 
     {
-        if (!ContactPreprocessor::build_tie_pairs(registry)) {
+        if (!materialized && !ContactPreprocessor::build_tie_pairs(registry)) {
             spdlog::error("LinearStatic: tie preprocessing failed.");
             return analysis::Outcome::failure("LinearStatic: tie preprocessing failed.");
         }
@@ -184,7 +190,11 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
 
     // 5) Constraints (SPC) and reduction / mortar tie elimination
     spdlog::info("Collecting SPC constraints...");
-    const prepare::SpcInfo cons = prepare::SpcInfo::build(registry, ndof);
+    // The prepared discrete problem already carries the SPC binding and the
+    // dof-space mortar tie rows; direct callers without a plan build them here.
+    const prepare::SpcInfo local_spc =
+        plan != nullptr ? prepare::SpcInfo{} : prepare::SpcInfo::build(registry, ndof);
+    const prepare::SpcInfo& cons = plan != nullptr ? plan->spc_binding : local_spc;
 
     // Full solution, initialized to the declared prescribed values.
     Eigen::VectorXd u = Eigen::VectorXd::Map(cons.value.data(), ndof);
@@ -192,10 +202,13 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
         // Dual mortar S2S tie: fixed constraint rows u_s = sum W u_m applied
         // by elimination (tiemortar::solve_with_tie_elimination also handles
         // the SPC reduction and the SPC-priority-over-tie rule internally).
-        // The collection (and any ADJUST relocation) was materialized in
-        // step 2.5 above, before geometry-dependent computations.
-        const std::vector<tiemortar::TieRow> rows =
-            ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        // The collection (and any ADJUST relocation) was materialized during
+        // preparation, before geometry-dependent computations.
+        const std::vector<tiemortar::TieRow> local_rows =
+            plan != nullptr ? std::vector<tiemortar::TieRow>{}
+                            : ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        const std::vector<tiemortar::TieRow>& rows =
+            plan != nullptr ? plan->tie_mortar_rows : local_rows;
         std::vector<int> prescribed_dofs;
         Eigen::VectorXd prescribed_vals;
         for (int d = 0; d < ndof; ++d) {
@@ -218,16 +231,10 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
         }
     } else {
 
-    std::vector<int> old_to_free(ndof, -1);
-    std::vector<int> free_to_old;
-    free_to_old.reserve(static_cast<size_t>(ndof));
-    for (int i = 0; i < ndof; ++i) {
-        if (!cons.is_constrained[static_cast<size_t>(i)]) {
-            old_to_free[i] = static_cast<int>(free_to_old.size());
-            free_to_old.push_back(i);
-        }
-    }
-    const int nfree = static_cast<int>(free_to_old.size());
+    // Free-dof mapping comes from the SPC binding (no second derivation).
+    const std::vector<int>& old_to_free = cons.old_to_free;
+    const std::vector<int>& free_to_old = cons.free_to_old;
+    const int nfree = cons.nfree;
     if (nfree == 0) {
         spdlog::warn("LinearStatic: All DOFs are constrained. Skipping solve.");
     }

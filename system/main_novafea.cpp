@@ -486,7 +486,11 @@ int main(int argc, char* argv[]) {
                     return 1;
                 }
 
-                const prepare::Result prepared = prepare::prepare(data_context, kind);
+                // --explain 只绑定与校验, 不物化 (不移动参考几何、不建接触集合)。
+                const prepare::Result prepared = prepare::prepare(
+                    data_context, kind,
+                    explain_only ? prepare::PrepareMode::BindOnly
+                                 : prepare::PrepareMode::Materialize);
                 if (!prepared.ok) {
                     spdlog::error("Analysis preparation failed; no solve or result export was performed.");
                     return 1;

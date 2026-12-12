@@ -16,6 +16,7 @@
 #include "contact/TieMortar.h"
 #include "contact/TieGapRuntime.h"
 #include "contact/ContactPreprocessor.h"
+#include "prepare/PrepareAnalysis.h"
 #include "state/StateManager.h"
 
 #include <algorithm>
@@ -143,8 +144,11 @@ NewtonAttemptResult run_newton_attempt(
     std::vector<tiemortar::TieRow> gap_base_rows;
     std::vector<int> gap_prescribed;
     if (has_gap_tie) {
-        gap_base_rows =
-            ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        // 固定行由准备阶段绑定; 直接调用内核的路径仍现场展开。
+        const prepare::SolvePlan* plan = prepare::plan(registry);
+        gap_base_rows = plan != nullptr
+            ? plan->tie_mortar_rows
+            : ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
         gap_prescribed.reserve(static_cast<size_t>(ndof));
         for (int i = 0; i < ndof; ++i) {
             if (cons.is_constrained[static_cast<size_t>(i)]) {

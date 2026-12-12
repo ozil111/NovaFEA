@@ -26,7 +26,11 @@
 #include "components/property_components.h"
 #include "contact/ContactState.h"
 #include "contact/ContactSystem.h"
+#include "contact/ContactPreprocessor.h"
+#include "contact/TieGapRuntime.h"
+#include "dof/DofNumberingSystem.h"
 #include "mesh/TopologySystems.h"
+#include "prepare/SpcConstraints.h"
 #include "state/StateManager.h"
 
 #include <algorithm>
@@ -124,7 +128,8 @@ void invalidate_previous_preparation(entt::registry& registry) {
 
 }  // namespace
 
-Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
+Result prepare(DataContext& data_context, formulation::AnalysisKind analysis,
+               PrepareMode mode) {
     Result result;
     auto& registry = data_context.registry;
 
@@ -386,6 +391,7 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         target.count = target.entries.size();
     };
     collect_loads(plan.nodal_loads, registry.view<Component::NodalLoad>());
+    plan.nodal_load_bindings = LoadSystem::bind_nodal_loads(registry);
     std::vector<std::string> pressure_errors;
     plan.surface_pressures = LoadSystem::bind_surface_pressures(registry, pressure_errors);
     for (const auto& error : pressure_errors) {
@@ -406,6 +412,51 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         spdlog::error("PrepareAnalysis: {} problem(s); analysis and result export aborted.",
                       result.errors.size());
         return result;
+    }
+
+    // 7) 物化离散问题 (Materialize): 自由度映射、接触/Tie 集合与 dof 空间约束行。
+    //    顺序固定: Tie ADJUST 改写参考几何, 必须先于所有按参考几何冻结的绑定
+    //    (penalty tie 对、接触搜索单元尺寸、质量与刚度装配)。
+    if (mode == PrepareMode::Materialize) {
+        DofNumberingSystem::build_dof_map(registry);
+        if (!registry.ctx().contains<DofMap>()) {
+            const std::string line = "prepare: failed to build the DOF map";
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+            return result;
+        }
+        const DofMap& dof_map = registry.ctx().get<DofMap>();
+        const int ndof = dof_map.num_total_dofs;
+
+        const auto materialize = [&](const char* what, bool ok) {
+            if (ok) return true;
+            const std::string line = std::string("prepare: ") + what + " failed";
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+            return false;
+        };
+        if (!materialize("mortar tie preprocessing", ContactPreprocessor::build_tie_mortar(registry)) ||
+            !materialize("tie preprocessing", ContactPreprocessor::build_tie_pairs(registry)) ||
+            !materialize("contact preprocessing", ContactPreprocessor::build_contact_surfaces(registry)) ||
+            !materialize("mortar contact preprocessing", ContactPreprocessor::build_mortar_surfaces(registry))) {
+            return result;
+        }
+        plan.contact_materialized = true;
+
+        // SPC 绑定: 采集与自由度编号相关, 各 runner 只决定如何施加数值。
+        plan.spc_binding = SpcInfo::build(registry, ndof);
+
+        // Mortar tie 的 dof 空间约束行与保留间隙行 (NLGEOM)。
+        plan.tie_mortar_rows =
+            ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        std::vector<int> prescribed_dofs;
+        for (int d = 0; d < ndof; ++d) {
+            if (d < static_cast<int>(plan.spc_binding.is_constrained.size()) &&
+                plan.spc_binding.is_constrained[static_cast<size_t>(d)]) {
+                prescribed_dofs.push_back(d);
+            }
+        }
+        plan.tie_gap = tiegap::build(registry, dof_map, prescribed_dofs);
     }
 
     if (plan.elements.empty()) {
@@ -464,6 +515,22 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     summarize("nodal loads", plan.nodal_loads);
     summarize("surface pressures", plan.pressure_loads);
     summarize("base acceleration", plan.base_acceleration);
+
+    // 实际计算绑定摘要: --explain 报告的是这些绑定, 而不仅是声明计数。
+    if (mode == PrepareMode::Materialize) {
+        std::size_t constrained = 0;
+        for (char flag : plan.spc_binding.is_constrained) {
+            constrained += (flag != 0) ? 1 : 0;
+        }
+        const std::string line =
+            "  bound: " + std::to_string(constrained) + " constrained dof(s) of " +
+            std::to_string(plan.spc_binding.is_constrained.size()) + "; " +
+            std::to_string(plan.nodal_load_bindings.size()) + " nodal load binding(s); " +
+            std::to_string(plan.tie_mortar_rows.size()) + " mortar tie row(s); " +
+            std::to_string(plan.tie_gap.rows.size()) + " retained-gap tie row(s)";
+        spdlog::info("{}", line);
+        plan.summary.push_back(line);
+    }
 
     registry.ctx().emplace<SolvePlan>(std::move(plan));
     result.ok = true;

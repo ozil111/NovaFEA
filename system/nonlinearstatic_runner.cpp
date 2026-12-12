@@ -43,6 +43,7 @@
 #include "contact/TieMortar.h"
 #include "contact/TieGapRuntime.h"
 #include "mesh/TopologySystems.h"
+#include "prepare/PrepareAnalysis.h"
 #include "nonlinearstatic/NonlinearAssembly.h"
 #include "nonlinearstatic/NonlinearStaticOutput.h"
 #include "nonlinearstatic/NonlinearStaticConstraints.h"
@@ -80,7 +81,9 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     }
 
     // 2) DOF map / topology
-    DofNumberingSystem::build_dof_map(registry);
+    if (!registry.ctx().contains<DofMap>()) {
+        DofNumberingSystem::build_dof_map(registry);
+    }
     if (!registry.ctx().contains<DofMap>()) {
         spdlog::error("NonlinearStatic: Failed to build DofMap.");
         return analysis::Outcome::failure("NonlinearStatic: failed to build the DOF map.");
@@ -89,16 +92,10 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
         TopologySystems::extract_topology(registry);
     }
 
-    // 2.5) 接触/绑定预处理 (物化派生数据; 无定义时为 no-op)
-    if (!ContactPreprocessor::build_tie_pairs(registry)) {
-        spdlog::error("NonlinearStatic: tie preprocessing failed.");
-        return analysis::Outcome::failure("NonlinearStatic: tie preprocessing failed.");
-    }
-    // Dual mortar S2S ties (method "mortar"): materialize the fixed
-    // constraint rows (Puso 2004). With ADJUST (Eq. 26, alpha=1) the tied
-    // slave node coordinates are relocated — a reference-geometry change —
-    // so this must run before any geometry-dependent computation below
-    // (loads, element stiffness, contact candidate search).
+    // 2.5) 接触/绑定: 准备阶段已按固定顺序物化 (Tie ADJUST 先于所有按参考
+    //      几何冻结的绑定)。直接调用本 runner 的路径在此现场物化, 顺序相同。
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    const bool materialized = plan != nullptr && plan->contact_materialized;
     bool has_mortar_tie = false;
     {
         auto tie_view = registry.view<Component::ContactTie>();
@@ -109,7 +106,7 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
             }
         }
     }
-    if (has_mortar_tie) {
+    if (!materialized) {
         if (!ContactPreprocessor::build_tie_mortar(registry)) {
             spdlog::error("NonlinearStatic: mortar tie preprocessing failed; "
                           "analysis aborted.");
@@ -117,15 +114,19 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                 "NonlinearStatic: mortar tie preprocessing failed (including an "
                 "ADJUST move that would invalidate reference element geometry).");
         }
-    }
-    if (!ContactPreprocessor::build_contact_surfaces(registry)) {
-        spdlog::error("NonlinearStatic: contact preprocessing failed.");
-        return analysis::Outcome::failure("NonlinearStatic: contact preprocessing failed.");
-    }
-    if (!ContactPreprocessor::build_mortar_surfaces(registry)) {
-        spdlog::error("NonlinearStatic: mortar contact preprocessing failed.");
-        return analysis::Outcome::failure(
-            "NonlinearStatic: mortar contact preprocessing failed.");
+        if (!ContactPreprocessor::build_tie_pairs(registry)) {
+            spdlog::error("NonlinearStatic: tie preprocessing failed.");
+            return analysis::Outcome::failure("NonlinearStatic: tie preprocessing failed.");
+        }
+        if (!ContactPreprocessor::build_contact_surfaces(registry)) {
+            spdlog::error("NonlinearStatic: contact preprocessing failed.");
+            return analysis::Outcome::failure("NonlinearStatic: contact preprocessing failed.");
+        }
+        if (!ContactPreprocessor::build_mortar_surfaces(registry)) {
+            spdlog::error("NonlinearStatic: mortar contact preprocessing failed.");
+            return analysis::Outcome::failure(
+                "NonlinearStatic: mortar contact preprocessing failed.");
+        }
     }
     const bool has_mortar_contact =
         registry.ctx().contains<MortarSurfaceCollection>() &&
@@ -221,9 +222,12 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
         dt_fixed = std::min(dt_fixed, dt_max);
     }
 
-    // 4) 约束
-    const nonlinearstatic::ConstraintInfo cons =
-        nonlinearstatic::ConstraintInfo::build(registry, ndof);
+    // 4) 约束: 准备阶段的 SPC 绑定; 直接调用路径现场采集。
+    const nonlinearstatic::ConstraintInfo local_cons =
+        plan != nullptr ? nonlinearstatic::ConstraintInfo{}
+                        : nonlinearstatic::ConstraintInfo::build(registry, ndof);
+    const nonlinearstatic::ConstraintInfo& cons =
+        plan != nullptr ? plan->spc_binding : local_cons;
     const std::vector<int>& old_to_free = cons.old_to_free;
     const std::vector<int>& free_to_old = cons.free_to_old;
     const int nfree = cons.nfree;
@@ -241,8 +245,13 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     tiemortar::TieEliminationTransform tie_transform;
     tiegap::Data tie_gap_data;
     if (has_mortar_tie) {
-        const std::vector<tiemortar::TieRow> tie_rows =
-            ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        // 固定行与保留间隙行由准备阶段绑定 (Puso 2004; ADJUST=NO 的间隙行
+        // 随变形主面法向转动, 每轮迭代重投影)。
+        const std::vector<tiemortar::TieRow> local_rows =
+            plan != nullptr ? std::vector<tiemortar::TieRow>{}
+                            : ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        const std::vector<tiemortar::TieRow>& tie_rows =
+            plan != nullptr ? plan->tie_mortar_rows : local_rows;
         std::vector<int> prescribed_dofs;
         prescribed_dofs.reserve(static_cast<size_t>(ndof));
         for (int i = 0; i < ndof; ++i) {
@@ -261,7 +270,9 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
         spdlog::info("NonlinearStatic: {} mortar tie constraint row(s); "
                      "{} retained dof(s) after elimination.",
                      tie_rows.size(), tie_transform.nretained());
-        tie_gap_data = tiegap::build(registry, dof_map, prescribed_dofs);
+        tie_gap_data = plan != nullptr
+            ? plan->tie_gap
+            : tiegap::build(registry, dof_map, prescribed_dofs);
         if (!tie_gap_data.empty()) {
             spdlog::info("NonlinearStatic: {} retained-gap tie row(s) use the "
                          "nonlinear deformed-normal constraint.",
