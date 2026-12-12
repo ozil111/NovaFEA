@@ -314,7 +314,15 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     //      否则写 result/ 下的 legacy .vtk 帧序列)
     nonlinearstatic::NonlinearStaticOutput output(
         data_context, registry, dof_map, ndof, endtime);
-    output.begin_frame_series();
+    // 输出失败: 物理计算可能已完成, 但用户请求的结果文件没有完整生成; 必须让
+    // 调用方知道, 且不得把失败帧留在结果索引里 (docs/design.md P5)。
+    const auto output_failure = [](const char* what) {
+        return analysis::Outcome::failure(
+            std::string("NonlinearStatic: result output failed: ") + what);
+    };
+    if (!output.begin_frame_series()) {
+        return output_failure("the initial result frame could not be written");
+    }
 
     // 5) 载荷增量 + Newton 循环
     //    已接受状态由状态层持有: 增量起点、时间与增量号都从 accepted() 读,
@@ -496,19 +504,27 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
             }
 
             // 帧输出: 收敛增量到达输出时刻时保存一帧 (与显式求解器一致)
-            output.output_frame_if_due(accepted_now.time, accepted_now.u);
+            if (!output.output_frame_if_due(accepted_now.time, accepted_now.u)) {
+                return output_failure("a result frame could not be written");
+            }
         }
     }
 
     // 兜底: endtime 未落在输出网格上时补一帧最终状态
-    output.write_final_frame_if_needed(solver_state.accepted().time,
-                                       solver_state.accepted().u);
+    if (!output.write_final_frame_if_needed(solver_state.accepted().time,
+                                            solver_state.accepted().u)) {
+        return output_failure("the final result frame could not be written");
+    }
 
     // PVD 时间序列集合 (有 CLI 输出时), 与显式求解器一致
-    output.write_pvd();
+    if (!output.write_pvd()) {
+        return output_failure("the PVD time series collection could not be written");
+    }
 
     // 6) 接触诊断 CSV (命令行指定 --output-csv 且存在接触时)
-    output.write_contact_csv(has_general_contact || has_mortar_contact);
+    if (!output.write_contact_csv(has_general_contact || has_mortar_contact)) {
+        return output_failure("the contact diagnostics CSV could not be written");
+    }
 
     // 7) 位移写回 Component::Displacement (供 main 后续输出; Position 保持参考构形)
     output.write_final_displacements(solver_state.accepted().u);

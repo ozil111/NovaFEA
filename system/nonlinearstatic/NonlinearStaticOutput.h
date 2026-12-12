@@ -40,26 +40,26 @@ public:
                           double endtime);
 
     /** 初始帧 (do_output=false 时 no-op): 建目录、写回零位移、保存第 0 帧 */
-    void begin_frame_series();
+    bool begin_frame_series();
 
     /** 接受增量后的定时帧输出: 写回位移并导出 (内部自判输出时刻) */
-    void output_frame_if_due(double t, const Eigen::VectorXd& u);
+    bool output_frame_if_due(double t, const Eigen::VectorXd& u);
 
     /** 兜底: endtime 未落在输出网格上时补一帧最终状态 */
-    void write_final_frame_if_needed(double t, const Eigen::VectorXd& u);
+    bool write_final_frame_if_needed(double t, const Eigen::VectorXd& u);
 
     /** PVD 时间序列集合 (有 CLI 输出且存在帧记录时) */
-    void write_pvd();
+    bool write_pvd();
 
     /** 接触诊断 CSV (命令行指定 --output-csv 且存在接触时) */
-    void write_contact_csv(bool has_contact);
+    bool write_contact_csv(bool has_contact);
 
     /** 求解结束: 位移写回 Component::Displacement, 供 main 后续输出 */
     void write_final_displacements(const Eigen::VectorXd& u);
 
 private:
     std::filesystem::path frame_path(int index) const;
-    void save_frame(const std::filesystem::path& path) const;
+    bool save_frame(const std::filesystem::path& path) const;
     void write_back_displacements(const Eigen::VectorXd& u);
 
     DataContext& data_context_;

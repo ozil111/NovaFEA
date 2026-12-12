@@ -441,6 +441,11 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
         write_legacy_cell_data(out, num_cells, collect_cell_fields(registry, elem_req, results), elem_req);
     }
 
+    out.flush();
+    if (!out) {
+        spdlog::error("VtkExporter failed while writing: {}", filepath);
+        return false;
+    }
     spdlog::info("VtkExporter wrote: {}", filepath);
     return true;
 }
@@ -568,6 +573,11 @@ bool VtkExporter::save_xml(const std::string& filepath, const DataContext& data_
     out << "  </UnstructuredGrid>\n";
     out << "</VTKFile>\n";
 
+    out.flush();
+    if (!out) {
+        spdlog::error("VtkExporter failed while writing: {}", filepath);
+        return false;
+    }
     spdlog::info("VtkExporter wrote: {}", filepath);
     return true;
 }

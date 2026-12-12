@@ -321,7 +321,11 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
         std::filesystem::create_directories("result");
         std::ostringstream oss;
         oss << "result/static_" << std::setfill('0') << std::setw(4) << 0 << ".vtk";
-        VtkExporter::save(oss.str(), data_context, data_context.output_entity);
+        if (!VtkExporter::save(oss.str(), data_context, data_context.output_entity)) {
+            spdlog::error("LinearStatic: failed to write output to {}", oss.str());
+            return analysis::Outcome::failure(
+                "LinearStatic: result output failed: the result frame could not be written.");
+        }
         spdlog::info("LinearStatic: Wrote output to {}", oss.str());
     }
 
