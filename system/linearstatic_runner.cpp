@@ -86,14 +86,16 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
         spdlog::info("Computed D matrices for {} material(s).", material_count);
     }
 
-    // 2) DOF map (prepared; rebuilt only for direct callers without a plan)
-    spdlog::info("Building DOF map...");
-    if (!registry.ctx().contains<DofMap>()) {
-        DofNumberingSystem::build_dof_map(registry);
+    // 2) 已准备的离散问题: 自由度映射、接触/Tie 集合、SPC 与约束行都在其中。
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    if (plan == nullptr) {
+        spdlog::error("LinearStatic: no prepared discrete problem.");
+        return analysis::Outcome::failure(
+            "LinearStatic: no prepared discrete problem; call prepare() first.");
     }
     if (!registry.ctx().contains<DofMap>()) {
-        spdlog::error("LinearStatic: Failed to build DofMap.");
-        return analysis::Outcome::failure("LinearStatic: failed to build the DOF map.");
+        spdlog::error("LinearStatic: prepared problem has no DOF map.");
+        return analysis::Outcome::failure("LinearStatic: prepared problem has no DOF map.");
     }
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
@@ -102,11 +104,9 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
         return analysis::Outcome::success();
     }
 
-    // 2.5) Mortar tie preprocessing (dual mortar S2S, Puso 2004): the fixed
-    //   constraint weights are assembled from the ORIGINAL geometry and,
-    //   with ADJUST (Eq. 26, alpha=1), the tied slave node coordinates are
-    //   relocated — a reference-geometry change. Must run before the
-    //   geometry-dependent steps below (surface pressures, stiffness).
+    // 2.5) Mortar tie (dual mortar S2S, Puso 2004): the constraint weights and
+    //   any ADJUST reference-geometry relocation were materialized during
+    //   preparation, before every geometry-dependent step below.
     bool has_mortar_tie = false;
     {
         auto tie_view = registry.view<Component::ContactTie>();
@@ -115,17 +115,6 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
                 has_mortar_tie = true;
                 break;
             }
-        }
-    }
-    const prepare::SolvePlan* plan = prepare::plan(registry);
-    const bool materialized = plan != nullptr && plan->contact_materialized;
-
-    if (has_mortar_tie && !materialized) {
-        if (!ContactPreprocessor::build_tie_mortar(registry)) {
-            return analysis::Outcome::failure(
-                "LinearStatic: mortar tie preprocessing failed (including an ADJUST "
-                "move that would invalidate reference element geometry); analysis "
-                "and result export aborted.");
         }
     }
 
@@ -171,10 +160,6 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
     //     (Materialized above in step 2.5, before geometry-dependent work.)
 
     {
-        if (!materialized && !ContactPreprocessor::build_tie_pairs(registry)) {
-            spdlog::error("LinearStatic: tie preprocessing failed.");
-            return analysis::Outcome::failure("LinearStatic: tie preprocessing failed.");
-        }
         std::vector<AssemblySystem::Triplet> tie_triplets;
         ImplicitContact::assemble_tie(registry, Eigen::VectorXd::Zero(ndof),
                                       /*F_int=*/nullptr, &tie_triplets);
@@ -190,11 +175,9 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
 
     // 5) Constraints (SPC) and reduction / mortar tie elimination
     spdlog::info("Collecting SPC constraints...");
-    // The prepared discrete problem already carries the SPC binding and the
-    // dof-space mortar tie rows; direct callers without a plan build them here.
-    const prepare::SpcInfo local_spc =
-        plan != nullptr ? prepare::SpcInfo{} : prepare::SpcInfo::build(registry, ndof);
-    const prepare::SpcInfo& cons = plan != nullptr ? plan->spc_binding : local_spc;
+    // The prepared discrete problem carries the SPC binding and the dof-space
+    // mortar tie rows; this runner only decides how the values are applied.
+    const prepare::SpcInfo& cons = plan->spc_binding;
 
     // Full solution, initialized to the declared prescribed values.
     Eigen::VectorXd u = Eigen::VectorXd::Map(cons.value.data(), ndof);
@@ -204,11 +187,7 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
         // the SPC reduction and the SPC-priority-over-tie rule internally).
         // The collection (and any ADJUST relocation) was materialized during
         // preparation, before geometry-dependent computations.
-        const std::vector<tiemortar::TieRow> local_rows =
-            plan != nullptr ? std::vector<tiemortar::TieRow>{}
-                            : ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
-        const std::vector<tiemortar::TieRow>& rows =
-            plan != nullptr ? plan->tie_mortar_rows : local_rows;
+        const std::vector<tiemortar::TieRow>& rows = plan->tie_mortar_rows;
         std::vector<int> prescribed_dofs;
         Eigen::VectorXd prescribed_vals;
         for (int d = 0; d < ndof; ++d) {

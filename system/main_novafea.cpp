@@ -455,9 +455,19 @@ int main(int argc, char* argv[]) {
             // capabilities and rejects unsupported declarations (loads, element
             // types, analysis/material combinations) before any assembly,
             // solve or result export happens.
-            if (data_context.analysis_entity != entt::null
+            const bool has_analysis =
+                data_context.analysis_entity != entt::null
                 && data_context.registry.valid(data_context.analysis_entity)
-                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)) {
+                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity);
+
+            if (explain_only && !has_analysis) {
+                // --explain must describe something: a model without an analysis
+                // definition has no discrete problem to report.
+                spdlog::error("--explain requires an analysis definition; the model declares none.");
+                return 1;
+            }
+
+            if (has_analysis) {
                 const auto& analysis =
                     data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity);
                 const bool nlgeom =
@@ -486,11 +496,8 @@ int main(int argc, char* argv[]) {
                     return 1;
                 }
 
-                // --explain 只绑定与校验, 不物化 (不移动参考几何、不建接触集合)。
-                const prepare::Result prepared = prepare::prepare(
-                    data_context, kind,
-                    explain_only ? prepare::PrepareMode::BindOnly
-                                 : prepare::PrepareMode::Materialize);
+                // --explain 与求解走同一条准备路径: 观察的是同一份离散问题。
+                const prepare::Result prepared = prepare::prepare(data_context, kind);
                 if (!prepared.ok) {
                     spdlog::error("Analysis preparation failed; no solve or result export was performed.");
                     return 1;

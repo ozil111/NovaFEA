@@ -54,10 +54,16 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
         spdlog::info("Computed D matrices for {} material(s).", material_count);
     }
     
-    // 2. Build DOF map (prepared; rebuilt only for direct callers without a plan)
-    spdlog::info("Building DOF map...");
+    // 2. 已准备的离散问题: 自由度映射、接触面与载荷绑定都在其中。
+    const prepare::SolvePlan* plan = prepare::plan(data_context.registry);
+    if (plan == nullptr) {
+        spdlog::error("Explicit: no prepared discrete problem.");
+        return analysis::Outcome::failure(
+            "Explicit: no prepared discrete problem; call prepare() first.");
+    }
     if (!data_context.registry.ctx().contains<DofMap>()) {
-        DofNumberingSystem::build_dof_map(data_context.registry);
+        spdlog::error("Explicit: prepared problem has no DOF map.");
+        return analysis::Outcome::failure("Explicit: prepared problem has no DOF map.");
     }
 
     // Mass/internal force systems need TopologyData for the (element -> material)
@@ -71,23 +77,9 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
     spdlog::info("Computing lumped mass matrix...");
     MassSystem::compute_lumped_mass(data_context.registry);
 
-    // 3.5 Contact preprocessing: materialize contact surfaces when the model
-    //     defines "contact" entities. Failure aborts the solve (empty surfaces,
-    //     unknown elesets etc. are reported by the preprocessor).
-    bool has_contact = data_context.registry.view<Component::ContactID>().size() > 0;
-    if (has_contact) {
-        const prepare::SolvePlan* plan = prepare::plan(data_context.registry);
-        const bool materialized = plan != nullptr && plan->contact_materialized;
-        if (!materialized) {
-            spdlog::info("Preprocessing contact definitions...");
-            if (!ContactPreprocessor::build_contact_surfaces(data_context.registry)) {
-                spdlog::error("Explicit solver aborted: contact preprocessing failed.");
-                return analysis::Outcome::failure(
-                    "Explicit: contact preprocessing failed (empty surface, unknown "
-                    "eleset or invalid contact definition).");
-            }
-        }
-    }
+    // 3.5 Contact surfaces were materialized during preparation (empty surfaces,
+    //     unknown elesets etc. are rejected there).
+    const bool has_contact = data_context.registry.view<Component::ContactID>().size() > 0;
 
     // 4. Velocity, acceleration, displacement and external force are
     //    initialized to zero. ExplicitSolver::integrate() requires these

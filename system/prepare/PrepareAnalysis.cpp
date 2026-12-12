@@ -128,8 +128,7 @@ void invalidate_previous_preparation(entt::registry& registry) {
 
 }  // namespace
 
-Result prepare(DataContext& data_context, formulation::AnalysisKind analysis,
-               PrepareMode mode) {
+Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     Result result;
     auto& registry = data_context.registry;
 
@@ -414,10 +413,10 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis,
         return result;
     }
 
-    // 7) 物化离散问题 (Materialize): 自由度映射、接触/Tie 集合与 dof 空间约束行。
+    // 7) 物化离散问题: 自由度映射、接触/Tie 集合与 dof 空间约束行。
     //    顺序固定: Tie ADJUST 改写参考几何, 必须先于所有按参考几何冻结的绑定
     //    (penalty tie 对、接触搜索单元尺寸、质量与刚度装配)。
-    if (mode == PrepareMode::Materialize) {
+    {
         DofNumberingSystem::build_dof_map(registry);
         if (!registry.ctx().contains<DofMap>()) {
             const std::string line = "prepare: failed to build the DOF map";
@@ -441,7 +440,6 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis,
             !materialize("mortar contact preprocessing", ContactPreprocessor::build_mortar_surfaces(registry))) {
             return result;
         }
-        plan.contact_materialized = true;
 
         // SPC 绑定: 采集与自由度编号相关, 各 runner 只决定如何施加数值。
         plan.spc_binding = SpcInfo::build(registry, ndof);
@@ -517,7 +515,7 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis,
     summarize("base acceleration", plan.base_acceleration);
 
     // 实际计算绑定摘要: --explain 报告的是这些绑定, 而不仅是声明计数。
-    if (mode == PrepareMode::Materialize) {
+    {
         std::size_t constrained = 0;
         for (char flag : plan.spc_binding.is_constrained) {
             constrained += (flag != 0) ? 1 : 0;
