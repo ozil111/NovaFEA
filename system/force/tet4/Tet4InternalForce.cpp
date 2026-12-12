@@ -60,24 +60,24 @@ bool compute_tet4_internal_forces(entt::registry& registry, entt::entity element
             return false;
         }
 
+        // Position 是参考构形 (求解器不写它); 当前构形 = 参考 + 位移。
         const auto& pos = registry.get<Component::Position>(node_entity);
-        double x0 = pos.x;
-        double y0 = pos.y;
-        double z0 = pos.z;
-        if (registry.all_of<Component::InitialPosition>(node_entity)) {
-            const auto& pos0 = registry.get<Component::InitialPosition>(node_entity);
-            x0 = pos0.x0;
-            y0 = pos0.y0;
-            z0 = pos0.z0;
+        double dx = 0.0;
+        double dy = 0.0;
+        double dz = 0.0;
+        if (const auto* disp = registry.try_get<Component::Displacement>(node_entity)) {
+            dx = disp->dx;
+            dy = disp->dy;
+            dz = disp->dz;
         }
 
-        coords_current[3 * i + 0] = pos.x;
-        coords_current[3 * i + 1] = pos.y;
-        coords_current[3 * i + 2] = pos.z;
+        coords_current[3 * i + 0] = pos.x + dx;
+        coords_current[3 * i + 1] = pos.y + dy;
+        coords_current[3 * i + 2] = pos.z + dz;
 
-        u_e[3 * i + 0] = pos.x - x0;
-        u_e[3 * i + 1] = pos.y - y0;
-        u_e[3 * i + 2] = pos.z - z0;
+        u_e[3 * i + 0] = dx;
+        u_e[3 * i + 1] = dy;
+        u_e[3 * i + 2] = dz;
     }
 
     // 1-point integration at centroid for linear TET4.

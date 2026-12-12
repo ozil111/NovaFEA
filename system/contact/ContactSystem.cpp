@@ -42,7 +42,8 @@ void ContactSystem::compute_contact_forces(entt::registry& registry, double dt) 
         return;
     }
 
-    // Explicit solver works on the current configuration (Component::Position).
+    // Explicit solver works on the current configuration
+    // (Position + Displacement; Position itself is the reference).
     const ContactCoordFn coord = position_coord_fn(registry);
 
     for (const ContactSurfaceData& csd : collection->contacts) {

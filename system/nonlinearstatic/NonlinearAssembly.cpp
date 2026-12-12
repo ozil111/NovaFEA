@@ -267,15 +267,10 @@ AssembleResult assemble_nonlinear(
                         break;
                     }
                     const auto& p = registry.get<Component::Position>(n);
-                    // 求解期间 Position 保持初始构形; 若存在 InitialPosition 以其为准
-                    double x0 = p.x, y0 = p.y, z0 = p.z;
-                    if (registry.all_of<Component::InitialPosition>(n)) {
-                        const auto& ip = registry.get<Component::InitialPosition>(n);
-                        x0 = ip.x0; y0 = ip.y0; z0 = ip.z0;
-                    }
-                    coords0[3 * a + 0] = x0;
-                    coords0[3 * a + 1] = y0;
-                    coords0[3 * a + 2] = z0;
+                    // Position 就是参考构形: 求解器不写它, 当前构形由 u_trial 派生。
+                    coords0[3 * a + 0] = p.x;
+                    coords0[3 * a + 1] = p.y;
+                    coords0[3 * a + 2] = p.z;
                     const uint32_t nid = static_cast<uint32_t>(n);
                     const int base = dof_ptr[nid];
                     for (int d = 0; d < 3; ++d) {

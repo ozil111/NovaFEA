@@ -666,6 +666,8 @@ void JsonParser::parse_nodes(
         pos.y = node["y"];
         pos.z = node["z"];
         registry.emplace<Component::Position>(e, pos);
+        // 输入坐标快照: 准备阶段的参考几何修正 (如 Tie ADJUST) 不会改写它。
+        registry.emplace<Component::InputPosition>(e, pos.x, pos.y, pos.z);
 
         node_id_map[nid] = e;
     }

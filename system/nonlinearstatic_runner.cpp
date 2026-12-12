@@ -529,7 +529,7 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     // 6) 接触诊断 CSV (命令行指定 --output-csv 且存在接触时)
     output.write_contact_csv(has_general_contact || has_mortar_contact);
 
-    // 7) 位移写回 (保留变形坐标, 供 main 后续输出)
+    // 7) 位移写回 Component::Displacement (供 main 后续输出; Position 保持参考构形)
     output.write_final_displacements(solver_state.accepted().u);
 
     spdlog::info("Nonlinear static solver completed.");

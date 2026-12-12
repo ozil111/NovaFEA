@@ -301,17 +301,12 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
     }
     }  // else (plain SPC path)
 
-    // 7) Write back displacement and update positions for output
+    // 7) Write back displacement for output. Position stays the reference
+    //    configuration: the current configuration is Position + Displacement.
     spdlog::info("Writing displacements back to registry...");
     auto node_view = registry.view<Component::Position>();
     for (auto node_entity : node_view) {
         if (!dof_map.has_node(node_entity)) continue;
-
-        auto& pos = registry.get<Component::Position>(node_entity);
-        if (!registry.all_of<Component::InitialPosition>(node_entity)) {
-            registry.emplace<Component::InitialPosition>(node_entity, pos.x, pos.y, pos.z);
-        }
-        const auto& x0 = registry.get<Component::InitialPosition>(node_entity);
 
         const int ix = dof_map.get_dof_index(node_entity, 0);
         const int iy = dof_map.get_dof_index(node_entity, 1);
@@ -329,11 +324,6 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
             disp.dy = dy;
             disp.dz = dz;
         }
-
-        // Update current positions (for output pipelines that read Position)
-        pos.x = x0.x0 + dx;
-        pos.y = x0.y0 + dy;
-        pos.z = x0.z0 + dz;
     }
 
     // 8) Optional output (single snapshot)

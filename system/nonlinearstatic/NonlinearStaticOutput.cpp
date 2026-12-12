@@ -66,31 +66,12 @@ void NonlinearStaticOutput::save_frame(const std::filesystem::path& path) const 
         VtkExporter::save(path.string(), data_context_, data_context_.output_entity);
 }
 
-// 帧导出后恢复 Position 到初始构型: 隐式求解以 "Position=x0 + 位移向量"
-// 为几何基准 (如 ImplicitContact 的试扰坐标 x0 + u), 循环内更新 Position
-// 仅用于导出, 不能污染后续增量的接触/载荷几何。
-void NonlinearStaticOutput::restore_positions() {
-    auto node_view = registry_.view<Component::Position, Component::InitialPosition>();
-    for (auto node_entity : node_view) {
-        const auto& x0 = registry_.get<Component::InitialPosition>(node_entity);
-        auto& pos = registry_.get<Component::Position>(node_entity);
-        pos.x = x0.x0;
-        pos.y = x0.y0;
-        pos.z = x0.z0;
-    }
-}
-
-// 位移写回 (帧输出与求解结束时共用)
+// 位移写回 (帧输出与求解结束时共用)。只写 Component::Displacement:
+// Position 是参考构形, 求解器不写它, 当前构形由导出器派生。
 void NonlinearStaticOutput::write_back_displacements(const Eigen::VectorXd& u) {
     auto node_view = registry_.view<Component::Position>();
     for (auto node_entity : node_view) {
         if (!dof_map_.has_node(node_entity)) continue;
-
-        auto& pos = registry_.get<Component::Position>(node_entity);
-        if (!registry_.all_of<Component::InitialPosition>(node_entity)) {
-            registry_.emplace<Component::InitialPosition>(node_entity, pos.x, pos.y, pos.z);
-        }
-        const auto& x0 = registry_.get<Component::InitialPosition>(node_entity);
 
         const int ix = dof_map_.get_dof_index(node_entity, 0);
         const int iy = dof_map_.get_dof_index(node_entity, 1);
@@ -108,10 +89,6 @@ void NonlinearStaticOutput::write_back_displacements(const Eigen::VectorXd& u) {
             disp.dy = dy;
             disp.dz = dz;
         }
-
-        pos.x = x0.x0 + dx;
-        pos.y = x0.y0 + dy;
-        pos.z = x0.z0 + dz;
     }
 }
 
@@ -130,7 +107,6 @@ void NonlinearStaticOutput::output_frame_if_due(double t, const Eigen::VectorXd&
     ++output_index_;
     write_back_displacements(u);
     save_frame(frame_path(output_index_));
-    restore_positions();
     next_output_time_ += output_interval_;
     frame_records_.emplace_back(t, frame_path(output_index_).filename().string());
 }

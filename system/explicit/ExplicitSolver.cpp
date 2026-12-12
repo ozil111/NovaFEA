@@ -103,7 +103,9 @@ void ExplicitSolver::integrate(entt::registry& registry, double dt) {
     }
 
     // Step 3: Update velocity (half-step): v_{t+1/2} = v_{t-1/2} + a_t * dt
-    // Step 4: Update position: x_{t+1} = x_t + v_{t+1/2} * dt
+    // Step 4: Update displacement: u_{t+1} = u_t + v_{t+1/2} * dt
+    // Position is the reference configuration and is never written here: the
+    // current configuration is Position + Displacement.
     auto update_view = registry.view<Component::Position, Component::Acceleration,
                                      Component::Velocity, Component::Displacement>();
     for (auto node_entity : update_view) {
@@ -116,16 +118,10 @@ void ExplicitSolver::integrate(entt::registry& registry, double dt) {
         velocity.vy += acceleration.ay * dt;
         velocity.vz += acceleration.az * dt;
 
-        // Update displacement (before position)
+        // Update displacement (the only accumulated configuration variable)
         displacement.dx += velocity.vx * dt;
         displacement.dy += velocity.vy * dt;
         displacement.dz += velocity.vz * dt;
-
-        // Update position
-        auto& position = registry.get<Component::Position>(node_entity);
-        position.x += velocity.vx * dt;
-        position.y += velocity.vy * dt;
-        position.z += velocity.vz * dt;
     }
 }
 

@@ -37,9 +37,22 @@ namespace Component {
 
     /**
      * @brief 3D position component for node entities
-     * @details Attached to entities representing mesh nodes
+     * @details The reference configuration the discrete problem is solved on.
+     *          Written by the input parsers and, during preparation only, by
+     *          reference-geometry corrections such as Tie ADJUST. Solvers never
+     *          write it: the current configuration is Position + Displacement.
      */
     struct Position {
+        double x, y, z;
+    };
+
+    /**
+     * @brief Coordinates exactly as declared in the input
+     * @details Written once by the input parsers and never modified afterwards,
+     *          so the original model stays traceable even after preparation
+     *          moved reference nodes (e.g. Tie ADJUST).
+     */
+    struct InputPosition {
         double x, y, z;
     };
 
@@ -297,15 +310,6 @@ namespace Component {
      */
     struct InternalForce {
         double fx, fy, fz;
-    };
-
-    /**
-     * @brief Initial position component (for explicit dynamics)
-     * @details Attached to Node entity, stores the node's initial position, used to calculate displacement increments
-     * Copied from Position during solver initialization
-     */
-    struct InitialPosition {
-        double x0, y0, z0;
     };
 
 } // namespace Component

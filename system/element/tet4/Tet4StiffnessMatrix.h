@@ -44,8 +44,7 @@ double compute_tet4_stiffness(
  *          from the reference configuration, single evaluation point. Voigt order
  *          matches the internal convention: xx, yy, zz, xy, yz, xz (engineering shear).
  * @param registry EnTT registry (expects Connectivity on element, Displacement
- *                 and InitialPosition on nodes; falls back to Position when
- *                 InitialPosition has not been initialized)
+ *                 on nodes, and Position as the reference configuration)
  * @param element_entity element handle
  * @param D material matrix (6x6, Voigt order: xx,yy,zz,xy,yz,xz)
  * @param stress_out output stress vector (6)

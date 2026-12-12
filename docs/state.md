@@ -6,7 +6,7 @@
 
 | 类别 | 权威内容 | 当前存放 | 生命周期 |
 | --- | --- | --- | --- |
-| **模型** | 节点、单元、材料、载荷、边界、Tie、接触、初始条件、分析请求及输入来源 | registry 实体组件（`Position`、`NodeUid`/`ElementUid`、材料、`ContactTie`…） | 导入创建；重新导入即作废 |
+| **模型** | 节点、单元、材料、载荷、边界、Tie、接触、初始条件、分析请求及输入来源 | registry 实体组件（`InputPosition`、`NodeUid`/`ElementUid`、材料、`ContactTie`…） | 导入创建；重新导入即作废 |
 | **离散问题** | 未知量、自由度映射、公式与材料绑定、约束与接触规则、算子 | `prepare::SolvePlan`、`DofMap`、`TopologyData`、`ContactSurfaceCollection`、`MortarSurfaceCollection`、`TiePairCollection`、`TieMortarCollection` | 准备阶段创建；模型或分析变化即失效 |
 | **已接受状态** | 计算进度（时间、增量）、未知量、继续计算所需的全部历史 | `state::StateManager::accepted()` | 仅由 `accept_trial()` 推进 |
 | **试算** | 候选位移、候选单元历史、ALM 暂存乘子、候选接触历史 | `state::StateManager::trial()` | 每次尝试创建；接受或丢弃后消失 |
@@ -17,6 +17,17 @@
 - 一个量只能有一个写入者。位移、时间、增量、单元历史、接触历史的写入者是 `StateManager`，其他模块只读已接受状态或写试算。
 - runner 局部变量不得承载接受量。当前已迁移路径中，`u_n`/`t`/`increment` 只作为 `StateManager` 的内部值存在。
 - 派生数据必须说明依赖。依赖模型或离散问题的数据在重新导入、重新准备时失效，不能继续参与计算。
+
+### 构形语义
+
+| 量 | 组件 | 写入者 | 含义 |
+| --- | --- | --- | --- |
+| 输入坐标 | `Component::InputPosition` | 仅输入解析器 | 用户声明的坐标，导入后不再改写 |
+| 参考构形 | `Component::Position` | 解析器；准备阶段的参考几何修正（如 Tie ADJUST） | 本次离散问题实际使用的参考几何，求解器不写 |
+| 位移 | `Component::Displacement` / `AcceptedState::u` | 求解器（显式累加、隐式写回已接受位移） | 当前位移 |
+| 当前构形 | 派生量 | 不单独存储 | `Position + Displacement`（隐式试算用 `Position + u_trial`） |
+
+导出约定：`--export` 导出参考构形（预处理网格）；结果与帧文件（VTK）导出当前构形，并同时给出位移场。
 
 ## 2. 生命周期
 

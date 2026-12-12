@@ -207,7 +207,7 @@ void form_enhanced_matrices(
 }
 
 // -------------------------------------------------------------------
-// 收集单元节点坐标（小应变参考构型：InitialPosition 优先，回退 Position）
+// 收集单元节点坐标（小应变参考构型：Position 即参考构形，求解器不写它）
 // -------------------------------------------------------------------
 bool gather_reference_coords(
     const entt::registry& registry,
@@ -216,18 +216,11 @@ bool gather_reference_coords(
 ) {
     for (size_t i = 0; i < 8; ++i) {
         const entt::entity node = connectivity.nodes[i];
-        if (registry.all_of<Component::InitialPosition>(node)) {
-            const auto& pos = registry.get<Component::InitialPosition>(node);
-            coords(i, 0) = pos.x0;
-            coords(i, 1) = pos.y0;
-            coords(i, 2) = pos.z0;
-        } else {
-            if (!registry.all_of<Component::Position>(node)) return false;
-            const auto& pos = registry.get<Component::Position>(node);
-            coords(i, 0) = pos.x;
-            coords(i, 1) = pos.y;
-            coords(i, 2) = pos.z;
-        }
+        if (!registry.all_of<Component::Position>(node)) return false;
+        const auto& pos = registry.get<Component::Position>(node);
+        coords(i, 0) = pos.x;
+        coords(i, 1) = pos.y;
+        coords(i, 2) = pos.z;
     }
     return true;
 }
@@ -340,7 +333,7 @@ void compute_c3d8i_stiffness_matrix(
     if (!check_and_gather(registry, element_entity, coords, eid)) {
         throw std::runtime_error(
             "C3D8I element " + std::to_string(eid) +
-            ": missing Connectivity (8 nodes) or node Position/InitialPosition component");
+            ": missing Connectivity (8 nodes) or node Position component");
     }
 
     GeometryCache geo;

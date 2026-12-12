@@ -17,7 +17,10 @@
  *   1. Compute acceleration: a = M^-1 * (f_ext - f_int)
  *   2. Apply boundary conditions (SPC): set constrained accelerations to 0
  *   3. Update velocity (half-step): v_{t+1/2} = v_{t-1/2} + a_t * dt
- *   4. Update position: x_{t+1} = x_t + v_{t+1/2} * dt
+ *   4. Update displacement: u_{t+1} = u_t + v_{t+1/2} * dt
+ *
+ * Position is the reference configuration and is never written here; the
+ * current configuration is Position + Displacement.
  */
 class ExplicitSolver {
 public:

@@ -82,23 +82,14 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
         }
     }
 
-    // 4. Initialize initial positions (for displacement calculation)
-    spdlog::info("Initializing initial positions...");
-    auto node_view = data_context.registry.view<Component::Position>();
-    for (auto node_entity : node_view) {
-        const auto& pos = data_context.registry.get<Component::Position>(node_entity);
-        if (!data_context.registry.all_of<Component::InitialPosition>(node_entity)) {
-            data_context.registry.emplace<Component::InitialPosition>(
-                node_entity, pos.x, pos.y, pos.z
-            );
-        }
-    }
-    
-    // 5. Initialize velocity, acceleration, displacement and external force to
-    //    zero. ExplicitSolver::integrate() requires these components to exist
-    //    on every node; creating them here (once) keeps the hot loop free of
-    //    component emplacement.
+    // 4. Velocity, acceleration, displacement and external force are
+    //    initialized to zero. ExplicitSolver::integrate() requires these
+    //    components to exist on every node; creating them here (once) keeps
+    //    the hot loop free of component emplacement. Position is the reference
+    //    configuration and is never written by the solver: the current
+    //    configuration is Position + Displacement.
     spdlog::info("Initializing velocity and acceleration...");
+    auto node_view = data_context.registry.view<Component::Position>();
     for (auto node_entity : node_view) {
         if (!data_context.registry.all_of<Component::Velocity>(node_entity)) {
             data_context.registry.emplace<Component::Velocity>(node_entity, 0.0, 0.0, 0.0);

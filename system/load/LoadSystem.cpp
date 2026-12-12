@@ -175,9 +175,8 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
     if (bindings.empty()) return;
 
     // Follower-load support: when a displacement vector is provided, face
-    // geometry is evaluated on the deformed configuration (position + u,
-    // initial position = InitialPosition if present, else Position — same
-    // convention as the assembly phase).
+    // geometry is evaluated on the deformed configuration (Position + u;
+    // Position is the reference configuration and solvers never write it).
     const DofMap* dof_map = nullptr;
     if (u_global != nullptr) {
         dof_map = registry.ctx().find<DofMap>();
@@ -193,11 +192,7 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
     }
     auto base_position = [&](entt::entity node, int d) -> double {
         const auto& pos = registry.get<Component::Position>(node);
-        double base = (d == 0) ? pos.x : (d == 1) ? pos.y : pos.z;
-        if (const auto* ip = registry.try_get<Component::InitialPosition>(node)) {
-            base = (d == 0) ? ip->x0 : (d == 1) ? ip->y0 : ip->z0;
-        }
-        return base;
+        return (d == 0) ? pos.x : (d == 1) ? pos.y : pos.z;
     };
 
     // Abaqus C3D8 face-node tables (0-based positions into Connectivity,

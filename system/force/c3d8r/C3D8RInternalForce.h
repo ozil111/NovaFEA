@@ -16,7 +16,9 @@
  * @param element_entity Element entity to process
  * @return true if computed successfully, false otherwise
  * @details
- *   - Reads current Position and optional InitialPosition to build element displacement
+ *   - Reads the reference Position and the node Displacement: the current
+ *     configuration is Position + Displacement, and the element displacement
+ *     is the Displacement itself
  *   - Reads material D matrix from LinearElasticMatrix (via TopologyData: element_uid_to_material_map)
  *   - Computes B-bar at current configuration (reduced integration)
  *   - Computes element internal force vector and accumulates into node InternalForce

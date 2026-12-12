@@ -6,7 +6,10 @@
       "tags": ["contact", "explicit", "general-contact", "regression"],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": ["explicit/contact/block_press_wall_contact.csv"],
+        "outputs": [
+          "explicit/contact/block_press_wall_contact.csv",
+          "explicit/contact/block_press_wall_disp.csv"
+        ],
         "steps": [
           {
             "command": "{solver}",
@@ -36,6 +39,13 @@
                 {"type": "negligible", "columns": ["s0_fx", "s0_fy"], "ref_column": "s0_fz", "rel_tol": 0.01, "window_frac": 0.5, "min_rows": 50}
               ]
             }
+          },
+          {
+            "actual": "explicit/contact/block_press_wall_disp.csv",
+            "baseline": "baselines/novafea/contact_block_press_wall/block_press_wall_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
           }
         ]
       }
@@ -46,7 +56,10 @@
       "tags": ["contact", "explicit", "general-contact", "regression"],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": ["explicit/contact/two_block_impact_contact.csv"],
+        "outputs": [
+          "explicit/contact/two_block_impact_contact.csv",
+          "explicit/contact/two_block_impact_disp.csv"
+        ],
         "steps": [
           {
             "command": "{solver}",
@@ -76,6 +89,13 @@
                 {"type": "negligible", "columns": ["px", "py"], "ref_column": "pz", "ref_window": [0.05, 0.2], "rel_tol": 1e-06}
               ]
             }
+          },
+          {
+            "actual": "explicit/contact/two_block_impact_disp.csv",
+            "baseline": "baselines/novafea/contact_two_block_impact/two_block_impact_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
           }
         ]
       }

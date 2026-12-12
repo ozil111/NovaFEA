@@ -364,11 +364,19 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
     out << "ASCII\n";
     out << "DATASET UNSTRUCTURED_GRID\n";
 
-    // Points
+    // Points: current configuration = reference Position + Displacement
     out << "POINTS " << num_points << " float\n";
     for (entt::entity e : node_entities) {
         const auto& p = registry.get<Component::Position>(e);
-        out << p.x << ' ' << p.y << ' ' << p.z << '\n';
+        double x = p.x;
+        double y = p.y;
+        double z = p.z;
+        if (const auto* d = registry.try_get<Component::Displacement>(e)) {
+            x += d->dx;
+            y += d->dy;
+            z += d->dz;
+        }
+        out << x << ' ' << y << ' ' << z << '\n';
     }
 
     // Cells: connectivity + offsets + types
@@ -473,12 +481,20 @@ bool VtkExporter::save_xml(const std::string& filepath, const DataContext& data_
     out << "    <Piece NumberOfPoints=\"" << num_points
         << "\" NumberOfCells=\"" << num_cells << "\">\n";
 
-    // Points
+    // Points: current configuration = reference Position + Displacement
     out << "      <Points>\n";
     out << "        <DataArray type=\"Float64\" NumberOfComponents=\"3\" format=\"ascii\">\n";
     for (entt::entity e : node_entities) {
         const auto& p = registry.get<Component::Position>(e);
-        out << "          " << p.x << ' ' << p.y << ' ' << p.z << '\n';
+        double x = p.x;
+        double y = p.y;
+        double z = p.z;
+        if (const auto* d = registry.try_get<Component::Displacement>(e)) {
+            x += d->dx;
+            y += d->dy;
+            z += d->dz;
+        }
+        out << "          " << x << ' ' << y << ' ' << z << '\n';
     }
     out << "        </DataArray>\n";
     out << "      </Points>\n";
