@@ -281,22 +281,28 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
         std::filesystem::path pvd_path = cli_output_path;
         pvd_path.replace_extension(".pvd");
         std::ofstream pvd(pvd_path);
-        if (pvd.is_open()) {
-            pvd << "<?xml version=\"1.0\"?>\n";
-            pvd << "<VTKFile type=\"Collection\" version=\"0.1\">\n";
-            pvd << "  <Collection>\n";
-            for (const auto& [frame_time, frame_name] : frame_records) {
-                pvd << "    <DataSet timestep=\"" << frame_time
-                    << "\" part=\"0\" file=\"" << frame_name << "\"/>\n";
-            }
-            pvd << "  </Collection>\n";
-            pvd << "</VTKFile>\n";
-            spdlog::info("Wrote VTK time series collection: {}", pvd_path.string());
-        } else {
+        if (!pvd.is_open()) {
             spdlog::warn("Failed to write PVD collection: {}", pvd_path.string());
             return failure("Explicit: failed to write the PVD time series collection '" +
                            pvd_path.string() + "'.");
         }
+        pvd << "<?xml version=\"1.0\"?>\n";
+        pvd << "<VTKFile type=\"Collection\" version=\"0.1\">\n";
+        pvd << "  <Collection>\n";
+        for (const auto& [frame_time, frame_name] : frame_records) {
+            pvd << "    <DataSet timestep=\"" << frame_time
+                << "\" part=\"0\" file=\"" << frame_name << "\"/>\n";
+        }
+        pvd << "  </Collection>\n";
+        pvd << "</VTKFile>\n";
+        // 打开成功不代表写入成功: 关闭时才刷出缓冲区, 流状态必须在成功日志前检查。
+        pvd.close();
+        if (!pvd) {
+            spdlog::error("Failed to write PVD collection: {}", pvd_path.string());
+            return failure("Explicit: failed to write the PVD time series collection '" +
+                           pvd_path.string() + "'.");
+        }
+        spdlog::info("Wrote VTK time series collection: {}", pvd_path.string());
     }
 
     // Contact diagnostics CSV (when requested via --output-csv)
