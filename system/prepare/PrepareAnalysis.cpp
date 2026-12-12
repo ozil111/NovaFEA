@@ -37,6 +37,8 @@
 #include <map>
 #include <memory>
 #include <stdexcept>
+#include <string>
+#include <unordered_map>
 #include <utility>
 
 namespace prepare {
@@ -111,7 +113,8 @@ void drop_ctx(entt::registry& registry) {
 
 // 重新准备意味着上一份离散问题的派生数据与求解状态全部失效
 // (docs/state.md "作用域与 epoch"): 旧自由度映射、旧接触/绑定集合、旧接触
-// 诊断与旧已接受状态都不得被新准备的分析继续使用。
+// 诊断与旧已接受状态都不得被新准备的分析继续使用; 上一次准备对参考几何的
+// 修正 (Tie ADJUST) 也在此还原, 使重新准备得到同一离散问题。
 void invalidate_previous_preparation(entt::registry& registry) {
     clear_plan(registry);
     drop_ctx<DofMap>(registry);
@@ -123,6 +126,41 @@ void invalidate_previous_preparation(entt::registry& registry) {
     drop_ctx<ContactDiagnostics>(registry);
     if (state::StateManager* manager = state::StateManager::find(registry)) {
         manager->reset();  // 清空已接受状态与试算, epoch 递增
+    }
+
+    // 还原上一次准备改写过的参考几何 (Tie ADJUST)。
+    auto adjusted = registry.view<Component::Position, Component::PreAdjustPosition>();
+    for (auto node : adjusted) {
+        const auto& before = adjusted.get<Component::PreAdjustPosition>(node);
+        auto& position = adjusted.get<Component::Position>(node);
+        position.x = before.x;
+        position.y = before.y;
+        position.z = before.z;
+        registry.erase<Component::PreAdjustPosition>(node);
+    }
+
+    // 节点上的状态镜像与求解暂存: 位移/速度/加速度是状态层的镜像, 力分量是
+    // 每步清零重建的暂存。重新准备时全部移除, 使下一次求解从初始条件开始,
+    // 不会继承上一次的运动状态 (docs/state.md "作用域与 epoch")。
+    for (auto node : registry.view<Component::Position>()) {
+        if (registry.all_of<Component::Displacement>(node)) {
+            registry.erase<Component::Displacement>(node);
+        }
+        if (registry.all_of<Component::Velocity>(node)) {
+            registry.erase<Component::Velocity>(node);
+        }
+        if (registry.all_of<Component::Acceleration>(node)) {
+            registry.erase<Component::Acceleration>(node);
+        }
+        if (registry.all_of<Component::ExternalForce>(node)) {
+            registry.erase<Component::ExternalForce>(node);
+        }
+        if (registry.all_of<Component::InternalForce>(node)) {
+            registry.erase<Component::InternalForce>(node);
+        }
+        if (registry.all_of<Component::ContactForce>(node)) {
+            registry.erase<Component::ContactForce>(node);
+        }
     }
 }
 
@@ -375,12 +413,27 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
 
     // 6) 服务载荷与指定位移: 记录进入离散问题的家族与数量 (可读说明的来源)。
     {
-        std::size_t count = 0;
-        for (auto entity : registry.view<Component::BoundarySPC>()) {
-            (void)entity;
-            ++count;
+        std::unordered_map<entt::entity, std::size_t> spc_node_counts;
+        for (auto node : registry.view<Component::AppliedBoundaryRef>()) {
+            for (const auto boundary :
+                 registry.get<Component::AppliedBoundaryRef>(node).boundary_entities) {
+                ++spc_node_counts[boundary];
+            }
         }
-        plan.spc.count = count;
+        for (auto entity : registry.view<Component::BoundarySPC>()) {
+            const auto& spc = registry.get<Component::BoundarySPC>(entity);
+            std::string entry = "boundary";
+            if (const auto* id = registry.try_get<Component::BoundaryID>(entity)) {
+                entry += " bid " + std::to_string(id->value);
+            }
+            entry += ": dof '" + spc.dof + "' = " + std::to_string(spc.value);
+            if (spc.curve_entity != entt::null) entry += " (amplitude curve)";
+            const auto it = spc_node_counts.find(entity);
+            entry += ", " + std::to_string(it == spc_node_counts.end() ? 0 : it->second) +
+                     " node(s)";
+            plan.spc.entries.push_back(std::move(entry));
+        }
+        plan.spc.count = plan.spc.entries.size();
     }
     auto collect_loads = [&](ContributionBinding& target, auto view) {
         for (auto entity : view) {

@@ -57,6 +57,17 @@ namespace Component {
     };
 
     /**
+     * @brief Reference coordinates before a preparation-time correction
+     * @details Written by Tie ADJUST before it rewrites Position. Re-preparing
+     *          the same model restores Position from this component and removes
+     *          it, so preparation is idempotent and a second ADJUST integrates
+     *          its weights on the original reference geometry.
+     */
+    struct PreAdjustPosition {
+        double x, y, z;
+    };
+
+    /**
      * @brief [Deprecated] Stores the original ID from the input file
      * @details To maintain consistency and avoid ID conflicts, now use dedicated ID components:
      *   - Node uses NodeID

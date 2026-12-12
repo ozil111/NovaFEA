@@ -326,8 +326,12 @@ bool apply_tie_adjust(entt::registry& registry,
     }
     for (const auto& row : w.rows) {
         const mortar::Vec3& X = positions[static_cast<size_t>(row.slave)];
-        auto& p = registry.get<Component::Position>(
-            id_to_entity[static_cast<size_t>(row.slave)]);
+        const entt::entity node = id_to_entity[static_cast<size_t>(row.slave)];
+        auto& p = registry.get<Component::Position>(node);
+        // 记录调整前坐标: 重新准备时据此还原参考几何 (幂等)。
+        if (!registry.all_of<Component::PreAdjustPosition>(node)) {
+            registry.emplace<Component::PreAdjustPosition>(node, p.x, p.y, p.z);
+        }
         p.x = X.x();
         p.y = X.y();
         p.z = X.z();

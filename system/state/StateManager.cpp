@@ -63,7 +63,10 @@ Component::C3D8ILGState* AcceptedState::incompatible_history(ElementKey key) {
 }
 
 StateManager& StateManager::register_in(entt::registry& registry) {
-    return registry.ctx().insert_or_assign<StateManager>(StateManager{});
+    if (StateManager* existing = registry.ctx().find<StateManager>()) {
+        return *existing;  // 复用: epoch 连续, 由调用方决定是否 reset()
+    }
+    return registry.ctx().emplace<StateManager>();
 }
 
 StateManager* StateManager::find(entt::registry& registry) {
@@ -98,6 +101,8 @@ ElementKey StateManager::element_key(const entt::registry& registry,
 void StateManager::bind(int ndof, std::size_t general_contacts,
                         std::size_t mortar_contacts) {
     accepted_.u = Eigen::VectorXd::Zero(ndof > 0 ? ndof : 0);
+    accepted_.v = Eigen::VectorXd::Zero(ndof > 0 ? ndof : 0);
+    accepted_.a = Eigen::VectorXd::Zero(ndof > 0 ? ndof : 0);
     accepted_.contact.resize_for(general_contacts);
     accepted_.mortar.resize_for(mortar_contacts);
     trial_ = AcceptedState{};

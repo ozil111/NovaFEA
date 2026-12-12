@@ -22,6 +22,7 @@
 #include "material/dmatMain.h"
 #include "mesh/TopologySystems.h"
 #include "prepare/PrepareAnalysis.h"
+#include "state/StateManager.h"
 #include "contact/ContactPreprocessor.h"
 #include "contact/ContactSystem.h"
 #include "components/contact_components.h"
@@ -81,29 +82,47 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
     //     unknown elesets etc. are rejected there).
     const bool has_contact = data_context.registry.view<Component::ContactID>().size() > 0;
 
-    // 4. Velocity, acceleration, displacement and external force are
-    //    initialized to zero. ExplicitSolver::integrate() requires these
-    //    components to exist on every node; creating them here (once) keeps
-    //    the hot loop free of component emplacement. Position is the reference
-    //    configuration and is never written by the solver: the current
-    //    configuration is Position + Displacement.
-    spdlog::info("Initializing velocity and acceleration...");
-    auto node_view = data_context.registry.view<Component::Position>();
-    for (auto node_entity : node_view) {
-        if (!data_context.registry.all_of<Component::Velocity>(node_entity)) {
-            data_context.registry.emplace<Component::Velocity>(node_entity, 0.0, 0.0, 0.0);
+    // 4. 状态层: 本次分析唯一的已接受状态与试算副本 (docs/state.md)。显式运动学
+    //    (u/v/a) 由状态层权威持有; 节点组件是输出镜像, 在提交后写入, 供内力、
+    //    接触与导出读取。Position 是参考构形, 求解器不写它。
+    const auto& dof_map = data_context.registry.ctx().get<DofMap>();
+    state::StateManager& solver_state =
+        state::StateManager::register_in(data_context.registry);
+    solver_state.reset();
+    solver_state.bind(dof_map.num_total_dofs, 0, 0);
+
+    auto write_mirrors = [&data_context, &dof_map](const state::AcceptedState& s) {
+        auto& registry = data_context.registry;
+        const int ndof = static_cast<int>(s.u.size());
+        for (auto node : registry.view<Component::Position>()) {
+            const int base = dof_map.get_dof_index(node, 0);
+            const bool mapped = base >= 0 && base + 2 < ndof;
+            auto& d = registry.get_or_emplace<Component::Displacement>(
+                node, 0.0, 0.0, 0.0);
+            auto& v = registry.get_or_emplace<Component::Velocity>(node, 0.0, 0.0, 0.0);
+            auto& a = registry.get_or_emplace<Component::Acceleration>(node, 0.0, 0.0, 0.0);
+            d.dx = mapped ? s.u[base] : 0.0;
+            d.dy = mapped ? s.u[base + 1] : 0.0;
+            d.dz = mapped ? s.u[base + 2] : 0.0;
+            v.vx = mapped ? s.v[base] : 0.0;
+            v.vy = mapped ? s.v[base + 1] : 0.0;
+            v.vz = mapped ? s.v[base + 2] : 0.0;
+            a.ax = mapped ? s.a[base] : 0.0;
+            a.ay = mapped ? s.a[base + 1] : 0.0;
+            a.az = mapped ? s.a[base + 2] : 0.0;
+            if (registry.all_of<Component::ContactForce>(node)) {
+                auto& c = registry.get<Component::ContactForce>(node);
+                c.fx = 0.0;
+                c.fy = 0.0;
+                c.fz = 0.0;
+            }
         }
-        if (!data_context.registry.all_of<Component::Acceleration>(node_entity)) {
-            data_context.registry.emplace<Component::Acceleration>(node_entity, 0.0, 0.0, 0.0);
-        }
-        if (!data_context.registry.all_of<Component::Displacement>(node_entity)) {
-            data_context.registry.emplace<Component::Displacement>(node_entity, 0.0, 0.0, 0.0);
-        }
-        if (!data_context.registry.all_of<Component::ExternalForce>(node_entity)) {
-            data_context.registry.emplace<Component::ExternalForce>(node_entity, 0.0, 0.0, 0.0);
-        }
-        if (has_contact && !data_context.registry.all_of<Component::ContactForce>(node_entity)) {
-            data_context.registry.emplace<Component::ContactForce>(node_entity, 0.0, 0.0, 0.0);
+    };
+    write_mirrors(solver_state.accepted());
+    if (has_contact) {
+        for (auto node : data_context.registry.view<Component::Position>()) {
+            data_context.registry.get_or_emplace<Component::ContactForce>(
+                node, 0.0, 0.0, 0.0);
         }
     }
     
@@ -184,23 +203,33 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
     int step_count = 0;
     ContactHistory contact_history;
     while (t < total_time) {
-        // Reset and compute internal forces (based on current coordinates)
+        // Forces are evaluated on the accepted configuration (its mirrors).
         InternalForceSystem::reset_internal_forces(data_context.registry);
         InternalForceSystem::compute_internal_forces(data_context.registry);
 
-        // Reset and apply external loads
         LoadSystem::reset_external_forces(data_context.registry);
         LoadSystem::apply_nodal_loads(data_context.registry, t);
         LoadSystem::apply_surface_pressures(data_context.registry, t);
 
-        // Contact forces (based on the current configuration)
+        // Contact forces are always reset; they are only computed when the
+        // model declares contact (a stale force must never leak into a run).
+        ContactSystem::reset_contact_forces(data_context.registry);
         if (has_contact) {
-            ContactSystem::reset_contact_forces(data_context.registry);
             ContactSystem::compute_contact_forces(data_context.registry, dt);
         }
 
-        // Time integration
-        ExplicitSolver::integrate(data_context.registry, dt);
+        // 试算 → 积分 → 提交: 位移、速度、加速度与时间在同一逻辑边界生效。
+        state::AcceptedState& trial = solver_state.begin_trial();
+        ExplicitSolver::integrate(data_context.registry, dof_map,
+                                  plan->spc_binding.is_constrained, trial, dt);
+        trial.time = t + dt;
+        trial.increment = solver_state.accepted().increment + 1;
+        const state::CommitResult committed = solver_state.accept_trial();
+        if (!committed.ok) {
+            spdlog::error("Explicit: state commit failed: {}", committed.error);
+            return failure("Explicit: state commit failed: " + committed.error);
+        }
+        write_mirrors(solver_state.accepted());
 
         t += dt;
         step_count++;
