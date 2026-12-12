@@ -356,7 +356,9 @@ TEST_F(TiePreprocessor, AdjustRejectsInvertedAndCollapsedHexWithoutMovingNodes) 
             EXPECT_EQ(p, original.at(uid)) << uid;
         }
         EXPECT_FALSE(r.ctx().contains<TieMortarCollection>());
-        EXPECT_THROW(run_linearstatic_solver(c), std::runtime_error);
+        // The runner reports the rejected ADJUST through the shared failure
+        // channel instead of an exception (system/AnalysisOutcome.h).
+        EXPECT_TRUE(run_linearstatic_solver(c).failed());
     }
 }
 

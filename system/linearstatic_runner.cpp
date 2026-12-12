@@ -9,6 +9,7 @@
  */
 
 #include <spdlog/spdlog.h>
+#include "AnalysisOutcome.h"
 #include "DataContext.h"
 #include "assemble/AssemblySystem.h"
 #include "components/mesh_components.h"
@@ -66,9 +67,8 @@ static Eigen::VectorXd build_force_vector(entt::registry& registry, int ndof) {
 }
 }  // namespace
 
-bool run_linearstatic_solver(DataContext& data_context) {
+analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
     spdlog::info("Starting linear static solver...");
-
     auto& registry = data_context.registry;
 
     // 1) Material D matrices
@@ -90,13 +90,13 @@ bool run_linearstatic_solver(DataContext& data_context) {
     DofNumberingSystem::build_dof_map(registry);
     if (!registry.ctx().contains<DofMap>()) {
         spdlog::error("LinearStatic: Failed to build DofMap.");
-        return false;
+        return analysis::Outcome::failure("LinearStatic: failed to build the DOF map.");
     }
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
     if (ndof <= 0) {
         spdlog::warn("LinearStatic: Zero DOFs. Nothing to solve.");
-        return true;
+        return analysis::Outcome::success();
     }
 
     // 2.5) Mortar tie preprocessing (dual mortar S2S, Puso 2004): the fixed
@@ -116,8 +116,10 @@ bool run_linearstatic_solver(DataContext& data_context) {
     }
     if (has_mortar_tie) {
         if (!ContactPreprocessor::build_tie_mortar(registry)) {
-            throw std::runtime_error("LinearStatic: mortar tie preprocessing failed; "
-                                     "analysis and result export aborted.");
+            return analysis::Outcome::failure(
+                "LinearStatic: mortar tie preprocessing failed (including an ADJUST "
+                "move that would invalidate reference element geometry); analysis "
+                "and result export aborted.");
         }
     }
 
@@ -149,7 +151,7 @@ bool run_linearstatic_solver(DataContext& data_context) {
     if (K.rows() != ndof || K.cols() != ndof) {
         spdlog::error("LinearStatic: Stiffness matrix size mismatch. K is {}x{}, expected {}x{}.",
                       K.rows(), K.cols(), ndof, ndof);
-        return false;
+        return analysis::Outcome::failure("LinearStatic: stiffness matrix size mismatch.");
     }
 
     // 4.5) Tie (bonded) contributions, by ContactTie method:
@@ -165,7 +167,7 @@ bool run_linearstatic_solver(DataContext& data_context) {
     {
         if (!ContactPreprocessor::build_tie_pairs(registry)) {
             spdlog::error("LinearStatic: tie preprocessing failed.");
-            return false;
+            return analysis::Outcome::failure("LinearStatic: tie preprocessing failed.");
         }
         std::vector<AssemblySystem::Triplet> tie_triplets;
         ImplicitContact::assemble_tie(registry, Eigen::VectorXd::Zero(ndof),
@@ -210,7 +212,9 @@ bool run_linearstatic_solver(DataContext& data_context) {
                                                    prescribed_vals, u)) {
             spdlog::error("LinearStatic: mortar tie elimination solve failed "
                           "(invalid tie rows or singular system).");
-            return false;
+            return analysis::Outcome::failure(
+                "LinearStatic: mortar tie elimination solve failed (invalid tie rows "
+                "or singular system).");
         }
     } else {
 
@@ -288,7 +292,7 @@ bool run_linearstatic_solver(DataContext& data_context) {
 
         if (!solved) {
             spdlog::error("LinearStatic: Failed to solve the linear system.");
-            return false;
+            return analysis::Outcome::failure("LinearStatic: failed to solve the linear system.");
         }
 
         for (int fi = 0; fi < nfree; ++fi) {
@@ -346,6 +350,6 @@ bool run_linearstatic_solver(DataContext& data_context) {
     }
 
     spdlog::info("Linear static solver completed.");
-    return true;
+    return analysis::Outcome::success();
 }
 

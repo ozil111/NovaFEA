@@ -233,7 +233,7 @@ static bool write_frequency_csv(const std::string& path,
 
 }  // namespace
 
-void run_modal_solver(DataContext& data_context) {
+analysis::Outcome run_modal_solver(DataContext& data_context) {
     spdlog::info("Starting modal solver...");
 
     auto& registry = data_context.registry;
@@ -255,16 +255,14 @@ void run_modal_solver(DataContext& data_context) {
     DofNumberingSystem::build_dof_map(registry);
     if (!registry.ctx().contains<DofMap>()) {
         spdlog::error("Modal: Failed to build DofMap.");
-        throw std::runtime_error("Modal: DofMap build failed; analysis and "
-                                 "result export aborted.");
+        return analysis::Outcome::failure("Modal: DofMap build failed.");
     }
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
     if (ndof <= 0) {
         spdlog::warn("Modal: Zero DOFs. Nothing to solve.");
-        throw std::runtime_error("Modal: zero DOFs; no frequency results "
-                                 "were produced; analysis and result export "
-                                 "aborted.");
+        return analysis::Outcome::failure(
+            "Modal: zero DOFs; no frequency results were produced.");
     }
 
     // 3) Mortar tie preprocessing (dual mortar S2S, Puso 2004): the fixed
@@ -284,8 +282,9 @@ void run_modal_solver(DataContext& data_context) {
     }
     if (has_mortar_tie) {
         if (!ContactPreprocessor::build_tie_mortar(registry)) {
-            throw std::runtime_error("Modal: mortar tie preprocessing failed; "
-                                     "analysis and result export aborted.");
+            return analysis::Outcome::failure(
+                "Modal: mortar tie preprocessing failed (including an ADJUST move "
+                "that would invalidate reference element geometry).");
         }
     }
 
@@ -304,8 +303,8 @@ void run_modal_solver(DataContext& data_context) {
     if (total_mass <= 0.0) {
         spdlog::error("Modal: zero total mass (missing *DENSITY?); cannot "
                       "extract frequencies.");
-        throw std::runtime_error("Modal: zero total mass (missing *DENSITY?); "
-                                 "analysis and result export aborted.");
+        return analysis::Outcome::failure(
+            "Modal: zero total mass (missing *DENSITY?).");
     }
 
     // 6) Assemble global stiffness K (+ tie penalty stiffness)
@@ -315,15 +314,13 @@ void run_modal_solver(DataContext& data_context) {
     if (K.rows() != ndof || K.cols() != ndof) {
         spdlog::error("Modal: Stiffness matrix size mismatch. K is {}x{}, expected {}x{}.",
                       K.rows(), K.cols(), ndof, ndof);
-        throw std::runtime_error("Modal: stiffness matrix size mismatch; "
-                                 "analysis and result export aborted.");
+        return analysis::Outcome::failure("Modal: stiffness matrix size mismatch.");
     }
 
     {
         if (!ContactPreprocessor::build_tie_pairs(registry)) {
             spdlog::error("Modal: tie preprocessing failed.");
-            throw std::runtime_error("Modal: tie preprocessing failed; "
-                                     "analysis and result export aborted.");
+            return analysis::Outcome::failure("Modal: tie preprocessing failed.");
         }
         std::vector<AssemblySystem::Triplet> tie_triplets;
         ImplicitContact::assemble_tie(registry, Eigen::VectorXd::Zero(ndof),
@@ -383,9 +380,9 @@ void run_modal_solver(DataContext& data_context) {
         if (!transform.init(ndof, rows, prescribed_dofs)) {
             spdlog::error("Modal: mortar tie elimination transform failed "
                           "(cyclic chain or invalid rows).");
-            throw std::runtime_error("Modal: mortar tie elimination transform "
-                                     "failed; analysis and result export "
-                                     "aborted.");
+            return analysis::Outcome::failure(
+                "Modal: mortar tie elimination transform failed (cyclic chain or "
+                "invalid rows).");
         }
         const AssemblySystem::SparseMatrix K_red = transform.apply_tangent(K);
         const AssemblySystem::SparseMatrix M_red = transform.apply_tangent(M_full);
@@ -404,9 +401,8 @@ void run_modal_solver(DataContext& data_context) {
         spdlog::info("Modal: building reduced system (free DOFs = {})...", nfree);
         if (nfree == 0) {
             spdlog::warn("Modal: All DOFs are constrained. Nothing to solve.");
-            throw std::runtime_error("Modal: all DOFs constrained; no "
-                                     "frequency results were produced; "
-                                     "analysis and result export aborted.");
+            return analysis::Outcome::failure(
+                "Modal: all DOFs constrained; no frequency results were produced.");
         }
 
         std::vector<AssemblySystem::Triplet> k_triplets;
@@ -447,8 +443,7 @@ void run_modal_solver(DataContext& data_context) {
 
     if (!solved) {
         spdlog::error("Modal: eigen extraction failed; result export aborted.");
-        throw std::runtime_error("Modal: eigen extraction failed; analysis "
-                                 "and result export aborted.");
+        return analysis::Outcome::failure("Modal: eigen extraction failed.");
     }
 
     // 10) Frequency CSV (matches extern/extractODB/extract_frequency_csv.py:
@@ -456,9 +451,8 @@ void run_modal_solver(DataContext& data_context) {
     if (!data_context.cli_output_csv_prefix.empty()) {
         const std::string path = data_context.cli_output_csv_prefix + "_frequency.csv";
         if (!write_frequency_csv(path, eigenvalues)) {
-            throw std::runtime_error("Modal: failed to write frequency CSV '" +
-                                     path + "'; analysis and result export "
-                                     "aborted.");
+            return analysis::Outcome::failure(
+                "Modal: failed to write frequency CSV '" + path + "'.");
         }
     }
 
@@ -470,4 +464,5 @@ void run_modal_solver(DataContext& data_context) {
     }
 
     spdlog::info("Modal solver completed.");
+    return analysis::Outcome::success();
 }

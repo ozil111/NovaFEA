@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "AnalysisOutcome.h"
+
 // Forward declaration
 struct DataContext;
 
@@ -20,6 +22,8 @@ struct DataContext;
  *          semantics). Dispatched when analysis_type=="static" and
  *          Component::Nlgeom is true.
  * @param data_context The data context containing the mesh and analysis configuration
- * @return true when every increment converged and results were committed
+ * @return Outcome; success only when every increment converged and its state
+ *         was committed. On failure the caller must abort result export and
+ *         return a nonzero exit code (docs/design.md P5).
  */
-bool run_nonlinearstatic_solver(DataContext& data_context);
+analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context);

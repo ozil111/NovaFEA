@@ -104,8 +104,14 @@ void StateManager::bind(int ndof, std::size_t general_contacts,
     trial_active_ = false;
 }
 
-AcceptedState& StateManager::begin_trial() {
-    if (!trial_active_) {
+void StateManager::seed(AcceptedState state) {
+    accepted_ = std::move(state);
+    // A candidate copied from the previous accepted state no longer matches.
+    trial_ = AcceptedState{};
+    trial_active_ = false;
+}
+
+AcceptedState& StateManager::begin_trial() {    if (!trial_active_) {
         trial_ = accepted_;
         trial_active_ = true;
     }

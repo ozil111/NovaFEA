@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "AnalysisOutcome.h"
+
 // Forward declaration
 struct DataContext;
 
@@ -21,12 +23,12 @@ struct DataContext;
  *          for the diagonal mass matrix. Solves for the lowest eigenvalues
  *          by subspace iteration and writes <prefix>_frequency.csv when a
  *          CLI CSV prefix is given.
- * @throws std::runtime_error On any fatal setup/solve failure: mortar tie
- *         preprocessing or elimination failure (including an ADJUST move
- *         that would invalidate reference element geometry), failed DOF
- *         map build, zero DOFs, zero total mass (missing *DENSITY),
- *         stiffness size mismatch, all DOFs constrained, eigenvalue
- *         extraction failure, or a frequency CSV write failure. Batch
- *         callers get a nonzero exit status and no stale result files.
+ * @return Outcome. Failure covers every fatal setup/solve problem: mortar tie
+ *         preprocessing or elimination failure (including an ADJUST move that
+ *         would invalidate reference element geometry), failed DOF map build,
+ *         zero DOFs, zero total mass (missing *DENSITY), stiffness size
+ *         mismatch, all DOFs constrained, eigenvalue extraction failure, or a
+ *         frequency CSV write failure. The caller must then abort result
+ *         export and return a nonzero exit status (docs/design.md P5).
  */
-void run_modal_solver(DataContext& data_context);
+analysis::Outcome run_modal_solver(DataContext& data_context);

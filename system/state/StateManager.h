@@ -100,8 +100,15 @@ public:
     void bind(int ndof, std::size_t general_contacts,
               std::size_t mortar_contacts);
 
+    /// Read-only view of the accepted state. Nothing may mutate it: the only
+    /// way an analysis advances it is accept_trial(); seed() exists for
+    /// initialization and restart, not for committing progress.
     const AcceptedState& accepted() const { return accepted_; }
-    AcceptedState& accepted() { return accepted_; }
+
+    /// Initialization / restart entry: replace the accepted state as a whole.
+    /// This is not a commit path. Any candidate built from the previous
+    /// accepted state is dropped.
+    void seed(AcceptedState state);
 
     /// Copy the accepted state into a fresh candidate. Idempotent while a
     /// trial is active (the candidate is kept, e.g. for ALM re-augmentation).

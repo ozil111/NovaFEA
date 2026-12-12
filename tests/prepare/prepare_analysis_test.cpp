@@ -25,14 +25,18 @@
 #include "DataContext.h"
 #include "ModelDiagnostics.h"
 #include "TopologyData.h"
+#include "ContactSurfaceData.h"
+#include "DofMap.h"
 #include "assemble/AssemblySystem.h"
 #include "components/material_components.h"
 #include "components/mesh_components.h"
 #include "components/property_components.h"
+#include "contact/ContactSystem.h"
 #include "dof/DofNumberingSystem.h"
 #include "element/FormulationRegistry.h"
 #include "material/mat1/LinearElasticMatrixSystem.h"
 #include "prepare/PrepareAnalysis.h"
+#include "state/StateManager.h"
 
 namespace {
 
@@ -301,4 +305,42 @@ TEST(PrepareAnalysis, RejectsAnalysisWithoutRequiredCapability) {
     const prepare::Result modal =
         prepare::prepare(fixture.data, formulation::AnalysisKind::Modal);
     EXPECT_FALSE(modal.ok);
+}
+
+// 重新准备分析时, 上一份离散问题的派生数据与求解状态都必须失效
+// (docs/state.md "作用域与 epoch"): 只换分析类型而保留旧自由度映射、旧接触
+// 集合或旧已接受状态, 会让新分析从不属于它的起点继续计算。
+TEST(PrepareAnalysis, RePreparingDropsDerivedDataAndResetsState) {
+    Fixture fixture;
+    add_material(fixture.data);
+    fixture.property = add_section(fixture.data, 1);
+    fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
+    add_topology_binding(fixture.data, fixture.material, {1});
+    add_cube(fixture.data, 1, 1, 0.0, "C3D8R", fixture.property);
+
+    ASSERT_TRUE(prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic).ok);
+
+    auto& registry = fixture.data.registry;
+    DofNumberingSystem::build_dof_map(registry);
+    registry.ctx().emplace<ContactSurfaceCollection>();
+    registry.ctx().emplace<ContactHistory>();
+    state::StateManager& manager = state::StateManager::register_in(registry);
+    manager.bind(24, 0, 0);
+    state::AcceptedState& trial = manager.begin_trial();
+    trial.time = 0.5;
+    trial.increment = 2;
+    ASSERT_TRUE(manager.accept_trial().ok);
+    const std::uint64_t epoch = manager.epoch();
+
+    ASSERT_TRUE(prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic).ok);
+
+    EXPECT_FALSE(registry.ctx().contains<DofMap>());
+    EXPECT_FALSE(registry.ctx().contains<ContactSurfaceCollection>());
+    EXPECT_FALSE(registry.ctx().contains<ContactHistory>());
+    const state::StateManager* after = state::StateManager::find(registry);
+    ASSERT_NE(after, nullptr);
+    EXPECT_GT(after->epoch(), epoch);
+    EXPECT_DOUBLE_EQ(after->accepted().time, 0.0);
+    EXPECT_EQ(after->accepted().increment, 0);
+    EXPECT_FALSE(after->trial_active());
 }

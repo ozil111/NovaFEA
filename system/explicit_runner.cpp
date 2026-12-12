@@ -9,6 +9,7 @@
  */
 
 #include <spdlog/spdlog.h>
+#include "AnalysisOutcome.h"
 #include "DataContext.h"
 #include "components/mesh_components.h"
 #include "components/analysis_component.h"
@@ -36,7 +37,7 @@
  * @brief Run explicit dynamics solver
  * @param data_context The data context containing the mesh and analysis configuration
  */
-void run_explicit_solver(DataContext& data_context) {
+analysis::Outcome run_explicit_solver(DataContext& data_context) {
     spdlog::info("Starting explicit dynamics solver...");
     
     // 1. Initialize material D matrices
@@ -75,7 +76,9 @@ void run_explicit_solver(DataContext& data_context) {
         spdlog::info("Preprocessing contact definitions...");
         if (!ContactPreprocessor::build_contact_surfaces(data_context.registry)) {
             spdlog::error("Explicit solver aborted: contact preprocessing failed.");
-            return;
+            return analysis::Outcome::failure(
+                "Explicit: contact preprocessing failed (empty surface, unknown "
+                "eleset or invalid contact definition).");
         }
     }
 
@@ -158,18 +161,31 @@ void run_explicit_solver(DataContext& data_context) {
         return frame_dir / oss.str();
     };
     auto save_frame = [has_cli_output, &data_context](const std::filesystem::path& path, entt::entity output_entity) {
-        if (has_cli_output)
-            VtkExporter::save_xml(path.string(), data_context, output_entity);
-        else
-            VtkExporter::save(path.string(), data_context, output_entity);
+        return has_cli_output
+            ? VtkExporter::save_xml(path.string(), data_context, output_entity)
+            : VtkExporter::save(path.string(), data_context, output_entity);
     };
 
     int output_index = 0;
     double next_output_time = 0.0;
     std::vector<std::pair<double, std::string>> frame_records;
+    // 失败时已写出的帧保留 (便于排查), 但必须标明序列不完整: 调用方不得把它
+    // 当成正式结果 (docs/design.md P5)。
+    auto failure = [&frame_records](std::string reason) {
+        if (!frame_records.empty()) {
+            spdlog::error("Explicit: {} frame file(s) were already written; the "
+                          "series is INCOMPLETE and is not a valid result.",
+                          frame_records.size());
+        }
+        return analysis::Outcome::failure(std::move(reason));
+    };
     if (do_output) {
         std::filesystem::create_directories(frame_dir);
-        save_frame(frame_path(0), data_context.output_entity);
+        if (!save_frame(frame_path(0), data_context.output_entity)) {
+            spdlog::error("Explicit: failed to write the initial frame '{}'.",
+                          frame_path(0).string());
+            return failure("Explicit: failed to write the initial result frame.");
+        }
         output_index = 0;
         next_output_time = output_interval;
         frame_records.emplace_back(0.0, frame_path(0).filename().string());
@@ -222,7 +238,11 @@ void run_explicit_solver(DataContext& data_context) {
         
         if (do_output && t >= next_output_time) {
             output_index++;
-            save_frame(frame_path(output_index), data_context.output_entity);
+            if (!save_frame(frame_path(output_index), data_context.output_entity)) {
+                spdlog::error("Explicit: failed to write frame '{}'.",
+                              frame_path(output_index).string());
+                return failure("Explicit: failed to write a result frame.");
+            }
             next_output_time += output_interval;
             frame_records.emplace_back(t, frame_path(output_index).filename().string());
         }
@@ -255,12 +275,19 @@ void run_explicit_solver(DataContext& data_context) {
             spdlog::info("Wrote VTK time series collection: {}", pvd_path.string());
         } else {
             spdlog::warn("Failed to write PVD collection: {}", pvd_path.string());
+            return failure("Explicit: failed to write the PVD time series collection '" +
+                           pvd_path.string() + "'.");
         }
     }
 
     // Contact diagnostics CSV (when requested via --output-csv)
     if (has_contact && !data_context.cli_output_csv_prefix.empty()) {
-        CsvExporter::write_contact_csv(data_context.cli_output_csv_prefix + "_contact.csv",
-                                       contact_history.rows);
+        const std::string path = data_context.cli_output_csv_prefix + "_contact.csv";
+        if (!CsvExporter::write_contact_csv(path, contact_history.rows)) {
+            return failure("Explicit: failed to write the contact diagnostics CSV '" +
+                           path + "'.");
+        }
     }
+
+    return analysis::Outcome::success();
 }

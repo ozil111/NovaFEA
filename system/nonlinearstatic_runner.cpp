@@ -67,9 +67,8 @@ constexpr double kCutbackFactor = 0.25;       // 对应 UEL pnewdt = 0.25
 
 }  // namespace
 
-bool run_nonlinearstatic_solver(DataContext& data_context) {
+analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     spdlog::info("Starting nonlinear static (NLGEOM) solver...");
-
     auto& registry = data_context.registry;
 
     // 1) 材料 D 矩阵 (输出与诊断依赖; LG 单元直接读 LinearElasticParams)
@@ -84,7 +83,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     DofNumberingSystem::build_dof_map(registry);
     if (!registry.ctx().contains<DofMap>()) {
         spdlog::error("NonlinearStatic: Failed to build DofMap.");
-        return false;
+        return analysis::Outcome::failure("NonlinearStatic: failed to build the DOF map.");
     }
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
         TopologySystems::extract_topology(registry);
@@ -93,7 +92,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     // 2.5) 接触/绑定预处理 (物化派生数据; 无定义时为 no-op)
     if (!ContactPreprocessor::build_tie_pairs(registry)) {
         spdlog::error("NonlinearStatic: tie preprocessing failed.");
-        return false;
+        return analysis::Outcome::failure("NonlinearStatic: tie preprocessing failed.");
     }
     // Dual mortar S2S ties (method "mortar"): materialize the fixed
     // constraint rows (Puso 2004). With ADJUST (Eq. 26, alpha=1) the tied
@@ -114,16 +113,19 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         if (!ContactPreprocessor::build_tie_mortar(registry)) {
             spdlog::error("NonlinearStatic: mortar tie preprocessing failed; "
                           "analysis aborted.");
-            return false;
+            return analysis::Outcome::failure(
+                "NonlinearStatic: mortar tie preprocessing failed (including an "
+                "ADJUST move that would invalidate reference element geometry).");
         }
     }
     if (!ContactPreprocessor::build_contact_surfaces(registry)) {
         spdlog::error("NonlinearStatic: contact preprocessing failed.");
-        return false;
+        return analysis::Outcome::failure("NonlinearStatic: contact preprocessing failed.");
     }
     if (!ContactPreprocessor::build_mortar_surfaces(registry)) {
         spdlog::error("NonlinearStatic: mortar contact preprocessing failed.");
-        return false;
+        return analysis::Outcome::failure(
+            "NonlinearStatic: mortar contact preprocessing failed.");
     }
     const bool has_mortar_contact =
         registry.ctx().contains<MortarSurfaceCollection>() &&
@@ -167,7 +169,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     const int ndof = dof_map.num_total_dofs;
     if (ndof <= 0) {
         spdlog::warn("NonlinearStatic: Zero DOFs. Nothing to solve.");
-        return true;
+        return analysis::Outcome::success();
     }
 
     // 2.9) 状态层: 本次分析唯一的已接受状态与试算副本 (docs/state.md)。
@@ -252,7 +254,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             spdlog::error("NonlinearStatic: mortar tie rows invalid "
                           "(cyclic tie chain, duplicate slave or "
                           "out-of-range dof).");
-            return false;
+            return analysis::Outcome::failure(
+                "NonlinearStatic: mortar tie rows invalid (cyclic tie chain, "
+                "duplicate slave or out-of-range dof).");
         }
         spdlog::info("NonlinearStatic: {} mortar tie constraint row(s); "
                      "{} retained dof(s) after elimination.",
@@ -317,7 +321,10 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                     "enforcement is not dependency-ordered and would leave the "
                     "upstream fixed tie violated. Use ADJUST=YES on the gap tie "
                     "or remove the chain.");
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: a tie row depends on the slave of a retained-gap "
+                    "(ADJUST=NO) tie; the nonlinear gap enforcement is not "
+                    "dependency-ordered and would leave the upstream fixed tie violated.");
             }
         }
     }
@@ -354,7 +361,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             if (dt_try < dt_min) {
                 spdlog::error("NonlinearStatic: time step {} below minimum {} in increment {}. Aborting.",
                               dt_try, dt_min, increment);
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: time step fell below the minimum before the "
+                    "analysis reached its end time.");
             }
             const double t_new = std::min(t + dt_try, endtime);
             spdlog::info("Increment {}: t = {} (dt = {})", increment, t_new, t_new - t);
@@ -369,7 +378,8 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 solver_state.accepted().u, t_new, endtime);
             if (attempt.status == nonlinearstatic::NewtonStatus::kFatal) {
                 solver_state.discard_trial();
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: Newton attempt reported a fatal failure.");
             }
             if (attempt.status == nonlinearstatic::NewtonStatus::kCutback) {
                 if (direct_mode) {
@@ -377,7 +387,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                                   "cutback (element geometry / linear solve failure); "
                                   "analysis terminated.", increment);
                     solver_state.discard_trial();
-                    return false;
+                    return analysis::Outcome::failure(
+                        "NonlinearStatic: DIRECT mode requires a cutback (element "
+                        "geometry / linear solve failure).");
                 }
                 // 丢弃整个试算: 候选位移、候选单元历史与暂存 ALM 乘子一起消失,
                 // 下一次尝试从同一已接受状态重建 (docs/state.md)。
@@ -393,7 +405,8 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                                   "in {} iterations; analysis terminated.",
                                   increment, nonlinearstatic::kMaxNewtonIterations);
                     solver_state.discard_trial();
-                    return false;
+                    return analysis::Outcome::failure(
+                        "NonlinearStatic: DIRECT mode increment did not converge.");
                 }
                 spdlog::warn("NonlinearStatic: increment {} did not converge in {} iterations, cutting back.",
                              increment, nonlinearstatic::kMaxNewtonIterations);
@@ -444,13 +457,15 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 spdlog::error("NonlinearStatic: contact history commit failed in "
                               "increment {}; increment rejected.", increment);
                 solver_state.discard_trial();
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: contact history commit failed.");
             }
             if (!ImplicitMortarContact::commit_mortar_state(registry, trial.mortar, u_trial)) {
                 spdlog::error("NonlinearStatic: mortar history commit failed in "
                               "increment {}; increment rejected.", increment);
                 solver_state.discard_trial();
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: mortar contact history commit failed.");
             }
 
             // 提交边界: 位移、时间、增量与全部历史在同一逻辑边界生效。
@@ -461,7 +476,8 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 spdlog::error("NonlinearStatic: state commit failed: {}",
                               committed.error);
                 solver_state.discard_trial();
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: state commit failed: " + committed.error);
             }
             dt = dt_try;  // 下一增量沿用当前(可能折减后的)步长
             increment_done = true;
@@ -517,5 +533,5 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     output.write_final_displacements(solver_state.accepted().u);
 
     spdlog::info("Nonlinear static solver completed.");
-    return true;
+    return analysis::Outcome::success();
 }

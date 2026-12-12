@@ -1,0 +1,42 @@
+{
+    // 失败路径回归：显式接触预处理失败必须以失败状态返回。
+    //
+    // 接触面引用了一个没有成员的单元集（esid 2）。预处理会报
+    // "Contact 1: surface eleset is empty."，此后入口必须返回非零退出码，
+    // 并且不得写出任何正式结果（--export / --output / --output-csv）。
+    // 这条用例保护 docs/design.md P5：失败不会产生被误认为成功的结果。
+    "material": [
+        {"mid":1, "typeid":1, "rho":1000.0, "E":2.0e7, "nu":0.3}
+    ],
+    "property": [
+        {"pid":1, "typeid":1, "mid":1}
+    ],
+    "mesh": {
+        "nodes": [
+            {"nid":1, "x":0.0, "y":0.0, "z":0.0},
+            {"nid":2, "x":1.0, "y":0.0, "z":0.0},
+            {"nid":3, "x":0.0, "y":1.0, "z":0.0},
+            {"nid":4, "x":0.0, "y":0.0, "z":1.0}
+        ],
+        "elements": [
+            {"eid":1, "etype":304, "pid":1, "nids":[1, 2, 3, 4]}
+        ]
+    },
+    "nodeset": [
+        {"nsid":1, "name":"base_fix", "nids":[1, 2, 3]}
+    ],
+    "eleset": [
+        {"esid":1, "name":"body",          "eids":[1]},
+        {"esid":2, "name":"empty_surface", "eids":[]}
+    ],
+    "boundary": [
+        {"bid":1, "typeid":1, "nsid":1, "dof":"all", "value":0.0}
+    ],
+    "contact": [
+        {"ctid":1, "name":"bad_contact", "type":"general", "surfaces":[2, 1], "stiffness_scale":1.0}
+    ],
+    "analysis": [
+        {"aid":1, "analysis_type":"explicit", "endtime":1.0e-3, "fixed_time_step":1.0e-4}
+    ],
+    "output": {"node_output":["displacement"]}
+}

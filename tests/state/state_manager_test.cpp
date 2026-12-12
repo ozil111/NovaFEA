@@ -38,10 +38,12 @@ TEST(StateManager, TrialIsCopyAndDiscardLeavesAcceptedUntouched) {
     Component::C3D8LGState history;
     history.stress[0] = 12.0;
     history.initialized = true;
-    manager.accepted().set_element(7, history);
-    manager.accepted().u = Eigen::VectorXd::Constant(6, 0.25);
-    manager.accepted().time = 0.5;
-    manager.accepted().increment = 3;
+    state::AcceptedState initial;
+    initial.set_element(7, history);
+    initial.u = Eigen::VectorXd::Constant(6, 0.25);
+    initial.time = 0.5;
+    initial.increment = 3;
+    manager.seed(std::move(initial));
 
     state::AcceptedState& trial = manager.begin_trial();
     ASSERT_TRUE(manager.trial_active());
@@ -93,7 +95,10 @@ TEST(StateManager, AcceptWithoutTrialLeavesStateUntouched) {
     entt::registry registry;
     state::StateManager& manager = state::StateManager::register_in(registry);
     manager.bind(3, 0, 0);
-    manager.accepted().time = 0.2;
+    state::AcceptedState initial;
+    initial.u = Eigen::VectorXd::Zero(3);
+    initial.time = 0.2;
+    manager.seed(std::move(initial));
 
     const state::CommitResult committed = manager.accept_trial();
     EXPECT_FALSE(committed.ok);
@@ -110,8 +115,9 @@ TEST(StateManager, ElementHistoryUsesStableModelIdentity) {
     manager.bind(0, 0, 0);
     Component::C3D8LGState history;
     history.evol = 1.25;
-    manager.accepted().set_element(
-        state::StateManager::element_key(registry, element), history);
+    state::AcceptedState initial;
+    initial.set_element(state::StateManager::element_key(registry, element), history);
+    manager.seed(std::move(initial));
     ASSERT_NE(manager.accepted().reduced_history(42), nullptr);
     EXPECT_DOUBLE_EQ(manager.accepted().reduced_history(42)->evol, 1.25);
     // A different alternative is "no usable history", not a silent mismatch.

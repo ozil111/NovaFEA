@@ -13,13 +13,21 @@
 #include "DataContext.h"
 #include "ModelDiagnostics.h"
 #include "TopologyData.h"
+#include "ContactSurfaceData.h"
+#include "MortarSurfaceData.h"
+#include "TieMortarData.h"
+#include "TiePairData.h"
+#include "DofMap.h"
 #include "components/analysis_component.h"
 #include "components/contact_components.h"
 #include "components/load_components.h"
 #include "components/material_components.h"
 #include "components/mesh_components.h"
 #include "components/property_components.h"
+#include "contact/ContactState.h"
+#include "contact/ContactSystem.h"
 #include "mesh/TopologySystems.h"
+#include "state/StateManager.h"
 
 #include <algorithm>
 #include <map>
@@ -52,8 +60,7 @@ std::string element_source(const entt::registry& registry, entt::entity element)
 }
 
 void report_parse_errors(const model::Diagnostics* diagnostics,
-                         std::vector<std::string>* errors) {
-    if (!diagnostics) return;
+                         std::vector<std::string>* errors) {    if (!diagnostics) return;
 
     std::size_t reported = 0;
     std::size_t total = 0;
@@ -93,13 +100,35 @@ void report_parse_errors(const model::Diagnostics* diagnostics,
     }
 }
 
+template <typename T>
+void drop_ctx(entt::registry& registry) {
+    if (registry.ctx().contains<T>()) registry.ctx().erase<T>();
+}
+
+// 重新准备意味着上一份离散问题的派生数据与求解状态全部失效
+// (docs/state.md "作用域与 epoch"): 旧自由度映射、旧接触/绑定集合、旧接触
+// 诊断与旧已接受状态都不得被新准备的分析继续使用。
+void invalidate_previous_preparation(entt::registry& registry) {
+    clear_plan(registry);
+    drop_ctx<DofMap>(registry);
+    drop_ctx<ContactSurfaceCollection>(registry);
+    drop_ctx<MortarSurfaceCollection>(registry);
+    drop_ctx<TiePairCollection>(registry);
+    drop_ctx<TieMortarCollection>(registry);
+    drop_ctx<ContactHistory>(registry);
+    drop_ctx<ContactDiagnostics>(registry);
+    if (state::StateManager* manager = state::StateManager::find(registry)) {
+        manager->reset();  // 清空已接受状态与试算, epoch 递增
+    }
+}
+
 }  // namespace
 
 Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     Result result;
     auto& registry = data_context.registry;
 
-    clear_plan(registry);
+    invalidate_previous_preparation(registry);
 
     spdlog::info("PrepareAnalysis: analysis '{}', required capabilities [{}]",
                  formulation::analysis_name(analysis),

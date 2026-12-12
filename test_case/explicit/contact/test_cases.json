@@ -79,6 +79,50 @@
           }
         ]
       }
+    },
+    {
+      "name": "explicit_failure_stops_exports",
+      "description": "显式接触预处理失败必须返回非零状态，且不得写出 JSON、VTK 或 CSV 正常结果。",
+      "tags": ["contact", "explicit", "failure-path", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+      "execution": {
+        "outputs": [
+          "explicit/contact/failed_export.json",
+          "explicit/contact/failed_result.vtk",
+          "explicit/contact/failed_result_disp.csv",
+          "explicit/contact/failed_result_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "explicit/contact/empty_contact_surface.jsonc",
+              "--export", "explicit/contact/failed_export.json",
+              "--output", "explicit/contact/failed_result.vtk",
+              "--output-csv", "explicit/contact/failed_result"
+            ],
+            "timeout": 120,
+            "expected": {
+              "return_code": 1,
+              "output_contains": [
+                "Contact 1: surface eleset is empty.",
+                "Explicit analysis failed; result export aborted."
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "core_regressions/assert_regression.py", "absent",
+              "explicit/contact/failed_export.json",
+              "explicit/contact/failed_result.vtk",
+              "explicit/contact/failed_result_disp.csv",
+              "explicit/contact/failed_result_elements.csv"
+            ],
+            "expected": {"return_code": 0}
+          }
+        ]
+      }
     }
   ]
 }
