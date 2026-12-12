@@ -460,12 +460,86 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     plan.pressure_loads.count = plan.surface_pressures.size();
     collect_loads(plan.base_acceleration, registry.view<Component::BaseAccelerationLoad>());
 
+    // 6.5) 显式分析只能兑现齐次 SPC: 积分器把约束自由度的加速度清零,
+    //      非零指定位移 (含幅值曲线驱动的非零值) 与不含平动分量的约束都会被
+    //      静默忽略。必须在准备阶段拒绝, 而不是悄悄改变用户声明的问题 (P6)。
+    if (analysis == formulation::AnalysisKind::Explicit) {
+        for (auto entity : registry.view<Component::BoundarySPC>()) {
+            const auto& spc = registry.get<Component::BoundarySPC>(entity);
+            std::string why;
+            if (spc.value != 0.0) {
+                why = "prescribes the nonzero displacement " + std::to_string(spc.value);
+            } else if (spc.dof_mask == 0 && Component::parse_dof_mask(spc.dof) == 0) {
+                why = "constrains no translational dof";
+            }
+            if (why.empty()) continue;
+
+            std::string label = "boundary";
+            if (const auto* id = registry.try_get<Component::BoundaryID>(entity)) {
+                label += " bid " + std::to_string(id->value);
+            }
+            const std::string line =
+                "prepare: " + label + " (dof '" + spc.dof + "') " + why + ", which " +
+                formulation::analysis_name(analysis) +
+                " cannot apply (implemented: homogeneous SPC, constrained acceleration "
+                "set to zero); set the value to 0 and constrain translational dofs, "
+                "or choose an implicit analysis";
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+        }
+    }
+
+    // 6.6) 分析参数与空模型: 可在准备阶段判定的非法输入直接拒绝 (P6)。
+    {
+        const auto reject = [&result](const std::string& what) {
+            const std::string line = "prepare: " + what;
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+        };
+        if (plan.elements.empty()) {
+            reject("the model has no element; there is nothing to solve");
+        }
+        const entt::entity analysis_entity = data_context.analysis_entity;
+        if (analysis_entity != entt::null && registry.valid(analysis_entity)) {
+            if (const auto* end = registry.try_get<Component::EndTime>(analysis_entity)) {
+                if (!(end->value > 0.0)) {
+                    reject("analysis end time must be positive (got " +
+                           std::to_string(end->value) + ")");
+                }
+            }
+            if (const auto* dt = registry.try_get<Component::FixedTimeStep>(analysis_entity)) {
+                if (!(dt->value > 0.0)) {
+                    reject("analysis time step must be positive (got " +
+                           std::to_string(dt->value) + ")");
+                }
+            }
+            if (analysis == formulation::AnalysisKind::Modal) {
+                if (const auto* modes =
+                        registry.try_get<Component::NumEigenvalues>(analysis_entity)) {
+                    if (modes->value <= 0) {
+                        reject("requested eigenvalue count must be positive (got " +
+                               std::to_string(modes->value) + ")");
+                    }
+                }
+            }
+        }
+        const entt::entity output_entity = data_context.output_entity;
+        if (output_entity != entt::null && registry.valid(output_entity)) {
+            if (const auto* interval =
+                    registry.try_get<Component::OutputIntervalTime>(output_entity)) {
+                if (!(interval->interval_time > 0.0)) {
+                    reject("output interval must be positive (got " +
+                           std::to_string(interval->interval_time) + ")");
+                }
+            }
+        }
+    }
+
     if (!result.errors.empty()) {
         spdlog::error("PrepareAnalysis: {} problem(s); analysis and result export aborted.",
                       result.errors.size());
         return result;
     }
-
     // 7) 物化离散问题: 自由度映射、接触/Tie 集合与 dof 空间约束行。
     //    顺序固定: Tie ADJUST 改写参考几何, 必须先于所有按参考几何冻结的绑定
     //    (penalty tie 对、接触搜索单元尺寸、质量与刚度装配)。
@@ -508,15 +582,6 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
             }
         }
         plan.tie_gap = tiegap::build(registry, dof_map, prescribed_dofs);
-    }
-
-    if (plan.elements.empty()) {
-        // An element-free model is not a preparation error: the analysis
-        // runners already fail on it with their own diagnostics (zero DOF /
-        // stiffness size / time-step failure), and existing failure-path
-        // regressions rely on that propagation.
-        spdlog::warn("prepare: the model has no element; the solver will report "
-                     "the resulting analysis failure");
     }
 
     // 4) Readable selection summary (traces which formula was chosen and why).
