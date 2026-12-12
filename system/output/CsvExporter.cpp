@@ -37,6 +37,20 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
                        output::ElementResultCache* element_results) {
     const auto& registry = data_context.registry;
 
+    // 单元结果必须来自已准备的离散问题 (AGENTS.md P6): 先取出全部单元结果, 未绑定
+    // 的单元使整次导出失败, 不写出看似有效的部分结果。
+    output::ElementResultCache local_results(registry);
+    output::ElementResultCache& results =
+        element_results != nullptr ? *element_results : local_results;
+    for (auto e : registry.view<Component::ElementUid, Component::ElementType>()) {
+        results.get(e);
+    }
+    if (results.unbound_count() > 0) {
+        spdlog::error("CsvExporter: {} element(s) are not bound in the prepared discrete "
+                      "problem; result export aborted.", results.unbound_count());
+        return false;
+    }
+
     // ---- Disp CSV ----
     {
         std::string path = prefix + "_disp.csv";
@@ -98,10 +112,6 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
 
         // 单元结果统一由 output/ElementResults 读取与恢复（已接受历史优先，
         // 小应变走各单元恢复内核）；CSV 只负责排序与 Abaqus 行序。
-        output::ElementResultCache local_results(registry);
-        output::ElementResultCache& results =
-            element_results != nullptr ? *element_results : local_results;
-
         // Collect elements with ElementID, sorted
         auto elem_view = registry.view<Component::ElementUid, Component::ElementType>();
         std::vector<std::pair<int, entt::entity>> sorted_elems;

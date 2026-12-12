@@ -341,6 +341,25 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
         return false;
     }
 
+    // 单元结果必须来自已准备的离散问题 (AGENTS.md P6): 先取出全部单元结果, 未绑定
+    // 的单元使整次导出失败, 不写出看似有效的部分结果。
+    output::ElementResultCache local_results(registry, vtk_element_coverage());
+    output::ElementResultCache& results =
+        element_results != nullptr ? *element_results : local_results;
+    const ElementFieldRequest elem_req = resolve_element_request(registry, output_entity);
+    if (elem_req.any()) {
+        const output::ElementCoverage coverage = vtk_element_coverage();
+        for (auto cell_entity : cell_view) {
+            const int type_id = cell_view.get<Component::ElementType>(cell_entity).type_id;
+            if (coverage.accepts(type_id)) results.get(cell_entity);
+        }
+        if (results.unbound_count() > 0) {
+            spdlog::error("VtkExporter: {} cell(s) are not bound in the prepared discrete "
+                          "problem; result export aborted.", results.unbound_count());
+            return false;
+        }
+    }
+
     // Build stable node ordering
     std::vector<entt::entity> node_entities;
     node_entities.reserve(num_points);
@@ -433,11 +452,7 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
     }
 
     // CellData: element stress / strain / von Mises (honours element_output)
-    const ElementFieldRequest elem_req = resolve_element_request(registry, output_entity);
     if (elem_req.any()) {
-        output::ElementResultCache local_results(registry, vtk_element_coverage());
-        output::ElementResultCache& results =
-            element_results != nullptr ? *element_results : local_results;
         write_legacy_cell_data(out, num_cells, collect_cell_fields(registry, elem_req, results), elem_req);
     }
 
@@ -461,6 +476,25 @@ bool VtkExporter::save_xml(const std::string& filepath, const DataContext& data_
     if (num_points == 0 || num_cells == 0) {
         spdlog::warn("VtkExporter: no points or no cells, skip.");
         return false;
+    }
+
+    // 单元结果必须来自已准备的离散问题 (AGENTS.md P6): 先取出全部单元结果, 未绑定
+    // 的单元使整次导出失败, 不写出看似有效的部分结果。
+    output::ElementResultCache local_results(registry, vtk_element_coverage());
+    output::ElementResultCache& results =
+        element_results != nullptr ? *element_results : local_results;
+    const ElementFieldRequest elem_req = resolve_element_request(registry, output_entity);
+    if (elem_req.any()) {
+        const output::ElementCoverage coverage = vtk_element_coverage();
+        for (auto cell_entity : cell_view) {
+            const int type_id = cell_view.get<Component::ElementType>(cell_entity).type_id;
+            if (coverage.accepts(type_id)) results.get(cell_entity);
+        }
+        if (results.unbound_count() > 0) {
+            spdlog::error("VtkExporter: {} cell(s) are not bound in the prepared discrete "
+                          "problem; result export aborted.", results.unbound_count());
+            return false;
+        }
     }
 
     // Build stable node ordering (same as legacy writer)
@@ -536,11 +570,7 @@ bool VtkExporter::save_xml(const std::string& filepath, const DataContext& data_
     out << "      </Cells>\n";
 
     // CellData: element stress / strain / von Mises (honours element_output)
-    const ElementFieldRequest elem_req = resolve_element_request(registry, output_entity);
     if (elem_req.any()) {
-        output::ElementResultCache local_results(registry, vtk_element_coverage());
-        output::ElementResultCache& results =
-            element_results != nullptr ? *element_results : local_results;
         write_xml_cell_data(out, collect_cell_fields(registry, elem_req, results), elem_req);
     }
 

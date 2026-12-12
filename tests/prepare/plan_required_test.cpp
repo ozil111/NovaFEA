@@ -12,6 +12,7 @@
 
 #include <entt/entt.hpp>
 
+#include <filesystem>
 #include <memory>
 #include <stdexcept>
 #include <vector>
@@ -22,9 +23,13 @@
 #include "components/load_components.h"
 #include "components/material_components.h"
 #include "components/mesh_components.h"
+#include "components/analysis_component.h"
 #include "force/InternalForceSystem.h"
 #include "load/LoadSystem.h"
 #include "mass/MassSystem.h"
+#include "output/CsvExporter.h"
+#include "output/ElementResults.h"
+#include "output/VtkExporter.h"
 
 namespace {
 
@@ -115,4 +120,51 @@ TEST(PlanRequired, SurfacePressureRejectsUnpreparedModel) {
 
     EXPECT_THROW(LoadSystem::apply_surface_pressures(data.registry, 1.0),
                  std::runtime_error);
+}
+
+TEST(PlanRequired, NodalLoadsRejectUnpreparedModel) {
+    DataContext data;
+    add_unprepared_hex(data);
+
+    const entt::entity load = data.registry.create();
+    auto& nodal = data.registry.emplace<Component::NodalLoad>(load, 1, std::string("z"),
+                                                              Component::DOF_MASK_Z, -10.0);
+    nodal.curve_entity = entt::null;
+    entt::entity node = entt::null;
+    for (auto candidate : data.registry.view<Component::Position>()) {
+        node = candidate;
+        break;
+    }
+    // gtest 无法打印 entt::null_t, 因此不用 ASSERT_NE 直接比较。
+    ASSERT_TRUE(node != entt::null);
+    data.registry.emplace<Component::AppliedLoadRef>(node).load_entities.push_back(load);
+
+    EXPECT_THROW(LoadSystem::apply_nodal_loads(data.registry, 1.0), std::runtime_error);
+}
+
+TEST(PlanRequired, ElementResultRequiresPreparedBinding) {
+    DataContext data;
+    const entt::entity element = add_unprepared_hex(data);
+
+    const output::ElementResult result = output::read_element_result(data.registry, element);
+    EXPECT_TRUE(result.unbound);
+    EXPECT_FALSE(result.valid);
+}
+
+TEST(PlanRequired, ElementResultExportFailsForUnboundElement) {
+    DataContext data;
+    add_unprepared_hex(data);
+
+    const auto dir = std::filesystem::temp_directory_path() / "novafea_plan_required";
+    std::filesystem::create_directories(dir);
+
+    // CSV 总是写单元结果。
+    EXPECT_FALSE(CsvExporter::save((dir / "probe").string(), data));
+
+    // VTK 仅在请求单元场时写单元结果。
+    const entt::entity output_entity = data.registry.create();
+    data.registry.emplace<Component::ElementOutput>(
+        output_entity, Component::ElementOutput{{"stress"}});
+    EXPECT_FALSE(VtkExporter::save((dir / "probe.vtk").string(), data, output_entity));
+    EXPECT_FALSE(VtkExporter::save_xml((dir / "probe.vtu").string(), data, output_entity));
 }

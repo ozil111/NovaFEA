@@ -53,9 +53,9 @@ public:
      * @brief Apply nodal loads to nodes
      * @param registry EnTT registry
      * @param t Current time (for curve evaluation)
-     * @details Uses the nodal-load bindings of the prepared solve plan when
-     *          present, otherwise resolves the model's AppliedLoadRef /
-     *          NodalLoad declarations directly (direct kernel callers).
+     * @details Consumes the nodal-load bindings of the prepared discrete
+     *          problem; an unprepared registry is rejected (AGENTS.md P6).
+     *          Standalone resolution is available through bind_nodal_loads().
      */
     static void apply_nodal_loads(entt::registry& registry, double t);
 

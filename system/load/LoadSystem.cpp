@@ -71,15 +71,16 @@ void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
 
     size_t load_count = 0;
 
-    // The prepared discrete problem supplies the resolved (node, load, mask)
-    // bindings; direct kernel callers without a plan resolve them here.
-    std::vector<NodalLoadBinding> standalone_bindings;
+    // 系统级消费者只使用已准备的绑定 (AGENTS.md P6): 没有计划就没有离散问题,
+    // 不得在此重新解释模型的 AppliedLoadRef / NodalLoad 声明。独立求值请使用
+    // 明确的下层接口 bind_nodal_loads()。
     const prepare::SolvePlan* plan = prepare::plan(registry);
     if (plan == nullptr) {
-        standalone_bindings = bind_nodal_loads(registry);
+        throw std::runtime_error(
+            "LoadSystem: no prepared solve plan; the discrete problem must be "
+            "prepared before applying nodal loads.");
     }
-    const std::vector<NodalLoadBinding>& bindings =
-        plan != nullptr ? plan->nodal_load_bindings : standalone_bindings;
+    const std::vector<NodalLoadBinding>& bindings = plan->nodal_load_bindings;
 
     for (const NodalLoadBinding& binding : bindings) {
         auto& external_force = registry.get_or_emplace<Component::ExternalForce>(
