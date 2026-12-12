@@ -29,35 +29,25 @@ void InternalForceSystem::compute_internal_forces(entt::registry& registry) {
     reset_internal_forces(registry);
 
     // The small-strain internal-force kernel comes from the prepared discrete
-    // problem (SolvePlan); the fallback keeps direct kernel tests working.
+    // problem (SolvePlan); without a plan there is no discrete problem.
     auto element_view = registry.view<Component::Connectivity, Component::ElementType>();
     const prepare::SolvePlan* plan = prepare::plan(registry);
+    if (plan == nullptr) {
+        throw std::runtime_error(
+            "InternalForceSystem: no prepared solve plan; the discrete problem must "
+            "be prepared before computing internal forces.");
+    }
     size_t element_count = 0;
 
     for (auto element_entity : element_view) {
-        const formulation::Definition* definition = nullptr;
-        formulation::ForceKernel kernel = formulation::ForceKernel::None;
-        if (plan != nullptr) {
-            const prepare::ElementBinding* binding = plan->binding(element_entity);
-            if (binding == nullptr) {
-                spdlog::error("InternalForceSystem: element is not bound in the "
-                              "prepared solve plan; skipped");
-                continue;
-            }
-            definition = binding->definition;
-            kernel = binding->force_kernel;
-        } else {
-            bool legacy = false;
-            std::string why;
-            definition =
-                formulation::resolve_element(registry, element_entity, &legacy, &why);
-            if (definition == nullptr) {
-                spdlog::error("InternalForceSystem: element has no internal-force "
-                              "kernel: {}", why);
-                continue;
-            }
-            kernel = definition->internal_force;
+        const prepare::ElementBinding* binding = plan->binding(element_entity);
+        if (binding == nullptr) {
+            spdlog::error("InternalForceSystem: element is not bound in the "
+                          "prepared solve plan; skipped");
+            continue;
         }
+        const formulation::Definition* definition = binding->definition;
+        const formulation::ForceKernel kernel = binding->force_kernel;
 
         switch (kernel) {
             case formulation::ForceKernel::C3D8R:

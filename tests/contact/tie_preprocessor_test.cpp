@@ -14,12 +14,22 @@
 #include "components/contact_components.h"
 #include "components/mesh_components.h"
 #include "contact/ContactPreprocessor.h"
+#include "element/FormulationRegistry.h"
 #include "exporter_json/JsonExporter.h"
 #include "linearstatic_runner.h"
 #include "parser_abaqus/AbaqusParser.h"
 #include "parser_json/JsonParser.h"
+#include "prepare/PrepareAnalysis.h"
 
 namespace {
+
+// 求解入口只消费已准备的离散问题 (docs/design.md P6): 直接调用 runner 的用例
+// 必须先准备, 且准备必须在任何模型修改 (如手工移动节点、改 mortar 开关) 之后。
+void prepare_linear(DataContext& c) {
+    const prepare::Result prepared =
+        prepare::prepare(c, formulation::AnalysisKind::LinearStatic);
+    ASSERT_TRUE(prepared.ok) << (prepared.errors.empty() ? "" : prepared.errors.front());
+}
 
 // Independent pairs of stacked hexes: master top and slave bottom are z=0.
 std::string blocks(double thickness = 1.0, int pairs = 1) {
@@ -220,6 +230,7 @@ TEST_F(TiePreprocessor, MortarTieDoesNotDisableIndependentPenaltyTie) {
         for (auto [e, id, tie] : r.view<Component::ContactID, Component::ContactTie>().each()) {
             tie.mortar_elimination = mixed && id.value == 2;
         }
+        prepare_linear(c);
         run_linearstatic_solver(c);
         ASSERT_TRUE(r.ctx().contains<TiePairCollection>());
         const auto& pairs = r.ctx().get<TiePairCollection>().ties;
@@ -439,6 +450,7 @@ TEST_F(TiePreprocessor, AdjustMatchesManuallyRelocatedGeometry) {
                 }
             }
         }
+        prepare_linear(c);
         run_linearstatic_solver(c);
         for (auto [n, uid, d] : r.view<Component::NodeUid, Component::Displacement>().each()) {
             const Eigen::Vector3d v(d.dx, d.dy, d.dz);
@@ -457,6 +469,7 @@ TEST_F(TiePreprocessor, AdjustWithZeroLoadProducesNoDisplacement) {
     DataContext c;
     ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1, false, "ADJUST=YES"));
     auto& r = c.registry;
+    prepare_linear(c);
     run_linearstatic_solver(c);
     for (auto [n, uid, d] : r.view<Component::NodeUid, Component::Displacement>().each()) {
         EXPECT_LT(Eigen::Vector3d(d.dx, d.dy, d.dz).norm(), 1e-12) << uid.value;

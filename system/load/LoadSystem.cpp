@@ -177,14 +177,12 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                                          double ramp_endtime,
                                          std::vector<Eigen::Triplet<double>>* force_derivative) {
     const auto* plan = prepare::plan(registry);
-    // Direct operator callers may supply a registry without an analysis plan.
-    std::vector<SurfacePressureBinding> standalone_bindings;
     if (plan == nullptr) {
-        std::vector<std::string> errors;
-        standalone_bindings = bind_surface_pressures(registry, errors);
-        if (!errors.empty()) throw std::runtime_error(errors.front());
+        throw std::runtime_error(
+            "LoadSystem: no prepared solve plan; the discrete problem must be "
+            "prepared before applying surface pressures.");
     }
-    const auto& bindings = plan != nullptr ? plan->surface_pressures : standalone_bindings;
+    const auto& bindings = plan->surface_pressures;
     if (bindings.empty()) return;
 
     // Follower-load support: when a displacement vector is provided, face

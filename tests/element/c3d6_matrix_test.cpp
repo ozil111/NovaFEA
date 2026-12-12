@@ -35,6 +35,7 @@
 #include <string>
 #include <vector>
 
+#include "DataContext.h"
 #include "TopologyData.h"
 #include "assemble/AssemblySystem.h"
 #include "components/material_components.h"
@@ -43,6 +44,7 @@
 #include "element/FormulationRegistry.h"
 #include "mass/MassSystem.h"
 #include "material/mat1/LinearElasticMatrixSystem.h"
+#include "prepare/PrepareAnalysis.h"
 
 namespace {
 
@@ -102,14 +104,15 @@ Eigen::MatrixXd read_matrix_input(const std::filesystem::path& path) {
 }
 
 /// 一个无约束 C3D6 单元（标签 101，节点 1-6），绑定线弹性材料。
+/// 装配与质量入口只消费已准备的离散问题，因此使用前必须先 prepare。
 struct WedgeFixture {
-    entt::registry registry;
+    DataContext data;
     entt::entity element = entt::null;
 };
 
 WedgeFixture make_wedge(const double (&coords)[kNodes][3]) {
     WedgeFixture fixture;
-    auto& registry = fixture.registry;
+    auto& registry = fixture.data.registry;
 
     std::vector<entt::entity> nodes;
     nodes.reserve(kNodes);
@@ -196,6 +199,10 @@ int numerical_rank(const Eigen::MatrixXd& matrix, double reference_norm2) {
 /// 刚度与质量同时对照 Abaqus 矩阵参考的公共检查。
 void expect_matches_abaqus(const std::string& name, const double (&coords)[kNodes][3]) {
     WedgeFixture fixture = make_wedge(coords);
+    const prepare::Result prepared =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic);
+    ASSERT_TRUE(prepared.ok) << (prepared.errors.empty() ? "" : prepared.errors.front());
+
     const Eigen::MatrixXd k_ref = read_matrix_input(case_dir(name) / (name + "_STIF1.mtx"));
     const Eigen::MatrixXd m_ref = read_matrix_input(case_dir(name) / (name + "_MASS1.mtx"));
     const double k_ref_norm2 = k_ref.norm();
@@ -204,7 +211,7 @@ void expect_matches_abaqus(const std::string& name, const double (&coords)[kNode
     EXPECT_LT((k_ref - k_ref.transpose()).cwiseAbs().maxCoeff(), 1e-12 * k_ref_norm2);
     EXPECT_EQ(numerical_rank(k_ref, k_ref_norm2), 11) << name;
 
-    const Eigen::MatrixXd ke = element_stiffness(fixture.registry, fixture.element);
+    const Eigen::MatrixXd ke = element_stiffness(fixture.data.registry, fixture.element);
 
     // K 对称，且与 Abaqus 参考的相对 Frobenius 误差 <= 1e-10。
     EXPECT_LT((ke - ke.transpose()).cwiseAbs().maxCoeff(), 1e-10 * ke.cwiseAbs().maxCoeff());
@@ -220,8 +227,9 @@ void expect_matches_abaqus(const std::string& name, const double (&coords)[kNode
     }
 
     // 集中质量：每节点三个平动对角项相同，节点质量之和为 rho*V。
-    MassSystem::compute_lumped_mass(fixture.registry);
-    const auto& connectivity = fixture.registry.get<Component::Connectivity>(fixture.element);
+    MassSystem::compute_lumped_mass(fixture.data.registry);
+    const auto& connectivity =
+        fixture.data.registry.get<Component::Connectivity>(fixture.element);
     ASSERT_EQ(connectivity.nodes.size(), static_cast<std::size_t>(kNodes));
 
     double max_reference_nodal_mass = 0.0;
@@ -236,8 +244,8 @@ void expect_matches_abaqus(const std::string& name, const double (&coords)[kNode
     double total_actual = 0.0;
     for (int n = 0; n < kNodes; ++n) {
         const entt::entity node = connectivity.nodes[static_cast<std::size_t>(n)];
-        ASSERT_TRUE(fixture.registry.all_of<Component::Mass>(node)) << "node " << n + 1;
-        const double actual = fixture.registry.get<Component::Mass>(node).value;
+        ASSERT_TRUE(fixture.data.registry.all_of<Component::Mass>(node)) << "node " << n + 1;
+        const double actual = fixture.data.registry.get<Component::Mass>(node).value;
         const double reference = m_ref(3 * n, 3 * n);
         EXPECT_NEAR(actual, reference, 1e-10 * std::abs(reference) + 1e-20)
             << name << " node " << n + 1;

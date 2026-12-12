@@ -3,13 +3,19 @@
 #include <Eigen/Sparse>
 #include <array>
 #include <cmath>
+#include <memory>
 #include <vector>
 
+#include "DataContext.h"
 #include "DofMap.h"
+#include "TopologyData.h"
 #include "components/load_components.h"
+#include "components/material_components.h"
 #include "components/mesh_components.h"
+#include "element/FormulationRegistry.h"
 #include "element/c3d8r/C3D8RHyper53.h"
 #include "load/LoadSystem.h"
+#include "prepare/PrepareAnalysis.h"
 
 namespace {
 using Vector = Eigen::Matrix<double, 24, 1>;
@@ -17,33 +23,69 @@ using Matrix = Eigen::Matrix<double, 24, 24>;
 constexpr std::array<double, 24> cube = {
     0,0,0, 1,0,0, 1,1,0, 0,1,0, 0,0,1, 1,0,1, 1,1,1, 0,1,1};
 
+// 面压算子只消费已准备的离散问题 (SolvePlan::surface_pressures)，因此本夹具
+// 在首次求值前准备一次；载荷变化后重新准备。
 struct PressureHex {
-    entt::registry registry;
+    DataContext data;
     std::vector<entt::entity> nodes;
+    bool prepared = false;
 
     explicit PressureHex(const std::array<double, 24>& x = cube) {
-        auto& map = registry.ctx().emplace<DofMap>();
-        map.num_total_dofs = 24;
-        map.node_to_dof_index.resize(8);
+        auto& registry = data.registry;
         for (int a = 0; a < 8; ++a) {
             auto node = registry.create();
             nodes.push_back(node);
             registry.emplace<Component::Position>(node, x[3*a], x[3*a+1], x[3*a+2]);
-            map.node_to_dof_index[a] = 3*a;
         }
         auto element = registry.create();
         registry.emplace<Component::ElementUid>(element, 1);
+        registry.emplace<Component::ElementType>(element, 308);
         registry.emplace<Component::Connectivity>(element, nodes);
+        registry.emplace<Component::ElementFormulation>(
+            element, Component::ElementFormulation{
+                         "C3D8", 8, "tests/load/surface_pressure_tangent_test.cpp"});
+
+        const entt::entity material = registry.create();
+        registry.emplace<Component::MaterialID>(material, 1);
+        registry.emplace<Component::MaterialModel>(
+            material, Component::MaterialModel{"IsotropicElastic"});
+        registry.emplace<Component::LinearElasticParams>(
+            material, Component::LinearElasticParams{1.0, 1.0, 0.3});
+
+        auto topology = std::make_unique<TopologyData>();
+        topology->element_uid_to_material_map.assign(2, entt::null);
+        topology->element_uid_to_material_map[1] = material;
+        registry.ctx().emplace<std::unique_ptr<TopologyData>>(std::move(topology));
     }
 
     void add(double p, std::vector<std::pair<int,int>> faces) {
+        auto& registry = data.registry;
         auto& load = registry.emplace<Component::SurfacePressureLoad>(registry.create());
         load.value = p;
         load.faces = std::move(faces);
+        prepared = false;
+    }
+
+    void prepare_if_needed() {
+        if (prepared) return;
+        const prepare::Result result =
+            prepare::prepare(data, formulation::AnalysisKind::LinearStatic);
+        EXPECT_TRUE(result.ok) << (result.errors.empty() ? "" : result.errors.front());
+        prepared = true;
+        // 自由度编号对面压算子无关紧要; 固定为节点顺序 (3*a + d)，与本文件其余
+        // 按节点顺序书写的向量保持一致。
+        auto& dof_map = data.registry.ctx().get<DofMap>();
+        for (int a = 0; a < 8; ++a) {
+            dof_map.node_to_dof_index[static_cast<std::uint32_t>(entt::to_entity(nodes[a]))] =
+                3 * a;
+        }
+        dof_map.num_total_dofs = 24;
     }
 
     Vector forces(const double* u, std::vector<Eigen::Triplet<double>>* d = nullptr,
                   double t = 1., double end = 0.) {
+        prepare_if_needed();
+        auto& registry = data.registry;
         LoadSystem::reset_external_forces(registry);
         LoadSystem::apply_surface_pressures(registry, t, u, end, d);
         Vector f = Vector::Zero();

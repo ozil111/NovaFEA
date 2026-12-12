@@ -154,6 +154,9 @@ TEST(PrepareAnalysis, BindsMixedFormulationsIndependentlyOfInputOrder) {
         const entt::entity material = data.registry.view<Component::MaterialID>().front();
         add_topology_binding(data, material, {1});
         add_cube(data, 1, npts, 0.0, name, property);
+        const prepare::Result prepared =
+            prepare::prepare(data, formulation::AnalysisKind::LinearStatic);
+        EXPECT_TRUE(prepared.ok) << (prepared.errors.empty() ? "" : prepared.errors.front());
         return element_stiffness(data.registry,
                                  data.registry.view<Component::ElementType>().front(), 24);
     };
