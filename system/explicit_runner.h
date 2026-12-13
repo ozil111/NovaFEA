@@ -10,11 +10,16 @@
 
 #pragma once
 
+#include "AnalysisOutcome.h"
+
 // Forward declaration
 struct DataContext;
 
 /**
  * @brief Run explicit dynamics solver
  * @param data_context The data context containing the mesh and analysis configuration
+ * @return Outcome; on failure the caller must abort result export and return a
+ *         nonzero exit code (docs/design.md P5). Frame files written before the
+ *         failure are kept for diagnosis but are marked incomplete in the log.
  */
-void run_explicit_solver(DataContext& data_context);
+analysis::Outcome run_explicit_solver(DataContext& data_context);

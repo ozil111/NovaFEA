@@ -9,6 +9,7 @@
  */
 
 #include <spdlog/spdlog.h>
+#include "AnalysisOutcome.h"
 #include "DataContext.h"
 #include "components/mesh_components.h"
 #include "components/analysis_component.h"
@@ -20,6 +21,8 @@
 #include "explicit/ExplicitSolver.h"
 #include "material/dmatMain.h"
 #include "mesh/TopologySystems.h"
+#include "prepare/PrepareAnalysis.h"
+#include "state/StateManager.h"
 #include "contact/ContactPreprocessor.h"
 #include "contact/ContactSystem.h"
 #include "components/contact_components.h"
@@ -36,7 +39,7 @@
  * @brief Run explicit dynamics solver
  * @param data_context The data context containing the mesh and analysis configuration
  */
-void run_explicit_solver(DataContext& data_context) {
+analysis::Outcome run_explicit_solver(DataContext& data_context) {
     spdlog::info("Starting explicit dynamics solver...");
     
     // 1. Initialize material D matrices
@@ -52,9 +55,17 @@ void run_explicit_solver(DataContext& data_context) {
         spdlog::info("Computed D matrices for {} material(s).", material_count);
     }
     
-    // 2. Build DOF map (needed for boundary conditions)
-    spdlog::info("Building DOF map...");
-    DofNumberingSystem::build_dof_map(data_context.registry);
+    // 2. 已准备的离散问题: 自由度映射、接触面与载荷绑定都在其中。
+    const prepare::SolvePlan* plan = prepare::plan(data_context.registry);
+    if (plan == nullptr) {
+        spdlog::error("Explicit: no prepared discrete problem.");
+        return analysis::Outcome::failure(
+            "Explicit: no prepared discrete problem; call prepare() first.");
+    }
+    if (!data_context.registry.ctx().contains<DofMap>()) {
+        spdlog::error("Explicit: prepared problem has no DOF map.");
+        return analysis::Outcome::failure("Explicit: prepared problem has no DOF map.");
+    }
 
     // Mass/internal force systems need TopologyData for the (element -> material)
     // mapping. Build it lazily like the implicit solver does before assembly.
@@ -67,50 +78,51 @@ void run_explicit_solver(DataContext& data_context) {
     spdlog::info("Computing lumped mass matrix...");
     MassSystem::compute_lumped_mass(data_context.registry);
 
-    // 3.5 Contact preprocessing: materialize contact surfaces when the model
-    //     defines "contact" entities. Failure aborts the solve (empty surfaces,
-    //     unknown elesets etc. are reported by the preprocessor).
-    bool has_contact = data_context.registry.view<Component::ContactID>().size() > 0;
-    if (has_contact) {
-        spdlog::info("Preprocessing contact definitions...");
-        if (!ContactPreprocessor::build_contact_surfaces(data_context.registry)) {
-            spdlog::error("Explicit solver aborted: contact preprocessing failed.");
-            return;
-        }
-    }
+    // 3.5 Contact surfaces were materialized during preparation (empty surfaces,
+    //     unknown elesets etc. are rejected there).
+    const bool has_contact = data_context.registry.view<Component::ContactID>().size() > 0;
 
-    // 4. Initialize initial positions (for displacement calculation)
-    spdlog::info("Initializing initial positions...");
-    auto node_view = data_context.registry.view<Component::Position>();
-    for (auto node_entity : node_view) {
-        const auto& pos = data_context.registry.get<Component::Position>(node_entity);
-        if (!data_context.registry.all_of<Component::InitialPosition>(node_entity)) {
-            data_context.registry.emplace<Component::InitialPosition>(
-                node_entity, pos.x, pos.y, pos.z
-            );
+    // 4. 状态层: 本次分析唯一的已接受状态与试算副本 (docs/state.md)。显式运动学
+    //    (u/v/a) 由状态层权威持有; 节点组件是输出镜像, 在提交后写入, 供内力、
+    //    接触与导出读取。Position 是参考构形, 求解器不写它。
+    const auto& dof_map = data_context.registry.ctx().get<DofMap>();
+    state::StateManager& solver_state =
+        state::StateManager::register_in(data_context.registry);
+    solver_state.reset();
+    solver_state.bind(dof_map.num_total_dofs, 0, 0);
+
+    auto write_mirrors = [&data_context, &dof_map](const state::AcceptedState& s) {
+        auto& registry = data_context.registry;
+        const int ndof = static_cast<int>(s.u.size());
+        for (auto node : registry.view<Component::Position>()) {
+            const int base = dof_map.get_dof_index(node, 0);
+            const bool mapped = base >= 0 && base + 2 < ndof;
+            auto& d = registry.get_or_emplace<Component::Displacement>(
+                node, 0.0, 0.0, 0.0);
+            auto& v = registry.get_or_emplace<Component::Velocity>(node, 0.0, 0.0, 0.0);
+            auto& a = registry.get_or_emplace<Component::Acceleration>(node, 0.0, 0.0, 0.0);
+            d.dx = mapped ? s.u[base] : 0.0;
+            d.dy = mapped ? s.u[base + 1] : 0.0;
+            d.dz = mapped ? s.u[base + 2] : 0.0;
+            v.vx = mapped ? s.v[base] : 0.0;
+            v.vy = mapped ? s.v[base + 1] : 0.0;
+            v.vz = mapped ? s.v[base + 2] : 0.0;
+            a.ax = mapped ? s.a[base] : 0.0;
+            a.ay = mapped ? s.a[base + 1] : 0.0;
+            a.az = mapped ? s.a[base + 2] : 0.0;
+            if (registry.all_of<Component::ContactForce>(node)) {
+                auto& c = registry.get<Component::ContactForce>(node);
+                c.fx = 0.0;
+                c.fy = 0.0;
+                c.fz = 0.0;
+            }
         }
-    }
-    
-    // 5. Initialize velocity, acceleration, displacement and external force to
-    //    zero. ExplicitSolver::integrate() requires these components to exist
-    //    on every node; creating them here (once) keeps the hot loop free of
-    //    component emplacement.
-    spdlog::info("Initializing velocity and acceleration...");
-    for (auto node_entity : node_view) {
-        if (!data_context.registry.all_of<Component::Velocity>(node_entity)) {
-            data_context.registry.emplace<Component::Velocity>(node_entity, 0.0, 0.0, 0.0);
-        }
-        if (!data_context.registry.all_of<Component::Acceleration>(node_entity)) {
-            data_context.registry.emplace<Component::Acceleration>(node_entity, 0.0, 0.0, 0.0);
-        }
-        if (!data_context.registry.all_of<Component::Displacement>(node_entity)) {
-            data_context.registry.emplace<Component::Displacement>(node_entity, 0.0, 0.0, 0.0);
-        }
-        if (!data_context.registry.all_of<Component::ExternalForce>(node_entity)) {
-            data_context.registry.emplace<Component::ExternalForce>(node_entity, 0.0, 0.0, 0.0);
-        }
-        if (has_contact && !data_context.registry.all_of<Component::ContactForce>(node_entity)) {
-            data_context.registry.emplace<Component::ContactForce>(node_entity, 0.0, 0.0, 0.0);
+    };
+    write_mirrors(solver_state.accepted());
+    if (has_contact) {
+        for (auto node : data_context.registry.view<Component::Position>()) {
+            data_context.registry.get_or_emplace<Component::ContactForce>(
+                node, 0.0, 0.0, 0.0);
         }
     }
     
@@ -158,18 +170,31 @@ void run_explicit_solver(DataContext& data_context) {
         return frame_dir / oss.str();
     };
     auto save_frame = [has_cli_output, &data_context](const std::filesystem::path& path, entt::entity output_entity) {
-        if (has_cli_output)
-            VtkExporter::save_xml(path.string(), data_context, output_entity);
-        else
-            VtkExporter::save(path.string(), data_context, output_entity);
+        return has_cli_output
+            ? VtkExporter::save_xml(path.string(), data_context, output_entity)
+            : VtkExporter::save(path.string(), data_context, output_entity);
     };
 
     int output_index = 0;
     double next_output_time = 0.0;
     std::vector<std::pair<double, std::string>> frame_records;
+    // 失败时已写出的帧保留 (便于排查), 但必须标明序列不完整: 调用方不得把它
+    // 当成正式结果 (docs/design.md P5)。
+    auto failure = [&frame_records](std::string reason) {
+        if (!frame_records.empty()) {
+            spdlog::error("Explicit: {} frame file(s) were already written; the "
+                          "series is INCOMPLETE and is not a valid result.",
+                          frame_records.size());
+        }
+        return analysis::Outcome::failure(std::move(reason));
+    };
     if (do_output) {
         std::filesystem::create_directories(frame_dir);
-        save_frame(frame_path(0), data_context.output_entity);
+        if (!save_frame(frame_path(0), data_context.output_entity)) {
+            spdlog::error("Explicit: failed to write the initial frame '{}'.",
+                          frame_path(0).string());
+            return failure("Explicit: failed to write the initial result frame.");
+        }
         output_index = 0;
         next_output_time = output_interval;
         frame_records.emplace_back(0.0, frame_path(0).filename().string());
@@ -178,23 +203,33 @@ void run_explicit_solver(DataContext& data_context) {
     int step_count = 0;
     ContactHistory contact_history;
     while (t < total_time) {
-        // Reset and compute internal forces (based on current coordinates)
+        // Forces are evaluated on the accepted configuration (its mirrors).
         InternalForceSystem::reset_internal_forces(data_context.registry);
         InternalForceSystem::compute_internal_forces(data_context.registry);
 
-        // Reset and apply external loads
         LoadSystem::reset_external_forces(data_context.registry);
         LoadSystem::apply_nodal_loads(data_context.registry, t);
         LoadSystem::apply_surface_pressures(data_context.registry, t);
 
-        // Contact forces (based on the current configuration)
+        // Contact forces are always reset; they are only computed when the
+        // model declares contact (a stale force must never leak into a run).
+        ContactSystem::reset_contact_forces(data_context.registry);
         if (has_contact) {
-            ContactSystem::reset_contact_forces(data_context.registry);
             ContactSystem::compute_contact_forces(data_context.registry, dt);
         }
 
-        // Time integration
-        ExplicitSolver::integrate(data_context.registry, dt);
+        // 试算 → 积分 → 提交: 位移、速度、加速度与时间在同一逻辑边界生效。
+        state::AcceptedState& trial = solver_state.begin_trial();
+        ExplicitSolver::integrate(data_context.registry, dof_map,
+                                  plan->spc_binding.is_constrained, trial, dt);
+        trial.time = t + dt;
+        trial.increment = solver_state.accepted().increment + 1;
+        const state::CommitResult committed = solver_state.accept_trial();
+        if (!committed.ok) {
+            spdlog::error("Explicit: state commit failed: {}", committed.error);
+            return failure("Explicit: state commit failed: " + committed.error);
+        }
+        write_mirrors(solver_state.accepted());
 
         t += dt;
         step_count++;
@@ -222,7 +257,11 @@ void run_explicit_solver(DataContext& data_context) {
         
         if (do_output && t >= next_output_time) {
             output_index++;
-            save_frame(frame_path(output_index), data_context.output_entity);
+            if (!save_frame(frame_path(output_index), data_context.output_entity)) {
+                spdlog::error("Explicit: failed to write frame '{}'.",
+                              frame_path(output_index).string());
+                return failure("Explicit: failed to write a result frame.");
+            }
             next_output_time += output_interval;
             frame_records.emplace_back(t, frame_path(output_index).filename().string());
         }
@@ -242,25 +281,38 @@ void run_explicit_solver(DataContext& data_context) {
         std::filesystem::path pvd_path = cli_output_path;
         pvd_path.replace_extension(".pvd");
         std::ofstream pvd(pvd_path);
-        if (pvd.is_open()) {
-            pvd << "<?xml version=\"1.0\"?>\n";
-            pvd << "<VTKFile type=\"Collection\" version=\"0.1\">\n";
-            pvd << "  <Collection>\n";
-            for (const auto& [frame_time, frame_name] : frame_records) {
-                pvd << "    <DataSet timestep=\"" << frame_time
-                    << "\" part=\"0\" file=\"" << frame_name << "\"/>\n";
-            }
-            pvd << "  </Collection>\n";
-            pvd << "</VTKFile>\n";
-            spdlog::info("Wrote VTK time series collection: {}", pvd_path.string());
-        } else {
+        if (!pvd.is_open()) {
             spdlog::warn("Failed to write PVD collection: {}", pvd_path.string());
+            return failure("Explicit: failed to write the PVD time series collection '" +
+                           pvd_path.string() + "'.");
         }
+        pvd << "<?xml version=\"1.0\"?>\n";
+        pvd << "<VTKFile type=\"Collection\" version=\"0.1\">\n";
+        pvd << "  <Collection>\n";
+        for (const auto& [frame_time, frame_name] : frame_records) {
+            pvd << "    <DataSet timestep=\"" << frame_time
+                << "\" part=\"0\" file=\"" << frame_name << "\"/>\n";
+        }
+        pvd << "  </Collection>\n";
+        pvd << "</VTKFile>\n";
+        // 打开成功不代表写入成功: 关闭时才刷出缓冲区, 流状态必须在成功日志前检查。
+        pvd.close();
+        if (!pvd) {
+            spdlog::error("Failed to write PVD collection: {}", pvd_path.string());
+            return failure("Explicit: failed to write the PVD time series collection '" +
+                           pvd_path.string() + "'.");
+        }
+        spdlog::info("Wrote VTK time series collection: {}", pvd_path.string());
     }
 
     // Contact diagnostics CSV (when requested via --output-csv)
     if (has_contact && !data_context.cli_output_csv_prefix.empty()) {
-        CsvExporter::write_contact_csv(data_context.cli_output_csv_prefix + "_contact.csv",
-                                       contact_history.rows);
+        const std::string path = data_context.cli_output_csv_prefix + "_contact.csv";
+        if (!CsvExporter::write_contact_csv(path, contact_history.rows)) {
+            return failure("Explicit: failed to write the contact diagnostics CSV '" +
+                           path + "'.");
+        }
     }
+
+    return analysis::Outcome::success();
 }

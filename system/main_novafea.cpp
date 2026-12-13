@@ -15,6 +15,7 @@
 #include <spdlog/spdlog.h>
 #include "spdlog/sinks/basic_file_sink.h"
 #include "spdlog/sinks/stdout_color_sinks.h"
+#include "AnalysisOutcome.h"             // Shared failure channel of the analysis runners
 #include "parser_json/JsonParser.h"       // JSON parser
 #include "parser_abaqus/AbaqusParser.h"   // Abaqus .inp parser
 #include "exporter_json/JsonExporter.h"
@@ -454,9 +455,19 @@ int main(int argc, char* argv[]) {
             // capabilities and rejects unsupported declarations (loads, element
             // types, analysis/material combinations) before any assembly,
             // solve or result export happens.
-            if (data_context.analysis_entity != entt::null
+            const bool has_analysis =
+                data_context.analysis_entity != entt::null
                 && data_context.registry.valid(data_context.analysis_entity)
-                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity)) {
+                && data_context.registry.all_of<Component::AnalysisType>(data_context.analysis_entity);
+
+            if (explain_only && !has_analysis) {
+                // --explain must describe something: a model without an analysis
+                // definition has no discrete problem to report.
+                spdlog::error("--explain requires an analysis definition; the model declares none.");
+                return 1;
+            }
+
+            if (has_analysis) {
                 const auto& analysis =
                     data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity);
                 const bool nlgeom =
@@ -485,6 +496,7 @@ int main(int argc, char* argv[]) {
                     return 1;
                 }
 
+                // --explain 与求解走同一条准备路径: 观察的是同一份离散问题。
                 const prepare::Result prepared = prepare::prepare(data_context, kind);
                 if (!prepared.ok) {
                     spdlog::error("Analysis preparation failed; no solve or result export was performed.");
@@ -523,31 +535,41 @@ int main(int argc, char* argv[]) {
                     return 0;
                 }
 
-                if (kind == formulation::AnalysisKind::Explicit) {
-                    run_explicit_solver(data_context);
-                } else if (kind == formulation::AnalysisKind::NonlinearStatic) {
-                    if (!run_nonlinearstatic_solver(data_context)) {
-                        spdlog::error("Nonlinear static analysis failed; result export aborted.");
-                        return 1;
+                // Every analysis procedure reports through the same failure
+                // channel (system/AnalysisOutcome.h). A failed outcome aborts
+                // result export and returns a nonzero exit status, so a run
+                // that did not finish can never be mistaken for a successful
+                // one (docs/design.md P5). Exceptions from numerical kernels
+                // are caught here as the last safety net.
+                const char* analysis_label = "Analysis";
+                try {
+                    analysis::Outcome outcome;
+                    if (kind == formulation::AnalysisKind::Explicit) {
+                        analysis_label = "Explicit";
+                        outcome = run_explicit_solver(data_context);
+                    } else if (kind == formulation::AnalysisKind::NonlinearStatic) {
+                        analysis_label = "Nonlinear static";
+                        outcome = run_nonlinearstatic_solver(data_context);
+                    } else if (kind == formulation::AnalysisKind::LinearStatic) {
+                        analysis_label = "Linear static";
+                        outcome = run_linearstatic_solver(data_context);
+                    } else {
+                        // Linear perturbation *FREQUENCY extraction
+                        analysis_label = "Modal";
+                        outcome = run_modal_solver(data_context);
                     }
-                } else if (kind == formulation::AnalysisKind::LinearStatic) {
-                    try {
-                        if (!run_linearstatic_solver(data_context)) {
-                            spdlog::error("Linear static analysis failed; result export aborted.");
-                            return 1;
+                    if (outcome.failed()) {
+                        spdlog::error("{} analysis failed; result export aborted.",
+                                      analysis_label);
+                        if (!outcome.error.empty()) {
+                            spdlog::error("  {}", outcome.error);
                         }
-                    } catch (const std::exception& e) {
-                        spdlog::error("Linear static analysis failed: {}", e.what());
                         return 1;
                     }
-                } else {
-                    // Linear perturbation *FREQUENCY extraction
-                    try {
-                        run_modal_solver(data_context);
-                    } catch (const std::exception& e) {
-                        spdlog::error("Modal analysis failed: {}", e.what());
-                        return 1;
-                    }
+                } catch (const std::exception& e) {
+                    spdlog::error("{} analysis failed; result export aborted: {}",
+                                  analysis_label, e.what());
+                    return 1;
                 }
             }
 
@@ -590,6 +612,7 @@ int main(int argc, char* argv[]) {
                     spdlog::info("Successfully exported CSV results.");
                 } else {
                     spdlog::error("Failed to export CSV results.");
+                    return 1;
                 }
             }
 

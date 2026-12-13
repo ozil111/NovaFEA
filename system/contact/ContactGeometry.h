@@ -34,12 +34,12 @@ struct ProjectionResult {
 
 /**
  * @brief Coordinate accessor: fills (x, y, z) of a node in the configuration
- *        the caller is working in (Component::Position for the explicit
+ *        the caller is working in (Position + Displacement for the explicit
  *        solver, x0 + u_trial buffer for the implicit solver).
  */
 using ContactCoordFn = std::function<void(entt::entity, double&, double&, double&)>;
 
-/** Coordinate accessor reading the current Component::Position (explicit path). */
+/** Coordinate accessor reading the current configuration (explicit path). */
 ContactCoordFn position_coord_fn(entt::registry& registry);
 
 /**

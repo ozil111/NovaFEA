@@ -121,6 +121,12 @@ AssembleResult assemble_nonlinear(
     AssemblySystem::SparseMatrix* K_global
 ) {
     AssembleResult result;
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    if (plan == nullptr) {
+        throw std::runtime_error(
+            "NonlinearAssembly: no prepared solve plan; the discrete problem must "
+            "be prepared before assembling the nonlinear residual/tangent.");
+    }
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
     auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
@@ -171,55 +177,23 @@ AssembleResult assemble_nonlinear(
                 ElementCompute& out = results[static_cast<size_t>(idx)];
                 const entt::entity entity = entities[static_cast<size_t>(idx)];
 
-                // 公式身份：准备阶段已绑定；无 plan 时回退到注册表解析。
+                // 公式身份与材料/内核: 准备阶段已绑定 (SolvePlan::ElementBinding)。
                 const int type_id = registry.get<Component::ElementType>(entity).type_id;
-                const formulation::Definition* definition = nullptr;
-                const prepare::ElementBinding* bound = nullptr;
-                if (const prepare::SolvePlan* plan = prepare::plan(registry)) {
-                    bound = plan->binding(entity);
-                    if (bound == nullptr) {
-                        out.elem_ok = false;
-                        out.error = "element " + std::to_string(type_id) +
-                                    " is not bound in the prepared solve plan";
-                        continue;
-                    }
-                    definition = bound->definition;
-                } else {
-                    bool legacy = false;
-                    std::string kernel_why;
-                    definition =
-                        formulation::resolve_element(registry, entity, &legacy, &kernel_why);
-                    if (definition == nullptr) {
-                        out.elem_ok = false;
-                        out.error = "NonlinearStatic: no nonlinear kernel for topology id " +
-                                    std::to_string(type_id) + ": " + kernel_why;
-                        continue;
-                    }
-                }
-
-                // 材料与内核: 准备阶段已绑定 (SolvePlan::ElementBinding)。
-                // 无 plan 时 (直接调用内核的单测) 回退到模型查询。
-                const int eid = registry.get<Component::ElementUid>(entity).value;
-                out.uid = eid;
-                if (eid < 0 || static_cast<size_t>(eid) >= topology.element_uid_to_material_map.size()) {
+                const prepare::ElementBinding* bound = plan->binding(entity);
+                if (bound == nullptr) {
                     out.elem_ok = false;
-                    out.error = "Element ID out of range";
+                    out.error = "element " + std::to_string(type_id) +
+                                " is not bound in the prepared solve plan";
                     continue;
                 }
-                entt::entity mat_entity = entt::null;
-                bool is_hyper = false;
-                formulation::NonlinearKernel kernel = formulation::NonlinearKernel::None;
-                if (bound != nullptr) {
-                    mat_entity = bound->material.material;
-                    is_hyper = bound->material.hyperelastic;
-                    kernel = bound->nonlinear_kernel;
-                } else {
-                    mat_entity =
-                        topology.element_uid_to_material_map[static_cast<size_t>(eid)];
-                    is_hyper = mat_entity != entt::null &&
-                               registry.all_of<Component::ReducedPolynomialParams>(mat_entity);
-                    kernel = formulation::nonlinear_kernel_for(*definition, is_hyper);
-                }
+                const formulation::Definition* definition = bound->definition;
+
+                // 材料与内核: 准备阶段已绑定 (SolvePlan::ElementBinding)。
+                const int eid = registry.get<Component::ElementUid>(entity).value;
+                out.uid = eid;
+                const entt::entity mat_entity = bound->material.material;
+                const bool is_hyper = bound->material.hyperelastic;
+                const formulation::NonlinearKernel kernel = bound->nonlinear_kernel;
                 if (mat_entity == entt::null ||
                     (!is_hyper &&
                      !registry.all_of<Component::LinearElasticParams>(mat_entity))) {
@@ -267,15 +241,10 @@ AssembleResult assemble_nonlinear(
                         break;
                     }
                     const auto& p = registry.get<Component::Position>(n);
-                    // 求解期间 Position 保持初始构形; 若存在 InitialPosition 以其为准
-                    double x0 = p.x, y0 = p.y, z0 = p.z;
-                    if (registry.all_of<Component::InitialPosition>(n)) {
-                        const auto& ip = registry.get<Component::InitialPosition>(n);
-                        x0 = ip.x0; y0 = ip.y0; z0 = ip.z0;
-                    }
-                    coords0[3 * a + 0] = x0;
-                    coords0[3 * a + 1] = y0;
-                    coords0[3 * a + 2] = z0;
+                    // Position 就是参考构形: 求解器不写它, 当前构形由 u_trial 派生。
+                    coords0[3 * a + 0] = p.x;
+                    coords0[3 * a + 1] = p.y;
+                    coords0[3 * a + 2] = p.z;
                     const uint32_t nid = static_cast<uint32_t>(n);
                     const int base = dof_ptr[nid];
                     for (int d = 0; d < 3; ++d) {

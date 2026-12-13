@@ -55,6 +55,11 @@ struct AcceptedState {
     int increment = 0;
     /// Total displacement at the accepted (or candidate) configuration.
     Eigen::VectorXd u;
+    /// Nodal velocity and acceleration of the explicit path (same dof layout as
+    /// u). Implicit paths leave them empty; the explicit integrator advances
+    /// them inside the trial and commits them with u.
+    Eigen::VectorXd v;
+    Eigen::VectorXd a;
 
     /// Element history keyed by stable element id.
     std::unordered_map<ElementKey, ElementHistory> elements;
@@ -82,7 +87,9 @@ struct CommitResult {
 
 class StateManager {
 public:
-    /// Create (or replace) the manager owned by this registry context.
+    /// Return the manager owned by this registry context, creating it when
+    /// absent. Reusing keeps the epoch monotonic; a caller that starts a new
+    /// analysis calls reset() explicitly.
     static StateManager& register_in(entt::registry& registry);
     static StateManager* find(entt::registry& registry);
     static const StateManager* find(const entt::registry& registry);
@@ -100,8 +107,15 @@ public:
     void bind(int ndof, std::size_t general_contacts,
               std::size_t mortar_contacts);
 
+    /// Read-only view of the accepted state. Nothing may mutate it: the only
+    /// way an analysis advances it is accept_trial(); seed() exists for
+    /// initialization and restart, not for committing progress.
     const AcceptedState& accepted() const { return accepted_; }
-    AcceptedState& accepted() { return accepted_; }
+
+    /// Initialization / restart entry: replace the accepted state as a whole.
+    /// This is not a commit path. Any candidate built from the previous
+    /// accepted state is dropped.
+    void seed(AcceptedState state);
 
     /// Copy the accepted state into a fresh candidate. Idempotent while a
     /// trial is active (the candidate is kept, e.g. for ALM re-augmentation).

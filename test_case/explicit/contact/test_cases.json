@@ -6,7 +6,10 @@
       "tags": ["contact", "explicit", "general-contact", "regression"],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": ["explicit/contact/block_press_wall_contact.csv"],
+        "outputs": [
+          "explicit/contact/block_press_wall_contact.csv",
+          "explicit/contact/block_press_wall_disp.csv"
+        ],
         "steps": [
           {
             "command": "{solver}",
@@ -36,6 +39,13 @@
                 {"type": "negligible", "columns": ["s0_fx", "s0_fy"], "ref_column": "s0_fz", "rel_tol": 0.01, "window_frac": 0.5, "min_rows": 50}
               ]
             }
+          },
+          {
+            "actual": "explicit/contact/block_press_wall_disp.csv",
+            "baseline": "baselines/novafea/contact_block_press_wall/block_press_wall_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
           }
         ]
       }
@@ -46,7 +56,10 @@
       "tags": ["contact", "explicit", "general-contact", "regression"],
       "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
       "execution": {
-        "outputs": ["explicit/contact/two_block_impact_contact.csv"],
+        "outputs": [
+          "explicit/contact/two_block_impact_contact.csv",
+          "explicit/contact/two_block_impact_disp.csv"
+        ],
         "steps": [
           {
             "command": "{solver}",
@@ -76,6 +89,57 @@
                 {"type": "negligible", "columns": ["px", "py"], "ref_column": "pz", "ref_window": [0.05, 0.2], "rel_tol": 1e-06}
               ]
             }
+          },
+          {
+            "actual": "explicit/contact/two_block_impact_disp.csv",
+            "baseline": "baselines/novafea/contact_two_block_impact/two_block_impact_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "explicit_failure_stops_exports",
+      "description": "接触面引用空单元集必须在准备阶段被拒绝: 返回非零状态，且不得写出 JSON、VTK 或 CSV 正常结果。",
+      "tags": ["contact", "explicit", "failure-path", "regression"],
+      "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+      "execution": {
+        "outputs": [
+          "explicit/contact/failed_export.json",
+          "explicit/contact/failed_result.vtk",
+          "explicit/contact/failed_result_disp.csv",
+          "explicit/contact/failed_result_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-i", "explicit/contact/empty_contact_surface.jsonc",
+              "--export", "explicit/contact/failed_export.json",
+              "--output", "explicit/contact/failed_result.vtk",
+              "--output-csv", "explicit/contact/failed_result"
+            ],
+            "timeout": 120,
+            "expected": {
+              "return_code": 1,
+              "output_contains": [
+                "Contact 1: surface eleset is empty.",
+                "Analysis preparation failed; no solve or result export was performed."
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "core_regressions/assert_regression.py", "absent",
+              "explicit/contact/failed_export.json",
+              "explicit/contact/failed_result.vtk",
+              "explicit/contact/failed_result_disp.csv",
+              "explicit/contact/failed_result_elements.csv"
+            ],
+            "expected": {"return_code": 0}
           }
         ]
       }

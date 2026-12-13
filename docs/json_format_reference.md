@@ -605,7 +605,7 @@ NovaFEA_app -i model.jsonc -e output.jsonc
 
 主要选项（`NovaFEA_app --help`）：
 - `--input-file, -i <file>`：输入文件（`.json` / `.jsonc`，按扩展名自动选择解析器）
-- `--export, -e <file>`：导出预处理网格（`.json` / `.jsonc`）
+- `--export, -e <file>`：导出预处理网格（`.json` / `.jsonc`）。导出的是参考构形：准备阶段的参考几何修正（如 Tie ADJUST）会体现在其中，求解状态与位移不在其中。
 - `--output, -o <file>`：输出结果文件（`.vtk`）
 - `--output-csv <prefix>`：输出 CSV 结果前缀
 - `--script, -s <file>`：脚本模式（每行一条命令，`#` 为注释）

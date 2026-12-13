@@ -2328,6 +2328,58 @@ TEST(TieElimination, S65_1ChainMatchesAbaqusReduction) {
     EXPECT_NEAR(u[left_slave] - left_weight * u[intermediate], 0.0, 1e-14);
 }
 
+TEST(TieElimination, TwoPathsToSameMasterAccumulate) {
+    // Two chained paths reach the same terminal master dof, so the expanded
+    // row must sum both contributions:
+    //   a = 0.5 b + 0.5 c,  b = 0.25 d + 0.75 e,  c = 0.75 d + 0.25 e
+    // is exactly a = 0.5 d + 0.5 e. Keeping the b and c rows and replacing
+    // only the first row by that equivalent form must leave the whole
+    // displacement vector unchanged. This locks the weight accumulation in
+    // the chain substitution only; the geometric projection stays covered by
+    // the Abaqus-validated weight tests above.
+    constexpr int a = 0;
+    constexpr int b = 1;
+    constexpr int c = 2;
+    constexpr int d = 3;
+    constexpr int e = 4;
+    constexpr int ndof = 5;
+
+    const Eigen::MatrixXd B =
+        (Eigen::MatrixXd(5, 5) << 2.0, 1.0, 0.0, 1.0, 0.0,  //
+         1.0, 3.0, 1.0, 0.0, 1.0,                          //
+         0.0, 1.0, 2.0, 1.0, 1.0,                          //
+         1.0, 0.0, 1.0, 4.0, 1.0,                          //
+         0.0, 1.0, 1.0, 1.0, 3.0)
+            .finished();
+    const Eigen::MatrixXd K =
+        B.transpose() * B + Eigen::MatrixXd::Identity(ndof, ndof);
+    const Eigen::VectorXd F =
+        (Eigen::VectorXd(5) << 1.0, -0.5, 0.75, 2.0, -1.25).finished();
+
+    const std::vector<TieRow> chained = {
+        {a, {{b, 0.5}, {c, 0.5}}},
+        {b, {{d, 0.25}, {e, 0.75}}},
+        {c, {{d, 0.75}, {e, 0.25}}},
+    };
+    const std::vector<TieRow> substituted = {
+        {a, {{d, 0.5}, {e, 0.5}}},
+        {b, {{d, 0.25}, {e, 0.75}}},
+        {c, {{d, 0.75}, {e, 0.25}}},
+    };
+
+    Eigen::VectorXd u_chained;
+    Eigen::VectorXd u_substituted;
+    ASSERT_TRUE(tiemortar::solve_with_tie_elimination(
+        to_sparse(K), F, chained, {}, Eigen::VectorXd(), u_chained));
+    ASSERT_TRUE(tiemortar::solve_with_tie_elimination(
+        to_sparse(K), F, substituted, {}, Eigen::VectorXd(), u_substituted));
+    ASSERT_EQ(u_chained.size(), ndof);
+    ASSERT_EQ(u_substituted.size(), ndof);
+    for (int i = 0; i < ndof; ++i) {
+        EXPECT_NEAR(u_chained[i], u_substituted[i], 1e-12) << "dof " << i;
+    }
+}
+
 // ===========================================================================
 // 4./5. C3D8R patch tests
 // ===========================================================================

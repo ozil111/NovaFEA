@@ -59,38 +59,22 @@ std::filesystem::path NonlinearStaticOutput::frame_path(int index) const {
     return frame_dir_ / oss.str();
 }
 
-void NonlinearStaticOutput::save_frame(const std::filesystem::path& path) const {
-    if (has_cli_output_)
-        VtkExporter::save_xml(path.string(), data_context_, data_context_.output_entity);
-    else
-        VtkExporter::save(path.string(), data_context_, data_context_.output_entity);
-}
-
-// 帧导出后恢复 Position 到初始构型: 隐式求解以 "Position=x0 + 位移向量"
-// 为几何基准 (如 ImplicitContact 的试扰坐标 x0 + u), 循环内更新 Position
-// 仅用于导出, 不能污染后续增量的接触/载荷几何。
-void NonlinearStaticOutput::restore_positions() {
-    auto node_view = registry_.view<Component::Position, Component::InitialPosition>();
-    for (auto node_entity : node_view) {
-        const auto& x0 = registry_.get<Component::InitialPosition>(node_entity);
-        auto& pos = registry_.get<Component::Position>(node_entity);
-        pos.x = x0.x0;
-        pos.y = x0.y0;
-        pos.z = x0.z0;
+bool NonlinearStaticOutput::save_frame(const std::filesystem::path& path) const {
+    const bool ok = has_cli_output_
+        ? VtkExporter::save_xml(path.string(), data_context_, data_context_.output_entity)
+        : VtkExporter::save(path.string(), data_context_, data_context_.output_entity);
+    if (!ok) {
+        spdlog::error("NonlinearStatic: failed to write frame '{}'.", path.string());
     }
+    return ok;
 }
 
-// 位移写回 (帧输出与求解结束时共用)
+// 位移写回 (帧输出与求解结束时共用)。只写 Component::Displacement:
+// Position 是参考构形, 求解器不写它, 当前构形由导出器派生。
 void NonlinearStaticOutput::write_back_displacements(const Eigen::VectorXd& u) {
     auto node_view = registry_.view<Component::Position>();
     for (auto node_entity : node_view) {
         if (!dof_map_.has_node(node_entity)) continue;
-
-        auto& pos = registry_.get<Component::Position>(node_entity);
-        if (!registry_.all_of<Component::InitialPosition>(node_entity)) {
-            registry_.emplace<Component::InitialPosition>(node_entity, pos.x, pos.y, pos.z);
-        }
-        const auto& x0 = registry_.get<Component::InitialPosition>(node_entity);
 
         const int ix = dof_map_.get_dof_index(node_entity, 0);
         const int iy = dof_map_.get_dof_index(node_entity, 1);
@@ -108,46 +92,45 @@ void NonlinearStaticOutput::write_back_displacements(const Eigen::VectorXd& u) {
             disp.dy = dy;
             disp.dz = dz;
         }
-
-        pos.x = x0.x0 + dx;
-        pos.y = x0.y0 + dy;
-        pos.z = x0.z0 + dz;
     }
 }
 
-void NonlinearStaticOutput::begin_frame_series() {
-    if (!do_output_) return;
+bool NonlinearStaticOutput::begin_frame_series() {
+    if (!do_output_) return true;
     std::filesystem::create_directories(frame_dir_);
     // 初始帧前写回零位移, 保证第 0 帧也输出 Displacement 字段 (与显式路径一致)
     write_back_displacements(Eigen::VectorXd::Zero(ndof_));
-    save_frame(frame_path(0));
+    if (!save_frame(frame_path(0))) return false;
     next_output_time_ = output_interval_;
     frame_records_.emplace_back(0.0, frame_path(0).filename().string());
+    return true;
 }
 
-void NonlinearStaticOutput::output_frame_if_due(double t, const Eigen::VectorXd& u) {
-    if (!do_output_ || t < next_output_time_ - 1.0e-12) return;
+bool NonlinearStaticOutput::output_frame_if_due(double t, const Eigen::VectorXd& u) {
+    if (!do_output_ || t < next_output_time_ - 1.0e-12) return true;
     ++output_index_;
     write_back_displacements(u);
-    save_frame(frame_path(output_index_));
-    restore_positions();
+    // 写失败的帧不进入结果索引: PVD 不得引用不存在的帧 (docs/design.md P5)。
+    if (!save_frame(frame_path(output_index_))) return false;
     next_output_time_ += output_interval_;
     frame_records_.emplace_back(t, frame_path(output_index_).filename().string());
+    return true;
 }
 
-void NonlinearStaticOutput::write_final_frame_if_needed(double t, const Eigen::VectorXd& u) {
-    if (!do_output_) return;
+bool NonlinearStaticOutput::write_final_frame_if_needed(double t, const Eigen::VectorXd& u) {
+    if (!do_output_) return true;
     if (!(frame_records_.empty() ||
-          frame_records_.back().first < t - 1.0e-12)) return;
+          frame_records_.back().first < t - 1.0e-12)) return true;
     ++output_index_;
     write_back_displacements(u);
-    save_frame(frame_path(output_index_));
+    if (!save_frame(frame_path(output_index_))) return false;
     frame_records_.emplace_back(t, frame_path(output_index_).filename().string());
+    return true;
 }
 
 // PVD 时间序列集合 (有 CLI 输出时), 与显式求解器一致
-void NonlinearStaticOutput::write_pvd() {
-    if (!has_cli_output_ || frame_records_.empty()) return;
+bool NonlinearStaticOutput::write_pvd() {
+    if (!has_cli_output_ || frame_records_.empty()) return true;
     std::filesystem::path pvd_path = cli_output_path_;
     pvd_path.replace_extension(".pvd");
     std::ofstream pvd(pvd_path);
@@ -161,20 +144,31 @@ void NonlinearStaticOutput::write_pvd() {
         }
         pvd << "  </Collection>\n";
         pvd << "</VTKFile>\n";
+        pvd.flush();
+        if (!pvd) {
+            spdlog::error("Failed to write PVD collection: {}", pvd_path.string());
+            return false;
+        }
         spdlog::info("Wrote VTK time series collection: {}", pvd_path.string());
-    } else {
-        spdlog::warn("Failed to write PVD collection: {}", pvd_path.string());
+        return true;
     }
+    spdlog::error("Failed to write PVD collection: {}", pvd_path.string());
+    return false;
 }
 
 // 接触诊断 CSV (命令行指定 --output-csv 且存在接触时)
-void NonlinearStaticOutput::write_contact_csv(bool has_contact) {
+bool NonlinearStaticOutput::write_contact_csv(bool has_contact) {
     if (!has_contact ||
         data_context_.cli_output_csv_prefix.empty() ||
-        !registry_.ctx().contains<ContactHistory>()) return;
+        !registry_.ctx().contains<ContactHistory>()) return true;
     const auto& history = registry_.ctx().get<ContactHistory>();
-    CsvExporter::write_contact_csv(data_context_.cli_output_csv_prefix + "_contact.csv",
-                                   history.rows);
+    const std::string path = data_context_.cli_output_csv_prefix + "_contact.csv";
+    if (!CsvExporter::write_contact_csv(path, history.rows)) {
+        spdlog::error("NonlinearStatic: failed to write the contact diagnostics CSV '{}'.",
+                      path);
+        return false;
+    }
+    return true;
 }
 
 void NonlinearStaticOutput::write_final_displacements(const Eigen::VectorXd& u) {

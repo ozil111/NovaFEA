@@ -27,31 +27,26 @@
 #include <stdexcept>
 
 // The element formulation is resolved once during analysis preparation and
-// stored in the SolvePlan; assembly only consumes that binding. The legacy
-// fallback below keeps direct callers (explicit solver, unit tests that build
-// a registry by hand) working during the transition.
+// stored in the SolvePlan; assembly only consumes that binding. Without a
+// prepared plan there is no discrete problem to assemble (docs/design.md P6).
 namespace {
 formulation::StiffnessKernel resolve_stiffness_kernel(const entt::registry& registry,
                                                       entt::entity element_entity,
                                                       std::string* error_msg) {
-    if (const prepare::SolvePlan* plan = prepare::plan(registry)) {
-        const prepare::ElementBinding* binding = plan->binding(element_entity);
-        if (binding == nullptr) {
-            if (error_msg) *error_msg = "element is not bound in the prepared solve plan";
-            return formulation::StiffnessKernel::None;
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    if (plan == nullptr) {
+        if (error_msg) {
+            *error_msg = "no prepared solve plan; the discrete problem must be "
+                         "prepared before assembly";
         }
-        return binding->stiffness_kernel;
-    }
-
-    std::string why;
-    bool legacy = false;
-    const formulation::Definition* definition =
-        formulation::resolve_element(registry, element_entity, &legacy, &why);
-    if (definition == nullptr) {
-        if (error_msg) *error_msg = why;
         return formulation::StiffnessKernel::None;
     }
-    return definition->stiffness;
+    const prepare::ElementBinding* binding = plan->binding(element_entity);
+    if (binding == nullptr) {
+        if (error_msg) *error_msg = "element is not bound in the prepared solve plan";
+        return formulation::StiffnessKernel::None;
+    }
+    return binding->stiffness_kernel;
 }
 } // namespace
 
@@ -82,6 +77,13 @@ bool AssemblySystem::compute_element_stiffness_dispatcher(
 
     if (!registry.all_of<Component::ElementType>(element_entity)) {
         return fail("Element entity missing ElementType component");
+    }
+
+    // The kernel comes from the prepared discrete problem; without a plan there
+    // is nothing to dispatch (docs/design.md P6).
+    if (prepare::plan(registry) == nullptr) {
+        return fail("no prepared solve plan; the discrete problem must be prepared "
+                    "before assembly");
     }
 
     int type_id = registry.get<Component::ElementType>(element_entity).type_id;
@@ -226,8 +228,9 @@ void AssemblySystem::assemble_stiffness(
     spdlog::info("AssemblySystem: Starting stiffness matrix assembly...");
 
     if (prepare::plan(registry) == nullptr) {
-        spdlog::warn("AssemblySystem: no prepared solve plan; deriving element "
-                     "formulations from the legacy integration-point representation");
+        throw std::runtime_error(
+            "AssemblySystem: no prepared solve plan; the discrete problem must be "
+            "prepared before assembly.");
     }
 
     // 1. Get the ready-made DofMap from the Context (DofNumberingSystem must run first)

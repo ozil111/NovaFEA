@@ -10,16 +10,16 @@
 
 #pragma once
 
+#include "AnalysisOutcome.h"
+
 // Forward declaration
 struct DataContext;
 
 /**
  * @brief Run linear static solver (K u = f with SPC constraints)
  * @param data_context The data context containing the mesh and analysis configuration
- * @return true on success; false when the model could not be assembled or solved
- *         (the caller must abort result export and return a nonzero exit code).
- * @throws std::runtime_error If mortar tie preprocessing fails (including
- *         an ADJUST move that would invalidate reference element geometry).
+ * @return Outcome; on failure the caller must abort result export and return a
+ *         nonzero exit code (docs/design.md P5).
  */
-bool run_linearstatic_solver(DataContext& data_context);
+analysis::Outcome run_linearstatic_solver(DataContext& data_context);
 

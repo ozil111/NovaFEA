@@ -54,6 +54,9 @@ struct ElementResult {
     int uid = -1;      ///< 稳定单元标识 (Component::ElementUid)，缺失时为 -1
     int type_id = 0;   ///< 拓扑 id (Component::ElementType)
     bool valid = false;  ///< false 表示没有可用结果，写文件方按缺失值处理
+    /// true 表示该单元不属于已准备的离散问题 (没有计划或计划未绑定它)。
+    /// 写文件方必须把这种情况报告为导出失败, 而不是输出看似有效的结果。
+    bool unbound = false;
     StrainMeasure strain_measure = StrainMeasure::SmallStrain;
     int n_ip = 1;      ///< 真实积分点个数
     double evol = 0.0; ///< 单元体积（Abaqus EVOL 口径）
@@ -80,6 +83,9 @@ struct ElementResult {
  * @param registry  模型与离散问题的 registry（只读）
  * @param element   单元实体
  * @param coverage  调用方支持的拓扑范围；范围外的单元返回无效结果
+ * @details 需要已准备的离散问题：材料、公式身份与积分规则都取自
+ *          prepare::SolvePlan 的单元绑定。计划缺失或未绑定该单元时返回
+ *          unbound=true 的无效结果 (AGENTS.md P6)，不得由模型组件重新推导。
  */
 ElementResult read_element_result(const entt::registry& registry, entt::entity element,
                                   const ElementCoverage& coverage = ElementCoverage{});
@@ -100,10 +106,14 @@ public:
     /// 读取（并缓存）单元结果；返回的引用在缓存存活期间保持有效。
     const ElementResult& get(entt::entity element);
 
+    /// 已请求但未绑定到离散问题的单元个数；> 0 时写文件方必须失败。
+    std::size_t unbound_count() const { return unbound_count_; }
+
 private:
     const entt::registry& registry_;
     ElementCoverage coverage_;
     std::unordered_map<entt::entity, ElementResult> results_;
+    std::size_t unbound_count_ = 0;
 };
 
 }  // namespace output

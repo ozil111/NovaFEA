@@ -24,6 +24,19 @@ struct SurfacePressureBinding {
 };
 
 /**
+ * @brief One nodal load resolved to its target node during preparation
+ * @details Pure binding: no time dependence and no geometry. The value is
+ *          scaled by the amplitude curve (when present) at application time.
+ */
+struct NodalLoadBinding {
+    entt::entity node;
+    entt::entity load;
+    unsigned char dof_mask;
+    double value;
+    entt::entity curve;  ///< entt::null when the load has no amplitude
+};
+
+/**
  * @class LoadSystem
  * @brief System for applying nodal loads to nodes
  * @details Applies loads from AppliedLoadRef to ExternalForce component
@@ -40,10 +53,15 @@ public:
      * @brief Apply nodal loads to nodes
      * @param registry EnTT registry
      * @param t Current time (for curve evaluation)
-     * @details Traverses nodes with AppliedLoadRef and applies loads based on NodalLoad definition.
-     *          If load has a curve reference, the load value is scaled by the curve value at time t.
+     * @details Consumes the nodal-load bindings of the prepared discrete
+     *          problem; an unprepared registry is rejected (AGENTS.md P6).
+     *          Standalone resolution is available through bind_nodal_loads().
      */
     static void apply_nodal_loads(entt::registry& registry, double t);
+
+    /// Resolve nodal-load targets without evaluating curves or forces.
+    static std::vector<NodalLoadBinding> bind_nodal_loads(
+        const entt::registry& registry);
 
     /// Resolve pressure targets without evaluating geometry or forces.
     static std::vector<SurfacePressureBinding> bind_surface_pressures(

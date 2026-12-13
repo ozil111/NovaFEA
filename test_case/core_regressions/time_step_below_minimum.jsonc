@@ -1,18 +1,38 @@
 {
-  "analysis": [
-    {"aid": 1, "analysis_type": "static", "endtime": 1.0, "fixed_time_step": 0.000001, "nlgeom": true}
-  ],
-  "boundary": [],
-  "curve": [],
-  "eleset": [],
-  "load": [],
-  "material": [],
-  "mesh": {
-    "elements": [],
-    "nodes": [
-      {"nid": 1, "x": 0.0, "y": 0.0, "z": 0.0}
-    ]
-  },
-  "nodeset": [],
-  "property": []
+    // 失败路径回归: 非线性求解在第一个增量就因步长低于下限而终止, 入口必须返回
+    // 非零状态, 且不得写出 JSON / VTK / CSV 正常结果。
+    // 固定步长 1e-6 低于默认下限 1e-5, 第一个增量即失败。
+    "analysis": [
+        {"aid": 1, "analysis_type": "static", "endtime": 1.0, "fixed_time_step": 0.000001, "nlgeom": true}
+    ],
+    "material": [
+        {"mid":1, "typeid":1, "rho":1000.0, "E":2.0e7, "nu":0.3}
+    ],
+    "property": [
+        {"pid":1, "typeid":1, "mid":1}
+    ],
+    "mesh": {
+        "nodes": [
+            {"nid":1, "x":0.0, "y":0.0, "z":0.0},
+            {"nid":2, "x":1.0, "y":0.0, "z":0.0},
+            {"nid":3, "x":1.0, "y":1.0, "z":0.0},
+            {"nid":4, "x":0.0, "y":1.0, "z":0.0},
+            {"nid":5, "x":0.0, "y":0.0, "z":1.0},
+            {"nid":6, "x":1.0, "y":0.0, "z":1.0},
+            {"nid":7, "x":1.0, "y":1.0, "z":1.0},
+            {"nid":8, "x":0.0, "y":1.0, "z":1.0}
+        ],
+        "elements": [
+            {"eid":1, "etype":308, "pid":1, "nids":[1, 2, 3, 4, 5, 6, 7, 8]}
+        ]
+    },
+    "nodeset": [
+        {"nsid":1, "name":"base_fix", "nids":[1, 2, 3, 4]}
+    ],
+    "boundary": [
+        {"bid":1, "typeid":1, "nsid":1, "dof":"all", "value":0.0}
+    ],
+    "curve": [],
+    "eleset": [],
+    "load": []
 }

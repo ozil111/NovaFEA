@@ -43,6 +43,7 @@
 #include "contact/TieMortar.h"
 #include "contact/TieGapRuntime.h"
 #include "mesh/TopologySystems.h"
+#include "prepare/PrepareAnalysis.h"
 #include "nonlinearstatic/NonlinearAssembly.h"
 #include "nonlinearstatic/NonlinearStaticOutput.h"
 #include "nonlinearstatic/NonlinearStaticConstraints.h"
@@ -67,9 +68,8 @@ constexpr double kCutbackFactor = 0.25;       // 对应 UEL pnewdt = 0.25
 
 }  // namespace
 
-bool run_nonlinearstatic_solver(DataContext& data_context) {
+analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     spdlog::info("Starting nonlinear static (NLGEOM) solver...");
-
     auto& registry = data_context.registry;
 
     // 1) 材料 D 矩阵 (输出与诊断依赖; LG 单元直接读 LinearElasticParams)
@@ -80,26 +80,24 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         }
     }
 
-    // 2) DOF map / topology
-    DofNumberingSystem::build_dof_map(registry);
+    // 2) 已准备的离散问题: 自由度映射、接触/Tie 集合、SPC 与约束行都在其中。
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    if (plan == nullptr) {
+        spdlog::error("NonlinearStatic: no prepared discrete problem.");
+        return analysis::Outcome::failure(
+            "NonlinearStatic: no prepared discrete problem; call prepare() first.");
+    }
     if (!registry.ctx().contains<DofMap>()) {
-        spdlog::error("NonlinearStatic: Failed to build DofMap.");
-        return false;
+        spdlog::error("NonlinearStatic: prepared problem has no DOF map.");
+        return analysis::Outcome::failure(
+            "NonlinearStatic: prepared problem has no DOF map.");
     }
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
         TopologySystems::extract_topology(registry);
     }
 
-    // 2.5) 接触/绑定预处理 (物化派生数据; 无定义时为 no-op)
-    if (!ContactPreprocessor::build_tie_pairs(registry)) {
-        spdlog::error("NonlinearStatic: tie preprocessing failed.");
-        return false;
-    }
-    // Dual mortar S2S ties (method "mortar"): materialize the fixed
-    // constraint rows (Puso 2004). With ADJUST (Eq. 26, alpha=1) the tied
-    // slave node coordinates are relocated — a reference-geometry change —
-    // so this must run before any geometry-dependent computation below
-    // (loads, element stiffness, contact candidate search).
+    // 2.5) 接触/绑定: 准备阶段已按固定顺序物化 (Tie ADJUST 先于所有按参考
+    //      几何冻结的绑定), 本 runner 只消费。
     bool has_mortar_tie = false;
     {
         auto tie_view = registry.view<Component::ContactTie>();
@@ -109,21 +107,6 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 break;
             }
         }
-    }
-    if (has_mortar_tie) {
-        if (!ContactPreprocessor::build_tie_mortar(registry)) {
-            spdlog::error("NonlinearStatic: mortar tie preprocessing failed; "
-                          "analysis aborted.");
-            return false;
-        }
-    }
-    if (!ContactPreprocessor::build_contact_surfaces(registry)) {
-        spdlog::error("NonlinearStatic: contact preprocessing failed.");
-        return false;
-    }
-    if (!ContactPreprocessor::build_mortar_surfaces(registry)) {
-        spdlog::error("NonlinearStatic: mortar contact preprocessing failed.");
-        return false;
     }
     const bool has_mortar_contact =
         registry.ctx().contains<MortarSurfaceCollection>() &&
@@ -167,7 +150,7 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     const int ndof = dof_map.num_total_dofs;
     if (ndof <= 0) {
         spdlog::warn("NonlinearStatic: Zero DOFs. Nothing to solve.");
-        return true;
+        return analysis::Outcome::success();
     }
 
     // 2.9) 状态层: 本次分析唯一的已接受状态与试算副本 (docs/state.md)。
@@ -219,9 +202,8 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
         dt_fixed = std::min(dt_fixed, dt_max);
     }
 
-    // 4) 约束
-    const nonlinearstatic::ConstraintInfo cons =
-        nonlinearstatic::ConstraintInfo::build(registry, ndof);
+    // 4) 约束: 准备阶段的 SPC 绑定。
+    const nonlinearstatic::ConstraintInfo& cons = plan->spc_binding;
     const std::vector<int>& old_to_free = cons.old_to_free;
     const std::vector<int>& free_to_old = cons.free_to_old;
     const int nfree = cons.nfree;
@@ -239,8 +221,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     tiemortar::TieEliminationTransform tie_transform;
     tiegap::Data tie_gap_data;
     if (has_mortar_tie) {
-        const std::vector<tiemortar::TieRow> tie_rows =
-            ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        // 固定行与保留间隙行由准备阶段绑定 (Puso 2004; ADJUST=NO 的间隙行
+        // 随变形主面法向转动, 每轮迭代重投影)。
+        const std::vector<tiemortar::TieRow>& tie_rows = plan->tie_mortar_rows;
         std::vector<int> prescribed_dofs;
         prescribed_dofs.reserve(static_cast<size_t>(ndof));
         for (int i = 0; i < ndof; ++i) {
@@ -252,12 +235,14 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             spdlog::error("NonlinearStatic: mortar tie rows invalid "
                           "(cyclic tie chain, duplicate slave or "
                           "out-of-range dof).");
-            return false;
+            return analysis::Outcome::failure(
+                "NonlinearStatic: mortar tie rows invalid (cyclic tie chain, "
+                "duplicate slave or out-of-range dof).");
         }
         spdlog::info("NonlinearStatic: {} mortar tie constraint row(s); "
                      "{} retained dof(s) after elimination.",
                      tie_rows.size(), tie_transform.nretained());
-        tie_gap_data = tiegap::build(registry, dof_map, prescribed_dofs);
+        tie_gap_data = plan->tie_gap;
         if (!tie_gap_data.empty()) {
             spdlog::info("NonlinearStatic: {} retained-gap tie row(s) use the "
                          "nonlinear deformed-normal constraint.",
@@ -317,7 +302,10 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                     "enforcement is not dependency-ordered and would leave the "
                     "upstream fixed tie violated. Use ADJUST=YES on the gap tie "
                     "or remove the chain.");
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: a tie row depends on the slave of a retained-gap "
+                    "(ADJUST=NO) tie; the nonlinear gap enforcement is not "
+                    "dependency-ordered and would leave the upstream fixed tie violated.");
             }
         }
     }
@@ -326,7 +314,15 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
     //      否则写 result/ 下的 legacy .vtk 帧序列)
     nonlinearstatic::NonlinearStaticOutput output(
         data_context, registry, dof_map, ndof, endtime);
-    output.begin_frame_series();
+    // 输出失败: 物理计算可能已完成, 但用户请求的结果文件没有完整生成; 必须让
+    // 调用方知道, 且不得把失败帧留在结果索引里 (docs/design.md P5)。
+    const auto output_failure = [](const char* what) {
+        return analysis::Outcome::failure(
+            std::string("NonlinearStatic: result output failed: ") + what);
+    };
+    if (!output.begin_frame_series()) {
+        return output_failure("the initial result frame could not be written");
+    }
 
     // 5) 载荷增量 + Newton 循环
     //    已接受状态由状态层持有: 增量起点、时间与增量号都从 accepted() 读,
@@ -354,7 +350,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             if (dt_try < dt_min) {
                 spdlog::error("NonlinearStatic: time step {} below minimum {} in increment {}. Aborting.",
                               dt_try, dt_min, increment);
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: time step fell below the minimum before the "
+                    "analysis reached its end time.");
             }
             const double t_new = std::min(t + dt_try, endtime);
             spdlog::info("Increment {}: t = {} (dt = {})", increment, t_new, t_new - t);
@@ -369,7 +367,8 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 solver_state.accepted().u, t_new, endtime);
             if (attempt.status == nonlinearstatic::NewtonStatus::kFatal) {
                 solver_state.discard_trial();
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: Newton attempt reported a fatal failure.");
             }
             if (attempt.status == nonlinearstatic::NewtonStatus::kCutback) {
                 if (direct_mode) {
@@ -377,7 +376,9 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                                   "cutback (element geometry / linear solve failure); "
                                   "analysis terminated.", increment);
                     solver_state.discard_trial();
-                    return false;
+                    return analysis::Outcome::failure(
+                        "NonlinearStatic: DIRECT mode requires a cutback (element "
+                        "geometry / linear solve failure).");
                 }
                 // 丢弃整个试算: 候选位移、候选单元历史与暂存 ALM 乘子一起消失,
                 // 下一次尝试从同一已接受状态重建 (docs/state.md)。
@@ -393,7 +394,8 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                                   "in {} iterations; analysis terminated.",
                                   increment, nonlinearstatic::kMaxNewtonIterations);
                     solver_state.discard_trial();
-                    return false;
+                    return analysis::Outcome::failure(
+                        "NonlinearStatic: DIRECT mode increment did not converge.");
                 }
                 spdlog::warn("NonlinearStatic: increment {} did not converge in {} iterations, cutting back.",
                              increment, nonlinearstatic::kMaxNewtonIterations);
@@ -444,13 +446,15 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 spdlog::error("NonlinearStatic: contact history commit failed in "
                               "increment {}; increment rejected.", increment);
                 solver_state.discard_trial();
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: contact history commit failed.");
             }
             if (!ImplicitMortarContact::commit_mortar_state(registry, trial.mortar, u_trial)) {
                 spdlog::error("NonlinearStatic: mortar history commit failed in "
                               "increment {}; increment rejected.", increment);
                 solver_state.discard_trial();
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: mortar contact history commit failed.");
             }
 
             // 提交边界: 位移、时间、增量与全部历史在同一逻辑边界生效。
@@ -461,7 +465,8 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
                 spdlog::error("NonlinearStatic: state commit failed: {}",
                               committed.error);
                 solver_state.discard_trial();
-                return false;
+                return analysis::Outcome::failure(
+                    "NonlinearStatic: state commit failed: " + committed.error);
             }
             dt = dt_try;  // 下一增量沿用当前(可能折减后的)步长
             increment_done = true;
@@ -499,23 +504,31 @@ bool run_nonlinearstatic_solver(DataContext& data_context) {
             }
 
             // 帧输出: 收敛增量到达输出时刻时保存一帧 (与显式求解器一致)
-            output.output_frame_if_due(accepted_now.time, accepted_now.u);
+            if (!output.output_frame_if_due(accepted_now.time, accepted_now.u)) {
+                return output_failure("a result frame could not be written");
+            }
         }
     }
 
     // 兜底: endtime 未落在输出网格上时补一帧最终状态
-    output.write_final_frame_if_needed(solver_state.accepted().time,
-                                       solver_state.accepted().u);
+    if (!output.write_final_frame_if_needed(solver_state.accepted().time,
+                                            solver_state.accepted().u)) {
+        return output_failure("the final result frame could not be written");
+    }
 
     // PVD 时间序列集合 (有 CLI 输出时), 与显式求解器一致
-    output.write_pvd();
+    if (!output.write_pvd()) {
+        return output_failure("the PVD time series collection could not be written");
+    }
 
     // 6) 接触诊断 CSV (命令行指定 --output-csv 且存在接触时)
-    output.write_contact_csv(has_general_contact || has_mortar_contact);
+    if (!output.write_contact_csv(has_general_contact || has_mortar_contact)) {
+        return output_failure("the contact diagnostics CSV could not be written");
+    }
 
-    // 7) 位移写回 (保留变形坐标, 供 main 后续输出)
+    // 7) 位移写回 Component::Displacement (供 main 后续输出; Position 保持参考构形)
     output.write_final_displacements(solver_state.accepted().u);
 
     spdlog::info("Nonlinear static solver completed.");
-    return true;
+    return analysis::Outcome::success();
 }

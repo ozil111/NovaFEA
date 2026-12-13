@@ -13,18 +13,32 @@
 #include "DataContext.h"
 #include "ModelDiagnostics.h"
 #include "TopologyData.h"
+#include "ContactSurfaceData.h"
+#include "MortarSurfaceData.h"
+#include "TieMortarData.h"
+#include "TiePairData.h"
+#include "DofMap.h"
 #include "components/analysis_component.h"
 #include "components/contact_components.h"
 #include "components/load_components.h"
 #include "components/material_components.h"
 #include "components/mesh_components.h"
 #include "components/property_components.h"
+#include "contact/ContactState.h"
+#include "contact/ContactSystem.h"
+#include "contact/ContactPreprocessor.h"
+#include "contact/TieGapRuntime.h"
+#include "dof/DofNumberingSystem.h"
 #include "mesh/TopologySystems.h"
+#include "prepare/SpcConstraints.h"
+#include "state/StateManager.h"
 
 #include <algorithm>
 #include <map>
 #include <memory>
 #include <stdexcept>
+#include <string>
+#include <unordered_map>
 #include <utility>
 
 namespace prepare {
@@ -52,8 +66,7 @@ std::string element_source(const entt::registry& registry, entt::entity element)
 }
 
 void report_parse_errors(const model::Diagnostics* diagnostics,
-                         std::vector<std::string>* errors) {
-    if (!diagnostics) return;
+                         std::vector<std::string>* errors) {    if (!diagnostics) return;
 
     std::size_t reported = 0;
     std::size_t total = 0;
@@ -93,13 +106,75 @@ void report_parse_errors(const model::Diagnostics* diagnostics,
     }
 }
 
+template <typename T>
+void drop_ctx(entt::registry& registry) {
+    if (registry.ctx().contains<T>()) registry.ctx().erase<T>();
+}
+
+// 重新准备意味着上一份离散问题的派生数据与求解状态全部失效
+// (docs/state.md "作用域与 epoch"): 旧自由度映射、旧接触/绑定集合、旧接触
+// 诊断与旧已接受状态都不得被新准备的分析继续使用; 上一次准备对参考几何的
+// 修正 (Tie ADJUST) 也在此还原, 使重新准备得到同一离散问题。
+void invalidate_previous_preparation(entt::registry& registry) {
+    clear_plan(registry);
+    drop_ctx<DofMap>(registry);
+    drop_ctx<ContactSurfaceCollection>(registry);
+    drop_ctx<MortarSurfaceCollection>(registry);
+    drop_ctx<TiePairCollection>(registry);
+    drop_ctx<TieMortarCollection>(registry);
+    drop_ctx<ContactHistory>(registry);
+    drop_ctx<ContactDiagnostics>(registry);
+    if (state::StateManager* manager = state::StateManager::find(registry)) {
+        manager->reset();  // 清空已接受状态与试算, epoch 递增
+    }
+
+    // 还原上一次准备改写过的参考几何 (Tie ADJUST)。先收集再修改: 遍历期间不能
+    // 擦除视图中的组件。
+    std::vector<entt::entity> adjusted_nodes;
+    for (auto node : registry.view<Component::Position, Component::PreAdjustPosition>()) {
+        adjusted_nodes.push_back(node);
+    }
+    for (auto node : adjusted_nodes) {
+        const auto& before = registry.get<Component::PreAdjustPosition>(node);
+        auto& position = registry.get<Component::Position>(node);
+        position.x = before.x;
+        position.y = before.y;
+        position.z = before.z;
+        registry.erase<Component::PreAdjustPosition>(node);
+    }
+
+    // 节点上的状态镜像与求解暂存: 位移/速度/加速度是状态层的镜像, 力分量是
+    // 每步清零重建的暂存。重新准备时全部移除, 使下一次求解从初始条件开始,
+    // 不会继承上一次的运动状态 (docs/state.md "作用域与 epoch")。
+    for (auto node : registry.view<Component::Position>()) {
+        if (registry.all_of<Component::Displacement>(node)) {
+            registry.erase<Component::Displacement>(node);
+        }
+        if (registry.all_of<Component::Velocity>(node)) {
+            registry.erase<Component::Velocity>(node);
+        }
+        if (registry.all_of<Component::Acceleration>(node)) {
+            registry.erase<Component::Acceleration>(node);
+        }
+        if (registry.all_of<Component::ExternalForce>(node)) {
+            registry.erase<Component::ExternalForce>(node);
+        }
+        if (registry.all_of<Component::InternalForce>(node)) {
+            registry.erase<Component::InternalForce>(node);
+        }
+        if (registry.all_of<Component::ContactForce>(node)) {
+            registry.erase<Component::ContactForce>(node);
+        }
+    }
+}
+
 }  // namespace
 
 Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     Result result;
     auto& registry = data_context.registry;
 
-    clear_plan(registry);
+    invalidate_previous_preparation(registry);
 
     spdlog::info("PrepareAnalysis: analysis '{}', required capabilities [{}]",
                  formulation::analysis_name(analysis),
@@ -342,12 +417,27 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
 
     // 6) 服务载荷与指定位移: 记录进入离散问题的家族与数量 (可读说明的来源)。
     {
-        std::size_t count = 0;
-        for (auto entity : registry.view<Component::BoundarySPC>()) {
-            (void)entity;
-            ++count;
+        std::unordered_map<entt::entity, std::size_t> spc_node_counts;
+        for (auto node : registry.view<Component::AppliedBoundaryRef>()) {
+            for (const auto boundary :
+                 registry.get<Component::AppliedBoundaryRef>(node).boundary_entities) {
+                ++spc_node_counts[boundary];
+            }
         }
-        plan.spc.count = count;
+        for (auto entity : registry.view<Component::BoundarySPC>()) {
+            const auto& spc = registry.get<Component::BoundarySPC>(entity);
+            std::string entry = "boundary";
+            if (const auto* id = registry.try_get<Component::BoundaryID>(entity)) {
+                entry += " bid " + std::to_string(id->value);
+            }
+            entry += ": dof '" + spc.dof + "' = " + std::to_string(spc.value);
+            if (spc.curve_entity != entt::null) entry += " (amplitude curve)";
+            const auto it = spc_node_counts.find(entity);
+            entry += ", " + std::to_string(it == spc_node_counts.end() ? 0 : it->second) +
+                     " node(s)";
+            plan.spc.entries.push_back(std::move(entry));
+        }
+        plan.spc.count = plan.spc.entries.size();
     }
     auto collect_loads = [&](ContributionBinding& target, auto view) {
         for (auto entity : view) {
@@ -357,6 +447,7 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         target.count = target.entries.size();
     };
     collect_loads(plan.nodal_loads, registry.view<Component::NodalLoad>());
+    plan.nodal_load_bindings = LoadSystem::bind_nodal_loads(registry);
     std::vector<std::string> pressure_errors;
     plan.surface_pressures = LoadSystem::bind_surface_pressures(registry, pressure_errors);
     for (const auto& error : pressure_errors) {
@@ -373,19 +464,128 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     plan.pressure_loads.count = plan.surface_pressures.size();
     collect_loads(plan.base_acceleration, registry.view<Component::BaseAccelerationLoad>());
 
+    // 6.5) 显式分析只能兑现齐次 SPC: 积分器把约束自由度的加速度清零,
+    //      非零指定位移 (含幅值曲线驱动的非零值) 与不含平动分量的约束都会被
+    //      静默忽略。必须在准备阶段拒绝, 而不是悄悄改变用户声明的问题 (P6)。
+    if (analysis == formulation::AnalysisKind::Explicit) {
+        for (auto entity : registry.view<Component::BoundarySPC>()) {
+            const auto& spc = registry.get<Component::BoundarySPC>(entity);
+            std::string why;
+            if (spc.value != 0.0) {
+                why = "prescribes the nonzero displacement " + std::to_string(spc.value);
+            } else if (spc.dof_mask == 0 && Component::parse_dof_mask(spc.dof) == 0) {
+                why = "constrains no translational dof";
+            }
+            if (why.empty()) continue;
+
+            std::string label = "boundary";
+            if (const auto* id = registry.try_get<Component::BoundaryID>(entity)) {
+                label += " bid " + std::to_string(id->value);
+            }
+            const std::string line =
+                "prepare: " + label + " (dof '" + spc.dof + "') " + why + ", which " +
+                formulation::analysis_name(analysis) +
+                " cannot apply (implemented: homogeneous SPC, constrained acceleration "
+                "set to zero); set the value to 0 and constrain translational dofs, "
+                "or choose an implicit analysis";
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+        }
+    }
+
+    // 6.6) 分析参数与空模型: 可在准备阶段判定的非法输入直接拒绝 (P6)。
+    {
+        const auto reject = [&result](const std::string& what) {
+            const std::string line = "prepare: " + what;
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+        };
+        if (plan.elements.empty()) {
+            reject("the model has no element; there is nothing to solve");
+        }
+        const entt::entity analysis_entity = data_context.analysis_entity;
+        if (analysis_entity != entt::null && registry.valid(analysis_entity)) {
+            if (const auto* end = registry.try_get<Component::EndTime>(analysis_entity)) {
+                if (!(end->value > 0.0)) {
+                    reject("analysis end time must be positive (got " +
+                           std::to_string(end->value) + ")");
+                }
+            }
+            if (const auto* dt = registry.try_get<Component::FixedTimeStep>(analysis_entity)) {
+                if (!(dt->value > 0.0)) {
+                    reject("analysis time step must be positive (got " +
+                           std::to_string(dt->value) + ")");
+                }
+            }
+            if (analysis == formulation::AnalysisKind::Modal) {
+                if (const auto* modes =
+                        registry.try_get<Component::NumEigenvalues>(analysis_entity)) {
+                    if (modes->value <= 0) {
+                        reject("requested eigenvalue count must be positive (got " +
+                               std::to_string(modes->value) + ")");
+                    }
+                }
+            }
+        }
+        const entt::entity output_entity = data_context.output_entity;
+        if (output_entity != entt::null && registry.valid(output_entity)) {
+            if (const auto* interval =
+                    registry.try_get<Component::OutputIntervalTime>(output_entity)) {
+                if (!(interval->interval_time > 0.0)) {
+                    reject("output interval must be positive (got " +
+                           std::to_string(interval->interval_time) + ")");
+                }
+            }
+        }
+    }
+
     if (!result.errors.empty()) {
         spdlog::error("PrepareAnalysis: {} problem(s); analysis and result export aborted.",
                       result.errors.size());
         return result;
     }
+    // 7) 物化离散问题: 自由度映射、接触/Tie 集合与 dof 空间约束行。
+    //    顺序固定: Tie ADJUST 改写参考几何, 必须先于所有按参考几何冻结的绑定
+    //    (penalty tie 对、接触搜索单元尺寸、质量与刚度装配)。
+    {
+        DofNumberingSystem::build_dof_map(registry);
+        if (!registry.ctx().contains<DofMap>()) {
+            const std::string line = "prepare: failed to build the DOF map";
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+            return result;
+        }
+        const DofMap& dof_map = registry.ctx().get<DofMap>();
+        const int ndof = dof_map.num_total_dofs;
 
-    if (plan.elements.empty()) {
-        // An element-free model is not a preparation error: the analysis
-        // runners already fail on it with their own diagnostics (zero DOF /
-        // stiffness size / time-step failure), and existing failure-path
-        // regressions rely on that propagation.
-        spdlog::warn("prepare: the model has no element; the solver will report "
-                     "the resulting analysis failure");
+        const auto materialize = [&](const char* what, bool ok) {
+            if (ok) return true;
+            const std::string line = std::string("prepare: ") + what + " failed";
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+            return false;
+        };
+        if (!materialize("mortar tie preprocessing", ContactPreprocessor::build_tie_mortar(registry)) ||
+            !materialize("tie preprocessing", ContactPreprocessor::build_tie_pairs(registry)) ||
+            !materialize("contact preprocessing", ContactPreprocessor::build_contact_surfaces(registry)) ||
+            !materialize("mortar contact preprocessing", ContactPreprocessor::build_mortar_surfaces(registry))) {
+            return result;
+        }
+
+        // SPC 绑定: 采集与自由度编号相关, 各 runner 只决定如何施加数值。
+        plan.spc_binding = SpcInfo::build(registry, ndof);
+
+        // Mortar tie 的 dof 空间约束行与保留间隙行 (NLGEOM)。
+        plan.tie_mortar_rows =
+            ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        std::vector<int> prescribed_dofs;
+        for (int d = 0; d < ndof; ++d) {
+            if (d < static_cast<int>(plan.spc_binding.is_constrained.size()) &&
+                plan.spc_binding.is_constrained[static_cast<size_t>(d)]) {
+                prescribed_dofs.push_back(d);
+            }
+        }
+        plan.tie_gap = tiegap::build(registry, dof_map, prescribed_dofs);
     }
 
     // 4) Readable selection summary (traces which formula was chosen and why).
@@ -435,6 +635,22 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     summarize("nodal loads", plan.nodal_loads);
     summarize("surface pressures", plan.pressure_loads);
     summarize("base acceleration", plan.base_acceleration);
+
+    // 实际计算绑定摘要: --explain 报告的是这些绑定, 而不仅是声明计数。
+    {
+        std::size_t constrained = 0;
+        for (char flag : plan.spc_binding.is_constrained) {
+            constrained += (flag != 0) ? 1 : 0;
+        }
+        const std::string line =
+            "  bound: " + std::to_string(constrained) + " constrained dof(s) of " +
+            std::to_string(plan.spc_binding.is_constrained.size()) + "; " +
+            std::to_string(plan.nodal_load_bindings.size()) + " nodal load binding(s); " +
+            std::to_string(plan.tie_mortar_rows.size()) + " mortar tie row(s); " +
+            std::to_string(plan.tie_gap.rows.size()) + " retained-gap tie row(s)";
+        spdlog::info("{}", line);
+        plan.summary.push_back(line);
+    }
 
     registry.ctx().emplace<SolvePlan>(std::move(plan));
     result.ok = true;

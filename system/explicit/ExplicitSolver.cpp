@@ -7,6 +7,7 @@
  * Author: Xiaotong Wang (or NovaFEA Team)
  */
 #include "ExplicitSolver.h"
+#include "../../data_center/DofMap.h"
 #include "../../data_center/components/mesh_components.h"
 #include "../../data_center/components/load_components.h"
 #include "../../data_center/components/contact_components.h"
@@ -15,25 +16,35 @@
 #include <spdlog/spdlog.h>
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <cstdlib>
 #include <limits>
+#include <vector>
 
-// Integration protocol: every node entity must have Velocity / Acceleration /
-// Displacement created (and Mass where applicable) by the solver driver during
-// initialization. No component may be emplaced inside integrate(); the hot
-// loop only reads and writes existing storage.
+// Integration protocol: the driver owns the state layer. integrate() reads the
+// nodal mass and force components of the accepted configuration and advances
+// the candidate state's u / v / a; the nodal components are mirrors written by
+// the driver after the commit.
 
-void ExplicitSolver::integrate(entt::registry& registry, double dt) {
-    // Step 1: Compute acceleration: a = M^-1 * (f_ext - f_int)
-    auto node_view = registry.view<Component::Position, Component::Mass, Component::Acceleration>();
+void ExplicitSolver::integrate(entt::registry& registry, const DofMap& dof_map,
+                               const std::vector<char>& is_constrained,
+                               state::AcceptedState& trial, double dt) {
+    const int ndof = dof_map.num_total_dofs;
+    if (trial.u.size() != ndof || trial.v.size() != ndof || trial.a.size() != ndof) {
+        return;  // the driver must bind the state to the prepared dof numbering
+    }
 
+    // Step 1: acceleration a = M^-1 * (f_ext - f_int + f_contact). The candidate
+    // starts as a copy of the accepted state, so the previous acceleration must
+    // not survive this step.
+    trial.a.setZero();
+    auto node_view = registry.view<Component::Position, Component::Mass>();
     for (auto node_entity : node_view) {
         const auto& mass = registry.get<Component::Mass>(node_entity);
         if (std::abs(mass.value) < 1.0e-20) {
-            continue;  // Skip nodes with zero mass
+            continue;  // nodes without mass do not accelerate
         }
 
-        // Get forces (default to zero if not present)
         double fx_net = 0.0;
         double fy_net = 0.0;
         double fz_net = 0.0;
@@ -45,7 +56,7 @@ void ExplicitSolver::integrate(entt::registry& registry, double dt) {
         }
 
         if (const auto* int_force = registry.try_get<Component::InternalForce>(node_entity)) {
-            fx_net -= int_force->fx;  // Internal force opposes motion
+            fx_net -= int_force->fx;  // internal force opposes motion
             fy_net -= int_force->fy;
             fz_net -= int_force->fz;
         }
@@ -56,77 +67,28 @@ void ExplicitSolver::integrate(entt::registry& registry, double dt) {
             fz_net += contact_force->fz;
         }
 
-        // Compute acceleration
-        auto& acceleration = registry.get<Component::Acceleration>(node_entity);
-        acceleration.ax = fx_net / mass.value;
-        acceleration.ay = fy_net / mass.value;
-        acceleration.az = fz_net / mass.value;
-    }
-
-    // Step 2: Apply boundary conditions (SPC) - set constrained accelerations to 0
-    auto boundary_view = registry.view<Component::AppliedBoundaryRef>();
-
-    for (auto node_entity : boundary_view) {
-        const auto& boundary_ref = registry.get<Component::AppliedBoundaryRef>(node_entity);
-
-        auto* acceleration = registry.try_get<Component::Acceleration>(node_entity);
-        if (!acceleration) {
+        const int base = dof_map.get_dof_index(node_entity, 0);
+        if (base < 0 || base + 2 >= ndof) {
             continue;
         }
+        trial.a[base] = fx_net / mass.value;
+        trial.a[base + 1] = fy_net / mass.value;
+        trial.a[base + 2] = fz_net / mass.value;
+    }
 
-        // Apply all SPCs attached to this node
-        for (const auto boundary_entity : boundary_ref.boundary_entities) {
-            if (!registry.valid(boundary_entity) || !registry.all_of<Component::BoundarySPC>(boundary_entity)) {
-                continue;
-            }
-
-            const auto& boundary_spc = registry.get<Component::BoundarySPC>(boundary_entity);
-
-            // Parsed at parse time; fall back to on-the-fly parsing only for
-            // components created without a mask (should not happen normally).
-            const unsigned char mask = boundary_spc.dof_mask != 0
-                ? boundary_spc.dof_mask
-                : Component::parse_dof_mask(boundary_spc.dof);
-
-            // Apply constraints (set acceleration to 0 for constrained DOFs)
-            // Note: current explicit solver only has translational DOFs (x,y,z).
-            if (mask & Component::DOF_MASK_X) {
-                acceleration->ax = 0.0;
-            }
-            if (mask & Component::DOF_MASK_Y) {
-                acceleration->ay = 0.0;
-            }
-            if (mask & Component::DOF_MASK_Z) {
-                acceleration->az = 0.0;
-            }
+    // Step 2: prepared single-point constraints (homogeneous): the acceleration
+    // of a constrained dof is zero.
+    for (int d = 0; d < ndof; ++d) {
+        if (d < static_cast<int>(is_constrained.size()) &&
+            is_constrained[static_cast<std::size_t>(d)] != 0) {
+            trial.a[d] = 0.0;
         }
     }
 
-    // Step 3: Update velocity (half-step): v_{t+1/2} = v_{t-1/2} + a_t * dt
-    // Step 4: Update position: x_{t+1} = x_t + v_{t+1/2} * dt
-    auto update_view = registry.view<Component::Position, Component::Acceleration,
-                                     Component::Velocity, Component::Displacement>();
-    for (auto node_entity : update_view) {
-        const auto& acceleration = registry.get<Component::Acceleration>(node_entity);
-        auto& velocity = registry.get<Component::Velocity>(node_entity);
-        auto& displacement = registry.get<Component::Displacement>(node_entity);
-
-        // Update velocity (half-step)
-        velocity.vx += acceleration.ax * dt;
-        velocity.vy += acceleration.ay * dt;
-        velocity.vz += acceleration.az * dt;
-
-        // Update displacement (before position)
-        displacement.dx += velocity.vx * dt;
-        displacement.dy += velocity.vy * dt;
-        displacement.dz += velocity.vz * dt;
-
-        // Update position
-        auto& position = registry.get<Component::Position>(node_entity);
-        position.x += velocity.vx * dt;
-        position.y += velocity.vy * dt;
-        position.z += velocity.vz * dt;
-    }
+    // Step 3: half-step velocity v_{t+1/2} = v_{t-1/2} + a_t * dt
+    // Step 4: displacement u_{t+1} = u_t + v_{t+1/2} * dt
+    trial.v += trial.a * dt;
+    trial.u += trial.v * dt;
 }
 
 double ExplicitSolver::compute_stable_timestep(entt::registry& registry) {

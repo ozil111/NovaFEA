@@ -23,10 +23,17 @@ std::size_t ContactGeometry::cell_hash(int ix, int iy, int iz) {
 
 ContactCoordFn position_coord_fn(entt::registry& registry) {
     return [&registry](entt::entity node, double& x, double& y, double& z) {
+        // Current configuration of the explicit path: Position (reference,
+        // never written by the solver) + Displacement.
         const auto& p = registry.get<Component::Position>(node);
         x = p.x;
         y = p.y;
         z = p.z;
+        if (const auto* d = registry.try_get<Component::Displacement>(node)) {
+            x += d->dx;
+            y += d->dy;
+            z += d->dz;
+        }
     };
 }
 

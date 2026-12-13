@@ -14,12 +14,22 @@
 #include "components/contact_components.h"
 #include "components/mesh_components.h"
 #include "contact/ContactPreprocessor.h"
+#include "element/FormulationRegistry.h"
 #include "exporter_json/JsonExporter.h"
 #include "linearstatic_runner.h"
 #include "parser_abaqus/AbaqusParser.h"
 #include "parser_json/JsonParser.h"
+#include "prepare/PrepareAnalysis.h"
 
 namespace {
+
+// 求解入口只消费已准备的离散问题 (docs/design.md P6): 直接调用 runner 的用例
+// 必须先准备, 且准备必须在任何模型修改 (如手工移动节点、改 mortar 开关) 之后。
+void prepare_linear(DataContext& c) {
+    const prepare::Result prepared =
+        prepare::prepare(c, formulation::AnalysisKind::LinearStatic);
+    ASSERT_TRUE(prepared.ok) << (prepared.errors.empty() ? "" : prepared.errors.front());
+}
 
 // Independent pairs of stacked hexes: master top and slave bottom are z=0.
 std::string blocks(double thickness = 1.0, int pairs = 1) {
@@ -220,6 +230,7 @@ TEST_F(TiePreprocessor, MortarTieDoesNotDisableIndependentPenaltyTie) {
         for (auto [e, id, tie] : r.view<Component::ContactID, Component::ContactTie>().each()) {
             tie.mortar_elimination = mixed && id.value == 2;
         }
+        prepare_linear(c);
         run_linearstatic_solver(c);
         ASSERT_TRUE(r.ctx().contains<TiePairCollection>());
         const auto& pairs = r.ctx().get<TiePairCollection>().ties;
@@ -291,6 +302,36 @@ std::map<int, Eigen::Vector3d> node_positions(entt::registry& r) {
     return out;
 }
 
+// 重新准备必须得到同一离散问题: 第二次 ADJUST 在原始参考几何上重新积分权重,
+// 而不是在上一次调整后的几何上 (docs/state.md, prepare 幂等)。
+TEST_F(TiePreprocessor, RepeatedPreparationIsIdempotent) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1));
+    auto& r = c.registry;
+
+    const auto original = node_positions(r);
+    ASSERT_TRUE(prepare::prepare(c, formulation::AnalysisKind::LinearStatic).ok);
+    const auto first = node_positions(r);
+    // 第二次准备会丢弃并重建集合, 因此这里先取值, 不保留引用。
+    const bool first_adjust_applied = r.ctx().get<TieMortarCollection>().ties.at(0).adjust_applied;
+    const std::size_t first_rows = r.ctx().get<TieMortarCollection>().ties.at(0).rows.size();
+    ASSERT_TRUE(first_adjust_applied);
+    ASSERT_EQ(first_rows, 4u);
+
+    // 第二次准备先还原参考几何, 再重新 ADJUST。
+    ASSERT_TRUE(prepare::prepare(c, formulation::AnalysisKind::LinearStatic).ok);
+    const auto second = node_positions(r);
+    const auto& second_data = r.ctx().get<TieMortarCollection>().ties.at(0);
+    ASSERT_TRUE(second_data.adjust_applied);
+    ASSERT_EQ(second_data.rows.size(), first_rows);
+
+    for (const auto& [uid, p] : first) {
+        EXPECT_LT((p - second.at(uid)).norm(), 1e-12) << uid;
+    }
+    // 调整确实发生过 (否则本用例无法检出"未还原"的实现)。
+    EXPECT_GT((first.at(9) - original.at(9)).norm(), 1e-6);
+}
+
 TEST_F(TiePreprocessor, AdjustYesMovesOnlySlaveNodesToMasterPlane) {
     DataContext c;
     ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1));
@@ -356,7 +397,9 @@ TEST_F(TiePreprocessor, AdjustRejectsInvertedAndCollapsedHexWithoutMovingNodes) 
             EXPECT_EQ(p, original.at(uid)) << uid;
         }
         EXPECT_FALSE(r.ctx().contains<TieMortarCollection>());
-        EXPECT_THROW(run_linearstatic_solver(c), std::runtime_error);
+        // The runner reports the rejected ADJUST through the shared failure
+        // channel instead of an exception (system/AnalysisOutcome.h).
+        EXPECT_TRUE(run_linearstatic_solver(c).failed());
     }
 }
 
@@ -437,6 +480,7 @@ TEST_F(TiePreprocessor, AdjustMatchesManuallyRelocatedGeometry) {
                 }
             }
         }
+        prepare_linear(c);
         run_linearstatic_solver(c);
         for (auto [n, uid, d] : r.view<Component::NodeUid, Component::Displacement>().each()) {
             const Eigen::Vector3d v(d.dx, d.dy, d.dz);
@@ -455,6 +499,7 @@ TEST_F(TiePreprocessor, AdjustWithZeroLoadProducesNoDisplacement) {
     DataContext c;
     ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1, false, "ADJUST=YES"));
     auto& r = c.registry;
+    prepare_linear(c);
     run_linearstatic_solver(c);
     for (auto [n, uid, d] : r.view<Component::NodeUid, Component::Displacement>().each()) {
         EXPECT_LT(Eigen::Vector3d(d.dx, d.dy, d.dz).norm(), 1e-12) << uid.value;

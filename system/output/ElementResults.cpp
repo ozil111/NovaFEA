@@ -19,6 +19,7 @@
 #include "element/hex20/Hex20StiffnessMatrix.h"
 #include "element/tet10/Tet10StiffnessMatrix.h"
 #include "element/tet4/Tet4StiffnessMatrix.h"
+#include "prepare/PrepareAnalysis.h"
 #include "state/StateManager.h"
 
 #include <memory>
@@ -95,6 +96,16 @@ ElementResult read_element_result(const entt::registry& registry, entt::entity e
     if (!coverage.accepts(result.type_id))
         return result;
 
+    // 单元必须属于已准备的离散问题 (AGENTS.md P6): 材料、公式身份与积分规则都
+    // 取自绑定; 未绑定的单元不得由模型组件重新推导。
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    const prepare::ElementBinding* binding =
+        plan != nullptr ? plan->binding(element) : nullptr;
+    if (binding == nullptr) {
+        result.unbound = true;
+        return result;
+    }
+
     // ---- 1. 已接受历史优先（docs/state.md；对应 UEL SVARS 提交值）----
     // 单元历史按稳定单元标识读取，不由当前位移重建。
     const state::StateManager* manager = state::StateManager::find(registry);
@@ -148,14 +159,8 @@ ElementResult read_element_result(const entt::registry& registry, entt::entity e
     }
 
     // ---- 2. 小应变恢复：复用各单元已有的恢复内核 ----
-    if (!registry.ctx().contains<std::unique_ptr<TopologyData>>())
-        return result;
-    const TopologyData& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
-    if (result.uid < 0 ||
-        static_cast<std::size_t>(result.uid) >= topology.element_uid_to_material_map.size())
-        return result;
-    const entt::entity material_entity =
-        topology.element_uid_to_material_map[static_cast<std::size_t>(result.uid)];
+    // 材料与公式身份取自已准备的离散问题 (P6)。
+    const entt::entity material_entity = binding->material.material;
     if (material_entity == entt::null ||
         !registry.all_of<Component::LinearElasticMatrix>(material_entity))
         return result;
@@ -165,14 +170,12 @@ ElementResult read_element_result(const entt::registry& registry, entt::entity e
 
     Eigen::Map<const Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(material.D);
 
-    if (result.type_id == kHex8 && formulation::element_integration_points(registry, element) > 1) {
+    const int integration_points = binding->integration_points;
+    if (result.type_id == kHex8 && integration_points > 1) {
         // C3D8I 与 C3D8 共享 308 / 8 点拓扑，但公式不同：按公式身份分派，
         // 避免把 C3D8I 静默算成 C3D8 全积分。
-        const formulation::Definition* definition =
-            formulation::resolve_element(registry, element, nullptr, nullptr);
         const bool incompatible_modes =
-            definition != nullptr &&
-            definition->stiffness == formulation::StiffnessKernel::C3D8I;
+            binding->stiffness_kernel == formulation::StiffnessKernel::C3D8I;
         Eigen::Matrix<double, 8, 6> stress;
         Eigen::Matrix<double, 8, 6> strain;
         double evol = 0.0;
@@ -232,8 +235,10 @@ ElementResultCache::ElementResultCache(const entt::registry& registry, ElementCo
 
 const ElementResult& ElementResultCache::get(entt::entity element) {
     auto it = results_.find(element);
-    if (it == results_.end())
+    if (it == results_.end()) {
         it = results_.emplace(element, read_element_result(registry_, element, coverage_)).first;
+        if (it->second.unbound) ++unbound_count_;
+    }
     return it->second;
 }
 

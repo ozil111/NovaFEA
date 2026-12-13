@@ -30,66 +30,80 @@ void LoadSystem::reset_external_forces(entt::registry& registry) {
     }
 }
 
-void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
-    // Reset external forces first
-    reset_external_forces(registry);
-
-    // Traverse nodes with AppliedLoadRef
+std::vector<NodalLoadBinding> LoadSystem::bind_nodal_loads(const entt::registry& registry) {
+    std::vector<NodalLoadBinding> bindings;
     auto node_view = registry.view<Component::AppliedLoadRef>();
-    size_t load_count = 0;
-
     for (auto node_entity : node_view) {
         const auto& load_ref = registry.get<Component::AppliedLoadRef>(node_entity);
-
-        // Ensure ExternalForce component exists (get_or_emplace: single lookup,
-        // no storage migration once present)
-        auto& external_force = registry.get_or_emplace<Component::ExternalForce>(
-            node_entity, 0.0, 0.0, 0.0);
-
-        // Apply all loads attached to this node
         for (const auto load_entity : load_ref.load_entities) {
-            if (!registry.valid(load_entity) || !registry.all_of<Component::NodalLoad>(load_entity)) {
-                spdlog::warn("Load entity missing NodalLoad component. Skipping.");
+            if (!registry.valid(load_entity) ||
+                !registry.all_of<Component::NodalLoad>(load_entity)) {
                 continue;
             }
-
             const auto& nodal_load = registry.get<Component::NodalLoad>(load_entity);
-
-            // Calculate scaling factor from curve if available
-            double scale_factor = 1.0;
-            entt::entity curve_ent = nodal_load.curve_entity;
-            if (registry.valid(curve_ent)) {
-                scale_factor = CurveSystem::evaluate_curve(registry, curve_ent, t);
-            }
-
-            // Calculate scaled load value
-            const double scaled_value = nodal_load.value * scale_factor;
-
             // DOF mask is parsed at parse time; fall back to on-the-fly parsing
             // only for components created without a mask.
             const unsigned char mask = nodal_load.dof_mask != 0
                 ? nodal_load.dof_mask
                 : Component::parse_dof_mask(nodal_load.dof);
-
             if (mask == 0) {
-                // Current explicit solver applies translational forces only.
-                // Rotational dofs (rx/ry/rz) are ignored here.
+                // Current solver applies translational forces only; rotational
+                // dofs (rx/ry/rz) are ignored.
                 continue;
             }
-
-            // Apply load based on the parsed DOF mask
-            if (mask & Component::DOF_MASK_X) {
-                external_force.fx += scaled_value;
-            }
-            if (mask & Component::DOF_MASK_Y) {
-                external_force.fy += scaled_value;
-            }
-            if (mask & Component::DOF_MASK_Z) {
-                external_force.fz += scaled_value;
-            }
-
-            load_count++;
+            NodalLoadBinding binding;
+            binding.node = node_entity;
+            binding.load = load_entity;
+            binding.dof_mask = mask;
+            binding.value = nodal_load.value;
+            binding.curve = registry.valid(nodal_load.curve_entity)
+                ? nodal_load.curve_entity
+                : entt::null;
+            bindings.push_back(binding);
         }
+    }
+    return bindings;
+}
+
+void LoadSystem::apply_nodal_loads(entt::registry& registry, double t) {
+    // Reset external forces first
+    reset_external_forces(registry);
+
+    size_t load_count = 0;
+
+    // 系统级消费者只使用已准备的绑定 (AGENTS.md P6): 没有计划就没有离散问题,
+    // 不得在此重新解释模型的 AppliedLoadRef / NodalLoad 声明。独立求值请使用
+    // 明确的下层接口 bind_nodal_loads()。
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    if (plan == nullptr) {
+        throw std::runtime_error(
+            "LoadSystem: no prepared solve plan; the discrete problem must be "
+            "prepared before applying nodal loads.");
+    }
+    const std::vector<NodalLoadBinding>& bindings = plan->nodal_load_bindings;
+
+    for (const NodalLoadBinding& binding : bindings) {
+        auto& external_force = registry.get_or_emplace<Component::ExternalForce>(
+            binding.node, 0.0, 0.0, 0.0);
+
+        double scale_factor = 1.0;
+        if (binding.curve != entt::null) {
+            scale_factor = CurveSystem::evaluate_curve(registry, binding.curve, t);
+        }
+        const double scaled_value = binding.value * scale_factor;
+
+        const unsigned char mask = binding.dof_mask;
+        if (mask & Component::DOF_MASK_X) {
+            external_force.fx += scaled_value;
+        }
+        if (mask & Component::DOF_MASK_Y) {
+            external_force.fy += scaled_value;
+        }
+        if (mask & Component::DOF_MASK_Z) {
+            external_force.fz += scaled_value;
+        }
+
+        load_count++;
     }
 
     if (load_count > 0) {
@@ -164,20 +178,17 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                                          double ramp_endtime,
                                          std::vector<Eigen::Triplet<double>>* force_derivative) {
     const auto* plan = prepare::plan(registry);
-    // Direct operator callers may supply a registry without an analysis plan.
-    std::vector<SurfacePressureBinding> standalone_bindings;
     if (plan == nullptr) {
-        std::vector<std::string> errors;
-        standalone_bindings = bind_surface_pressures(registry, errors);
-        if (!errors.empty()) throw std::runtime_error(errors.front());
+        throw std::runtime_error(
+            "LoadSystem: no prepared solve plan; the discrete problem must be "
+            "prepared before applying surface pressures.");
     }
-    const auto& bindings = plan != nullptr ? plan->surface_pressures : standalone_bindings;
+    const auto& bindings = plan->surface_pressures;
     if (bindings.empty()) return;
 
     // Follower-load support: when a displacement vector is provided, face
-    // geometry is evaluated on the deformed configuration (position + u,
-    // initial position = InitialPosition if present, else Position — same
-    // convention as the assembly phase).
+    // geometry is evaluated on the deformed configuration (Position + u;
+    // Position is the reference configuration and solvers never write it).
     const DofMap* dof_map = nullptr;
     if (u_global != nullptr) {
         dof_map = registry.ctx().find<DofMap>();
@@ -193,11 +204,7 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
     }
     auto base_position = [&](entt::entity node, int d) -> double {
         const auto& pos = registry.get<Component::Position>(node);
-        double base = (d == 0) ? pos.x : (d == 1) ? pos.y : pos.z;
-        if (const auto* ip = registry.try_get<Component::InitialPosition>(node)) {
-            base = (d == 0) ? ip->x0 : (d == 1) ? ip->y0 : ip->z0;
-        }
-        return base;
+        return (d == 0) ? pos.x : (d == 1) ? pos.y : pos.z;
     };
 
     // Abaqus C3D8 face-node tables (0-based positions into Connectivity,

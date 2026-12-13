@@ -168,7 +168,7 @@ void form_b_matrix(
 }
 
 // -------------------------------------------------------------------
-// 收集单元节点坐标（小应变参考构型：InitialPosition 优先，回退 Position）
+// 收集单元节点坐标（小应变参考构型：Position 即参考构形，求解器不写它）
 // -------------------------------------------------------------------
 bool gather_reference_coords(
     const entt::registry& registry,
@@ -177,19 +177,12 @@ bool gather_reference_coords(
 ) {
     for (size_t i = 0; i < 10; ++i) {
         const entt::entity node = connectivity.nodes[i];
-        if (registry.all_of<Component::InitialPosition>(node)) {
-            const auto& pos = registry.get<Component::InitialPosition>(node);
-            coords(static_cast<Eigen::Index>(i), 0) = pos.x0;
-            coords(static_cast<Eigen::Index>(i), 1) = pos.y0;
-            coords(static_cast<Eigen::Index>(i), 2) = pos.z0;
-        } else {
-            if (!registry.all_of<Component::Position>(node))
-                return false;
-            const auto& pos = registry.get<Component::Position>(node);
-            coords(static_cast<Eigen::Index>(i), 0) = pos.x;
-            coords(static_cast<Eigen::Index>(i), 1) = pos.y;
-            coords(static_cast<Eigen::Index>(i), 2) = pos.z;
-        }
+        if (!registry.all_of<Component::Position>(node))
+            return false;
+        const auto& pos = registry.get<Component::Position>(node);
+        coords(static_cast<Eigen::Index>(i), 0) = pos.x;
+        coords(static_cast<Eigen::Index>(i), 1) = pos.y;
+        coords(static_cast<Eigen::Index>(i), 2) = pos.z;
     }
     return true;
 }
@@ -231,7 +224,7 @@ void compute_tet10_stiffness_matrix(
     Eigen::Matrix<double, 10, 3> coords;
     if (!gather_reference_coords(registry, connectivity, coords)) {
         throw std::runtime_error("C3D10 element " + std::to_string(eid) +
-                                 ": node missing Position/InitialPosition component");
+                                 ": node missing Position component");
     }
 
     // 3. 4 点高斯积分：Ke = Σ w·detJ·Bᵀ·D·B

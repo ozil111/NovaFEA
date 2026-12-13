@@ -18,6 +18,9 @@
 
 #include "element/FormulationRegistry.h"
 #include "load/LoadSystem.h"
+#include "SpcConstraints.h"
+#include "contact/TieMortar.h"
+#include "contact/TieGapRuntime.h"
 
 struct DataContext;
 
@@ -93,6 +96,13 @@ struct SolvePlan {
     std::vector<SurfacePressureBinding> surface_pressures;
     ContributionBinding base_acceleration;
 
+    // 实际计算绑定 (P6): 一旦在准备阶段确定, 后续模块只消费这些绑定, 不再
+    // 重新解释模型。
+    SpcInfo spc_binding;  ///< 需要 DofMap; 各 runner 只决定如何施加数值
+    std::vector<NodalLoadBinding> nodal_load_bindings;
+    std::vector<tiemortar::TieRow> tie_mortar_rows;
+    tiegap::Data tie_gap;
+
     const ElementBinding* binding(entt::entity element) const {
         const auto it = element_index.find(element);
         return it == element_index.end() ? nullptr : &elements[it->second];
@@ -109,13 +119,21 @@ struct Result {
  * @brief Resolve the discrete problem and store the SolvePlan in ctx()
  * @details Steps: promote parse-time Error diagnostics; ensure TopologyData;
  *          resolve every element's formulation; check the requested analysis
- *          and material capabilities; bind kernels and log a readable summary.
+ *          and material capabilities; bind kernels; build the DofMap, the
+ *          contact/tie collections (including a Tie ADJUST reference-geometry
+ *          correction) and the dof-space constraint rows; log a readable
+ *          summary.
+ *
+ *          A stored SolvePlan is always complete: its presence means every
+ *          consumer may read it without re-deriving anything. --explain and the
+ *          solve path therefore observe the same discrete problem.
+ *
  *          On failure the registry is left without a SolvePlan and the caller
  *          must abort before solving or exporting results.
  */
 Result prepare(DataContext& data_context, formulation::AnalysisKind analysis);
 
-/// Stored plan, or nullptr when preparation has not run (transitional paths).
+/// Stored plan, or nullptr when preparation has not run or has failed.
 const SolvePlan* plan(const entt::registry& registry);
 
 /// Remove a stale plan (e.g. before re-preparing a mutated model).

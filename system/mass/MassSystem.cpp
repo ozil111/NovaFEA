@@ -30,44 +30,28 @@ void MassSystem::compute_lumped_mass(entt::registry& registry) {
         }
     }
 
-    // Traverse all elements. The lumped-mass kernel comes from the same
-    // formulation identity assembly uses (prepared SolvePlan when available,
-    // otherwise the registry fallback for the explicit solver and unit tests).
+    // Traverse all elements. The lumped-mass kernel comes from the prepared
+    // SolvePlan (docs/design.md P6); without a plan there is no discrete
+    // problem to evaluate.
     auto element_view = registry.view<Component::Connectivity, Component::ElementType>();
     const prepare::SolvePlan* plan = prepare::plan(registry);
     if (plan == nullptr) {
-        spdlog::warn("MassSystem: no prepared solve plan; deriving element "
-                     "formulations from the legacy integration-point representation");
+        throw std::runtime_error(
+            "MassSystem: no prepared solve plan; the discrete problem must be "
+            "prepared before computing the lumped mass.");
     }
 
     size_t element_count = 0;
 
     for (auto element_entity : element_view) {
-        const formulation::Definition* definition = nullptr;
-        formulation::MassKernel kernel = formulation::MassKernel::None;
-        int npts = 1;
-
-        if (plan != nullptr) {
-            const prepare::ElementBinding* binding = plan->binding(element_entity);
-            if (binding == nullptr) {
-                spdlog::warn("MassSystem: element is not bound in the prepared solve plan; skipped");
-                continue;
-            }
-            definition = binding->definition;
-            kernel = binding->mass_kernel;
-            npts = binding->integration_points;
-        } else {
-            bool legacy = false;
-            std::string why;
-            definition =
-                formulation::resolve_element(registry, element_entity, &legacy, &why);
-            if (definition == nullptr) {
-                spdlog::warn("MassSystem: element has no lumped-mass kernel: {}", why);
-                continue;
-            }
-            npts = formulation::element_integration_points(registry, element_entity);
-            kernel = definition->mass;
+        const prepare::ElementBinding* binding = plan->binding(element_entity);
+        if (binding == nullptr) {
+            spdlog::error("MassSystem: element is not bound in the prepared solve plan; skipped");
+            continue;
         }
+        const formulation::Definition* definition = binding->definition;
+        const formulation::MassKernel kernel = binding->mass_kernel;
+        const int npts = binding->integration_points;
 
         switch (kernel) {
             case formulation::MassKernel::Hex8:

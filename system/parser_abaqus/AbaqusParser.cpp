@@ -325,6 +325,8 @@ void process_nodes(const AbaqusBlock& block, ParseCtx& ctx) {
         ctx.registry.emplace<Component::NodeUid>(e, id);
         ctx.registry.emplace<Component::OriginalID>(e, id);
         ctx.registry.emplace<Component::Position>(e, x, y, z);
+        // 输入坐标快照: 准备阶段的参考几何修正 (如 Tie ADJUST) 不会改写它。
+        ctx.registry.emplace<Component::InputPosition>(e, x, y, z);
         ctx.node_id_map[id] = e;
     }
 }

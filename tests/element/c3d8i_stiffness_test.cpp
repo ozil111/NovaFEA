@@ -72,10 +72,6 @@ entt::entity make_hex(entt::registry& registry, const double (&coords)[8][3]) {
         pos.x = coords[i][0];
         pos.y = coords[i][1];
         pos.z = coords[i][2];
-        auto& init = registry.emplace<Component::InitialPosition>(n);
-        init.x0 = coords[i][0];
-        init.y0 = coords[i][1];
-        init.z0 = coords[i][2];
         nodes.push_back(n);
     }
     const entt::entity element = registry.create();

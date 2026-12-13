@@ -121,9 +121,11 @@ bool compute_c3d8r_internal_forces(entt::registry& registry, entt::entity elemen
 
     Eigen::Map<Eigen::Matrix<double, 6, 6, Eigen::RowMajor>> D(const_cast<double*>(material_matrix.D));
 
-    // Get current and initial node coordinates
+    // Current node coordinates: Position is the reference configuration
+    // (solvers never write it); the current configuration is
+    // Position + Displacement, and u_e is the Displacement itself.
     Eigen::Matrix<double, 8, 3> coords_current;
-    Eigen::Matrix<double, 8, 3> coords_initial;
+    Eigen::Matrix<double, 24, 1> u_e;
 
     for (size_t i = 0; i < 8; ++i) {
         entt::entity node_entity = connectivity.nodes[i];
@@ -133,28 +135,22 @@ bool compute_c3d8r_internal_forces(entt::registry& registry, entt::entity elemen
         }
 
         const auto& pos = registry.get<Component::Position>(node_entity);
-        coords_current(i, 0) = pos.x;
-        coords_current(i, 1) = pos.y;
-        coords_current(i, 2) = pos.z;
 
-        if (registry.all_of<Component::InitialPosition>(node_entity)) {
-            const auto& pos0 = registry.get<Component::InitialPosition>(node_entity);
-            coords_initial(i, 0) = pos0.x0;
-            coords_initial(i, 1) = pos0.y0;
-            coords_initial(i, 2) = pos0.z0;
-        } else {
-            coords_initial(i, 0) = pos.x;
-            coords_initial(i, 1) = pos.y;
-            coords_initial(i, 2) = pos.z;
+        double dx = 0.0;
+        double dy = 0.0;
+        double dz = 0.0;
+        if (const auto* disp = registry.try_get<Component::Displacement>(node_entity)) {
+            dx = disp->dx;
+            dy = disp->dy;
+            dz = disp->dz;
         }
-    }
+        coords_current(i, 0) = pos.x + dx;
+        coords_current(i, 1) = pos.y + dy;
+        coords_current(i, 2) = pos.z + dz;
 
-    // Displacement vector (current - initial)
-    Eigen::Matrix<double, 24, 1> u_e;
-    for (int i = 0; i < 8; ++i) {
-        u_e(3*i + 0) = coords_current(i, 0) - coords_initial(i, 0);
-        u_e(3*i + 1) = coords_current(i, 1) - coords_initial(i, 1);
-        u_e(3*i + 2) = coords_current(i, 2) - coords_initial(i, 2);
+        u_e(3 * static_cast<int>(i) + 0) = dx;
+        u_e(3 * static_cast<int>(i) + 1) = dy;
+        u_e(3 * static_cast<int>(i) + 2) = dz;
     }
 
     // B-bar matrix using current coordinates

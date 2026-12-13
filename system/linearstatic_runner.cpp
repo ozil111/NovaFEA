@@ -9,6 +9,7 @@
  */
 
 #include <spdlog/spdlog.h>
+#include "AnalysisOutcome.h"
 #include "DataContext.h"
 #include "assemble/AssemblySystem.h"
 #include "components/mesh_components.h"
@@ -24,6 +25,7 @@
 #include "contact/ImplicitContact.h"
 #include "contact/TieMortar.h"
 #include "mesh/TopologySystems.h"
+#include "prepare/PrepareAnalysis.h"
 #include "prepare/SpcConstraints.h"
 #include "output/VtkExporter.h"
 
@@ -66,9 +68,8 @@ static Eigen::VectorXd build_force_vector(entt::registry& registry, int ndof) {
 }
 }  // namespace
 
-bool run_linearstatic_solver(DataContext& data_context) {
+analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
     spdlog::info("Starting linear static solver...");
-
     auto& registry = data_context.registry;
 
     // 1) Material D matrices
@@ -85,25 +86,27 @@ bool run_linearstatic_solver(DataContext& data_context) {
         spdlog::info("Computed D matrices for {} material(s).", material_count);
     }
 
-    // 2) DOF map
-    spdlog::info("Building DOF map...");
-    DofNumberingSystem::build_dof_map(registry);
+    // 2) 已准备的离散问题: 自由度映射、接触/Tie 集合、SPC 与约束行都在其中。
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    if (plan == nullptr) {
+        spdlog::error("LinearStatic: no prepared discrete problem.");
+        return analysis::Outcome::failure(
+            "LinearStatic: no prepared discrete problem; call prepare() first.");
+    }
     if (!registry.ctx().contains<DofMap>()) {
-        spdlog::error("LinearStatic: Failed to build DofMap.");
-        return false;
+        spdlog::error("LinearStatic: prepared problem has no DOF map.");
+        return analysis::Outcome::failure("LinearStatic: prepared problem has no DOF map.");
     }
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
     if (ndof <= 0) {
         spdlog::warn("LinearStatic: Zero DOFs. Nothing to solve.");
-        return true;
+        return analysis::Outcome::success();
     }
 
-    // 2.5) Mortar tie preprocessing (dual mortar S2S, Puso 2004): the fixed
-    //   constraint weights are assembled from the ORIGINAL geometry and,
-    //   with ADJUST (Eq. 26, alpha=1), the tied slave node coordinates are
-    //   relocated — a reference-geometry change. Must run before the
-    //   geometry-dependent steps below (surface pressures, stiffness).
+    // 2.5) Mortar tie (dual mortar S2S, Puso 2004): the constraint weights and
+    //   any ADJUST reference-geometry relocation were materialized during
+    //   preparation, before every geometry-dependent step below.
     bool has_mortar_tie = false;
     {
         auto tie_view = registry.view<Component::ContactTie>();
@@ -112,12 +115,6 @@ bool run_linearstatic_solver(DataContext& data_context) {
                 has_mortar_tie = true;
                 break;
             }
-        }
-    }
-    if (has_mortar_tie) {
-        if (!ContactPreprocessor::build_tie_mortar(registry)) {
-            throw std::runtime_error("LinearStatic: mortar tie preprocessing failed; "
-                                     "analysis and result export aborted.");
         }
     }
 
@@ -149,7 +146,7 @@ bool run_linearstatic_solver(DataContext& data_context) {
     if (K.rows() != ndof || K.cols() != ndof) {
         spdlog::error("LinearStatic: Stiffness matrix size mismatch. K is {}x{}, expected {}x{}.",
                       K.rows(), K.cols(), ndof, ndof);
-        return false;
+        return analysis::Outcome::failure("LinearStatic: stiffness matrix size mismatch.");
     }
 
     // 4.5) Tie (bonded) contributions, by ContactTie method:
@@ -163,10 +160,6 @@ bool run_linearstatic_solver(DataContext& data_context) {
     //     (Materialized above in step 2.5, before geometry-dependent work.)
 
     {
-        if (!ContactPreprocessor::build_tie_pairs(registry)) {
-            spdlog::error("LinearStatic: tie preprocessing failed.");
-            return false;
-        }
         std::vector<AssemblySystem::Triplet> tie_triplets;
         ImplicitContact::assemble_tie(registry, Eigen::VectorXd::Zero(ndof),
                                       /*F_int=*/nullptr, &tie_triplets);
@@ -182,7 +175,9 @@ bool run_linearstatic_solver(DataContext& data_context) {
 
     // 5) Constraints (SPC) and reduction / mortar tie elimination
     spdlog::info("Collecting SPC constraints...");
-    const prepare::SpcInfo cons = prepare::SpcInfo::build(registry, ndof);
+    // The prepared discrete problem carries the SPC binding and the dof-space
+    // mortar tie rows; this runner only decides how the values are applied.
+    const prepare::SpcInfo& cons = plan->spc_binding;
 
     // Full solution, initialized to the declared prescribed values.
     Eigen::VectorXd u = Eigen::VectorXd::Map(cons.value.data(), ndof);
@@ -190,10 +185,9 @@ bool run_linearstatic_solver(DataContext& data_context) {
         // Dual mortar S2S tie: fixed constraint rows u_s = sum W u_m applied
         // by elimination (tiemortar::solve_with_tie_elimination also handles
         // the SPC reduction and the SPC-priority-over-tie rule internally).
-        // The collection (and any ADJUST relocation) was materialized in
-        // step 2.5 above, before geometry-dependent computations.
-        const std::vector<tiemortar::TieRow> rows =
-            ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        // The collection (and any ADJUST relocation) was materialized during
+        // preparation, before geometry-dependent computations.
+        const std::vector<tiemortar::TieRow>& rows = plan->tie_mortar_rows;
         std::vector<int> prescribed_dofs;
         Eigen::VectorXd prescribed_vals;
         for (int d = 0; d < ndof; ++d) {
@@ -210,20 +204,16 @@ bool run_linearstatic_solver(DataContext& data_context) {
                                                    prescribed_vals, u)) {
             spdlog::error("LinearStatic: mortar tie elimination solve failed "
                           "(invalid tie rows or singular system).");
-            return false;
+            return analysis::Outcome::failure(
+                "LinearStatic: mortar tie elimination solve failed (invalid tie rows "
+                "or singular system).");
         }
     } else {
 
-    std::vector<int> old_to_free(ndof, -1);
-    std::vector<int> free_to_old;
-    free_to_old.reserve(static_cast<size_t>(ndof));
-    for (int i = 0; i < ndof; ++i) {
-        if (!cons.is_constrained[static_cast<size_t>(i)]) {
-            old_to_free[i] = static_cast<int>(free_to_old.size());
-            free_to_old.push_back(i);
-        }
-    }
-    const int nfree = static_cast<int>(free_to_old.size());
+    // Free-dof mapping comes from the SPC binding (no second derivation).
+    const std::vector<int>& old_to_free = cons.old_to_free;
+    const std::vector<int>& free_to_old = cons.free_to_old;
+    const int nfree = cons.nfree;
     if (nfree == 0) {
         spdlog::warn("LinearStatic: All DOFs are constrained. Skipping solve.");
     }
@@ -288,7 +278,7 @@ bool run_linearstatic_solver(DataContext& data_context) {
 
         if (!solved) {
             spdlog::error("LinearStatic: Failed to solve the linear system.");
-            return false;
+            return analysis::Outcome::failure("LinearStatic: failed to solve the linear system.");
         }
 
         for (int fi = 0; fi < nfree; ++fi) {
@@ -297,17 +287,12 @@ bool run_linearstatic_solver(DataContext& data_context) {
     }
     }  // else (plain SPC path)
 
-    // 7) Write back displacement and update positions for output
+    // 7) Write back displacement for output. Position stays the reference
+    //    configuration: the current configuration is Position + Displacement.
     spdlog::info("Writing displacements back to registry...");
     auto node_view = registry.view<Component::Position>();
     for (auto node_entity : node_view) {
         if (!dof_map.has_node(node_entity)) continue;
-
-        auto& pos = registry.get<Component::Position>(node_entity);
-        if (!registry.all_of<Component::InitialPosition>(node_entity)) {
-            registry.emplace<Component::InitialPosition>(node_entity, pos.x, pos.y, pos.z);
-        }
-        const auto& x0 = registry.get<Component::InitialPosition>(node_entity);
 
         const int ix = dof_map.get_dof_index(node_entity, 0);
         const int iy = dof_map.get_dof_index(node_entity, 1);
@@ -325,11 +310,6 @@ bool run_linearstatic_solver(DataContext& data_context) {
             disp.dy = dy;
             disp.dz = dz;
         }
-
-        // Update current positions (for output pipelines that read Position)
-        pos.x = x0.x0 + dx;
-        pos.y = x0.y0 + dy;
-        pos.z = x0.z0 + dz;
     }
 
     // 8) Optional output (single snapshot)
@@ -341,11 +321,15 @@ bool run_linearstatic_solver(DataContext& data_context) {
         std::filesystem::create_directories("result");
         std::ostringstream oss;
         oss << "result/static_" << std::setfill('0') << std::setw(4) << 0 << ".vtk";
-        VtkExporter::save(oss.str(), data_context, data_context.output_entity);
+        if (!VtkExporter::save(oss.str(), data_context, data_context.output_entity)) {
+            spdlog::error("LinearStatic: failed to write output to {}", oss.str());
+            return analysis::Outcome::failure(
+                "LinearStatic: result output failed: the result frame could not be written.");
+        }
         spdlog::info("LinearStatic: Wrote output to {}", oss.str());
     }
 
     spdlog::info("Linear static solver completed.");
-    return true;
+    return analysis::Outcome::success();
 }
 
