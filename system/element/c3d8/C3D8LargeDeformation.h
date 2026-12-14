@@ -33,8 +33,9 @@
 //   - 内力为当前构形 Cauchy 应力格式（含 B̄ 转置体积修正项）：
 //     f_A = Σ_ip J̄·detJ0 · (B̄_end^ip)ᵀ · sigma^ip（修正体积权重
 //     J̄ = V_end/V_0，lg09 内力候选 A/B；平均梯度按 detJ_end 加权）；
-//   - 切线为中心差分 FD 切线 + 对称化（参照 tet4_lg / C3D8R
-//     compute_meanfield_fd_tangent；装配端 LDLT 只读下三角）；
+//   - 切线：逐 IP 材料项 w·B̄ᵀDB̄（abtdb，终点构形 B̄）
+//     与几何项（lbricd，压力项与偏应力项），权重 w = J̄·detJ0，应力取
+//     当前试算 Cauchy 应力；几何项的应力来源在首增量零初应力下已验证；
 //   - trial 状态逐 IP 写 C3D8FullLGState（stress = 当前构形 Cauchy
 //     应力，le_strain = 空间对数应变 0.5 log(F̄F̄ᵀ) 且剪分量为工程剪，
 //     evol = Σ w·detJ_end）。

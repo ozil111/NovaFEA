@@ -1742,20 +1742,20 @@
       "validation_record": "docs/validation/20261118T023031091228Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg04_tension/lg04_tension_disp.csv": {
-      "sha256": "f9b77d761455eb786ac9677496bfa93bc0c227db25bcd4034a5ba1554f581775",
-      "validation_record": "docs/validation/20261211T063845332101Z.json"
+      "sha256": "cbf88de1902489f45ea72833a6c24ccb1cb97dd8252ebb6a429fb1cf022da2db",
+      "validation_record": "docs/validation/20261214T062841473447Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg04_tension/lg04_tension_elements.csv": {
-      "sha256": "41ad7a21ee6cddc4e28b35d9f06191e14871442d7ce723a21874ef7ad58d9078",
-      "validation_record": "docs/validation/20261211T063845332101Z.json"
+      "sha256": "27a4492139bfaa3f7482c343f20379dfb1e207b6864367e9a9886fd427e562dd",
+      "validation_record": "docs/validation/20261214T062841473447Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg04_compression/lg04_compression_disp.csv": {
-      "sha256": "66810c1f7d3b6a4e9d94ea5b6ca0a3bba9bff6f63b08fe312a0dbb19e2fcaf81",
-      "validation_record": "docs/validation/20261211T063845332101Z.json"
+      "sha256": "03634d64f4a1b7ddde105efb4b4d061912e179ee6546fae7bba9f02ddc3a3e75",
+      "validation_record": "docs/validation/20261214T062841473447Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg04_compression/lg04_compression_elements.csv": {
-      "sha256": "8ac725e58a5826e1364dd0c8f8f95cb004dc631ecda8dd6349bb7426974d432b",
-      "validation_record": "docs/validation/20261211T063845332101Z.json"
+      "sha256": "31c1f709710e6b011576799223ac96e00c4e941da867726bf4fd3f27b6d0cdc8",
+      "validation_record": "docs/validation/20261214T062841473447Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg05_xy/lg05_xy_disp.csv": {
       "sha256": "9f7cb606cfb38a6b91b37db1dff74f98e7735ff24df942649eef129828b0d01c",
@@ -1822,12 +1822,12 @@
       "validation_record": "docs/validation/20261118T023031091228Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg07_patch/lg07_patch_disp.csv": {
-      "sha256": "a723fd4a8399feaf5d6f91b245b1964ebd0a23971bf215cec55247cf7ff9e0b6",
-      "validation_record": "docs/validation/20261118T023031091228Z.json"
+      "sha256": "4684d6da70f70b26e0e5eed11fcf006f1e946beaa785a50fcabaaf47aa25a66b",
+      "validation_record": "docs/validation/20261214T062841473447Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg07_patch/lg07_patch_elements.csv": {
-      "sha256": "43109a075b8258edcfe7d5a410f845405dbb291d41c6476c4fb2623bc749bddc",
-      "validation_record": "docs/validation/20261118T023031091228Z.json"
+      "sha256": "f04e6f1e77fbae92ef8b2aee46833b057c12c706746f43f16b277bfb8063316f",
+      "validation_record": "docs/validation/20261214T062841473447Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg08_s1/lg08_s1_disp.csv": {
       "sha256": "e7c9b860d629344f39a1af12e7fd43d077029833a91092b2dd80ca7ba9546a50",
