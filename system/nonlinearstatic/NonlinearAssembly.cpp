@@ -364,7 +364,11 @@ AssembleResult assemble_nonlinear(
                     }
                     const auto flg_result = c3d8_lg::compute_c3d8_lg_element(
                         coords0.data(), u_e.data(), u_n_e.data(), full_state_n,
-                        E_mat, nu_mat, need_tangent);
+                        E_mat, nu_mat, need_tangent,
+                        geometry_stress ==
+                                c3d8r_lg::GeometryStressSource::RotatedCommittedStress
+                            ? c3d8_lg::GeometryStressSource::RotatedCommittedStress
+                            : c3d8_lg::GeometryStressSource::TrialStress);
                     if (!flg_result.geom_ok) {
                         out.geom_ok = false;
                         continue;

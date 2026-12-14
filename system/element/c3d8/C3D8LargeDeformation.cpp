@@ -22,8 +22,9 @@
  *     J̄ = V_end/V_0，lg09 内力候选 A/B；平均梯度仍按 detJ_end 加权）；
  *   - 切线：逐 IP 材料项 w·B̄ᵀDB̄（abtdb，
  *     终点构形 B̄ 与材料矩阵）与几何项（lbricd：压力项 wp(Hᵥ/V − vvᵀ)
- *     与偏应力项），权重 w = J̄·detJ0，应力取当前试算 Cauchy 应力；
- *     几何项的应力来源在首增量零初应力下已验证，非零初应力路径另验；
+ *     与偏应力项），权重 w = J̄·detJ0；几何项的应力由 GeometryStressSource
+ *     选择（试算应力或旋转后的收敛应力 dR σₙ dRᵀ），内力与材料项始终取
+ *     完整试算应力；
  *   - 逐 IP LE = 0.5 log(F̄F̄ᵀ)（工程剪输出），EVOL = Σ w·detJ_end。
  */
 
@@ -172,6 +173,7 @@ Mat6 c3d8_dmat(double e, double nu) {
 struct C3D8LGCore {
     bool ok = false;
     std::array<Matrix3d, 8> sigma{};  // trial Cauchy 应力（逐 IP）
+    std::array<Matrix3d, 8> sigma_rot{};  // 旋转后的收敛应力 dR σₙ dRᵀ（逐 IP）
     double f_int[24] = {};            // 当前构形内力
     double evol = 0.0;                // 当前构形体积 Σ w·detJ_end
     double vol_end = 0.0;             // 终点构形体积 Σ detJ_end（切线权重与几何项用）
@@ -228,6 +230,7 @@ C3D8LGCore c3d8_lg_core(const double* u_n,
 
     const Mat6 D = c3d8_dmat(e, nu);
     std::fill(core.sigma.begin(), core.sigma.end(), Matrix3d::Zero());
+    std::fill(core.sigma_rot.begin(), core.sigma_rot.end(), Matrix3d::Zero());
 
     // --- Pass 2: 逐 IP HW 增量 + B-bar 应变修正 + 当前构形内力 ---
     for (int ip = 0; ip < 8; ++ip) {
@@ -275,6 +278,8 @@ C3D8LGCore c3d8_lg_core(const double* u_n,
         const Vec6 ds = D * de;
         Matrix3d& sig = core.sigma[static_cast<size_t>(ip)];
         sig = dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
+        // 旋转后的收敛应力（不含弹性增量），供几何切线按来源选用
+        core.sigma_rot[static_cast<size_t>(ip)] = sig;
         sig(0, 0) += ds(0);
         sig(1, 1) += ds(1);
         sig(2, 2) += ds(2);
@@ -337,15 +342,17 @@ void spatial_log_strain(const Matrix3d& F, double (&le6)[6]) {
 // C3D8 切线：逐 IP 材料项 abtdb + 几何项 lbricd。
 //   - 材料项 Σ_ip w_ip·B̄_ipᵀ·D·B̄_ip：B̄ 取终点构形物理梯度与单元体积平均
 //     梯度（与内力同一算子），w_ip = J̄·detJ0_ip（与内力同一权重）；
-//   - 几何项取试算 Cauchy 应力 σ_ip：压力部分 (Σ_ip w_ip·p_ip)·(Hᵥ/V − v·vᵀ)，
+//   - 几何项取调用方选定的 Cauchy 应力 σ_ip（试算应力或旋转后的收敛应力，
+//     见 GeometryStressSource）：压力部分 (Σ_ip w_ip·p_ip)·(Hᵥ/V − v·vᵀ)，
 //     Hᵥ = ∂²V/∂x∂x，v = ∂lnV/∂x = ⟨∂N/∂x⟩_end；偏应力部分逐 IP 累加
 //     q = −w·(σ − p·I) 与终点梯度的外积。
-// 几何项的应力来源在首增量零初应力下已验证，非零初应力路径另验。
+// 旋转后的收敛应力来源由 tests/element/c3d8_lg09_predictor_test.cpp 验收
+// （LG09 mesh50，inc=2 外推构形首次求解的 253/U2 对角）。
 // -------------------------------------------------------------------
 void c3d8_lg_abaqus_tangent(const ConfigGeom& geom_end,
                             const double (&avg_end)[8][3], double vol_end,
                             const double (&det0_ip)[8], double vol0,
-                            const std::array<Matrix3d, 8>& sigma,
+                            const std::array<Matrix3d, 8>& sigma_geom,
                             double e, double nu, Mat24& ke) {
     using Mat624 = Eigen::Matrix<double, 6, 24>;
     ke.setZero();
@@ -379,7 +386,7 @@ void c3d8_lg_abaqus_tangent(const ConfigGeom& geom_end,
         ke.noalias() += (w * b.transpose()) * db;
 
         // lbricd 偏应力部分：q = −w·(σ − p·I) 与终点梯度外积
-        const Matrix3d& s = sigma[static_cast<size_t>(ip)];
+        const Matrix3d& s = sigma_geom[static_cast<size_t>(ip)];
         const double p = (s(0, 0) + s(1, 1) + s(2, 2)) / 3.0;
         pressure_sum += w * p;
         const Matrix3d q = -w * (s - p * Matrix3d::Identity());
@@ -438,7 +445,8 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
     const double* u_n,
     const Component::C3D8FullLGState& state_n,
     double E, double nu,
-    bool need_tangent)
+    bool need_tangent,
+    GeometryStressSource geometry_stress)
 {
     C3D8FullLGElementResult result;
 
@@ -506,11 +514,15 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
     }
 
     // --- 4) 切线: 与内力共用
-    //        终点 B̄、权重 J̄·detJ0 与当前试算应力 ---
+    //        终点 B̄、权重 J̄·detJ0；几何项应力按来源选取 ---
     if (need_tangent) {
         Mat24 ke = Mat24::Zero();
+        const std::array<Matrix3d, 8>& sigma_geom =
+            geometry_stress == GeometryStressSource::RotatedCommittedStress
+                ? core.sigma_rot
+                : core.sigma;
         c3d8_lg_abaqus_tangent(geom_end, core.avg_end, core.vol_end,
-                               det0_ip, vol0, core.sigma, E, nu, ke);
+                               det0_ip, vol0, sigma_geom, E, nu, ke);
         // 行主序拷贝（装配端 NonlinearAssembly.cpp 按 ke[i*24+j] 读取）
         for (int r = 0; r < 24; ++r) {
             for (int c = 0; c < 24; ++c) {
