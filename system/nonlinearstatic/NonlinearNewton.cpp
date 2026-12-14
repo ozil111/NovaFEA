@@ -111,10 +111,17 @@ NewtonAttemptResult run_newton_attempt(
     // (mortar tie 路径的未知量为消元后的保留 dof)
     const bool need_tangent =
         has_mortar_tie ? (tie_transform->nretained() > 0) : (nfree > 0);
-    Eigen::VectorXd du_presc = Eigen::VectorXd::Zero(ndof);  // 本步规定位移增量 Δu_c
+    // 规定位移的首轮处理顺序 (修正 = 目标总位移 − 上一接受总位移
+    // − 外推增量):
+    //   消元路径 (无 mortar tie 且存在自由 dof) 首轮装配前不把规定分量覆盖为
+    //   目标值, 试算位移对规定与自由分量同样取「上一接受总位移 + 外推增量」,
+    //   规定修正量由线性求解施加 (自由方程右端扣除 K_fc × 规定修正量, 求解后与
+    //   自由修正一起更新到试算位移, 不重复施加)。
+    //   没有可求解未知量时没有方程承载该修正, mortar tie 路径的约束投影需要
+    //   规定值先到位 (enforce_rows), 两者保持原有直接取目标值的行为。
+    const bool defer_prescribed = !has_mortar_tie && need_tangent;
     for (int i = 0; i < ndof; ++i) {
-        if (cons.is_constrained[static_cast<size_t>(i)]) {
-            du_presc[i] = u_presc[i] - u_n[i];
+        if (cons.is_constrained[static_cast<size_t>(i)] && !defer_prescribed) {
             u_trial[i] = u_presc[i];
         }
     }
@@ -136,7 +143,9 @@ NewtonAttemptResult run_newton_attempt(
     // Abaqus 默认对首增量之后的每个增量做 100% 线性外推 (时间外推):
     //   u = u_n + (dt / dt_prev) (u_n - u_prev)
     // 建议步长与上次成功步长之比不超过 D_E (默认 0.1) 时放弃外推。
-    // 规定自由度始终取目标值; 无外推输入时沿用原有平衡预测器。
+    // 延迟施加路径下规定自由度同样外推 (试算位移 = 上一接受总位移 + 外推增量);
+    // 直接取目标值的路径保持规定分量不外推。
+    // 不再单设平衡预测器: 规定修正量由本次试算的首轮线性求解施加。
     const bool extrapolated =
         predictor != nullptr && predictor->extrapolate &&
         predictor->u_prev != nullptr &&
@@ -146,7 +155,8 @@ NewtonAttemptResult run_newton_attempt(
         const double ratio = predictor->dt_current / predictor->dt_prev;
         double max_du_prev = 0.0;
         for (int i = 0; i < ndof; ++i) {
-            if (cons.is_constrained[static_cast<size_t>(i)]) continue;
+            if (!defer_prescribed &&
+                cons.is_constrained[static_cast<size_t>(i)]) continue;
             const double du_prev = u_n[i] - (*predictor->u_prev)[i];
             max_du_prev = std::max(max_du_prev, std::abs(du_prev));
             u_trial[i] = u_n[i] + ratio * du_prev;
@@ -154,58 +164,6 @@ NewtonAttemptResult run_newton_attempt(
         spdlog::info("  Newton predictor: linear extrapolation (dt ratio {:.4g}, "
                      "|u_n - u_prev|max = {:.3e})",
                      ratio, max_du_prev);
-    } else if (need_tangent && !has_mortar_tie &&
-               du_presc.cwiseAbs().maxCoeff() > 0.0) {
-        // 平衡预测器 (对应 Abaqus 首轮边界处理语义: 在方程中处理规定运动
-        // 校正, 解方程后整体更新自由/规定节点, 而非先把端角硬跳到本步
-        // 终点再装配): 在已收敛构形 u_n 上装配切线, 由
-        //   K_ff Δu_f = -K_fc Δu_c
-        // 求自由位移增量; u_trial = u_n + [Δu_f, Δu_c] 同时更新两类节点,
-        // 作为本步非线性迭代的初值。预测阶段 write_trial=false, 不写
-        // trial 历史即不提交材料历史。 mortar tie 路径约束权重随动语义
-        // 不同, 保持原有 enforce_rows 行为不变。
-        Eigen::VectorXd F_int_pred;  // 预测阶段不使用内力 (u_n 为平衡态)
-        AssemblySystem::SparseMatrix K_pred;
-        const AssembleResult asm_pred = assemble_nonlinear(
-            registry, accepted, &trial, u_n, u_n,
-            /*need_tangent=*/true, /*write_trial=*/false,
-            F_int_pred, &K_pred, geometry_stress_source());
-        if (!asm_pred.ok) {
-            spdlog::error("NonlinearStatic: predictor assembly failed: {}",
-                          asm_pred.first_error);
-            result.status = NewtonStatus::kFatal;
-            return result;
-        }
-        if (!asm_pred.geom_ok) {
-            spdlog::error("NonlinearStatic: predictor geometry failure on "
-                          "committed configuration u_n (unexpected).");
-            result.status = NewtonStatus::kFatal;
-            return result;
-        }
-        // rhs = -(K Δu_presc) 取自由行, 等价于 -K_fc Δu_c (K 为全量矩阵)
-        const Eigen::VectorXd rhs_full = -(K_pred * du_presc);
-        Eigen::VectorXd rhs(nfree);
-        for (int fi = 0; fi < nfree; ++fi) {
-            rhs[fi] = rhs_full[free_to_old[static_cast<size_t>(fi)]];
-        }
-        Eigen::VectorXd du_f;
-        if (solve_reduced(reduce_to_free(K_pred, old_to_free, nfree),
-                          rhs, du_f)) {
-            for (int fi = 0; fi < nfree; ++fi) {
-                u_trial[free_to_old[static_cast<size_t>(fi)]] += du_f[fi];
-            }
-            spdlog::debug("  Newton predictor: |du_f|max = {:.3e}, "
-                          "|du_c|max = {:.3e}",
-                          du_f.cwiseAbs().maxCoeff(),
-                          du_presc.cwiseAbs().maxCoeff());
-        } else {
-            // 预测求解失败: 回退原硬覆盖初值 (u_trial 已含规定值),
-            // 由后续 Newton 迭代按现有几何/线性失败语义处理
-            spdlog::warn("NonlinearStatic: predictor linear solve failed; "
-                         "falling back to prescribed-only initial trial.");
-        }
-        // 平衡预测器的线性求解同样计入增量内的求解次数
-        ++solve_count;
     }
     if (has_mortar_tie) {
         // 约束线性于总位移且权重固定: prescribed 值随增量 RAMP 变化,
@@ -368,6 +326,22 @@ NewtonAttemptResult run_newton_attempt(
         return true;
     };
 
+    // ---- 规定自由度的待施加修正量 ----
+    // 目标总位移 − 当前试算位移 (首轮即 目标总位移 − 上一接受总位移 − 外推增量;
+    // 更新到试算位移后为零)。每次线性求解前按当前 u_trial 重新取值, 因此首轮
+    // 之后不再产生修正, 不会重复施加。
+    Eigen::VectorXd du_c = Eigen::VectorXd::Zero(ndof);
+    bool prescribed_pending = false;
+    const auto refresh_prescribed_correction = [&]() {
+        prescribed_pending = false;
+        if (!defer_prescribed) return;
+        for (int i = 0; i < ndof; ++i) {
+            if (!cons.is_constrained[static_cast<size_t>(i)]) continue;
+            du_c[i] = u_presc[i] - u_trial[i];
+            if (du_c[i] != 0.0) prescribed_pending = true;
+        }
+    };
+
     // ---- 本次修正的线性求解 (切线取自当前试算构形) ----
     const auto solve = [&](TrialState& s, Eigen::VectorXd& du_free) -> bool {
         if (!s.force_derivative.empty()) {
@@ -401,11 +375,21 @@ NewtonAttemptResult run_newton_attempt(
         } else {
             // 自由度缩减: 自由行平衡方程为
             //   R_f = F_ext_f - F_int_f(u_trial) = 0
-            // 其中 F_int 已由单元在完整 u_trial (含约束位移) 下算出,
-            // 因此约束列的贡献天然包含在残差里, Newton 线性化只需 K_ff.
+            // 其中 F_int 已由单元在完整 u_trial 下算出, 因此约束列的贡献
+            // 天然包含在残差里, Newton 线性化只需 K_ff。
+            // 规定自由度修正量 du_c 与自由修正一起求解:
+            //   K_ff Δu_f = R_f − K_fc Δu_c
+            Eigen::VectorXd rhs = s.rhs;
+            refresh_prescribed_correction();
+            if (prescribed_pending) {
+                const Eigen::VectorXd kfc = s.K * du_c;
+                for (int fi = 0; fi < nfree; ++fi) {
+                    rhs[fi] -= kfc[free_to_old[static_cast<size_t>(fi)]];
+                }
+            }
             const AssemblySystem::SparseMatrix Kff =
                 reduce_to_free(s.K, old_to_free, nfree);
-            linear_solve_ok = solve_reduced(Kff, s.rhs, du_free,
+            linear_solve_ok = solve_reduced(Kff, rhs, du_free,
                                             has_mortar_contact ||
                                                 !s.force_derivative.empty());
         }
@@ -430,6 +414,15 @@ NewtonAttemptResult run_newton_attempt(
         } else {
             for (int fi = 0; fi < nfree; ++fi) {
                 u_trial[free_to_old[static_cast<size_t>(fi)]] += du_free[fi];
+            }
+            // 规定修正量与自由修正一起更新 (直接取目标值, 即 u_trial + du_c,
+            // 避免舍入残留导致后续迭代重复施加)。
+            if (prescribed_pending) {
+                for (int i = 0; i < ndof; ++i) {
+                    if (cons.is_constrained[static_cast<size_t>(i)]) {
+                        u_trial[i] = u_presc[i];
+                    }
+                }
             }
         }
     };
@@ -591,7 +584,11 @@ NewtonAttemptResult run_newton_attempt(
         }
         // 线性求解已返回: 下一次装配与平衡检查看到递增后的计数
         ++solve_count;
-        if (!use_abaqus_criteria && legacy_converged(st, du_free)) {
+        // 原判据在应用修正之前判定, 收敛时不应用本次校正。规定修正量尚未施加
+        // 时不能在此返回: 试算位移的规定分量还停在上一接受总位移 + 外推增量,
+        // 且 trial 历史对应当前 u_trial, 直接提交会丢失边界条件。
+        if (!use_abaqus_criteria && !prescribed_pending &&
+            legacy_converged(st, du_free)) {
             result.status = NewtonStatus::kConverged;
             return result;
         }
