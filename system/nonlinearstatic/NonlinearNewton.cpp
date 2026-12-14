@@ -490,18 +490,63 @@ NewtonAttemptResult run_newton_attempt(
     // 增量试算第一次线性求解前 (首次装配) 的残差, 由下方首次 evaluate 写入。
     double prev_residual_1 = 0.0;  // 上一迭代的最大节点残差
     double prev_residual_2 = 0.0;  // 上上迭代的最大节点残差
+    // 自由度 -> (节点 uid, 分量) 反向表, 仅用于定位最大位移修正
+    std::vector<int> dof_to_node_uid;
+    std::vector<int> dof_to_dir;
+    bool dof_owner_ready = false;
+    const auto ensure_dof_owner = [&]() {
+        if (dof_owner_ready) return;
+        dof_to_node_uid.assign(static_cast<size_t>(ndof), -1);
+        dof_to_dir.assign(static_cast<size_t>(ndof), -1);
+        for (auto e : registry.view<Component::Position>()) {
+            if (!dof_map.has_node(e)) continue;
+            const int uid = registry.all_of<Component::NodeUid>(e)
+                ? registry.get<Component::NodeUid>(e).value : -1;
+            for (int d = 0; d < 3; ++d) {
+                const int gi = dof_map.get_dof_index(e, d);
+                if (gi < 0 || gi >= ndof) continue;
+                dof_to_node_uid[static_cast<size_t>(gi)] = uid;
+                dof_to_dir[static_cast<size_t>(gi)] = d;
+            }
+        }
+        dof_owner_ready = true;
+    };
     const auto abaqus_converged = [&](const TrialState& s,
                                       const Eigen::VectorXd& du_free) -> bool {
         const ConvergenceCriteria& c = *criteria;
-        double c_max = 0.0;   // 本次迭代的最大位移修正
+        // 本次迭代的最大位移修正: 自由分量修正与规定分量修正一起归约。
+        // du_c 保留的是本轮线性求解前 (apply_update 之前) 的规定修正量。
+        double c_max = 0.0;
+        int c_max_dof = -1;
+        int c_tie_count = 0;
+        std::vector<int> c_tie_dofs;
+        const auto consider_correction = [&](int gi, double value) {
+            const double a = std::abs(value);
+            if (a > c_max) {
+                c_max = a;
+                c_max_dof = gi;
+                c_tie_count = 1;
+                c_tie_dofs.assign(1, gi);
+            } else if (a == c_max && a > 0.0) {
+                ++c_tie_count;
+                c_tie_dofs.push_back(gi);
+            }
+        };
         if (has_mortar_tie) {
             for (int gi = 0; gi < ndof; ++gi) {
                 if (cons.is_constrained[static_cast<size_t>(gi)]) continue;
-                c_max = std::max(c_max, std::abs(du_free[gi]));
+                consider_correction(gi, du_free[gi]);
             }
         } else {
             for (int fi = 0; fi < nfree; ++fi) {
-                c_max = std::max(c_max, std::abs(du_free[fi]));
+                consider_correction(free_to_old[static_cast<size_t>(fi)],
+                                    du_free[fi]);
+            }
+            if (prescribed_pending) {
+                for (int gi = 0; gi < ndof; ++gi) {
+                    if (!cons.is_constrained[static_cast<size_t>(gi)]) continue;
+                    consider_correction(gi, du_c[gi]);
+                }
             }
         }
         double du_max = 0.0;  // 本增量节点变量最大变化
@@ -542,6 +587,24 @@ NewtonAttemptResult run_newton_attempt(
         spdlog::info("    LARGEST RESIDUAL FORCE {:.3E}", r_max);
         spdlog::info("    LARGEST INCREMENT OF DISP. {:.3E}", du_max);
         spdlog::info("    LARGEST CORRECTION TO DISP. {:.3E}", c_max);
+        if (c_max_dof >= 0) {
+            ensure_dof_owner();
+            const size_t ci = static_cast<size_t>(c_max_dof);
+            const bool prescribed_dof = cons.is_constrained[ci];
+            spdlog::info("      max correction at node {}/U{} (dof {}, {})",
+                         dof_to_node_uid[ci], dof_to_dir[ci] + 1, c_max_dof,
+                         prescribed_dof ? "prescribed" : "free");
+            if (c_tie_count > 1) {
+                std::string ties;
+                for (int gi : c_tie_dofs) {
+                    const size_t ti = static_cast<size_t>(gi);
+                    if (!ties.empty()) ties += ", ";
+                    ties += "node " + std::to_string(dof_to_node_uid[ti]) +
+                            "/U" + std::to_string(dof_to_dir[ti] + 1);
+                }
+                spdlog::info("      {} tied maxima: {}", c_tie_count, ties);
+            }
+        }
         spdlog::info("    {}",
                      converged ? (via_estimate
                                       ? "EQUILIBRIUM ACHIEVED WITH ESTIMATED CORRECTION"
