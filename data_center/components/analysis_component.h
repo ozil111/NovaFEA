@@ -88,7 +88,10 @@ namespace Component {
      *          - 位移修正 c_max <= correction_ratio * du_max (du_max 为本增量
      *            节点变量最大变化);
      *          - 残差达标而修正未达标时, 用最近两次残差估计"再做一次迭代"的
-     *            修正量 c_est, c_est <= correction_ratio * du_max 亦接受。
+     *            修正量 c_est, c_est <= correction_ratio * du_max 亦接受;
+     *          - 归一化残差 phi <= linear_residual_ratio 时本增量响应视为线性,
+     *            不再检查位移修正即接受 (该判据与 residual_ratio 相互独立,
+     *            residual_ratio 更严时同样以线性判据为准)。
      *          q_tilde 为时间平均力: 已完成增量各自最后一次迭代的空间平均力
      *          q_bar 与本次迭代 q_bar 的算术平均; q_bar <= flux_epsilon * q_tilde
      *          的增量不参与统计, 全部为零通量时保留 initial_avg_flux。
@@ -102,6 +105,7 @@ namespace Component {
         double flux_epsilon = 1.0e-5;          // eps: 零通量判定 (相对时间平均力)
         double zero_flux_residual = 1.0e-5;    // 零通量时的残差判据 (绝对量)
         double zero_flux_correction = 1.0e-3;  // C_eps: 零通量时的位移修正比
+        double linear_residual_ratio = 1.0e-8; // R_l: 线性增量的残差比 (数据行第 8 项)
     };
 
     /**

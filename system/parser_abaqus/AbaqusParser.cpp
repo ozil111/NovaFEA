@@ -1382,7 +1382,8 @@ void process_step(const AbaqusBlock& block,
 
             // 平衡迭代收敛判据: inp 未给 *CONTROLS, PARAMETERS=FIELD 时直接
             // 填 Abaqus/Standard 默认值 (力残差比 5e-3, 位移修正比 1e-2,
-            // 时间平均力初值 1e-2, 零通量阈值 1e-5, 零通量修正比 1e-3)。
+            // 时间平均力初值 1e-2, 零通量阈值 1e-5, 零通量修正比 1e-3,
+            // 线性增量残差比 1e-8)。
             // 数据行第 1..8 项依次为 R_n, C_n, q_0, q_u, R_p, eps, C_eps, R_l;
             // 本实现只消费其中影响已实现判据的项。
             Component::ConvergenceControl cc;
@@ -1412,6 +1413,7 @@ void process_step(const AbaqusBlock& block,
                 item(3, cc.user_avg_flux);
                 item(5, cc.flux_epsilon);
                 item(6, cc.zero_flux_correction);
+                item(7, cc.linear_residual_ratio);
             }
             ctx.registry.emplace_or_replace<Component::ConvergenceControl>(
                 analysis_e, cc);

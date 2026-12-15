@@ -559,13 +559,24 @@ NewtonAttemptResult run_newton_attempt(
         const bool residual_ok = q.established
                                      ? (r_max <= c.residual_ratio * q.value)
                                      : (r_max <= c.zero_flux_residual);
+        // 线性增量判据 (R_l, *CONTROLS, PARAMETERS=FIELD 数据行第 8 项):
+        // 归一化残差 r_max / q_tilde <= R_l 时本增量响应视为线性, 不再检查位移
+        // 修正即接受。该判据与 R_n 相互独立: R_n 比 R_l 更严时, 满足 R_l 同样
+        // 接受。
+        // 零通量 (时间平均力未建立) 时归一化残差无定义, 该判据不参与。
+        const bool linear_ok =
+            q.established && (r_max <= c.linear_residual_ratio * q.value);
         const double correction_ratio =
             q.established ? c.correction_ratio : c.zero_flux_correction;
         const double correction_tol = correction_ratio * du_max;
 
         bool converged = false;
         bool via_estimate = false;
-        if (residual_ok) {
+        bool via_linear = false;
+        if (linear_ok) {
+            converged = true;
+            via_linear = true;
+        } else if (residual_ok) {
             if (c_max <= correction_tol) {
                 converged = true;
             } else if (result.iterations >= 2) {
@@ -605,10 +616,20 @@ NewtonAttemptResult run_newton_attempt(
                 spdlog::info("      {} tied maxima: {}", c_tie_count, ties);
             }
         }
+        if (via_linear) {
+            spdlog::info("    LINEAR INCREMENT CRITERION SATISFIED (R_l {:.3E}); "
+                         "DISP. CORRECTION CHECK SKIPPED",
+                         c.linear_residual_ratio);
+        }
+
         spdlog::info("    {}",
                      converged ? (via_estimate
                                       ? "EQUILIBRIUM ACHIEVED WITH ESTIMATED CORRECTION"
-                                      : "THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED")
+                                      : (via_linear && result.iterations == 1
+                                             ? "THE FORCE EQUILIBRIUM RESPONSE WAS "
+                                               "LINEAR IN THIS INCREMENT"
+                                             : "THE FORCE EQUILIBRIUM EQUATIONS HAVE "
+                                               "CONVERGED"))
                                : "FORCE EQUILIBRIUM NOT ACHIEVED WITHIN TOLERANCE.");
 
         prev_residual_2 = prev_residual_1;

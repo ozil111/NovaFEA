@@ -210,10 +210,13 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                 criteria.flux_epsilon = cc.flux_epsilon;
                 criteria.zero_flux_residual = cc.zero_flux_residual;
                 criteria.zero_flux_correction = cc.zero_flux_correction;
+                criteria.linear_residual_ratio = cc.linear_residual_ratio;
                 has_criteria = true;
                 spdlog::info("NonlinearStatic: Abaqus convergence criteria "
-                             "(residual ratio {}, correction ratio {}).",
-                             criteria.residual_ratio, criteria.correction_ratio);
+                             "(residual ratio {}, correction ratio {}, "
+                             "linear increment residual ratio {}).",
+                             criteria.residual_ratio, criteria.correction_ratio,
+                             criteria.linear_residual_ratio);
             }
             if (registry.all_of<Component::ExtrapolationControl>(e)) {
                 const auto& ec = registry.get<Component::ExtrapolationControl>(e);

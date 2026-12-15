@@ -523,6 +523,7 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
             c_j["flux_epsilon"] = cc.flux_epsilon;
             c_j["zero_flux_residual"] = cc.zero_flux_residual;
             c_j["zero_flux_correction"] = cc.zero_flux_correction;
+            c_j["linear_residual_ratio"] = cc.linear_residual_ratio;
             a_j["convergence_control"] = c_j;
         }
         if (registry.all_of<Component::ExtrapolationControl>(e)) {

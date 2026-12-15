@@ -55,6 +55,8 @@ enum class NewtonStatus {
  *          判据: r_max <= residual_ratio * q_tilde, 且
  *          c_max <= correction_ratio * du_max 或估计修正
  *          c_est = (r_i / min(r_{i-1}, r_{i-2})) * c_max <= correction_ratio * du_max。
+ *          另有线性增量判据: r_max <= linear_residual_ratio * q_tilde 时本增量
+ *          响应视为线性, 不再检查位移修正即接受 (与 residual_ratio 相互独立)。
  */
 struct ConvergenceCriteria {
     double residual_ratio = 5.0e-3;
@@ -64,6 +66,7 @@ struct ConvergenceCriteria {
     double flux_epsilon = 1.0e-5;
     double zero_flux_residual = 1.0e-5;
     double zero_flux_correction = 1.0e-3;
+    double linear_residual_ratio = 1.0e-8;
     /// 已完成增量各自最后一次迭代的空间平均力 (只读; 由 runner 维护)
     std::vector<double> avg_flux_history;
 };

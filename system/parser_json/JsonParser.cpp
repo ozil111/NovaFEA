@@ -1806,6 +1806,7 @@ void JsonParser::parse_analysis(const nlohmann::json& j, entt::registry& registr
             num("flux_epsilon", cc.flux_epsilon);
             num("zero_flux_residual", cc.zero_flux_residual);
             num("zero_flux_correction", cc.zero_flux_correction);
+            num("linear_residual_ratio", cc.linear_residual_ratio);
             registry.emplace_or_replace<Component::ConvergenceControl>(e, cc);
         }
         if (a.contains("extrapolation") || a.contains("extrapolation_min_increment_ratio")) {
