@@ -57,6 +57,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -184,6 +185,8 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     nonlinearstatic::ConvergenceCriteria criteria;
     bool has_criteria = false;
     nonlinearstatic::PredictorControl predictor;
+    // 模型声明的精确输出时刻间隔 (*OUTPUT, TIME INTERVAL; 空表示无此要求)。
+    std::vector<double> output_intervals;
     {
         auto analysis_view = registry.view<Component::AnalysisType, Component::EndTime>();
         for (auto e : analysis_view) {
@@ -222,6 +225,10 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                 const auto& ec = registry.get<Component::ExtrapolationControl>(e);
                 predictor.extrapolate = ec.enabled;
                 predictor.min_increment_ratio = ec.min_increment_ratio;
+            }
+            if (registry.all_of<Component::ExactOutputTimes>(e)) {
+                output_intervals =
+                    registry.get<Component::ExactOutputTimes>(e).intervals;
             }
             break;
         }
@@ -378,6 +385,17 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     // 2.6e-14): 已走完载荷路径的分析会被误判为"步长低于下限"失败;
     // 1e-9 相对量级远小于 dt_min (默认 1e-5) 的可行步长, 不会吞掉真实增量。
     const double time_done_tol = 1.0e-9 * std::abs(endtime);
+    // 下一个精确输出时刻: 各请求间隔的整数倍中严格大于当前时间的最小值。
+    // 已到达的时刻 (差值低于 time_done_tol) 视为已写出, 取其后的时刻, 避免
+    // 浮点累加残差产生零长度增量。
+    const auto next_output_time = [&](double t) {
+        double next = std::numeric_limits<double>::infinity();
+        for (double interval : output_intervals) {
+            const double k = std::floor((t + time_done_tol) / interval) + 1.0;
+            next = std::min(next, k * interval);
+        }
+        return next;
+    };
     while (solver_state.accepted().time < endtime - time_done_tol) {
         const double t = solver_state.accepted().time;
         const int increment = solver_state.accepted().increment + 1;
@@ -399,7 +417,28 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                     "NonlinearStatic: time step fell below the minimum before the "
                     "analysis reached its end time.");
             }
-            const double t_new = std::min(t + dt_try, endtime);
+            // 精确输出时刻: 本次尝试的步长不得越过下一个输出时刻 。
+            // 截断只作用于本次尝试, 不改写控制器候选步长 dt_try; 命中输出时刻
+            // 的步长允许低于最小增量。
+            double dt_step = dt_try;
+            double t_new = std::min(t + dt_try, endtime);
+            bool limited_by_output = false;
+            if (!output_intervals.empty()) {
+                const double t_output = std::min(next_output_time(t), endtime);
+                if (t_output < t_new - time_done_tol) {
+                    t_new = t_output;
+                    dt_step = t_new - t;
+                    limited_by_output = true;
+                    spdlog::info("  Time increment reduced to {} to meet next output time point {}",
+                                 dt_step, t_new);
+                }
+            }
+            if (limited_by_output && dt_step < dt_min) {
+                spdlog::warn("NonlinearStatic: increment {} uses time step {} below minimum {} "
+                             "to meet the next output time point; Abaqus/Standard allows this "
+                             "in the increment directly before an exact output time point.",
+                             increment, dt_step, dt_min);
+            }
             spdlog::info("Increment {}: t = {} (dt = {})", increment, t_new, t_new - t);
 
             // Newton-Raphson 单次尝试 (试位移构造、迭代、收敛判定与
@@ -433,7 +472,8 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                 // 下一次尝试从同一已接受状态重建 (docs/state.md)。
                 solver_state.discard_trial();
                 solver_state.begin_trial();
-                dt_try *= kCutbackFactor;
+                // 从本次实际尝试的步长折减 (可能已被输出时刻截断)。
+                dt_try = dt_step * kCutbackFactor;
                 alm_outer = 0;  // 新的步长尝试重新计外层
                 continue;
             }
@@ -450,7 +490,8 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                              increment, nonlinearstatic::kMaxNewtonIterations);
                 solver_state.discard_trial();
                 solver_state.begin_trial();
-                dt_try *= kCutbackFactor;
+                // 从本次实际尝试的步长折减 (可能已被输出时刻截断)。
+                dt_try = dt_step * kCutbackFactor;
                 alm_outer = 0;
                 continue;
             }
@@ -517,7 +558,7 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                 return analysis::Outcome::failure(
                     "NonlinearStatic: state commit failed: " + committed.error);
             }
-            dt = dt_try;  // 下一增量沿用当前(可能折减后的)步长
+            dt = dt_try;  // 下一增量沿用当前(可能折减后的)候选步长; 输出时刻截断不改写它
             // 控制器历史: 时间平均力的增量统计 (收敛迭代上的 q_bar) 与
             // 下一增量外推所需的上一增量起点位移和步长。
             if (has_criteria) {

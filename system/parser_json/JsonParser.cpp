@@ -1821,6 +1821,18 @@ void JsonParser::parse_analysis(const nlohmann::json& j, entt::registry& registr
             }
             registry.emplace_or_replace<Component::ExtrapolationControl>(e, ec);
         }
+        // 精确输出时刻要求: 缺省时模型没有该要求, 求解流程不按输出时刻截断步长
+        if (a.contains("output_time_intervals") && a["output_time_intervals"].is_array()) {
+            Component::ExactOutputTimes times;
+            for (const auto& item : a["output_time_intervals"]) {
+                if (item.is_number() && item.get<double>() > 0.0) {
+                    times.intervals.push_back(item.get<double>());
+                }
+            }
+            if (!times.intervals.empty()) {
+                registry.emplace_or_replace<Component::ExactOutputTimes>(e, std::move(times));
+            }
+        }
 
         analysis_id_map[aid] = e;
         spdlog::debug("  Created Analysis {}: type={}", aid, analysis_type_str);

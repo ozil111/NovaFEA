@@ -120,6 +120,13 @@ namespace Component {
     };
 
     /**
+     * @brief 精确输出时刻请求 (*OUTPUT 的 TIME INTERVAL)
+     */
+    struct ExactOutputTimes {
+        std::vector<double> intervals;
+    };
+
+    /**
      * @brief NLGEOM flag component
      * @details Attached to analysis entities, indicates whether geometric nonlinearity is enabled
      */

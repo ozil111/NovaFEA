@@ -498,7 +498,8 @@ DofMap）、几何刚度项等将在后续版本接入（摩擦与增广拉格�
         "fixed_time_step": 1.0,      // 固定时间步长（可选）
         "min_increment": 1e-6,       // 最小时间步长（可选）
         "max_increment": 0.1,        // 最大时间步长（可选）
-        "nlgeom": false              // 是否开启几何非线性（可选，默认 false）
+        "nlgeom": false,             // 是否开启几何非线性（可选，默认 false）
+        "output_time_intervals": [0.1]  // 精确输出时刻间隔（可选；来自 *OUTPUT, TIME INTERVAL）
     }
 ]
 ```
@@ -506,6 +507,7 @@ DofMap）、几何刚度项等将在后续版本接入（摩擦与增广拉格�
 **说明**：
 - 重复 `aid` 会告警并跳过
 - `analysis_type` 不是字符串、时间字段不是数字、`nlgeom` 不是布尔值时，对应字段被忽略（按默认值处理）
+- `output_time_intervals` 非空时，隐式非线性静力求解在每次尝试前把步长截断到下一个输出时刻（该间隔的整数倍），截断不改写涨步控制器的候选步长；缺省或为空数组表示没有精确输出时刻要求
 
 ### 10. Output（输出请求）
 

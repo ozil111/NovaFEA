@@ -596,7 +596,20 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
             }
 
             // Output controls
-            out << "*OUTPUT, FIELD, VARIABLE=PRESELECT\n";
+            // 精确输出时刻要求随模型往返: 每个请求间隔写一条 *OUTPUT, FIELD;
+            // 没有该要求时保持原有的单条 FIELD 请求。
+            std::vector<double> output_intervals;
+            if (registry.all_of<Component::ExactOutputTimes>(a)) {
+                output_intervals =
+                    registry.get<Component::ExactOutputTimes>(a).intervals;
+            }
+            if (output_intervals.empty()) {
+                out << "*OUTPUT, FIELD, VARIABLE=PRESELECT\n";
+            }
+            for (double interval : output_intervals) {
+                out << "*OUTPUT, FIELD, VARIABLE=PRESELECT, TIME INTERVAL="
+                    << std::setprecision(6) << std::showpoint << interval << "\n";
+            }
             out << "*OUTPUT, HISTORY, VARIABLE=PRESELECT\n";
             out << "*END STEP\n";
         }

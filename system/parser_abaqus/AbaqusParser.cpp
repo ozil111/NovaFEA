@@ -1291,6 +1291,65 @@ void apply_boundary_block(const AbaqusBlock& sub, ParseCtx& ctx) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// *OUTPUT 的时间参数
+//
+// TIME INTERVAL (TIME MARKS=YES, Abaqus/Standard 默认) 请求在步内该间隔的整数
+// 倍时刻精确写出输出; Abaqus/Standard 会调整自动时间增量以命中这些时刻, 因此
+// 它属于影响求解路径的模型声明, 必须传给求解流程。TIME MARKS=NO 只在时刻之后
+// 的第一个增量写出, 不调整增量。NUMBER INTERVAL / TIME POINTS 同样会改变增量
+// 路径, 本实现未支持, 按诊断契约拒绝而不是静默丢弃。
+// ---------------------------------------------------------------------------
+void apply_output_time_request(const AbaqusBlock& block, entt::entity analysis_e,
+                               ParseCtx& ctx) {
+    const std::string where = "*OUTPUT (line " + std::to_string(block.line) + ")";
+    auto& diagnostics = model::diagnostics(ctx.registry);
+
+    for (const char* key : {"NUMBER INTERVAL", "TIME POINTS"}) {
+        if (block.params.count(key) == 0) continue;
+        diagnostics.add(model::Severity::Error, where, "output request",
+                        std::string("*OUTPUT, ") + key +
+                            " is not implemented; Abaqus/Standard adjusts the time "
+                            "increments to write output at exact times, so the "
+                            "increment path would not represent the declared model");
+        return;
+    }
+
+    const auto interval_it = block.params.find("TIME INTERVAL");
+    if (interval_it == block.params.end()) {
+        return;  // FREQUENCY 或每增量输出: 不产生精确输出时刻
+    }
+
+    const auto marks_it = block.params.find("TIME MARKS");
+    if (marks_it != block.params.end() && to_upper(marks_it->second) == "NO") {
+        spdlog::info("  *OUTPUT: TIME MARKS=NO; output time points do not adjust "
+                     "the time increments");
+        return;
+    }
+
+    double interval = 0.0;
+    try {
+        interval = std::stod(interval_it->second);
+    } catch (const std::exception&) {
+        diagnostics.add(model::Severity::Error, where, "output request",
+                        "*OUTPUT, TIME INTERVAL '" + interval_it->second +
+                            "' is not a number");
+        return;
+    }
+    if (!(interval > 0.0)) {
+        diagnostics.add(model::Severity::Error, where, "output request",
+                        "*OUTPUT, TIME INTERVAL must be positive");
+        return;
+    }
+
+    auto& times = ctx.registry.get_or_emplace<Component::ExactOutputTimes>(analysis_e);
+    if (std::find(times.intervals.begin(), times.intervals.end(), interval) ==
+        times.intervals.end()) {
+        times.intervals.push_back(interval);
+    }
+    spdlog::info("  *OUTPUT: exact output time points every {}", interval);
+}
+
 void process_step(const AbaqusBlock& block,
                   const std::vector<AbaqusBlock>& sub_blocks,
                   ParseCtx& ctx, DataContext& data_context) {
@@ -1593,8 +1652,10 @@ void process_step(const AbaqusBlock& block,
                 spdlog::debug("  DSLOAD '{}': P={} on {} element face(s)",
                               surface_name, value, face_count);
             }
+        } else if (sub.keyword == "OUTPUT") {
+            apply_output_time_request(sub, analysis_e, ctx);
         }
-        // Other step sub-keywords (OUTPUT, RESTART, BULK VISCOSITY) are
+        // Other step sub-keywords (RESTART, BULK VISCOSITY) are
         // classified once the whole deck is read (classify_unhandled_keywords).
     }
 }

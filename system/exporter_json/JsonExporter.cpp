@@ -531,6 +531,13 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
             a_j["extrapolation"] = ec.enabled;
             a_j["extrapolation_min_increment_ratio"] = ec.min_increment_ratio;
         }
+        // 精确输出时刻要求 (仅在模型显式提供时写出)
+        if (registry.all_of<Component::ExactOutputTimes>(e)) {
+            const auto& times = registry.get<Component::ExactOutputTimes>(e);
+            if (!times.intervals.empty()) {
+                a_j["output_time_intervals"] = times.intervals;
+            }
+        }
         j["analysis"].push_back(a_j);
     }
 
