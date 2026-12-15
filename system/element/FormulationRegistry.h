@@ -163,6 +163,15 @@ const Definition* resolve_element(const entt::registry& registry, entt::entity e
  */
 NonlinearKernel nonlinear_kernel_for(const Definition& definition, bool hyperelastic);
 
+/**
+ * @brief 该非线性内核是否实现几何切线应力来源选择
+ * @details 公共数值语义见 element::GeometryStressSource。实现该选择的内核
+ *          按分析流程的请求区分几何切线的应力来源; 未实现的内核沿用自身的
+ *          切线规则 (解析均值场切线、FD 切线等), 分析流程不得向其传递该
+ *          请求。准备阶段据此绑定, 装配层据此传递 (P4/P6)。
+ */
+bool supports_geometry_stress_source(NonlinearKernel kernel);
+
 /// Formulation name of an element entity (empty when absent).
 std::string element_formulation_name(const entt::registry& registry, entt::entity element);
 

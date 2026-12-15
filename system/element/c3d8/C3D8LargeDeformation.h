@@ -9,6 +9,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "element/GeometryStressSource.h"
 
 // -------------------------------------------------------------------
 // **C3D8 全积分大变形 (NLGEOM) 单元内核 — 8 高斯点 Hughes-Winget 中点增量**
@@ -33,8 +34,10 @@
 //   - 内力为当前构形 Cauchy 应力格式（含 B̄ 转置体积修正项）：
 //     f_A = Σ_ip J̄·detJ0 · (B̄_end^ip)ᵀ · sigma^ip（修正体积权重
 //     J̄ = V_end/V_0，lg09 内力候选 A/B；平均梯度按 detJ_end 加权）；
-//   - 切线为中心差分 FD 切线 + 对称化（参照 tet4_lg / C3D8R
-//     compute_meanfield_fd_tangent；装配端 LDLT 只读下三角）；
+//   - 切线：逐 IP 材料项 w·B̄ᵀDB̄（abtdb，终点构形 B̄）
+//     与几何项（lbricd，压力项与偏应力项），权重 w = J̄·detJ0；几何项的
+//     应力由 GeometryStressSource 选择（试算应力或旋转后的收敛应力），
+//     内力与材料项始终取完整试算应力；
 //   - trial 状态逐 IP 写 C3D8FullLGState（stress = 当前构形 Cauchy
 //     应力，le_strain = 空间对数应变 0.5 log(F̄F̄ᵀ) 且剪分量为工程剪，
 //     evol = Σ w·detJ_end）。
@@ -44,6 +47,15 @@
 // -------------------------------------------------------------------
 
 namespace c3d8_lg {
+
+/**
+ * @brief 几何切线 (初始应力刚度) 使用的应力来源
+ * @details 公共数值语义见 element::GeometryStressSource; 本内核实现该选择:
+ *          本增量尚未做过线性求解时几何切线只用旋转后的收敛应力
+ *          σᵣ = dR σₙ dRᵀ，之后的求解才用含弹性增量的完整试算应力。
+ *          两种情况下内力与材料切线 (B̄ᵀDB̄) 相同。
+ */
+using GeometryStressSource = element::GeometryStressSource;
 
 struct C3D8FullLGElementResult {
     bool geom_ok = false;        // false -> 调用方触发 cutback (同 UEL pnewdt)
@@ -61,6 +73,8 @@ struct C3D8FullLGElementResult {
  * @param state_n  增量起点的收敛状态（sigma_n 取自 state_n.stress[ip]）
  * @param E, nu    线弹性材料参数
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
+ * @param geometry_stress 几何切线使用的应力来源（见 GeometryStressSource）；
+ *                        由分析流程按增量内线性求解计数选择
  * @return 结果结构体；geom_ok=false 时其余输出无意义
  */
 C3D8FullLGElementResult compute_c3d8_lg_element(
@@ -69,6 +83,7 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
     const double* u_n,
     const Component::C3D8FullLGState& state_n,
     double E, double nu,
-    bool need_tangent);
+    bool need_tangent,
+    GeometryStressSource geometry_stress = GeometryStressSource::TrialStress);
 
 }  // namespace c3d8_lg

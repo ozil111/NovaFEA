@@ -19,7 +19,7 @@
         "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
-        "outputs": ["implicit/element/c3d8r/large_deformation/T00_LG/T00_LG.jsonc", "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG.vtk", "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_disp.csv", "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_elements.csv"],
+        "outputs": ["implicit/element/c3d8r/large_deformation/T00_LG/T00_LG.jsonc", "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG.vtk", "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_disp.csv", "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_elements.csv", "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_novafea.log", "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_increments.csv"],
         "steps": [
           {
             "command": "{python}",
@@ -60,12 +60,30 @@
               "--output",
               "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG.vtk",
               "--output-csv",
-              "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG"
+              "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG",
+              "-d",
+              "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_novafea.log"
             ],
             "timeout": 120,
             "expected": {
               "output_contains": [
                 "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "tools/increment_steps.py",
+              "novafea",
+              "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_novafea.log",
+              "implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_increments.csv"
+            ],
+            "timeout": 60,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "增量步采集完成"
               ]
             }
           }
@@ -85,6 +103,13 @@
             "actual": "./implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_elements.csv",
             "type": "csv",
             "rtol": 0.02
+          },
+          {
+            "baseline": "./implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_abaqus_increments.csv",
+            "actual": "./implicit/element/c3d8r/large_deformation/T00_LG/T00_LG_increments.csv",
+            "type": "csv",
+            "rtol": 0.005,
+            "atol": 1e-08
           }
         ]
       }
@@ -109,7 +134,7 @@
         "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
-        "outputs": ["implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG.jsonc", "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG.vtk", "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_disp.csv", "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_elements.csv"],
+        "outputs": ["implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG.jsonc", "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG.vtk", "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_disp.csv", "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_elements.csv", "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_novafea.log", "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_increments.csv"],
         "steps": [
           {
             "command": "{python}",
@@ -150,12 +175,30 @@
               "--output",
               "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG.vtk",
               "--output-csv",
-              "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG"
+              "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG",
+              "-d",
+              "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_novafea.log"
             ],
             "timeout": 120,
             "expected": {
               "output_contains": [
                 "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "tools/increment_steps.py",
+              "novafea",
+              "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_novafea.log",
+              "implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_increments.csv"
+            ],
+            "timeout": 60,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "增量步采集完成"
               ]
             }
           }
@@ -175,6 +218,13 @@
             "actual": "./implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_elements.csv",
             "type": "csv",
             "rtol": 0.02
+          },
+          {
+            "baseline": "./implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_abaqus_increments.csv",
+            "actual": "./implicit/element/c3d8r/large_deformation/T04a_LG/T04a_LG_increments.csv",
+            "type": "csv",
+            "rtol": 0.005,
+            "atol": 1e-08
           }
         ]
       }
@@ -198,7 +248,7 @@
         "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
-        "outputs": ["implicit/element/c3d8r/large_deformation/T05_LG/T05_LG.jsonc", "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG.vtk", "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_disp.csv", "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_elements.csv"],
+        "outputs": ["implicit/element/c3d8r/large_deformation/T05_LG/T05_LG.jsonc", "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG.vtk", "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_disp.csv", "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_elements.csv", "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_novafea.log", "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_increments.csv"],
         "steps": [
           {
             "command": "{python}",
@@ -239,12 +289,30 @@
               "--output",
               "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG.vtk",
               "--output-csv",
-              "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG"
+              "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG",
+              "-d",
+              "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_novafea.log"
             ],
             "timeout": 120,
             "expected": {
               "output_contains": [
                 "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "tools/increment_steps.py",
+              "novafea",
+              "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_novafea.log",
+              "implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_increments.csv"
+            ],
+            "timeout": 60,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "增量步采集完成"
               ]
             }
           }
@@ -286,6 +354,13 @@
             "end_line": 105,
             "rtol": 0.02,
             "atol": 0.01
+          },
+          {
+            "baseline": "./implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_abaqus_increments.csv",
+            "actual": "./implicit/element/c3d8r/large_deformation/T05_LG/T05_LG_increments.csv",
+            "type": "csv",
+            "rtol": 0.005,
+            "atol": 1e-08
           }
         ]
       }
@@ -310,7 +385,7 @@
         "solver": "../bin/Release/NovaFEA_app"
       },
       "execution": {
-        "outputs": ["implicit/element/c3d8r/large_deformation/T07_LG/T07_LG.jsonc", "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG.vtk", "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_disp.csv", "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_elements.csv"],
+        "outputs": ["implicit/element/c3d8r/large_deformation/T07_LG/T07_LG.jsonc", "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG.vtk", "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_disp.csv", "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_elements.csv", "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_novafea.log", "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_increments.csv"],
         "steps": [
           {
             "command": "{python}",
@@ -351,12 +426,30 @@
               "--output",
               "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG.vtk",
               "--output-csv",
-              "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG"
+              "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG",
+              "-d",
+              "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_novafea.log"
             ],
             "timeout": 120,
             "expected": {
               "output_contains": [
                 "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "tools/increment_steps.py",
+              "novafea",
+              "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_novafea.log",
+              "implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_increments.csv"
+            ],
+            "timeout": 60,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "增量步采集完成"
               ]
             }
           }
@@ -398,6 +491,13 @@
             "end_line": 105,
             "rtol": 0.02,
             "atol": 0.01
+          },
+          {
+            "baseline": "./implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_abaqus_increments.csv",
+            "actual": "./implicit/element/c3d8r/large_deformation/T07_LG/T07_LG_increments.csv",
+            "type": "csv",
+            "rtol": 0.005,
+            "atol": 1e-08
           }
         ]
       }

@@ -16,7 +16,9 @@
     //          [0.7,0.8] 反向 ramp 到 -2e-6，保持（u_y=0）。
     //   （法向先 ramp 完成再做切向，两个滑移平台均落在 N=100 恒定期。）
     // 接触：general，surfaces=[esid1(A), esid2(B)]，摩擦 0.3。
-    // 分析：static + nlgeom，endtime=1.0，fixed_time_step=0.05（20 个增量）。
+    // 分析：static + nlgeom，endtime=1.0，fixed_time_step=0.05；
+    //       output_time_intervals=[0.05] 要求每个 0.05 时刻都精确输出
+    //       （自动涨步下仍保证 20 个采样的物理时刻）。
     //
     // 解析目标（u_x* = mu·N/K_t = 3.75e-7，反向饱和需 u 回撤 2·u_x* = 7.5e-7）：
     //   正向滑移平台 [0.6,0.7]：s0_fx = -mu·N = -30（饱和，逐行）
@@ -85,7 +87,8 @@
     ],
     "analysis": [
         {"aid":1, "analysis_type":"static", "nlgeom":true,
-         "endtime":1.0, "fixed_time_step":0.05}
+         "endtime":1.0, "fixed_time_step":0.05,
+         "output_time_intervals":[0.05]}
     ],
     "output": {"node_output":["displacement"]}
 }

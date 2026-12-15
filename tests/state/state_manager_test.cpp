@@ -140,6 +140,117 @@ TEST(StateManager, ResetForgetsStateAndAdvancesEpoch) {
     EXPECT_TRUE(manager.accepted().elements.empty());
 }
 
+// 增量控制器历史属于已接受状态 (docs/state.md): 它与位移、时间在同一次
+// accept_trial() 中生效, 被拒绝的试算不得留下任何一项。
+TEST(StateManager, IncrementControlHistoryCommitsWithTheAcceptedState) {
+    entt::registry registry;
+    state::StateManager& manager = state::StateManager::register_in(registry);
+    manager.bind(3, 0, 0);
+
+    state::AcceptedState initial;
+    initial.u = Eigen::VectorXd::Zero(3);
+    initial.nonlinear.next_dt = 0.05;
+    manager.seed(std::move(initial));
+
+    state::AcceptedState& trial = manager.begin_trial();
+    trial.time = 0.05;
+    trial.increment = 1;
+    trial.u = Eigen::VectorXd::Constant(3, 0.1);
+    trial.nonlinear.next_dt = 0.075;
+    trial.nonlinear.consecutive_fast_increments = 2;
+    trial.nonlinear.previous_dt = 0.05;
+    trial.nonlinear.previous_u = Eigen::VectorXd::Zero(3);
+    trial.nonlinear.has_previous_increment = true;
+    trial.nonlinear.flux_sum = 12.5;
+    trial.nonlinear.flux_count = 1;
+
+    const state::CommitResult committed = manager.accept_trial();
+    ASSERT_TRUE(committed.ok) << committed.error;
+    EXPECT_DOUBLE_EQ(manager.accepted().nonlinear.next_dt, 0.075);
+    EXPECT_EQ(manager.accepted().nonlinear.consecutive_fast_increments, 2);
+    EXPECT_DOUBLE_EQ(manager.accepted().nonlinear.previous_dt, 0.05);
+    EXPECT_TRUE(manager.accepted().nonlinear.has_previous_increment);
+    ASSERT_EQ(manager.accepted().nonlinear.previous_u.size(), 3);
+    EXPECT_DOUBLE_EQ(manager.accepted().nonlinear.flux_sum, 12.5);
+    EXPECT_EQ(manager.accepted().nonlinear.flux_count, 1);
+}
+
+// 被拒绝的试算 (cutback / 迭代失败) 不得推进任何控制器历史: 下一次尝试从
+// 同一已接受状态重建 (docs/state.md 第 2、3 节)。
+TEST(StateManager, RejectedTrialLeavesIncrementControlHistoryUntouched) {
+    entt::registry registry;
+    state::StateManager& manager = state::StateManager::register_in(registry);
+    manager.bind(3, 0, 0);
+
+    state::AcceptedState initial;
+    initial.u = Eigen::VectorXd::Zero(3);
+    initial.nonlinear.next_dt = 0.05;
+    initial.nonlinear.consecutive_fast_increments = 1;
+    initial.nonlinear.previous_dt = 0.05;
+    initial.nonlinear.previous_u = Eigen::VectorXd::Zero(3);
+    initial.nonlinear.has_previous_increment = true;
+    initial.nonlinear.flux_sum = 4.0;
+    initial.nonlinear.flux_count = 1;
+    manager.seed(std::move(initial));
+
+    state::AcceptedState& trial = manager.begin_trial();
+    trial.time = 0.075;
+    trial.increment = 1;
+    trial.u = Eigen::VectorXd::Constant(3, 0.9);
+    trial.nonlinear.next_dt = 0.0125;
+    trial.nonlinear.consecutive_fast_increments = 0;
+    trial.nonlinear.previous_dt = 0.075;
+    trial.nonlinear.previous_u = Eigen::VectorXd::Constant(3, 0.9);
+    trial.nonlinear.flux_sum = 99.0;
+    trial.nonlinear.flux_count = 7;
+
+    manager.discard_trial();
+
+    const state::AcceptedState& accepted = manager.accepted();
+    EXPECT_DOUBLE_EQ(accepted.time, 0.0);
+    EXPECT_EQ(accepted.increment, 0);
+    EXPECT_DOUBLE_EQ(accepted.nonlinear.next_dt, 0.05);
+    EXPECT_EQ(accepted.nonlinear.consecutive_fast_increments, 1);
+    EXPECT_DOUBLE_EQ(accepted.nonlinear.previous_dt, 0.05);
+    EXPECT_DOUBLE_EQ(accepted.nonlinear.previous_u[0], 0.0);
+    EXPECT_DOUBLE_EQ(accepted.nonlinear.flux_sum, 4.0);
+    EXPECT_EQ(accepted.nonlinear.flux_count, 1);
+
+    // 丢弃后重建的候选仍然是已接受状态的完整副本。
+    state::AcceptedState& next = manager.begin_trial();
+    EXPECT_DOUBLE_EQ(next.nonlinear.next_dt, 0.05);
+    EXPECT_EQ(next.nonlinear.flux_count, 1);
+}
+
+// 重新准备回到初始条件: 控制器历史与位移、时间一起被清空 (docs/state.md 第 6 节)。
+TEST(StateManager, ResetForgetsIncrementControlHistory) {
+    entt::registry registry;
+    state::StateManager& manager = state::StateManager::register_in(registry);
+    manager.bind(3, 0, 0);
+
+    state::AcceptedState initial;
+    initial.u = Eigen::VectorXd::Zero(3);
+    initial.nonlinear.next_dt = 0.2;
+    initial.nonlinear.consecutive_fast_increments = 3;
+    initial.nonlinear.previous_dt = 0.2;
+    initial.nonlinear.previous_u = Eigen::VectorXd::Constant(3, 0.5);
+    initial.nonlinear.has_previous_increment = true;
+    initial.nonlinear.flux_sum = 8.0;
+    initial.nonlinear.flux_count = 2;
+    manager.seed(std::move(initial));
+
+    manager.reset();
+
+    const state::AcceptedState& accepted = manager.accepted();
+    EXPECT_DOUBLE_EQ(accepted.nonlinear.next_dt, 0.0);
+    EXPECT_EQ(accepted.nonlinear.consecutive_fast_increments, 0);
+    EXPECT_DOUBLE_EQ(accepted.nonlinear.previous_dt, 0.0);
+    EXPECT_EQ(accepted.nonlinear.previous_u.size(), 0);
+    EXPECT_FALSE(accepted.nonlinear.has_previous_increment);
+    EXPECT_DOUBLE_EQ(accepted.nonlinear.flux_sum, 0.0);
+    EXPECT_EQ(accepted.nonlinear.flux_count, 0);
+}
+
 // 同一进程替换模型: 上一模型的计划、自由度映射与求解状态都必须失效
 // (docs/state.md 第 6 节)。
 TEST(ModelScope, ReplacingTheModelDropsDerivedState) {

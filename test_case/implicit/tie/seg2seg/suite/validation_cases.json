@@ -8547,7 +8547,9 @@
           "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg.jsonc",
           "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg.vtk",
           "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_disp.csv",
-          "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_elements.csv"
+          "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_elements.csv",
+          "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_novafea.log",
+          "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_increments.csv"
         ],
         "steps": [
           {
@@ -8588,7 +8590,9 @@
               "--output",
               "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg.vtk",
               "--output-csv",
-              "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg"
+              "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg",
+              "-d",
+              "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_novafea.log"
             ],
             "timeout": 900,
             "expected": {
@@ -8597,6 +8601,22 @@
                 "Application finished successfully"
               ],
               "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          },
+          {
+            "command": "{python}",
+            "args": [
+              "tools/increment_steps.py",
+              "novafea",
+              "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_novafea.log",
+              "implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_increments.csv"
+            ],
+            "timeout": 60,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "增量步采集完成"
+              ]
             }
           }
         ]
@@ -8627,6 +8647,13 @@
                 "atol": 1e-08
               }
             }
+          },
+          {
+            "baseline": "./implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_abaqus_increments.csv",
+            "actual": "./implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_increments.csv",
+            "type": "csv",
+            "rtol": 0.005,
+            "atol": 1e-08
           }
         ]
       }

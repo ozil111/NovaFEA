@@ -83,7 +83,8 @@
     ],
     "analysis": [
         {"aid":1, "analysis_type":"static", "nlgeom":true,
-         "endtime":1.0, "fixed_time_step":0.025}
+         "endtime":1.0, "fixed_time_step":0.025,
+         "output_time_intervals":[0.025]}
     ],
     "output": {"node_output":["displacement"]}
 }

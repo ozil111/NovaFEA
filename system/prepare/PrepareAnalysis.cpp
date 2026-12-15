@@ -34,6 +34,8 @@
 #include "state/StateManager.h"
 
 #include <algorithm>
+#include <cmath>
+#include <functional>
 #include <map>
 #include <memory>
 #include <stdexcept>
@@ -109,6 +111,146 @@ void report_parse_errors(const model::Diagnostics* diagnostics,
 template <typename T>
 void drop_ctx(entt::registry& registry) {
     if (registry.ctx().contains<T>()) registry.ctx().erase<T>();
+}
+
+bool is_finite(double v) { return std::isfinite(v); }
+
+/**
+ * @brief 绑定非线性静力的分析控制 (P1/P6)
+ * @details 唯一来源是 data_context.analysis_entity: runner 不再自行遍历分析
+ *          实体并取第一个。默认值、归一化与合法性判定都在这里完成; 声明非法
+ *          时直接拒绝, 不再由求解阶段静默采用默认值或降级算法。
+ *          模型完全没有分析声明时沿用既有默认控制 (没有声明就没有需要兑现
+ *          的语义), 并记录可读说明。
+ */
+void bind_nonlinear_static_control(const entt::registry& registry,
+                                   entt::entity analysis_entity,
+                                   NonlinearStaticControl& control,
+                                   const std::function<void(const std::string&)>& reject) {
+    if (analysis_entity == entt::null || !registry.valid(analysis_entity)) {
+        spdlog::info("prepare: nonlinear static without an analysis declaration; "
+                     "using default time controls (end time 1, initial increment "
+                     "0.1, minimum 1e-5) and the solver's built-in criteria");
+        return;
+    }
+
+    // ---- 增量推进 ----
+    IncrementControl& inc = control.increment;
+    if (const auto* end = registry.try_get<Component::EndTime>(analysis_entity)) {
+        if (!(is_finite(end->value) && end->value > 0.0)) {
+            reject("analysis end time must be a positive finite number (got " +
+                   std::to_string(end->value) + ")");
+            return;
+        }
+        inc.endtime = end->value;
+    }
+    inc.max_dt = inc.endtime;
+    if (const auto* dt = registry.try_get<Component::FixedTimeStep>(analysis_entity)) {
+        if (!(is_finite(dt->value) && dt->value > 0.0)) {
+            reject("analysis time step must be a positive finite number (got " +
+                   std::to_string(dt->value) + ")");
+            return;
+        }
+        inc.initial_dt = dt->value;
+    }
+    if (const auto* dt_min = registry.try_get<Component::MinTimeStep>(analysis_entity)) {
+        if (!(is_finite(dt_min->value) && dt_min->value > 0.0)) {
+            reject("minimum increment must be a positive finite number (got " +
+                   std::to_string(dt_min->value) + ")");
+            return;
+        }
+        inc.min_dt = dt_min->value;
+    }
+    if (const auto* dt_max = registry.try_get<Component::MaxTimeStep>(analysis_entity)) {
+        if (!(is_finite(dt_max->value) && dt_max->value > 0.0)) {
+            reject("maximum increment must be a positive finite number (got " +
+                   std::to_string(dt_max->value) + ")");
+            return;
+        }
+        inc.max_dt = dt_max->value;
+    }
+    if (inc.min_dt > inc.max_dt) {
+        reject("minimum increment " + std::to_string(inc.min_dt) +
+               " exceeds maximum increment " + std::to_string(inc.max_dt));
+        return;
+    }
+    if (const auto* direct = registry.try_get<Component::DirectIncrement>(analysis_entity)) {
+        inc.direct = direct->value;
+    }
+    // 既有归一化语义: 初始增量缺省或超过总时长时取总时长, 再受最大增量约束。
+    if (inc.initial_dt <= 0.0 || inc.initial_dt > inc.endtime) {
+        inc.initial_dt = inc.endtime;
+    }
+    if (inc.max_dt > 0.0) {
+        inc.initial_dt = std::min(inc.initial_dt, inc.max_dt);
+    }
+
+    // ---- 收敛判据 ----
+    if (const auto* cc = registry.try_get<Component::ConvergenceControl>(analysis_entity)) {
+        ConvergenceControl& out = control.convergence;
+        out.declared = true;
+        out.residual_ratio = cc->residual_ratio;
+        out.correction_ratio = cc->correction_ratio;
+        out.initial_avg_flux = cc->initial_avg_flux;
+        out.user_avg_flux = cc->user_avg_flux;
+        out.flux_epsilon = cc->flux_epsilon;
+        out.zero_flux_residual = cc->zero_flux_residual;
+        out.zero_flux_correction = cc->zero_flux_correction;
+        out.linear_residual_ratio = cc->linear_residual_ratio;
+
+        const auto check = [&reject](bool ok, const char* name, double value,
+                                     const char* requirement) {
+            if (ok) return true;
+            reject(std::string("convergence control '") + name + "' must be " +
+                   requirement + " (got " + std::to_string(value) + ")");
+            return false;
+        };
+        bool ok = true;
+        ok &= check(is_finite(out.residual_ratio) && out.residual_ratio > 0.0,
+                    "residual_ratio", out.residual_ratio, "a positive finite number");
+        ok &= check(is_finite(out.correction_ratio) && out.correction_ratio > 0.0,
+                    "correction_ratio", out.correction_ratio, "a positive finite number");
+        ok &= check(is_finite(out.initial_avg_flux) && out.initial_avg_flux > 0.0,
+                    "initial_avg_flux", out.initial_avg_flux,
+                    "a positive finite number");
+        ok &= check(is_finite(out.user_avg_flux), "user_avg_flux", out.user_avg_flux,
+                    "a finite number (<= 0 means unspecified)");
+        ok &= check(is_finite(out.flux_epsilon) && out.flux_epsilon >= 0.0,
+                    "flux_epsilon", out.flux_epsilon, "a non-negative finite number");
+        ok &= check(is_finite(out.zero_flux_residual) && out.zero_flux_residual >= 0.0,
+                    "zero_flux_residual", out.zero_flux_residual,
+                    "a non-negative finite number");
+        ok &= check(is_finite(out.zero_flux_correction) && out.zero_flux_correction > 0.0,
+                    "zero_flux_correction", out.zero_flux_correction,
+                    "a positive finite number");
+        ok &= check(is_finite(out.linear_residual_ratio) && out.linear_residual_ratio >= 0.0,
+                    "linear_residual_ratio", out.linear_residual_ratio,
+                    "a non-negative finite number");
+        if (!ok) return;
+    }
+
+    // ---- 增量初值外推 ----
+    if (const auto* ec = registry.try_get<Component::ExtrapolationControl>(analysis_entity)) {
+        if (!(is_finite(ec->min_increment_ratio) && ec->min_increment_ratio >= 0.0)) {
+            reject("extrapolation min_increment_ratio must be a non-negative finite "
+                   "number (got " + std::to_string(ec->min_increment_ratio) + ")");
+            return;
+        }
+        control.extrapolation.enabled = ec->enabled;
+        control.extrapolation.min_increment_ratio = ec->min_increment_ratio;
+    }
+
+    // ---- 精确输出时刻 ----
+    if (const auto* times = registry.try_get<Component::ExactOutputTimes>(analysis_entity)) {
+        for (const double interval : times->intervals) {
+            if (!(is_finite(interval) && interval > 0.0)) {
+                reject("exact output time interval must be a positive finite number "
+                       "(got " + std::to_string(interval) + ")");
+                return;
+            }
+            control.output_times.intervals.push_back(interval);
+        }
+    }
 }
 
 // 重新准备意味着上一份离散问题的派生数据与求解状态全部失效
@@ -318,6 +460,8 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         binding.stiffness_kernel = definition->stiffness;
         binding.mass_kernel = definition->mass;
         binding.force_kernel = definition->internal_force;
+        binding.geometry_stress_source_supported =
+            formulation::supports_geometry_stress_source(binding.nonlinear_kernel);
         if (analysis == formulation::AnalysisKind::NonlinearStatic &&
             binding.nonlinear_kernel == formulation::NonlinearKernel::None) {
             ++reported;
@@ -505,16 +649,22 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         }
         const entt::entity analysis_entity = data_context.analysis_entity;
         if (analysis_entity != entt::null && registry.valid(analysis_entity)) {
-            if (const auto* end = registry.try_get<Component::EndTime>(analysis_entity)) {
-                if (!(end->value > 0.0)) {
-                    reject("analysis end time must be positive (got " +
-                           std::to_string(end->value) + ")");
+            if (analysis == formulation::AnalysisKind::NonlinearStatic) {
+                // 非线性静力的时间控制由 bind_nonlinear_static_control 统一解析与
+                // 校验 (唯一来源是 analysis_entity), 这里不再重复判定。
+            } else {
+                if (const auto* end = registry.try_get<Component::EndTime>(analysis_entity)) {
+                    if (!(end->value > 0.0)) {
+                        reject("analysis end time must be positive (got " +
+                               std::to_string(end->value) + ")");
+                    }
                 }
-            }
-            if (const auto* dt = registry.try_get<Component::FixedTimeStep>(analysis_entity)) {
-                if (!(dt->value > 0.0)) {
-                    reject("analysis time step must be positive (got " +
-                           std::to_string(dt->value) + ")");
+                if (const auto* dt =
+                        registry.try_get<Component::FixedTimeStep>(analysis_entity)) {
+                    if (!(dt->value > 0.0)) {
+                        reject("analysis time step must be positive (got " +
+                               std::to_string(dt->value) + ")");
+                    }
                 }
             }
             if (analysis == formulation::AnalysisKind::Modal) {
@@ -526,6 +676,12 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
                     }
                 }
             }
+        }
+        if (analysis == formulation::AnalysisKind::NonlinearStatic) {
+            const std::size_t errors_before = result.errors.size();
+            bind_nonlinear_static_control(registry, analysis_entity,
+                                          plan.nonlinear_static, reject);
+            plan.nonlinear_static_bound = result.errors.size() == errors_before;
         }
         const entt::entity output_entity = data_context.output_entity;
         if (output_entity != entt::null && registry.valid(output_entity)) {

@@ -15,6 +15,7 @@
 #include <entt/entt.hpp>
 
 #include "assemble/AssemblySystem.h"
+#include "element/GeometryStressSource.h"
 
 namespace state {
 struct AcceptedState;
@@ -28,6 +29,11 @@ struct AssembleResult {
     std::string first_error;
     int geom_fail_uid = -1;   // 首个几何失败单元的 uid (诊断用)
     int geom_fail_count = 0;  // 几何失败单元总数 (诊断用)
+    // 空间平均力统计 (Abaqus 收敛判据的分母): 单元施加到其节点自由度上的
+    // 力分量绝对值之和, 以及参与统计的单元自由度条目数。接触/罚 tie 贡献
+    // 不计入 (它们按约束反力处理, 不属于单元通量)。
+    double element_flux_abs_sum = 0.0;
+    int element_flux_count = 0;
 };
 
 /**
@@ -47,6 +53,11 @@ struct AssembleResult {
  * @param u_trial  当前试位移
  * @param need_tangent 是否计算并组装切线刚度
  * @param write_trial  是否记录单元 trial 状态 (收敛判定阶段为 true)
+ * @param geometry_stress 几何切线的应力来源请求 (element::GeometryStressSource);
+ *                        由分析流程按增量内线性求解计数决定。装配层只把它
+ *                        传给准备阶段声明支持该选择的内核
+ *                        (ElementBinding::geometry_stress_source_supported),
+ *                        其余内核沿用自身的切线规则。
  *
  * @note 接触/罚 tie 贡献仅在 K_global != nullptr && need_tangent 时装配
  *       (沿用 runner 拆分前的分支语义); 无切线时本函数不是完整的
@@ -61,7 +72,9 @@ AssembleResult assemble_nonlinear(
     bool need_tangent,
     bool write_trial,
     Eigen::VectorXd& F_int,
-    AssemblySystem::SparseMatrix* K_global
+    AssemblySystem::SparseMatrix* K_global,
+    element::GeometryStressSource geometry_stress =
+        element::GeometryStressSource::TrialStress
 );
 
 }  // namespace nonlinearstatic

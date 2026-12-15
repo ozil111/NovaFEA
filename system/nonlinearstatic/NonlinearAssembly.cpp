@@ -118,7 +118,8 @@ AssembleResult assemble_nonlinear(
     bool need_tangent,
     bool write_trial,
     Eigen::VectorXd& F_int,
-    AssemblySystem::SparseMatrix* K_global
+    AssemblySystem::SparseMatrix* K_global,
+    element::GeometryStressSource geometry_stress
 ) {
     AssembleResult result;
     const prepare::SolvePlan* plan = prepare::plan(registry);
@@ -218,6 +219,12 @@ AssembleResult assemble_nonlinear(
                 }
                 const bool is_tet4 =
                     (kernel == formulation::NonlinearKernel::Tet4LinearElastic);
+                // 几何切线应力来源请求只传给准备阶段声明支持该选择的内核;
+                // 其余内核沿用自身的切线规则 (解析均值场切线 / FD 切线)。
+                const element::GeometryStressSource kernel_geometry_stress =
+                    bound->geometry_stress_source_supported
+                        ? geometry_stress
+                        : element::GeometryStressSource::TrialStress;
 
                 // 单元数据
                 const auto& conn = registry.get<Component::Connectivity>(entity);
@@ -363,7 +370,7 @@ AssembleResult assemble_nonlinear(
                     }
                     const auto flg_result = c3d8_lg::compute_c3d8_lg_element(
                         coords0.data(), u_e.data(), u_n_e.data(), full_state_n,
-                        E_mat, nu_mat, need_tangent);
+                        E_mat, nu_mat, need_tangent, kernel_geometry_stress);
                     if (!flg_result.geom_ok) {
                         out.geom_ok = false;
                         continue;
@@ -435,7 +442,8 @@ AssembleResult assemble_nonlinear(
 
                 const auto lg_result = c3d8r_lg::compute_c3d8r_lg_element(
                     coords0.data(), u_e.data(), u_n_e.data(), state_n,
-                    E_mat, nu_mat, /*invert_method=*/1, need_tangent);
+                    E_mat, nu_mat, /*invert_method=*/1, need_tangent,
+                    kernel_geometry_stress);
 
                 if (!lg_result.geom_ok) {
                     out.geom_ok = false;
@@ -506,7 +514,13 @@ AssembleResult assemble_nonlinear(
         if (!r.valid) continue;
         for (int i = 0; i < 24; ++i) {
             const int gi = r.dof[static_cast<size_t>(i)];
-            if (gi >= 0 && gi < ndof) F_int[gi] += r.f_int[static_cast<size_t>(i)];
+            if (gi >= 0 && gi < ndof) {
+                F_int[gi] += r.f_int[static_cast<size_t>(i)];
+                // 空间平均力统计: 每个单元在每个节点自由度上施加的力分量
+                result.element_flux_abs_sum +=
+                    std::abs(r.f_int[static_cast<size_t>(i)]);
+                ++result.element_flux_count;
+            }
         }
     }
 

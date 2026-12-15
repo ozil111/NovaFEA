@@ -512,6 +512,32 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
         if (registry.all_of<Component::DirectIncrement>(e) && registry.get<Component::DirectIncrement>(e).value) {
             a_j["direct"] = true;
         }
+        // Abaqus 收敛判据与外推控制 (仅在模型显式提供时写出)
+        if (registry.all_of<Component::ConvergenceControl>(e)) {
+            const auto& cc = registry.get<Component::ConvergenceControl>(e);
+            json c_j;
+            c_j["residual_ratio"] = cc.residual_ratio;
+            c_j["correction_ratio"] = cc.correction_ratio;
+            c_j["initial_avg_flux"] = cc.initial_avg_flux;
+            c_j["user_avg_flux"] = cc.user_avg_flux;
+            c_j["flux_epsilon"] = cc.flux_epsilon;
+            c_j["zero_flux_residual"] = cc.zero_flux_residual;
+            c_j["zero_flux_correction"] = cc.zero_flux_correction;
+            c_j["linear_residual_ratio"] = cc.linear_residual_ratio;
+            a_j["convergence_control"] = c_j;
+        }
+        if (registry.all_of<Component::ExtrapolationControl>(e)) {
+            const auto& ec = registry.get<Component::ExtrapolationControl>(e);
+            a_j["extrapolation"] = ec.enabled;
+            a_j["extrapolation_min_increment_ratio"] = ec.min_increment_ratio;
+        }
+        // 精确输出时刻要求 (仅在模型显式提供时写出)
+        if (registry.all_of<Component::ExactOutputTimes>(e)) {
+            const auto& times = registry.get<Component::ExactOutputTimes>(e);
+            if (!times.intervals.empty()) {
+                a_j["output_time_intervals"] = times.intervals;
+            }
+        }
         j["analysis"].push_back(a_j);
     }
 

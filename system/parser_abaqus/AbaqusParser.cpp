@@ -1291,6 +1291,65 @@ void apply_boundary_block(const AbaqusBlock& sub, ParseCtx& ctx) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// *OUTPUT 的时间参数
+//
+// TIME INTERVAL (TIME MARKS=YES, Abaqus/Standard 默认) 请求在步内该间隔的整数
+// 倍时刻精确写出输出; Abaqus/Standard 会调整自动时间增量以命中这些时刻, 因此
+// 它属于影响求解路径的模型声明, 必须传给求解流程。TIME MARKS=NO 只在时刻之后
+// 的第一个增量写出, 不调整增量。NUMBER INTERVAL / TIME POINTS 同样会改变增量
+// 路径, 本实现未支持, 按诊断契约拒绝而不是静默丢弃。
+// ---------------------------------------------------------------------------
+void apply_output_time_request(const AbaqusBlock& block, entt::entity analysis_e,
+                               ParseCtx& ctx) {
+    const std::string where = "*OUTPUT (line " + std::to_string(block.line) + ")";
+    auto& diagnostics = model::diagnostics(ctx.registry);
+
+    for (const char* key : {"NUMBER INTERVAL", "TIME POINTS"}) {
+        if (block.params.count(key) == 0) continue;
+        diagnostics.add(model::Severity::Error, where, "output request",
+                        std::string("*OUTPUT, ") + key +
+                            " is not implemented; Abaqus/Standard adjusts the time "
+                            "increments to write output at exact times, so the "
+                            "increment path would not represent the declared model");
+        return;
+    }
+
+    const auto interval_it = block.params.find("TIME INTERVAL");
+    if (interval_it == block.params.end()) {
+        return;  // FREQUENCY 或每增量输出: 不产生精确输出时刻
+    }
+
+    const auto marks_it = block.params.find("TIME MARKS");
+    if (marks_it != block.params.end() && to_upper(marks_it->second) == "NO") {
+        spdlog::info("  *OUTPUT: TIME MARKS=NO; output time points do not adjust "
+                     "the time increments");
+        return;
+    }
+
+    double interval = 0.0;
+    try {
+        interval = std::stod(interval_it->second);
+    } catch (const std::exception&) {
+        diagnostics.add(model::Severity::Error, where, "output request",
+                        "*OUTPUT, TIME INTERVAL '" + interval_it->second +
+                            "' is not a number");
+        return;
+    }
+    if (!(interval > 0.0)) {
+        diagnostics.add(model::Severity::Error, where, "output request",
+                        "*OUTPUT, TIME INTERVAL must be positive");
+        return;
+    }
+
+    auto& times = ctx.registry.get_or_emplace<Component::ExactOutputTimes>(analysis_e);
+    if (std::find(times.intervals.begin(), times.intervals.end(), interval) ==
+        times.intervals.end()) {
+        times.intervals.push_back(interval);
+    }
+    spdlog::info("  *OUTPUT: exact output time points every {}", interval);
+}
+
 void process_step(const AbaqusBlock& block,
                   const std::vector<AbaqusBlock>& sub_blocks,
                   ParseCtx& ctx, DataContext& data_context) {
@@ -1309,6 +1368,53 @@ void process_step(const AbaqusBlock& block,
         nlgeom = (val == "YES" || val == "ON" || val == "TRUE");
     }
     ctx.registry.emplace_or_replace<Component::Nlgeom>(analysis_e, nlgeom);
+
+    // EXTRAPOLATION: LINEAR (默认, 100% 线性外推) / NO 关闭。
+    // PARABOLIC 与 VELOCITY PARABOLIC 未实现: 降级为线性会改变模型声明的
+    // 增量初值语义, 因此记录 Error 由准备阶段拒绝, 不再静默采用线性外推。
+    Component::ExtrapolationControl extrapolation;
+    {
+        const std::string step_where = "*STEP (line " + std::to_string(block.line) + ")";
+        auto exit = block.params.find("EXTRAPOLATION");
+        if (exit != block.params.end()) {
+            const std::string val = to_upper(exit->second);
+            if (val == "NO" || val == "OFF" || val == "FALSE") {
+                extrapolation.enabled = false;
+            } else if (!val.empty() && val != "LINEAR") {
+                model::diagnostics(ctx.registry).add(
+                    model::Severity::Error, step_where, "step " + name,
+                    "*STEP, EXTRAPOLATION=" + exit->second +
+                        " is not implemented; only LINEAR and NO are supported");
+            }
+        }
+        // *CONTROLS, PARAMETERS=TIME INCREMENTATION 第三行第 6 项: D_E
+        // (建议步长/上次成功步长的最小比值, 低于它放弃外推; 默认 0.1)
+        for (const auto& ctl : sub_blocks) {
+            if (ctl.keyword != "CONTROLS") continue;
+            auto pit = ctl.params.find("PARAMETERS");
+            if (pit == ctl.params.end() ||
+                to_upper(pit->second) != "TIME INCREMENTATION") {
+                continue;
+            }
+            if (ctl.data_lines.size() < 3) continue;
+            auto f = split_csv(ctl.data_lines[2]);
+            if (f.size() < 6) continue;
+            const std::string v = trim_copy(f[5]);
+            if (v.empty()) continue;
+            try {
+                extrapolation.min_increment_ratio = std::stod(v);
+            } catch (const std::exception&) {
+                model::diagnostics(ctx.registry).add(
+                    model::Severity::Error,
+                    "*CONTROLS (line " + std::to_string(ctl.line) + ")",
+                    "step " + name,
+                    "*CONTROLS, PARAMETERS=TIME INCREMENTATION: D_E '" + v +
+                        "' is not a number");
+            }
+        }
+    }
+    ctx.registry.emplace_or_replace<Component::ExtrapolationControl>(
+        analysis_e, extrapolation);
 
     for (const auto& sub : sub_blocks) {
         if (sub.keyword == "DYNAMIC") {
@@ -1339,6 +1445,52 @@ void process_step(const AbaqusBlock& block,
         } else if (sub.keyword == "STATIC") {
             ctx.registry.emplace_or_replace<Component::AnalysisType>(
                 analysis_e, "static");
+
+            // 平衡迭代收敛判据: inp 未给 *CONTROLS, PARAMETERS=FIELD 时直接
+            // 填 Abaqus/Standard 默认值 (力残差比 5e-3, 位移修正比 1e-2,
+            // 时间平均力初值 1e-2, 零通量阈值 1e-5, 零通量修正比 1e-3,
+            // 线性增量残差比 1e-8)。
+            // 数据行第 1..8 项依次为 R_n, C_n, q_0, q_u, R_p, eps, C_eps, R_l;
+            // 本实现只消费其中影响已实现判据的项。
+            Component::ConvergenceControl cc;
+            for (const auto& ctl : sub_blocks) {
+                if (ctl.keyword != "CONTROLS") continue;
+                auto pit = ctl.params.find("PARAMETERS");
+                if (pit == ctl.params.end() || to_upper(pit->second) != "FIELD") {
+                    continue;
+                }
+                if (ctl.data_lines.empty()) continue;
+                auto f = split_csv(ctl.data_lines[0]);
+                const auto item = [&](size_t idx, double& target) {
+                    if (idx >= f.size()) return;
+                    const std::string v = trim_copy(f[idx]);
+                    if (v.empty()) return;
+                    try {
+                        target = std::stod(v);
+                    } catch (const std::exception&) {
+                        // 声明了却无法解析的判据项不得静默保留默认值。
+                        model::diagnostics(ctx.registry).add(
+                            model::Severity::Error,
+                            "*CONTROLS (line " + std::to_string(ctl.line) + ")",
+                            "step " + name,
+                            "*CONTROLS, PARAMETERS=FIELD: item " +
+                                std::to_string(idx + 1) + " '" + v +
+                                "' is not a number");
+                    }
+                };
+                item(0, cc.residual_ratio);
+                item(1, cc.correction_ratio);
+                item(2, cc.initial_avg_flux);
+                item(3, cc.user_avg_flux);
+                item(5, cc.flux_epsilon);
+                item(6, cc.zero_flux_correction);
+                item(7, cc.linear_residual_ratio);
+            }
+            ctx.registry.emplace_or_replace<Component::ConvergenceControl>(
+                analysis_e, cc);
+            spdlog::info("  *STATIC: convergence criteria R_n={}, C_n={}, q_0={}",
+                         cc.residual_ratio, cc.correction_ratio,
+                         cc.initial_avg_flux);
 
             // DIRECT: 固定增量、无自动 cutback (Abaqus direct user control
             // 语义); flag 形式 (无值) 或 =YES/ON/TRUE 均生效。
@@ -1512,8 +1664,10 @@ void process_step(const AbaqusBlock& block,
                 spdlog::debug("  DSLOAD '{}': P={} on {} element face(s)",
                               surface_name, value, face_count);
             }
+        } else if (sub.keyword == "OUTPUT") {
+            apply_output_time_request(sub, analysis_e, ctx);
         }
-        // Other step sub-keywords (OUTPUT, RESTART, BULK VISCOSITY) are
+        // Other step sub-keywords (RESTART, BULK VISCOSITY) are
         // classified once the whole deck is read (classify_unhandled_keywords).
     }
 }
@@ -1546,7 +1700,7 @@ void classify_unhandled_keywords(const std::vector<AbaqusBlock>& blocks,
 
     // Recognised declarations that do not take effect in this implementation.
     static const std::set<std::string> kUnapplied = {
-        "CONTROLS", "BULK VISCOSITY", "USER ELEMENT", "UEL PROPERTY",
+        "BULK VISCOSITY", "USER ELEMENT", "UEL PROPERTY",
         "SURFACE SECTION", "DESIGN VARIABLES",
     };
 
@@ -1597,6 +1751,27 @@ void classify_unhandled_keywords(const std::vector<AbaqusBlock>& blocks,
             continue;
         }
         if (kSilent.count(block.keyword)) continue;
+
+        // *CONTROLS: 只有 FIELD 的收敛判据与 TIME INCREMENTATION 的 D_E 生效。
+        if (block.keyword == "CONTROLS") {
+            const auto pit = block.params.find("PARAMETERS");
+            const std::string parameters =
+                (pit != block.params.end()) ? to_upper(pit->second) : "";
+            if (parameters == "FIELD" && in_step[i]) {
+                continue;  // 收敛判据已在 process_step 中应用
+            }
+            if (parameters == "TIME INCREMENTATION" && in_step[i]) {
+                diagnostics.add(model::Severity::Warning, where, "analysis control",
+                                "*CONTROLS, PARAMETERS=TIME INCREMENTATION: only the "
+                                "extrapolation ratio D_E (third data line, item 6) "
+                                "is applied; the remaining parameters keep their "
+                                "solver defaults");
+                continue;
+            }
+            diagnostics.add(model::Severity::Warning, where, "analysis control",
+                            "*CONTROLS is recognised but not applied");
+            continue;
+        }
 
         if (kPhysicsChanging.count(block.keyword)) {
             std::string detail;

@@ -27,12 +27,15 @@ if errorlevel 8 (
 )
 
 REM Install x64-mingw-dynamic version (GCC-built MinGW libs)
-echo Installing x64-mingw-dynamic version...
-vcpkg install --triplet=x64-mingw-dynamic
-if errorlevel 1 (
-    echo [ERROR] x64-mingw-dynamic installation failed
-    exit /b 1
-)
+REM Disabled: vcpkg's bundled CMake cannot detect the MinGW compiler on this machine
+REM (CMAKE_SYSTEM_NAME=MinGW reports "System is unknown to cmake" and it falls back to MSVC cl.exe),
+REM so this step always fails and aborts the script. Only needed for the gcc / gcc-release presets.
+REM echo Installing x64-mingw-dynamic version...
+REM vcpkg install --triplet=x64-mingw-dynamic
+REM if errorlevel 1 (
+REM     echo [ERROR] x64-mingw-dynamic installation failed
+REM     exit /b 1
+REM )
 
 REM Install x64-mingw-clang-dynamic (Clang-built MinGW libs; requires MinGW on PATH for linker/windres)
 if not defined VCPKG_LLVM_ROOT set "VCPKG_LLVM_ROOT=D:\Program Files\LLVM"

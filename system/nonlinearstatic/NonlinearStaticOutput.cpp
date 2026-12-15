@@ -18,6 +18,8 @@
 #include "output/CsvExporter.h"
 #include "output/VtkExporter.h"
 
+#include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
@@ -106,13 +108,42 @@ bool NonlinearStaticOutput::begin_frame_series() {
     return true;
 }
 
+void NonlinearStaticOutput::request_exact_output_times(std::vector<double> intervals,
+                                                       double time_tolerance) {
+    exact_output_intervals_ = std::move(intervals);
+    exact_time_tolerance_ = time_tolerance;
+}
+
+bool NonlinearStaticOutput::is_requested_output_time(double t) const {
+    if (exact_output_intervals_.empty()) return false;
+    for (const double interval : exact_output_intervals_) {
+        if (!(interval > 0.0)) continue;
+        const double k = std::round(t / interval);
+        if (k < 1.0) continue;  // t=0 的初始帧已由 begin_frame_series 写出
+        if (std::abs(t - k * interval) <= exact_time_tolerance_) return true;
+    }
+    return false;
+}
+
 bool NonlinearStaticOutput::output_frame_if_due(double t, const Eigen::VectorXd& u) {
-    if (!do_output_ || t < next_output_time_ - 1.0e-12) return true;
+    if (!do_output_) return true;
+    const bool on_grid = t >= next_output_time_ - 1.0e-12;
+    // 用户声明的精确输出时刻必须实际写出结果 (P1/P2): 求解器已按它截断增量,
+    // 这里不能因为采样网格未到而丢掉这一帧。
+    const bool requested = is_requested_output_time(t);
+    if (!on_grid && !requested) return true;
+    // 同一时刻只写一帧: 网格与精确时刻同时命中时避免重复。
+    if (!frame_records_.empty() &&
+        std::abs(frame_records_.back().first - t) <=
+            std::max(exact_time_tolerance_, 1.0e-12)) {
+        if (on_grid) next_output_time_ += output_interval_;
+        return true;
+    }
     ++output_index_;
     write_back_displacements(u);
     // 写失败的帧不进入结果索引: PVD 不得引用不存在的帧 (docs/design.md P5)。
     if (!save_frame(frame_path(output_index_))) return false;
-    next_output_time_ += output_interval_;
+    if (on_grid) next_output_time_ += output_interval_;
     frame_records_.emplace_back(t, frame_path(output_index_).filename().string());
     return true;
 }

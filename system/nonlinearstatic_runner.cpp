@@ -14,7 +14,10 @@
  *   4. cutback: 单元几何翻转(单元 detJ 失效) 或迭代不收敛时步长 x0.25 重试
  *      (对应 UEL pnewdt=0.25 语义); 步长低于下限 1e-5 则报错终止。
  *      丢弃整个试算对象, 下一次尝试从同一已接受状态重建 (docs/state.md)
- *   5. 增量收敛后一次性提交 (位移、时间、增量、单元与接触历史),
+ *   5. 涨步 (自动增量): 连续两个已接受增量各用不超过 I_G 次平衡迭代收敛时,
+ *      下一增量的候选步长 x1.5 (Abaqus 默认 I_G=4, D_D=1.5), 并受最大增量约束;
+ *      条件持续满足时每个增量都涨, 无需重新等待两个增量。DIRECT 不涨步
+ *   6. 增量收敛后一次性提交 (位移、时间、增量、单元与接触历史),
  *      对应 UEL NEED_STATE_UPDATE
  *
  * 边界条件缩放: 指定位移 (SPC) 按 Abaqus 默认 RAMP 幅值随 lambda=t/endtime
@@ -54,6 +57,7 @@
 #include <array>
 #include <cctype>
 #include <cmath>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -62,8 +66,12 @@ namespace {
 // ---- 求解控制参数 ----
 // ALM 外层增广循环上限 (augmented_lagrange 接触; 线性问题通常 1-2 次收敛)
 constexpr int kMaxAlmOuter = 30;
-constexpr double kMinTimeStep = 1.0e-5;       // 最小增量步长默认值 (未提供 *STATIC 数据行第 3 项时)
 constexpr double kCutbackFactor = 0.25;       // 对应 UEL pnewdt = 0.25
+// 自动增量的涨步控制 (Abaqus *CONTROLS, PARAMETERS=TIME INCREMENTATION):
+// 连续两个已接受增量各用不超过 kIncreaseIterations 次平衡迭代收敛时,
+// 下一增量的候选步长乘以 kIncreaseFactor (默认 I_G=4, D_D=1.5)。
+constexpr int kIncreaseIterations = 4;
+constexpr double kIncreaseFactor = 1.5;
 // Newton 迭代上限与收敛容差在 nonlinearstatic/NonlinearNewton.h/.cpp
 
 }  // namespace
@@ -154,8 +162,8 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     }
 
     // 2.9) 状态层: 本次分析唯一的已接受状态与试算副本 (docs/state.md)。
-    //      位移、时间、增量、单元历史、接触历史与 ALM 乘子都由它持有;
-    //      runner 不再用局部变量承载接受量。
+    //      位移、时间、增量、单元历史、接触历史、ALM 乘子与增量控制器历史
+    //      都由它持有; runner 不再用局部变量承载接受量。
     state::StateManager& solver_state = state::StateManager::register_in(registry);
     solver_state.reset();
     solver_state.bind(
@@ -165,41 +173,53 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
         has_mortar_contact
             ? registry.ctx().get<MortarSurfaceCollection>().contacts.size() : 0);
 
-    // 3) 分析时间参数
-    double endtime = 1.0;
-    double dt_fixed = 0.1;
-    double dt_min = kMinTimeStep;   // *STATIC 数据行第 3 项, 默认 1e-5
-    double dt_max = endtime;        // *STATIC 数据行第 4 项, 默认为总时长
-    bool direct_mode = false;       // *STATIC, DIRECT: 固定增量, 无自动 cutback
-    {
-        auto analysis_view = registry.view<Component::AnalysisType, Component::EndTime>();
-        for (auto e : analysis_view) {
-            endtime = registry.get<Component::EndTime>(e).value;
-            dt_max = endtime;
-            if (registry.all_of<Component::FixedTimeStep>(e)) {
-                dt_fixed = registry.get<Component::FixedTimeStep>(e).value;
-            }
-            if (registry.all_of<Component::MinTimeStep>(e)) {
-                dt_min = registry.get<Component::MinTimeStep>(e).value;
-            }
-            if (registry.all_of<Component::MaxTimeStep>(e)) {
-                dt_max = registry.get<Component::MaxTimeStep>(e).value;
-            }
-            if (registry.all_of<Component::DirectIncrement>(e)) {
-                direct_mode = registry.get<Component::DirectIncrement>(e).value;
-            }
-            break;
-        }
+    // 3) 分析控制: 全部来自准备阶段 (prepare::NonlinearStaticControl)。
+    //    runner 不再遍历模型自行解释声明, 也不再在此处校验或归一化参数。
+    if (!plan->nonlinear_static_bound) {
+        spdlog::error("NonlinearStatic: the prepared plan carries no nonlinear "
+                      "static analysis control.");
+        return analysis::Outcome::failure(
+            "NonlinearStatic: the prepared plan carries no nonlinear static "
+            "analysis control; re-run preparation for this analysis.");
     }
+    const prepare::NonlinearStaticControl& control = plan->nonlinear_static;
+    const double endtime = control.increment.endtime;
+    const double dt_min = control.increment.min_dt;
+    const double dt_max = control.increment.max_dt;
+    const bool direct_mode = control.increment.direct;
+    const std::vector<double>& output_intervals = control.output_times.intervals;
+
+    nonlinearstatic::ConvergenceCriteria criteria;
+    const bool has_criteria = control.convergence.declared;
+    if (has_criteria) {
+        criteria.residual_ratio = control.convergence.residual_ratio;
+        criteria.correction_ratio = control.convergence.correction_ratio;
+        criteria.initial_avg_flux = control.convergence.initial_avg_flux;
+        criteria.user_avg_flux = control.convergence.user_avg_flux;
+        criteria.flux_epsilon = control.convergence.flux_epsilon;
+        criteria.zero_flux_residual = control.convergence.zero_flux_residual;
+        criteria.zero_flux_correction = control.convergence.zero_flux_correction;
+        criteria.linear_residual_ratio = control.convergence.linear_residual_ratio;
+        spdlog::info("NonlinearStatic: Abaqus convergence criteria "
+                     "(residual ratio {}, correction ratio {}, "
+                     "linear increment residual ratio {}).",
+                     criteria.residual_ratio, criteria.correction_ratio,
+                     criteria.linear_residual_ratio);
+    }
+    nonlinearstatic::PredictorControl predictor;
+    predictor.extrapolate = control.extrapolation.enabled;
+    predictor.min_increment_ratio = control.extrapolation.min_increment_ratio;
     if (direct_mode) {
         spdlog::info("NonlinearStatic: DIRECT fixed incrementation "
                      "(no automatic cutback).");
     }
-    if (dt_fixed <= 0.0 || dt_fixed > endtime) {
-        dt_fixed = endtime;
-    }
-    if (dt_max > 0.0) {
-        dt_fixed = std::min(dt_fixed, dt_max);
+
+    // 控制器初值属于已接受状态: 首个候选步长由准备阶段确定, 之后由
+    // accept_trial() 推进 (docs/state.md)。
+    {
+        state::AcceptedState initial = solver_state.accepted();
+        initial.nonlinear.next_dt = control.increment.initial_dt;
+        solver_state.seed(std::move(initial));
     }
 
     // 4) 约束: 准备阶段的 SPC 绑定。
@@ -310,10 +330,18 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
         }
     }
 
+    // 端点完成判定: t 距 endtime 的剩余量低于相对容差 1e-9 视为完成。
+    // 旧的绝对容差 1e-14 小于多次增量浮点累加的残差 (lg09_mesh50 实测
+    // 2.6e-14): 已走完载荷路径的分析会被误判为"步长低于下限"失败;
+    // 1e-9 相对量级远小于 dt_min (默认 1e-5) 的可行步长, 不会吞掉真实增量。
+    const double time_done_tol = 1.0e-9 * std::abs(endtime);
+
     // 4.5) 帧输出设置 (与显式求解器一致: CLI 输出时写 .vtu 序列 + .pvd 集合,
     //      否则写 result/ 下的 legacy .vtk 帧序列)
     nonlinearstatic::NonlinearStaticOutput output(
         data_context, registry, dof_map, ndof, endtime);
+    // 用户声明的精确输出时刻: 求解器按它截断增量, 输出模块必须实际写出该帧。
+    output.request_exact_output_times(output_intervals, time_done_tol);
     // 输出失败: 物理计算可能已完成, 但用户请求的结果文件没有完整生成; 必须让
     // 调用方知道, 且不得把失败帧留在结果索引里 (docs/design.md P5)。
     const auto output_failure = [](const char* what) {
@@ -325,21 +353,29 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     }
 
     // 5) 载荷增量 + Newton 循环
-    //    已接受状态由状态层持有: 增量起点、时间与增量号都从 accepted() 读,
-    //    不再用 runner 局部变量作为权威来源。
-    double dt = dt_fixed;
+    //    已接受状态由状态层持有: 增量起点、时间、增量号与增量控制器历史都从
+    //    accepted() 读, 不再用 runner 局部变量作为权威来源。
     int alm_outer = 0;  // 当前增量尝试内的 ALM 外层增广次数
 
-    // 端点完成判定: t 距 endtime 的剩余量低于相对容差 1e-9 视为完成。
-    // 旧的绝对容差 1e-14 小于多次增量浮点累加的残差 (lg09_mesh50 实测
-    // 2.6e-14): 已走完载荷路径的分析会被误判为"步长低于下限"失败;
-    // 1e-9 相对量级远小于 dt_min (默认 1e-5) 的可行步长, 不会吞掉真实增量。
-    const double time_done_tol = 1.0e-9 * std::abs(endtime);
+    // 下一个精确输出时刻: 各请求间隔的整数倍中严格大于当前时间的最小值。
+    // 已到达的时刻 (差值低于 time_done_tol) 视为已写出, 取其后的时刻, 避免
+    // 浮点累加残差产生零长度增量。
+    const auto next_output_time = [&](double t) {
+        double next = std::numeric_limits<double>::infinity();
+        for (double interval : output_intervals) {
+            const double k = std::floor((t + time_done_tol) / interval) + 1.0;
+            next = std::min(next, k * interval);
+        }
+        return next;
+    };
     while (solver_state.accepted().time < endtime - time_done_tol) {
         const double t = solver_state.accepted().time;
         const int increment = solver_state.accepted().increment + 1;
-        double dt_try = std::min(dt, endtime - t);
+        const double dt_candidate = solver_state.accepted().nonlinear.next_dt;
+        double dt_try = std::min(dt_candidate, endtime - t);
         bool increment_done = false;
+        // 本增量起点位移: 提交后成为下一增量的外推历史 (写入试算状态)
+        const Eigen::VectorXd u_increment_start = solver_state.accepted().u;
 
         // 每个增量从同一已接受状态开始。trial 引用绑定到状态层的试算对象,
         // discard/begin 只替换其内容, 引用保持有效。
@@ -354,17 +390,40 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                     "NonlinearStatic: time step fell below the minimum before the "
                     "analysis reached its end time.");
             }
-            const double t_new = std::min(t + dt_try, endtime);
+            // 精确输出时刻: 本次尝试的步长不得越过下一个输出时刻 。
+            // 截断只作用于本次尝试, 不改写控制器候选步长 dt_try; 命中输出时刻
+            // 的步长允许低于最小增量。
+            double dt_step = dt_try;
+            double t_new = std::min(t + dt_try, endtime);
+            bool limited_by_output = false;
+            if (!output_intervals.empty()) {
+                const double t_output = std::min(next_output_time(t), endtime);
+                if (t_output < t_new - time_done_tol) {
+                    t_new = t_output;
+                    dt_step = t_new - t;
+                    limited_by_output = true;
+                    spdlog::info("  Time increment reduced to {} to meet next output time point {}",
+                                 dt_step, t_new);
+                }
+            }
+            if (limited_by_output && dt_step < dt_min) {
+                spdlog::warn("NonlinearStatic: increment {} uses time step {} below minimum {} "
+                             "to meet the next output time point; Abaqus/Standard allows this "
+                             "in the increment directly before an exact output time point.",
+                             increment, dt_step, dt_min);
+            }
             spdlog::info("Increment {}: t = {} (dt = {})", increment, t_new, t_new - t);
 
             // Newton-Raphson 单次尝试 (试位移构造、迭代、收敛判定与
             // cutback/fatal 判定; 接受与提交仍由本 runner 负责)
+            predictor.dt_current = t_new - t;
             auto attempt = nonlinearstatic::run_newton_attempt(
                 registry, cons, solver_state.accepted(), trial,
                 has_mortar_tie ? &tie_transform : nullptr,
                 has_mortar_tie ? &tie_gap_data : nullptr,
                 has_general_contact, has_mortar_contact,
-                solver_state.accepted().u, t_new, endtime);
+                solver_state.accepted().u, t_new, endtime,
+                has_criteria ? &criteria : nullptr, &predictor);
             if (attempt.status == nonlinearstatic::NewtonStatus::kFatal) {
                 solver_state.discard_trial();
                 return analysis::Outcome::failure(
@@ -384,7 +443,8 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                 // 下一次尝试从同一已接受状态重建 (docs/state.md)。
                 solver_state.discard_trial();
                 solver_state.begin_trial();
-                dt_try *= kCutbackFactor;
+                // 从本次实际尝试的步长折减 (可能已被输出时刻截断)。
+                dt_try = dt_step * kCutbackFactor;
                 alm_outer = 0;  // 新的步长尝试重新计外层
                 continue;
             }
@@ -401,7 +461,8 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                              increment, nonlinearstatic::kMaxNewtonIterations);
                 solver_state.discard_trial();
                 solver_state.begin_trial();
-                dt_try *= kCutbackFactor;
+                // 从本次实际尝试的步长折减 (可能已被输出时刻截断)。
+                dt_try = dt_step * kCutbackFactor;
                 alm_outer = 0;
                 continue;
             }
@@ -457,9 +518,40 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                     "NonlinearStatic: mortar contact history commit failed.");
             }
 
-            // 提交边界: 位移、时间、增量与全部历史在同一逻辑边界生效。
+            // 提交边界: 位移、时间、增量、全部历史与增量控制器历史在同一逻辑
+            // 边界生效。控制器候选值先写入试算对象, 接受时随状态一起生效;
+            // 被拒绝的试算不会留下任何控制器历史 (docs/state.md)。
             trial.time = t_new;
             trial.increment = increment;
+            state::NonlinearIncrementState& next_control = trial.nonlinear;
+            // 下一增量沿用当前(可能折减后的)候选步长; 输出时刻截断不改写它
+            next_control.next_dt = dt_try;
+            // 时间平均力的增量统计 (收敛迭代上的 q_bar)
+            if (has_criteria) {
+                nonlinearstatic::accumulate_average_flux(
+                    criteria, attempt.average_flux, next_control.flux_sum,
+                    next_control.flux_count);
+            }
+            // 下一增量外推所需的上一增量起点位移与步长
+            next_control.previous_u = u_increment_start;
+            next_control.previous_dt = t_new - t;
+            next_control.has_previous_increment = true;
+            // 自动增量涨步: 连续两个已接受增量各用不超过 I_G 次平衡迭代收敛时,
+            // 下一增量的候选步长乘以 D_D, 并受最大增量约束。条件持续满足时
+            // 每个增量都涨 (计数器不清零)。DIRECT 固定增量, 不涨步。
+            if (iter <= kIncreaseIterations) {
+                ++next_control.consecutive_fast_increments;
+            } else {
+                next_control.consecutive_fast_increments = 0;
+            }
+            if (!direct_mode && next_control.consecutive_fast_increments >= 2) {
+                const double dt_grown =
+                    std::min(next_control.next_dt * kIncreaseFactor, dt_max);
+                if (dt_grown > next_control.next_dt) {
+                    spdlog::info("  Time increment may now increase to {}", dt_grown);
+                    next_control.next_dt = dt_grown;
+                }
+            }
             const state::CommitResult committed = solver_state.accept_trial();
             if (!committed.ok) {
                 spdlog::error("NonlinearStatic: state commit failed: {}",
@@ -468,7 +560,6 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                 return analysis::Outcome::failure(
                     "NonlinearStatic: state commit failed: " + committed.error);
             }
-            dt = dt_try;  // 下一增量沿用当前(可能折减后的)步长
             increment_done = true;
             spdlog::info("Increment {} converged in {} iteration(s).", increment, iter);
 
