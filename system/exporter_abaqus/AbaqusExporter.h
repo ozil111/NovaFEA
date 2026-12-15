@@ -33,8 +33,9 @@ public:
     /**
      * @brief Save the model in DataContext to an Abaqus .inp file
      * @param filepath Output .inp file path
-     * @param data_context [in] DataContext with registry populated by a parser
+     * @param data_context [in,out] DataContext with registry populated by a parser.
+     *        无法在 .inp 中表示的已支持设置会记录为模型诊断 (Error), 不静默丢弃。
      * @return true on success, false if the file cannot be opened
      */
-    static bool save(const std::string& filepath, const DataContext& data_context);
+    static bool save(const std::string& filepath, DataContext& data_context);
 };

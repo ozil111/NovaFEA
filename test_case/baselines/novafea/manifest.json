@@ -6,7 +6,7 @@
       "validation_record": "docs/validation/20260922T030357136605Z.json"
     },
     "baselines/novafea/abaqus_parser_t01_implicit/abaqus_T01_implicit_export.inp": {
-      "sha256": "1c5fbf6a72bd9d1aada847bba4a021c410297c303a1e4031bf4568e03df4b565",
+      "sha256": "f0d92cfe1cf9b9a6c1d3639700983a8116513d2393f1800a1f4a2b11d612c9be",
       "validation_record": "docs/validation/20261106T070433109951Z.json"
     },
     "baselines/novafea/abaqus_parser_t01_explicit/abaqus_T01_export.inp": {
@@ -742,7 +742,7 @@
       "validation_record": "docs/validation/20261106T070433109951Z.json"
     },
     "baselines/novafea/element_c3d8_t00_type_c3d8r/t00_type_c3d8r_export.inp": {
-      "sha256": "913cf8843284424e726c2da6dd62318b006897d862eef093bf997bf163afb8ef",
+      "sha256": "cadbd83e3d5eab9fc12a5ef9b5f9d2c91cb522a4f0ff9454b8ab7f0efa5a8d10",
       "validation_record": "docs/validation/20261106T070433109951Z.json"
     },
     "baselines/novafea/element_c3d8_t00_type_c3d8/t00_type_c3d8_disp.csv": {
@@ -754,7 +754,7 @@
       "validation_record": "docs/validation/20261106T070433109951Z.json"
     },
     "baselines/novafea/element_c3d8_t00_type_c3d8/t00_type_c3d8_export.inp": {
-      "sha256": "2828d547de80180b4326dc7961ffabe616258a7cef6ece0a8d1d0ae9afe01886",
+      "sha256": "30cc83b4338b36e34e013d71f9bff56a108eaff66c2f29bb3932bc4f58cb6889",
       "validation_record": "docs/validation/20261106T070433109951Z.json"
     },
     "baselines/novafea/element_c3d8_t03_rbm_tx/t03_rbm_tx_disp.csv": {
@@ -2486,7 +2486,7 @@
       "validation_record": "docs/validation/20261201T071013284477Z.json"
     },
     "baselines/novafea/element_c3d8i_patch_warped/c3d8i_patch_warped_export.inp": {
-      "sha256": "67dfb878a4d3e562e3c5a9dc14ef2d46e1a993a0693ba6c00e7d0c9b2aaa6a37",
+      "sha256": "029c1f9feb0889e30c679573095702e1625e7a7e808d599a19be97ffb4926762",
       "validation_record": "docs/validation/20261201T071013284477Z.json"
     },
     "baselines/novafea/element_c3d8i_bend_rect/c3d8i_bend_rect_disp.csv": {
@@ -2714,7 +2714,7 @@
       "validation_record": "docs/validation/20261210T022227223753Z.json"
     },
     "baselines/novafea/element_c3d6_patch_warped/c3d6_patch_warped_export.inp": {
-      "sha256": "30f206404608108461ffb88afaa0bd8e7326442f64ce548f56879bdcafac649b",
+      "sha256": "4a73b5cd2a4423f4d05dd95a95445c6796e670ecbf99114544647f31ba22d73f",
       "validation_record": "docs/validation/20261210T022227223753Z.json"
     },
     "baselines/novafea/element_c3d6_static_distorted/c3d6_static_distorted_disp.csv": {

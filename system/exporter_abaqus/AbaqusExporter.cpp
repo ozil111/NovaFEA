@@ -14,11 +14,13 @@
 #include "components/analysis_component.h"
 #include "components/simdroid_components.h"
 #include "element/FormulationRegistry.h"
+#include "ModelDiagnostics.h"
 #include <spdlog/spdlog.h>
 #include <fstream>
 #include <sstream>
 #include <iomanip>
 #include <cctype>
+#include <limits>
 #include <map>
 #include <unordered_map>
 
@@ -187,13 +189,90 @@ entt::entity find_curve_by_name(const entt::registry& reg, const std::string& na
     return entt::null;
 }
 
+/// 以可无损往返的精度写出一个控制参数 (解析器用 std::stod 读回)。
+void write_control_value(std::ofstream& out, double value) {
+    out << std::setprecision(std::numeric_limits<double>::max_digits10)
+        << std::noshowpoint << value;
+}
+
+/**
+ * @brief 写出静力步的分析控制, 并诊断无法在 .inp 中表示的设置
+ * @details 导入/导出必须保留已承诺支持的求解语义 (docs/design.md P1)。
+ *          这里写出的形式与 AbaqusParser 读回的形式一一对应:
+ *            - 平衡迭代收敛判据 -> *CONTROLS, PARAMETERS=FIELD 数据行
+ *              第 1..8 项 (R_n, C_n, q_0, q_u, R_p, eps, C_eps, R_l), 其中
+ *              第 5 项 R_p 本解析器不消费, 写空位;
+ *            - 外推步长比 D_E -> *CONTROLS, PARAMETERS=TIME INCREMENTATION
+ *              第三行第 6 项。
+ *          无法表示的设置写诊断而不是静默丢弃:
+ *            - zero_flux_residual 在 FIELD 数据行没有对应项;
+ *            - 未声明收敛判据的模型依赖求解器原有紧容差判据, 而 *STATIC
+ *              导入时总会声明 Abaqus 判据, 往返后会改变判据。
+ */
+void write_static_analysis_controls(const entt::registry& registry,
+                                    entt::entity analysis, std::ofstream& out,
+                                    entt::registry& diagnostics_registry,
+                                    const std::string& filepath) {
+    const std::string where = "AbaqusExporter (" + filepath + ")";
+    const Component::ConvergenceControl defaults{};
+
+    if (registry.all_of<Component::ConvergenceControl>(analysis)) {
+        const auto& cc = registry.get<Component::ConvergenceControl>(analysis);
+        out << "*CONTROLS, PARAMETERS=FIELD\n";
+        write_control_value(out, cc.residual_ratio);
+        out << ",";
+        write_control_value(out, cc.correction_ratio);
+        out << ",";
+        write_control_value(out, cc.initial_avg_flux);
+        out << ",";
+        write_control_value(out, cc.user_avg_flux);
+        out << ",,";  // 第 5 项 R_p: 本解析器不消费
+        write_control_value(out, cc.flux_epsilon);
+        out << ",";
+        write_control_value(out, cc.zero_flux_correction);
+        out << ",";
+        write_control_value(out, cc.linear_residual_ratio);
+        out << "\n";
+
+        if (cc.zero_flux_residual != defaults.zero_flux_residual) {
+            const std::string message =
+                "zero_flux_residual has no *CONTROLS, PARAMETERS=FIELD item; "
+                "re-importing this deck restores the default " +
+                std::to_string(defaults.zero_flux_residual) +
+                " and changes the zero-flux convergence criterion";
+            spdlog::error("{}: {}", where, message);
+            model::diagnostics(diagnostics_registry)
+                .add(model::Severity::Error, where, "analysis control", message);
+        }
+    } else {
+        const std::string message =
+            "the model declares no convergence criteria (the solver keeps its "
+            "built-in tight tolerances), but importing a *STATIC step always "
+            "declares the Abaqus criteria; re-importing this deck changes the "
+            "convergence criteria";
+        spdlog::error("{}: {}", where, message);
+        model::diagnostics(diagnostics_registry)
+            .add(model::Severity::Error, where, "analysis control", message);
+    }
+
+    if (registry.all_of<Component::ExtrapolationControl>(analysis)) {
+        const auto& ec = registry.get<Component::ExtrapolationControl>(analysis);
+        out << "*CONTROLS, PARAMETERS=TIME INCREMENTATION\n";
+        out << ",,,,,\n";  // 第一行: 本解析器不消费
+        out << ",,,\n";    // 第二行: 本解析器不消费
+        out << ",,,,,";    // 第三行第 6 项: D_E
+        write_control_value(out, ec.min_increment_ratio);
+        out << "\n";
+    }
+}
+
 } // anonymous namespace
 
 // ============================================================================
 // AbaqusExporter::save - public entry point
 // ============================================================================
 
-bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_context) {
+bool AbaqusExporter::save(const std::string& filepath, DataContext& data_context) {
     const auto& registry = data_context.registry;
     std::ofstream out(filepath);
     if (!out.is_open()) {
@@ -482,16 +561,34 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
             if (registry.all_of<Component::Nlgeom>(a)) {
                 nlgeom = registry.get<Component::Nlgeom>(a).value;
             }
-            out << "*STEP, NLGEOM=" << (nlgeom ? "YES" : "NO") << "\n";
 
             // Analysis type
             std::string step_type = "DynamicExplicit";
             if (registry.all_of<Component::AnalysisType>(a)) {
                 step_type = registry.get<Component::AnalysisType>(a).value;
             }
+            // 解析器写入 "static" (小写); 大小写都接受, 否则静力步会被写成
+            // *DYNAMIC, 往返后变成显式分析。
+            const bool is_static = (step_type == "static" || step_type == "Static");
 
-            if (step_type == "Static") {
-                out << "*STATIC\n";
+            out << "*STEP, NLGEOM=" << (nlgeom ? "YES" : "NO");
+            if (is_static) {
+                // 增量初值外推必须显式写出: 组件缺省时 prepare 采用"不外推",
+                // 而 *STEP 缺省 EXTRAPOLATION 时解析器采用线性外推, 两者不同。
+                const bool extrapolate =
+                    registry.all_of<Component::ExtrapolationControl>(a) &&
+                    registry.get<Component::ExtrapolationControl>(a).enabled;
+                out << ", EXTRAPOLATION=" << (extrapolate ? "LINEAR" : "NO");
+            }
+            out << "\n";
+
+            if (is_static) {
+                out << "*STATIC";
+                if (registry.all_of<Component::DirectIncrement>(a) &&
+                    registry.get<Component::DirectIncrement>(a).value) {
+                    out << ", DIRECT";
+                }
+                out << "\n";
             } else if (step_type == "DynamicExplicit" || step_type == "DynamicImplicit") {
                 out << "*DYNAMIC, EXPLICIT, DIRECT USER CONTROL\n";
             } else {
@@ -506,7 +603,30 @@ bool AbaqusExporter::save(const std::string& filepath, const DataContext& data_c
                 end_time = registry.get<Component::EndTime>(a).value;
             }
             out << std::setprecision(6) << std::showpoint << dt << ","
-                << std::setprecision(6) << std::showpoint << end_time << "\n";
+                << std::setprecision(6) << std::showpoint << end_time;
+            if (is_static) {
+                // *STATIC 数据行第 3、4 项: 最小/最大增量。缺省时保留空位,
+                // 使解析器按位置读回同一组上下限。
+                const bool has_min = registry.all_of<Component::MinTimeStep>(a);
+                const bool has_max = registry.all_of<Component::MaxTimeStep>(a);
+                if (has_min || has_max) {
+                    out << ",";
+                    if (has_min) {
+                        out << std::setprecision(6) << std::showpoint
+                            << registry.get<Component::MinTimeStep>(a).value;
+                    }
+                    if (has_max) {
+                        out << "," << std::setprecision(6) << std::showpoint
+                            << registry.get<Component::MaxTimeStep>(a).value;
+                    }
+                }
+            }
+            out << "\n";
+
+            if (is_static) {
+                write_static_analysis_controls(registry, a, out,
+                                               data_context.registry, filepath);
+            }
 
             // *BOUNDARY
             {
