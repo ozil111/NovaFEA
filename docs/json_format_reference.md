@@ -499,7 +499,17 @@ DofMap）、几何刚度项等将在后续版本接入（摩擦与增广拉格�
         "min_increment": 1e-6,       // 最小时间步长（可选）
         "max_increment": 0.1,        // 最大时间步长（可选）
         "nlgeom": false,             // 是否开启几何非线性（可选，默认 false）
-        "output_time_intervals": [0.1]  // 精确输出时刻间隔（可选；来自 *OUTPUT, TIME INTERVAL）
+        "output_time_intervals": [0.1],  // 精确输出时刻间隔（可选；来自 *OUTPUT, TIME INTERVAL）
+        "convergence_control": {     // 平衡迭代收敛判据（可选；来自 *CONTROLS, PARAMETERS=FIELD）
+            "residual_ratio": 5e-3,          // R_n：力残差比
+            "correction_ratio": 1e-2,        // C_n：位移修正比
+            "initial_avg_flux": 1e-2,        // q_0：时间平均力初值
+            "user_avg_flux": 0.0,            // q_u：用户指定平均力，<=0 表示未指定
+            "flux_epsilon": 1e-5,            // eps：零通量判定（相对时间平均力）
+            "zero_flux_residual": 1e-5,      // 零通量时的残差判据（绝对量）
+            "zero_flux_correction": 1e-3,    // C_eps：零通量时的位移修正比
+            "linear_residual_ratio": 1e-8    // R_l：线性增量的残差比（数据行第 8 项）
+        }
     }
 ]
 ```
@@ -508,6 +518,7 @@ DofMap）、几何刚度项等将在后续版本接入（摩擦与增广拉格�
 - 重复 `aid` 会告警并跳过
 - `analysis_type` 不是字符串、时间字段不是数字、`nlgeom` 不是布尔值时，对应字段被忽略（按默认值处理）
 - `output_time_intervals` 非空时，隐式非线性静力求解在每次尝试前把步长截断到下一个输出时刻（该间隔的整数倍），截断不改写涨步控制器的候选步长；缺省或为空数组表示没有精确输出时刻要求
+- `convergence_control` 缺省时模型沿用求解器原有的紧容差判据；给出时按 Abaqus/Standard 公开判据检查平衡。`linear_residual_ratio`（R_l）与 `residual_ratio` 相互独立：归一化残差不超过 `linear_residual_ratio` 时本增量响应视为线性，不再检查位移修正即接受
 
 ### 10. Output（输出请求）
 
