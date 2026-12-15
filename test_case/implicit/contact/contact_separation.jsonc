@@ -9,7 +9,9 @@
     //          active_pairs=0、s0_fz=0（general contact 法向仅压不拉）；
     //   阶段3 [0.7,0.8]：u3 回到 -1.125e-5 再压回，[0.8,1.0] 保持 ——
     //          接触重新 engage，恢复 s0_fz=100、贯入量 1.25e-6。
-    // 分析：static + nlgeom，endtime=1.0，fixed_time_step=0.05（20 个增量）。
+    // 分析：static + nlgeom，endtime=1.0，fixed_time_step=0.05；
+    //       output_time_intervals=[0.05] 要求每个 0.05 时刻都精确输出
+    //       （自动涨步下仍保证 20 个采样的物理时刻）。
     //
     // 解析目标：
     //   分离窗口 [0.5,0.7]：active_pairs 全行为 0，s0_fz 全行为 0
@@ -66,8 +68,9 @@
     ],
     "curve": [
         // u3_top 时序：0 → 压紧(-0.225×5e-5=-1.125e-5) → 抬升(+5e-5) → 回压
+        // [0.5,0.7] 整段保持抬升（分离窗口起点 t=0.5 已处于脱开状态）
         {"cid":1, "type":"linear", "x":[0.0, 0.3, 0.5, 0.7, 0.8, 1.0],
-                                   "y":[0.0, -0.225, -0.225, 1.0, -0.225, -0.225]}
+                                   "y":[0.0, -0.225, 1.0, 1.0, -0.225, -0.225]}
     ],
     "boundary": [
         {"bid":1, "typeid":1, "nsid":1, "dof":"all", "value":0.0},
@@ -81,7 +84,8 @@
     ],
     "analysis": [
         {"aid":1, "analysis_type":"static", "nlgeom":true,
-         "endtime":1.0, "fixed_time_step":0.05}
+         "endtime":1.0, "fixed_time_step":0.05,
+         "output_time_intervals":[0.05]}
     ],
     "output": {"node_output":["displacement"]}
 }

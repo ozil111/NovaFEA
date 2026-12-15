@@ -10,7 +10,9 @@
     //   阶段1 [0,0.5]：A 顶面 4 节点各 -z 25 N（合计 N=100）线性 ramp 后保持；
     //   阶段2 [0.5,0.6]：A 全部节点 u_x 位移控制 ramp 到 2e-7 后保持（u_y=0）。
     // 接触：general，surfaces=[esid1(A), esid2(B)]，摩擦 0.3。
-    // 分析：static + nlgeom，endtime=1.0，fixed_time_step=0.05（20 个增量）。
+    // 分析：static + nlgeom，endtime=1.0，fixed_time_step=0.05；
+    //       output_time_intervals=[0.05] 要求每个 0.05 时刻都精确输出
+    //       （自动涨步下仍保证 20 个采样的物理时刻）。
     //
     // 解析目标（4 重对称，4 对接触力均分，B 刚性故切向间隙 = u_x 精确）：
     //   K_t = 4 × k_t = 8e7
@@ -79,7 +81,8 @@
     ],
     "analysis": [
         {"aid":1, "analysis_type":"static", "nlgeom":true,
-         "endtime":1.0, "fixed_time_step":0.05}
+         "endtime":1.0, "fixed_time_step":0.05,
+         "output_time_intervals":[0.05]}
     ],
     "output": {"node_output":["displacement"]}
 }
