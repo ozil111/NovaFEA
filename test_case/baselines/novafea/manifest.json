@@ -1742,20 +1742,20 @@
       "validation_record": "docs/validation/20261118T023031091228Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg04_tension/lg04_tension_disp.csv": {
-      "sha256": "cbf88de1902489f45ea72833a6c24ccb1cb97dd8252ebb6a429fb1cf022da2db",
-      "validation_record": "docs/validation/20261214T062841473447Z.json"
+      "sha256": "59c33a7b81ce8478398f6f3553131e7c99d3e34a12ead8090c4b4ce579cd3cd9",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg04_tension/lg04_tension_elements.csv": {
-      "sha256": "27a4492139bfaa3f7482c343f20379dfb1e207b6864367e9a9886fd427e562dd",
-      "validation_record": "docs/validation/20261214T062841473447Z.json"
+      "sha256": "562f921c971d79345cca34a9059ab58e1783dd888034e54704d5c9f1b0cda617",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg04_compression/lg04_compression_disp.csv": {
-      "sha256": "03634d64f4a1b7ddde105efb4b4d061912e179ee6546fae7bba9f02ddc3a3e75",
-      "validation_record": "docs/validation/20261214T062841473447Z.json"
+      "sha256": "d2b5479dedd94a174131995d2a9e2f3f2be6c2df00ce619790950acdf681f1ee",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg04_compression/lg04_compression_elements.csv": {
-      "sha256": "31c1f709710e6b011576799223ac96e00c4e941da867726bf4fd3f27b6d0cdc8",
-      "validation_record": "docs/validation/20261214T062841473447Z.json"
+      "sha256": "99192fd2d5fdfcc845a8f706af10e4c8163c79405019c3ae2eb2aef3e2983973",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg05_xy/lg05_xy_disp.csv": {
       "sha256": "9f7cb606cfb38a6b91b37db1dff74f98e7735ff24df942649eef129828b0d01c",
@@ -1902,12 +1902,12 @@
       "validation_record": "docs/validation/20261211T063845332101Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg09_mesh50/lg09_mesh50_disp.csv": {
-      "sha256": "7167488a59e9328e94d925feb470aeda5fbcefa6c28c1e880842e36d9a029f4a",
-      "validation_record": "docs/validation/20261118T023031091228Z.json"
+      "sha256": "b9ee4fb8dd9d1a33727098d3784c550563b6ce410525b34457aa7ccd37b61504",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg09_mesh50/lg09_mesh50_elements.csv": {
-      "sha256": "e59d447d270dab31dcc28d4219eaf22bf48dda245201837a61d77291ebfe4698",
-      "validation_record": "docs/validation/20261118T023031091228Z.json"
+      "sha256": "458423a26eb7557d2d705377312e0ad50f8dd2507fb2e81b096b6130e129995a",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg10_lg04_inc80/lg10_lg04_inc80_disp.csv": {
       "sha256": "72c0e0cfdd12cfe5e7de6781ff9193ccf77dda998921d2a1a64d83d727bdedda",
@@ -1942,12 +1942,12 @@
       "validation_record": "docs/validation/20261118T023031091228Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg09_mesh100/lg09_mesh100_disp.csv": {
-      "sha256": "20e57d6e1f4981b1f9f7b92f91d515cea5755c9ea166fbacccc95b9a1856a1cc",
-      "validation_record": "docs/validation/20261211T063845332101Z.json"
+      "sha256": "7e0d8a75d80617e0c11d4c2876b313f18ed7414bfae7c247a5ecdb0493fd5784",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg09_mesh100/lg09_mesh100_elements.csv": {
-      "sha256": "123114aeaad67f700351b43951da8ba39c0c9b56780ecd5f4d3676707ccb9e25",
-      "validation_record": "docs/validation/20261211T063845332101Z.json"
+      "sha256": "87b738811893a35fefd799be770cc23b057ca44d8b7af2af75a1a1d8bd4be81a",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/element_c3d8_lg_lg09_mesh200/lg09_mesh200_disp.csv": {
       "sha256": "ba4a3172bb1b6016288493074fcec2e60c5b8f91c85ac569fe3631f32ebe4d98",
@@ -2566,20 +2566,20 @@
       "validation_record": "docs/validation/20261208T021234353965Z.json"
     },
     "baselines/novafea/seg2seg_tie_s66_model2_lg/s66_model2_lg_disp.csv": {
-      "sha256": "fc41dbcbef1945e97db1e6177a3d605456e7244e07fd45025aa8092fb1bce2c0",
-      "validation_record": "docs/validation/20261208T021234353965Z.json"
+      "sha256": "ac81b9deccf7af2110af752739ba24543d9d236d9c227d1ff0b90152c156e9a1",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/seg2seg_tie_s66_model2_lg/s66_model2_lg_elements.csv": {
-      "sha256": "b6938bc27dd355e73413baf6f170e6859029b78a5fdbf0aa39e33b4b048744ae",
-      "validation_record": "docs/validation/20261208T021234353965Z.json"
+      "sha256": "7c25f37ea2435fb5ad53c99a36d1caa7a7a209f46f5df59c984f98157874b21d",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/seg2seg_tie_s64_1_lg/s64_1_lg_disp.csv": {
-      "sha256": "a94e90639a7247b5c3870bd473216ecdbc7cd13aedc084f8b19180db22ff7c56",
-      "validation_record": "docs/validation/20261208T021234353965Z.json"
+      "sha256": "dfdc0f8bed8232681e8250c9191f35f7529ae81b5c5ff8e5a392c6a44bbbc6b8",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/seg2seg_tie_s64_1_lg/s64_1_lg_elements.csv": {
-      "sha256": "03e988aa099834f873f122628a1688d77bb22c0b1afe3493c73851c7068e975d",
-      "validation_record": "docs/validation/20261208T021234353965Z.json"
+      "sha256": "774cb68493c5c940ab5ec1104da67df7d0136c67dba02b857fd907e6b3d0281c",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/seg2seg_tie_s64_1/s64_1_disp.csv": {
       "sha256": "89ad0577b3bc79659a2fbc9f5cfdb08baf84451262824d97fc102b9931cdf2df",
@@ -2590,12 +2590,12 @@
       "validation_record": "docs/validation/20261208T021234353965Z.json"
     },
     "baselines/novafea/seg2seg_tie_s65_1_lg/s65_1_lg_disp.csv": {
-      "sha256": "6ec371785cdad53d9af70395fb642d367e8a6176511adb2087dd0b88da61c52f",
-      "validation_record": "docs/validation/20261208T021234353965Z.json"
+      "sha256": "21d8ac4deba5600cb7a72ea3a785d3fd06cdf92bee19a5666e5da6aeae8d0de4",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/seg2seg_tie_s65_1_lg/s65_1_lg_elements.csv": {
-      "sha256": "2495dfb6975d7eb287efedea6feae614eb8c33c628fae7e5ae3db243ea4be75f",
-      "validation_record": "docs/validation/20261208T021234353965Z.json"
+      "sha256": "3bf1774793d5f41d0545ceeb42fa838399f846d7987b7ba3f5118db4630f1e7a",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/seg2seg_tie_s68_rank_deficient_tri_master/s68_rank_deficient_tri_master_disp.csv": {
       "sha256": "767daffef8bda6f5e3e8a91b8adec1e1d8f861fddddce3a5d1ed5423ddad6171",
@@ -2622,12 +2622,12 @@
       "validation_record": "docs/validation/20261208T021234353965Z.json"
     },
     "baselines/novafea/seg2seg_tie_s67_model3_lg/s67_model3_lg_disp.csv": {
-      "sha256": "05b433f90ca436d72b68387533f4f89f36e624d8f823f91778a28064d7221be5",
-      "validation_record": "docs/validation/20261208T021234353965Z.json"
+      "sha256": "0e706d48bd518b614c820b9ed04693b804040956d3b0dc416dec9b6d82be52e2",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/seg2seg_tie_s67_model3_lg/s67_model3_lg_elements.csv": {
-      "sha256": "8e4a3a050208ab27adc4e03aee232e283f937fb24f65052e0cd400c0f4df766c",
-      "validation_record": "docs/validation/20261208T021234353965Z.json"
+      "sha256": "6b72cd0a946b03f107cd9f137eb6994df1d62df960a7792b6f57d99f50710d6f",
+      "validation_record": "docs/validation/20261215T024309240164Z.json"
     },
     "baselines/novafea/seg2seg_tie_s67_model3/s67_model3_disp.csv": {
       "sha256": "9422baaa0ad4e61416064a6616a531a1bd6fd2a9a72ddaf5fed92e1e54941ef2",

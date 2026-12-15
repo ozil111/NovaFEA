@@ -1,0 +1,185 @@
+[2026-12-15 10:42:50.490] [info] Logger initialized. Application starting...
+[2026-12-15 10:42:50.490] [info] Log level set to: info
+[2026-12-15 10:42:50.490] [info] Running in Batch Mode.
+[2026-12-15 10:42:50.490] [info] Processing input file: implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg.jsonc
+[2026-12-15 10:42:50.490] [info] Detected JSON format, using JsonParser...
+[2026-12-15 10:42:50.491] [info] Contacts parsed: 1 entity created.
+[2026-12-15 10:42:50.491] [info] Analysis entity set (aid=1).
+[2026-12-15 10:42:50.491] [info] JsonParser finished (full import). Materials: 1, Properties: 2, Nodes: 40, Elements: 10
+[2026-12-15 10:42:50.492] [info] Successfully parsed input file: implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg.jsonc
+[2026-12-15 10:42:50.492] [info] Total nodes loaded: 40
+[2026-12-15 10:42:50.492] [info] Total elements loaded: 10
+[2026-12-15 10:42:50.492] [info] Total sets loaded: 6
+[2026-12-15 10:42:50.492] [info] PrepareAnalysis: analysis 'nonlinear static (NLGEOM)', required capabilities [residual|tangent]
+[2026-12-15 10:42:50.492] [info] TopologySystems: Starting topology extraction...
+[2026-12-15 10:42:50.492] [info] Topology extraction complete. Found 48 unique faces.
+[2026-12-15 10:42:50.492] [info] PrepareAnalysis: 10 element(s) bound in 1 formulation group(s)
+[2026-12-15 10:42:50.492] [info]   C3D8R: 10 element(s), 1 integration point(s), identity derived from legacy integration points, source jsonc:etype=308,integration_network=1
+[2026-12-15 10:42:50.492] [info]   material: linear elastic for 10 element(s)
+[2026-12-15 10:42:50.492] [info]   SPC: 6 definition(s)
+[2026-12-15 10:42:50.492] [info]   tie: 1 definition(s); contact ctid 1: tie (mortar)
+[2026-12-15 10:42:50.492] [info]   general contact: 0 definition(s)
+[2026-12-15 10:42:50.492] [info]   mortar contact: 0 definition(s)
+[2026-12-15 10:42:50.492] [info]   nodal loads: 1 definition(s); declared load
+[2026-12-15 10:42:50.492] [info]   surface pressures: 0 definition(s)
+[2026-12-15 10:42:50.492] [info]   base acceleration: 0 definition(s)
+[2026-12-15 10:42:50.492] [info] Starting nonlinear static (NLGEOM) solver...
+[2026-12-15 10:42:50.492] [info] DofNumberingSystem: Building DOF map...
+[2026-12-15 10:42:50.492] [info] DofNumberingSystem: DOF map built successfully.
+[2026-12-15 10:42:50.492] [info] TopologySystems: Finding continuous bodies...
+[2026-12-15 10:42:50.492] [info] Found 2 continuous body/bodies.
+[2026-12-15 10:42:50.492] [warning] Tie 1: node 3 is an untied slave node (no master coverage of its support); it will not follow the master surface.
+[2026-12-15 10:42:50.492] [warning] Tie 1: node 7 is an untied slave node (no master coverage of its support); it will not follow the master surface.
+[2026-12-15 10:42:50.492] [warning] Tie 1: node 4 is an untied slave node (no master coverage of its support); it will not follow the master surface.
+[2026-12-15 10:42:50.492] [warning] Tie 1: node 8 is an untied slave node (no master coverage of its support); it will not follow the master surface.
+[2026-12-15 10:42:50.492] [warning] Tie 1: node 11 is an untied slave node (no master coverage of its support); it will not follow the master surface.
+[2026-12-15 10:42:50.492] [warning] Tie 1: node 12 is an untied slave node (no master coverage of its support); it will not follow the master surface.
+[2026-12-15 10:42:50.492] [warning] Tie 1: node 15 is an untied slave node (no master coverage of its support); it will not follow the master surface.
+[2026-12-15 10:42:50.492] [warning] Tie 1: node 16 is an untied slave node (no master coverage of its support); it will not follow the master surface.
+[2026-12-15 10:42:50.492] [warning] Tie 1: incomplete slave-side coverage detected (max off-diagonal dual mass ratio 0.331); the eliminated constraints are an approximation outside the flat/complete-coverage scope.
+[2026-12-15 10:42:50.492] [info] Tie 1: ADJUST relocated 8 slave node(s), max move 4.63e-15.
+[2026-12-15 10:42:50.492] [info] Tie 1: mortar tie materialized: 8 tied / 8 untied slave node(s), off-diagonal ratio 0.331
+[2026-12-15 10:42:50.492] [info] NonlinearStatic: Abaqus convergence criteria (residual ratio 0.005, correction ratio 0.01, linear increment residual ratio 1e-08).
+[2026-12-15 10:42:50.492] [info] NonlinearStatic: 24 mortar tie constraint row(s); 84 retained dof(s) after elimination.
+[2026-12-15 10:42:50.492] [info] Increment 1: t = 0.1 (dt = 0.1)
+[2026-12-15 10:42:50.493] [info]   LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE 1.200E+01
+[2026-12-15 10:42:50.605] [info]   CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION 1
+[2026-12-15 10:42:50.606] [info]     AVERAGE FORCE 9.134E+00   TIME AVG. FORCE 9.134E+00
+[2026-12-15 10:42:50.606] [info]     LARGEST RESIDUAL FORCE 4.073E+00
+[2026-12-15 10:42:50.606] [info]     LARGEST INCREMENT OF DISP. 9.311E-03
+[2026-12-15 10:42:50.606] [info]     LARGEST CORRECTION TO DISP. 9.311E-03
+[2026-12-15 10:42:50.606] [info]       max correction at node 32/U3 (dof 95, free)
+[2026-12-15 10:42:50.606] [info]     FORCE EQUILIBRIUM NOT ACHIEVED WITHIN TOLERANCE.
+[2026-12-15 10:42:50.609] [info]   CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION 2
+[2026-12-15 10:42:50.609] [info]     AVERAGE FORCE 9.140E+00   TIME AVG. FORCE 9.140E+00
+[2026-12-15 10:42:50.609] [info]     LARGEST RESIDUAL FORCE 3.177E-04
+[2026-12-15 10:42:50.609] [info]     LARGEST INCREMENT OF DISP. 9.326E-03
+[2026-12-15 10:42:50.609] [info]     LARGEST CORRECTION TO DISP. 1.671E-05
+[2026-12-15 10:42:50.609] [info]       max correction at node 16/U1 (dof 45, free)
+[2026-12-15 10:42:50.609] [info]     THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED
+[2026-12-15 10:42:50.609] [info] Increment 1 converged in 2 iteration(s).
+[2026-12-15 10:42:50.609] [info] Increment 2: t = 0.2 (dt = 0.1)
+[2026-12-15 10:42:50.609] [info]   Newton predictor: linear extrapolation (dt ratio 1, |u_n - u_prev|max = 9.326e-03)
+[2026-12-15 10:42:50.610] [info]   LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE 8.321E+00
+[2026-12-15 10:42:50.615] [info]   CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION 1
+[2026-12-15 10:42:50.615] [info]     AVERAGE FORCE 1.830E+01   TIME AVG. FORCE 1.372E+01
+[2026-12-15 10:42:50.615] [info]     LARGEST RESIDUAL FORCE 7.820E-04
+[2026-12-15 10:42:50.615] [info]     LARGEST INCREMENT OF DISP. 9.356E-03
+[2026-12-15 10:42:50.615] [info]     LARGEST CORRECTION TO DISP. 3.080E-05
+[2026-12-15 10:42:50.615] [info]       max correction at node 4/U1 (dof 9, free)
+[2026-12-15 10:42:50.615] [info]     THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED
+[2026-12-15 10:42:50.615] [info]   Time increment may now increase to 0.15000000000000002
+[2026-12-15 10:42:50.615] [info] Increment 2 converged in 1 iteration(s).
+[2026-12-15 10:42:50.615] [info]   Time increment reduced to 0.10000000000000003 to meet next output time point 0.30000000000000004
+[2026-12-15 10:42:50.615] [info] Increment 3: t = 0.30000000000000004 (dt = 0.10000000000000003)
+[2026-12-15 10:42:50.615] [info]   Newton predictor: linear extrapolation (dt ratio 1, |u_n - u_prev|max = 9.356e-03)
+[2026-12-15 10:42:50.617] [info]   LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE 8.374E+00
+[2026-12-15 10:42:50.622] [info]   CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION 1
+[2026-12-15 10:42:50.622] [info]     AVERAGE FORCE 2.747E+01   TIME AVG. FORCE 1.830E+01
+[2026-12-15 10:42:50.622] [info]     LARGEST RESIDUAL FORCE 1.328E-03
+[2026-12-15 10:42:50.622] [info]     LARGEST INCREMENT OF DISP. 9.386E-03
+[2026-12-15 10:42:50.622] [info]     LARGEST CORRECTION TO DISP. 3.091E-05
+[2026-12-15 10:42:50.622] [info]       max correction at node 16/U1 (dof 45, free)
+[2026-12-15 10:42:50.622] [info]     THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED
+[2026-12-15 10:42:50.622] [info]   Time increment may now increase to 0.22500000000000003
+[2026-12-15 10:42:50.622] [info] Increment 3 converged in 1 iteration(s).
+[2026-12-15 10:42:50.622] [info]   Time increment reduced to 0.09999999999999998 to meet next output time point 0.4
+[2026-12-15 10:42:50.622] [info] Increment 4: t = 0.4 (dt = 0.09999999999999998)
+[2026-12-15 10:42:50.622] [info]   Newton predictor: linear extrapolation (dt ratio 1, |u_n - u_prev|max = 9.386e-03)
+[2026-12-15 10:42:50.624] [info]   LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE 8.426E+00
+[2026-12-15 10:42:50.628] [info]   CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION 1
+[2026-12-15 10:42:50.628] [info]     AVERAGE FORCE 3.666E+01   TIME AVG. FORCE 2.289E+01
+[2026-12-15 10:42:50.628] [info]     LARGEST RESIDUAL FORCE 1.878E-03
+[2026-12-15 10:42:50.628] [info]     LARGEST INCREMENT OF DISP. 9.415E-03
+[2026-12-15 10:42:50.628] [info]     LARGEST CORRECTION TO DISP. 3.101E-05
+[2026-12-15 10:42:50.628] [info]       max correction at node 4/U1 (dof 9, free)
+[2026-12-15 10:42:50.628] [info]     THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED
+[2026-12-15 10:42:50.628] [info]   Time increment may now increase to 0.3375
+[2026-12-15 10:42:50.628] [info] Increment 4 converged in 1 iteration(s).
+[2026-12-15 10:42:50.628] [info]   Time increment reduced to 0.09999999999999998 to meet next output time point 0.5
+[2026-12-15 10:42:50.628] [info] Increment 5: t = 0.5 (dt = 0.09999999999999998)
+[2026-12-15 10:42:50.628] [info]   Newton predictor: linear extrapolation (dt ratio 1, |u_n - u_prev|max = 9.415e-03)
+[2026-12-15 10:42:50.629] [info]   LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE 8.478E+00
+[2026-12-15 10:42:50.633] [info]   CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION 1
+[2026-12-15 10:42:50.633] [info]     AVERAGE FORCE 4.587E+01   TIME AVG. FORCE 2.749E+01
+[2026-12-15 10:42:50.633] [info]     LARGEST RESIDUAL FORCE 2.434E-03
+[2026-12-15 10:42:50.633] [info]     LARGEST INCREMENT OF DISP. 9.445E-03
+[2026-12-15 10:42:50.633] [info]     LARGEST CORRECTION TO DISP. 3.112E-05
+[2026-12-15 10:42:50.633] [info]       max correction at node 16/U1 (dof 45, free)
+[2026-12-15 10:42:50.633] [info]     THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED
+[2026-12-15 10:42:50.633] [info]   Time increment may now increase to 0.5062500000000001
+[2026-12-15 10:42:50.633] [info] Increment 5 converged in 1 iteration(s).
+[2026-12-15 10:42:50.633] [info]   Time increment reduced to 0.10000000000000009 to meet next output time point 0.6000000000000001
+[2026-12-15 10:42:50.633] [info] Increment 6: t = 0.6000000000000001 (dt = 0.10000000000000009)
+[2026-12-15 10:42:50.633] [info]   Newton predictor: linear extrapolation (dt ratio 1, |u_n - u_prev|max = 9.445e-03)
+[2026-12-15 10:42:50.634] [info]   LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE 8.530E+00
+[2026-12-15 10:42:50.637] [info]   CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION 1
+[2026-12-15 10:42:50.637] [info]     AVERAGE FORCE 5.510E+01   TIME AVG. FORCE 3.209E+01
+[2026-12-15 10:42:50.637] [info]     LARGEST RESIDUAL FORCE 2.996E-03
+[2026-12-15 10:42:50.637] [info]     LARGEST INCREMENT OF DISP. 9.474E-03
+[2026-12-15 10:42:50.637] [info]     LARGEST CORRECTION TO DISP. 3.122E-05
+[2026-12-15 10:42:50.637] [info]       max correction at node 4/U1 (dof 9, free)
+[2026-12-15 10:42:50.637] [info]     THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED
+[2026-12-15 10:42:50.637] [info]   Time increment may now increase to 0.75
+[2026-12-15 10:42:50.638] [info] Increment 6 converged in 1 iteration(s).
+[2026-12-15 10:42:50.638] [info]   Time increment reduced to 0.09999999999999998 to meet next output time point 0.7000000000000001
+[2026-12-15 10:42:50.638] [info] Increment 7: t = 0.7000000000000001 (dt = 0.09999999999999998)
+[2026-12-15 10:42:50.638] [info]   Newton predictor: linear extrapolation (dt ratio 1, |u_n - u_prev|max = 9.474e-03)
+[2026-12-15 10:42:50.638] [info]   LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE 8.582E+00
+[2026-12-15 10:42:50.642] [info]   CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION 1
+[2026-12-15 10:42:50.642] [info]     AVERAGE FORCE 6.435E+01   TIME AVG. FORCE 3.670E+01
+[2026-12-15 10:42:50.642] [info]     LARGEST RESIDUAL FORCE 3.563E-03
+[2026-12-15 10:42:50.642] [info]     LARGEST INCREMENT OF DISP. 9.503E-03
+[2026-12-15 10:42:50.642] [info]     LARGEST CORRECTION TO DISP. 3.131E-05
+[2026-12-15 10:42:50.642] [info]       max correction at node 4/U1 (dof 9, free)
+[2026-12-15 10:42:50.642] [info]     THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED
+[2026-12-15 10:42:50.642] [info]   Time increment may now increase to 0.5999999999999999
+[2026-12-15 10:42:50.642] [info] Increment 7 converged in 1 iteration(s).
+[2026-12-15 10:42:50.642] [info]   Time increment reduced to 0.09999999999999998 to meet next output time point 0.8
+[2026-12-15 10:42:50.642] [info] Increment 8: t = 0.8 (dt = 0.09999999999999998)
+[2026-12-15 10:42:50.642] [info]   Newton predictor: linear extrapolation (dt ratio 1, |u_n - u_prev|max = 9.503e-03)
+[2026-12-15 10:42:50.643] [info]   LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE 8.633E+00
+[2026-12-15 10:42:50.647] [info]   CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION 1
+[2026-12-15 10:42:50.647] [info]     AVERAGE FORCE 7.361E+01   TIME AVG. FORCE 4.131E+01
+[2026-12-15 10:42:50.647] [info]     LARGEST RESIDUAL FORCE 4.134E-03
+[2026-12-15 10:42:50.647] [info]     LARGEST INCREMENT OF DISP. 9.531E-03
+[2026-12-15 10:42:50.647] [info]     LARGEST CORRECTION TO DISP. 3.140E-05
+[2026-12-15 10:42:50.647] [info]       max correction at node 16/U1 (dof 45, free)
+[2026-12-15 10:42:50.647] [info]     THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED
+[2026-12-15 10:42:50.647] [info]   Time increment may now increase to 0.4499999999999999
+[2026-12-15 10:42:50.647] [info] Increment 8 converged in 1 iteration(s).
+[2026-12-15 10:42:50.647] [info]   Time increment reduced to 0.09999999999999998 to meet next output time point 0.9
+[2026-12-15 10:42:50.647] [info] Increment 9: t = 0.9 (dt = 0.09999999999999998)
+[2026-12-15 10:42:50.647] [info]   Newton predictor: linear extrapolation (dt ratio 1, |u_n - u_prev|max = 9.531e-03)
+[2026-12-15 10:42:50.649] [info]   LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE 8.684E+00
+[2026-12-15 10:42:50.653] [info]   CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION 1
+[2026-12-15 10:42:50.653] [info]     AVERAGE FORCE 8.290E+01   TIME AVG. FORCE 4.593E+01
+[2026-12-15 10:42:50.653] [info]     LARGEST RESIDUAL FORCE 4.711E-03
+[2026-12-15 10:42:50.653] [info]     LARGEST INCREMENT OF DISP. 9.560E-03
+[2026-12-15 10:42:50.653] [info]     LARGEST CORRECTION TO DISP. 3.149E-05
+[2026-12-15 10:42:50.653] [info]       max correction at node 4/U1 (dof 9, free)
+[2026-12-15 10:42:50.653] [info]     THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED
+[2026-12-15 10:42:50.654] [info]   Time increment may now increase to 0.29999999999999993
+[2026-12-15 10:42:50.654] [info] Increment 9 converged in 1 iteration(s).
+[2026-12-15 10:42:50.654] [info] Increment 10: t = 1 (dt = 0.09999999999999998)
+[2026-12-15 10:42:50.654] [info]   Newton predictor: linear extrapolation (dt ratio 1, |u_n - u_prev|max = 9.560e-03)
+[2026-12-15 10:42:50.655] [info]   LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE 8.734E+00
+[2026-12-15 10:42:50.659] [info]   CONVERGENCE CHECKS FOR EQUILIBRIUM ITERATION 1
+[2026-12-15 10:42:50.659] [info]     AVERAGE FORCE 9.219E+01   TIME AVG. FORCE 5.056E+01
+[2026-12-15 10:42:50.659] [info]     LARGEST RESIDUAL FORCE 5.293E-03
+[2026-12-15 10:42:50.659] [info]     LARGEST INCREMENT OF DISP. 9.588E-03
+[2026-12-15 10:42:50.659] [info]     LARGEST CORRECTION TO DISP. 3.157E-05
+[2026-12-15 10:42:50.659] [info]       max correction at node 16/U1 (dof 45, free)
+[2026-12-15 10:42:50.659] [info]     THE FORCE EQUILIBRIUM EQUATIONS HAVE CONVERGED
+[2026-12-15 10:42:50.659] [info]   Time increment may now increase to 0.14999999999999997
+[2026-12-15 10:42:50.659] [info] Increment 10 converged in 1 iteration(s).
+[2026-12-15 10:42:50.659] [info] Writing displacements back to registry...
+[2026-12-15 10:42:50.659] [info] Nonlinear static solver completed.
+[2026-12-15 10:42:50.659] [info] Exporting legacy VTK result to: implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg.vtk
+[2026-12-15 10:42:50.661] [info] VtkExporter wrote: implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg.vtk
+[2026-12-15 10:42:50.661] [info] Successfully exported result.
+[2026-12-15 10:42:50.661] [info] Exporting CSV results with prefix: implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg
+[2026-12-15 10:42:50.663] [info] CsvExporter: wrote implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_disp.csv (40 nodes)
+[2026-12-15 10:42:50.665] [info] CsvExporter: wrote implicit/tie/seg2seg/suite/s66_model2_lg/s66_model2_lg_elements.csv
+[2026-12-15 10:42:50.665] [info] Successfully exported CSV results.
+[2026-12-15 10:42:50.665] [info] Application finished successfully.
