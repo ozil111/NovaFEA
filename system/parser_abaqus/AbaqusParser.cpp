@@ -1369,18 +1369,22 @@ void process_step(const AbaqusBlock& block,
     }
     ctx.registry.emplace_or_replace<Component::Nlgeom>(analysis_e, nlgeom);
 
-    // EXTRAPOLATION: LINEAR (默认, 100% 线性外推) / NO 关闭;
-    // PARABOLIC 与 VELOCITY PARABOLIC 未实现, 按线性处理并报告。
+    // EXTRAPOLATION: LINEAR (默认, 100% 线性外推) / NO 关闭。
+    // PARABOLIC 与 VELOCITY PARABOLIC 未实现: 降级为线性会改变模型声明的
+    // 增量初值语义, 因此记录 Error 由准备阶段拒绝, 不再静默采用线性外推。
     Component::ExtrapolationControl extrapolation;
     {
+        const std::string step_where = "*STEP (line " + std::to_string(block.line) + ")";
         auto exit = block.params.find("EXTRAPOLATION");
         if (exit != block.params.end()) {
             const std::string val = to_upper(exit->second);
             if (val == "NO" || val == "OFF" || val == "FALSE") {
                 extrapolation.enabled = false;
             } else if (!val.empty() && val != "LINEAR") {
-                spdlog::warn("*STEP, EXTRAPOLATION={}: only linear extrapolation "
-                             "is implemented; using linear.", exit->second);
+                model::diagnostics(ctx.registry).add(
+                    model::Severity::Error, step_where, "step " + name,
+                    "*STEP, EXTRAPOLATION=" + exit->second +
+                        " is not implemented; only LINEAR and NO are supported");
             }
         }
         // *CONTROLS, PARAMETERS=TIME INCREMENTATION 第三行第 6 项: D_E
@@ -1400,9 +1404,12 @@ void process_step(const AbaqusBlock& block,
             try {
                 extrapolation.min_increment_ratio = std::stod(v);
             } catch (const std::exception&) {
-                spdlog::warn("*CONTROLS, PARAMETERS=TIME INCREMENTATION: D_E '{}' "
-                             "is not a number; keeping default {}",
-                             v, extrapolation.min_increment_ratio);
+                model::diagnostics(ctx.registry).add(
+                    model::Severity::Error,
+                    "*CONTROLS (line " + std::to_string(ctl.line) + ")",
+                    "step " + name,
+                    "*CONTROLS, PARAMETERS=TIME INCREMENTATION: D_E '" + v +
+                        "' is not a number");
             }
         }
     }
@@ -1461,9 +1468,14 @@ void process_step(const AbaqusBlock& block,
                     try {
                         target = std::stod(v);
                     } catch (const std::exception&) {
-                        spdlog::warn("*CONTROLS, PARAMETERS=FIELD: item {} '{}' is "
-                                     "not a number; keeping default {}",
-                                     idx + 1, v, target);
+                        // 声明了却无法解析的判据项不得静默保留默认值。
+                        model::diagnostics(ctx.registry).add(
+                            model::Severity::Error,
+                            "*CONTROLS (line " + std::to_string(ctl.line) + ")",
+                            "step " + name,
+                            "*CONTROLS, PARAMETERS=FIELD: item " +
+                                std::to_string(idx + 1) + " '" + v +
+                                "' is not a number");
                     }
                 };
                 item(0, cc.residual_ratio);

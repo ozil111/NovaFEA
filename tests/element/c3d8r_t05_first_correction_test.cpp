@@ -74,11 +74,16 @@ TEST(C3D8RLargeDeformation, T05SecondIncrementFirstNewtonCorrectionMatchesAbaqus
     first_trial.u = accepted_u;
     first_trial.time = accepted_time;
     first_trial.increment = 1;
+    // 增量控制器历史属于已接受状态 (docs/state.md): 增量 1 起点位移为零,
+    // 实际步长为 accepted_time。
+    first_trial.nonlinear.previous_u = Eigen::VectorXd::Zero(dof_map.num_total_dofs);
+    first_trial.nonlinear.previous_dt = accepted_time;
+    first_trial.nonlinear.has_previous_increment = true;
     ASSERT_TRUE(history.accept_trial().ok);
 
-    const Eigen::VectorXd previous_u = Eigen::VectorXd::Zero(dof_map.num_total_dofs);
-    const nonlinearstatic::PredictorControl predictor{
-        &previous_u, accepted_time, target_time - accepted_time, /*extrapolate=*/true};
+    nonlinearstatic::PredictorControl predictor;
+    predictor.dt_current = target_time - accepted_time;
+    predictor.extrapolate = true;
     nonlinearstatic::ConvergenceCriteria criteria;
     // Return the trial configuration immediately after the first correction.
     // These tolerances are test controls, independent of T05's convergence criteria.

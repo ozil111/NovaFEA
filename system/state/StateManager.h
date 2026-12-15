@@ -49,6 +49,31 @@ using ElementHistory =
     std::variant<Component::C3D8LGState, Component::C3D8FullLGState,
                  Component::C3D8ILGState>;
 
+/**
+ * @brief 非线性静力增量控制器的历史 (docs/state.md)
+ * @details 这些量决定后续求解路径, 既不能由模型重建, 也不能由离散问题重建:
+ *          保存完整已接受状态后续算必须带上它们。它们与位移、时间、增量在
+ *          同一次 accept_trial() 中生效; 被拒绝的试算不得留下任何一项。
+ *
+ *          控制策略 (何时涨步、缩步、放弃外推) 属于分析流程; 这里只保存策略
+ *          产生的历史。
+ */
+struct NonlinearIncrementState {
+    /// 下一增量的候选步长 (涨步/缩步控制器当前值)
+    double next_dt = 0.0;
+    /// 连续以不超过 I_G 次平衡迭代收敛的已接受增量数
+    int consecutive_fast_increments = 0;
+    /// 上一已接受增量的实际步长 (增量初值外推)
+    double previous_dt = 0.0;
+    /// 上一已接受增量的起点位移 (增量初值外推)
+    Eigen::VectorXd previous_u;
+    bool has_previous_increment = false;
+    /// 时间平均力统计: 已计入的已完成增量空间平均力之和与个数
+    /// (与逐条重放历史的累加顺序和零通量筛选语义一致)
+    double flux_sum = 0.0;
+    int flux_count = 0;
+};
+
 struct AcceptedState {
     /// Analysis progress. Output and restart read these, never runner locals.
     double time = 0.0;
@@ -67,6 +92,8 @@ struct AcceptedState {
     /// index follows the contact definition order of the discrete problem.
     ContactStateCollection contact;
     MortarStateCollection mortar;
+    /// 非线性静力增量控制器历史 (隐式静力路径写入; 其余路径保持默认)。
+    NonlinearIncrementState nonlinear;
 
     const ElementHistory* element(ElementKey key) const;
     ElementHistory* element(ElementKey key);

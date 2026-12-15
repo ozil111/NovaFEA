@@ -63,7 +63,7 @@ TEST(C3D8LargeDeformation, Lg09SecondIncrementPredictorK253U2MatchesAbaqus) {
     const auto assembly = nonlinearstatic::assemble_nonlinear(
         registry, accepted, nullptr, accepted.u, predictor,
         /*need_tangent=*/true, /*write_trial=*/false, internal_force, &tangent,
-        c3d8r_lg::GeometryStressSource::RotatedCommittedStress);
+        element::GeometryStressSource::RotatedCommittedStress);
     ASSERT_TRUE(assembly.ok) << assembly.first_error;
     ASSERT_TRUE(assembly.geom_ok);
     const auto kff = nonlinearstatic::reduce_to_free(

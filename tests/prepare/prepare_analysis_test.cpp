@@ -28,6 +28,7 @@
 #include "ContactSurfaceData.h"
 #include "DofMap.h"
 #include "assemble/AssemblySystem.h"
+#include "components/analysis_component.h"
 #include "components/material_components.h"
 #include "components/mesh_components.h"
 #include "components/property_components.h"
@@ -347,4 +348,193 @@ TEST(PrepareAnalysis, RePreparingDropsDerivedDataAndResetsState) {
     EXPECT_DOUBLE_EQ(after->accepted().time, 0.0);
     EXPECT_EQ(after->accepted().increment, 0);
     EXPECT_FALSE(after->trial_active());
+}
+
+// ---- 非线性静力分析控制的准备阶段绑定 (P1/P6) ----
+
+namespace {
+
+/// 一个可解的非线性静力夹具: 单个 C3D8R 单元 + 分析声明。
+struct NonlinearFixture {
+    DataContext data;
+    entt::entity analysis = entt::null;
+};
+
+NonlinearFixture make_nonlinear_fixture() {
+    NonlinearFixture fixture;
+    add_material(fixture.data);
+    const entt::entity property = add_section(fixture.data, 1);
+    const entt::entity material =
+        fixture.data.registry.view<Component::MaterialID>().front();
+    add_topology_binding(fixture.data, material, {1});
+    add_cube(fixture.data, 1, 1, 0.0, "C3D8R", property);
+
+    fixture.analysis = fixture.data.registry.create();
+    fixture.data.registry.emplace<Component::AnalysisID>(fixture.analysis, 1);
+    fixture.data.registry.emplace<Component::AnalysisType>(fixture.analysis, "static");
+    fixture.data.registry.emplace<Component::Nlgeom>(fixture.analysis, true);
+    fixture.data.registry.emplace<Component::EndTime>(fixture.analysis, 1.0);
+    fixture.data.analysis_entity = fixture.analysis;
+    return fixture;
+}
+
+bool mentions(const prepare::Result& result, const std::string& needle) {
+    for (const auto& error : result.errors) {
+        if (error.find(needle) != std::string::npos) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
+// 准备阶段确定实际采用的控制: runner 不再自行解释模型声明。
+TEST(PrepareAnalysis, BindsNonlinearStaticControlFromTheAnalysisEntity) {
+    NonlinearFixture fixture = make_nonlinear_fixture();
+    auto& registry = fixture.data.registry;
+    registry.emplace<Component::FixedTimeStep>(fixture.analysis, 0.25);
+    registry.emplace<Component::MinTimeStep>(fixture.analysis, 1.0e-6);
+    registry.emplace<Component::MaxTimeStep>(fixture.analysis, 0.5);
+    registry.emplace<Component::DirectIncrement>(fixture.analysis, true);
+    registry.emplace<Component::ExtrapolationControl>(
+        fixture.analysis, Component::ExtrapolationControl{true, 0.2});
+    registry.emplace<Component::ExactOutputTimes>(
+        fixture.analysis, Component::ExactOutputTimes{{0.1, 0.25}});
+    Component::ConvergenceControl cc;
+    cc.residual_ratio = 2.0e-3;
+    registry.emplace<Component::ConvergenceControl>(fixture.analysis, cc);
+
+    const prepare::Result result =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+    ASSERT_TRUE(result.ok) << (result.errors.empty() ? "" : result.errors.front());
+
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    ASSERT_NE(plan, nullptr);
+    ASSERT_TRUE(plan->nonlinear_static_bound);
+    EXPECT_DOUBLE_EQ(plan->nonlinear_static.increment.endtime, 1.0);
+    EXPECT_DOUBLE_EQ(plan->nonlinear_static.increment.initial_dt, 0.25);
+    EXPECT_DOUBLE_EQ(plan->nonlinear_static.increment.min_dt, 1.0e-6);
+    EXPECT_DOUBLE_EQ(plan->nonlinear_static.increment.max_dt, 0.5);
+    EXPECT_TRUE(plan->nonlinear_static.increment.direct);
+    EXPECT_TRUE(plan->nonlinear_static.convergence.declared);
+    EXPECT_DOUBLE_EQ(plan->nonlinear_static.convergence.residual_ratio, 2.0e-3);
+    EXPECT_TRUE(plan->nonlinear_static.extrapolation.enabled);
+    EXPECT_DOUBLE_EQ(plan->nonlinear_static.extrapolation.min_increment_ratio, 0.2);
+    ASSERT_EQ(plan->nonlinear_static.output_times.intervals.size(), 2u);
+    EXPECT_DOUBLE_EQ(plan->nonlinear_static.output_times.intervals[0], 0.1);
+    EXPECT_DOUBLE_EQ(plan->nonlinear_static.output_times.intervals[1], 0.25);
+}
+
+// 旧 JSON 没有 convergence_control 时沿用求解器原有紧容差判据 (兼容行为)。
+TEST(PrepareAnalysis, UndeclaredConvergenceControlKeepsSolverCriteria) {
+    NonlinearFixture fixture = make_nonlinear_fixture();
+    const prepare::Result result =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+    ASSERT_TRUE(result.ok) << (result.errors.empty() ? "" : result.errors.front());
+    const prepare::SolvePlan* plan = prepare::plan(fixture.data.registry);
+    ASSERT_NE(plan, nullptr);
+    EXPECT_FALSE(plan->nonlinear_static.convergence.declared);
+    EXPECT_FALSE(plan->nonlinear_static.extrapolation.enabled);
+    EXPECT_TRUE(plan->nonlinear_static.output_times.intervals.empty());
+}
+
+// 初始增量缺省或超过总时长时取总时长, 再受最大增量约束 (既有归一化语义)。
+TEST(PrepareAnalysis, NormalizesInitialIncrementAgainstEndTimeAndMaximum) {
+    NonlinearFixture fixture = make_nonlinear_fixture();
+    auto& registry = fixture.data.registry;
+    registry.emplace<Component::FixedTimeStep>(fixture.analysis, 5.0);
+    registry.emplace<Component::MaxTimeStep>(fixture.analysis, 0.4);
+
+    const prepare::Result result =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+    ASSERT_TRUE(result.ok) << (result.errors.empty() ? "" : result.errors.front());
+    const prepare::SolvePlan* plan = prepare::plan(registry);
+    ASSERT_NE(plan, nullptr);
+    EXPECT_DOUBLE_EQ(plan->nonlinear_static.increment.initial_dt, 0.4);
+}
+
+// 非法声明在准备阶段拒绝, 不再由求解阶段静默采用默认值或降级算法。
+TEST(PrepareAnalysis, RejectsInvalidNonlinearStaticControl) {
+    {
+        NonlinearFixture fixture = make_nonlinear_fixture();
+        fixture.data.registry.emplace<Component::MinTimeStep>(fixture.analysis, -1.0);
+        const prepare::Result result =
+            prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+        EXPECT_FALSE(result.ok);
+        EXPECT_TRUE(mentions(result, "minimum increment"));
+        EXPECT_EQ(prepare::plan(fixture.data.registry), nullptr);
+    }
+    {
+        NonlinearFixture fixture = make_nonlinear_fixture();
+        fixture.data.registry.emplace<Component::MinTimeStep>(fixture.analysis, 0.5);
+        fixture.data.registry.emplace<Component::MaxTimeStep>(fixture.analysis, 0.1);
+        const prepare::Result result =
+            prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+        EXPECT_FALSE(result.ok);
+        EXPECT_TRUE(mentions(result, "exceeds maximum increment"));
+    }
+    {
+        NonlinearFixture fixture = make_nonlinear_fixture();
+        Component::ConvergenceControl cc;
+        cc.residual_ratio = 0.0;
+        fixture.data.registry.emplace<Component::ConvergenceControl>(fixture.analysis, cc);
+        const prepare::Result result =
+            prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+        EXPECT_FALSE(result.ok);
+        EXPECT_TRUE(mentions(result, "residual_ratio"));
+    }
+    {
+        NonlinearFixture fixture = make_nonlinear_fixture();
+        Component::ConvergenceControl cc;
+        cc.linear_residual_ratio = -1.0;
+        fixture.data.registry.emplace<Component::ConvergenceControl>(fixture.analysis, cc);
+        const prepare::Result result =
+            prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+        EXPECT_FALSE(result.ok);
+        EXPECT_TRUE(mentions(result, "linear_residual_ratio"));
+    }
+    {
+        NonlinearFixture fixture = make_nonlinear_fixture();
+        fixture.data.registry.emplace<Component::ExactOutputTimes>(
+            fixture.analysis, Component::ExactOutputTimes{{0.1, -0.2}});
+        const prepare::Result result =
+            prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+        EXPECT_FALSE(result.ok);
+        EXPECT_TRUE(mentions(result, "exact output time interval"));
+    }
+    {
+        NonlinearFixture fixture = make_nonlinear_fixture();
+        fixture.data.registry.emplace<Component::ExtrapolationControl>(
+            fixture.analysis, Component::ExtrapolationControl{true, -0.1});
+        const prepare::Result result =
+            prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+        EXPECT_FALSE(result.ok);
+        EXPECT_TRUE(mentions(result, "min_increment_ratio"));
+    }
+}
+
+// 几何切线应力来源选择由准备阶段声明: 只有实现该选择的内核被绑定为支持。
+TEST(PrepareAnalysis, DeclaresGeometryStressSourceSupportPerKernel) {
+    EXPECT_TRUE(formulation::supports_geometry_stress_source(
+        formulation::NonlinearKernel::C3D8RLinearElastic));
+    EXPECT_TRUE(formulation::supports_geometry_stress_source(
+        formulation::NonlinearKernel::C3D8Full));
+    EXPECT_FALSE(formulation::supports_geometry_stress_source(
+        formulation::NonlinearKernel::C3D8RHyperelastic));
+    EXPECT_FALSE(formulation::supports_geometry_stress_source(
+        formulation::NonlinearKernel::C3D8ILinearElastic));
+    EXPECT_FALSE(formulation::supports_geometry_stress_source(
+        formulation::NonlinearKernel::Tet4LinearElastic));
+    EXPECT_FALSE(formulation::supports_geometry_stress_source(
+        formulation::NonlinearKernel::None));
+
+    NonlinearFixture fixture = make_nonlinear_fixture();
+    const prepare::Result result =
+        prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
+    ASSERT_TRUE(result.ok) << (result.errors.empty() ? "" : result.errors.front());
+    const prepare::SolvePlan* plan = prepare::plan(fixture.data.registry);
+    ASSERT_NE(plan, nullptr);
+    const prepare::ElementBinding* binding =
+        plan->binding(fixture.data.registry.view<Component::ElementUid>().front());
+    ASSERT_NE(binding, nullptr);
+    EXPECT_TRUE(binding->geometry_stress_source_supported);
 }

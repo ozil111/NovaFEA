@@ -15,7 +15,7 @@
 #include <entt/entt.hpp>
 
 #include "assemble/AssemblySystem.h"
-#include "element/c3d8r/C3D8RLargeDeformation.h"
+#include "element/GeometryStressSource.h"
 
 namespace state {
 struct AcceptedState;
@@ -53,11 +53,11 @@ struct AssembleResult {
  * @param u_trial  当前试位移
  * @param need_tangent 是否计算并组装切线刚度
  * @param write_trial  是否记录单元 trial 状态 (收敛判定阶段为 true)
- * @param geometry_stress C3D8R 均值场内核与 C3D8 全积分内核几何切线的应力
- *                        来源; 由分析流程按增量内线性求解计数选择 (见
- *                        c3d8r_lg::GeometryStressSource 与
- *                        c3d8_lg::GeometryStressSource)。其余内核不实现该
- *                        选择, 始终使用完整试算应力。
+ * @param geometry_stress 几何切线的应力来源请求 (element::GeometryStressSource);
+ *                        由分析流程按增量内线性求解计数决定。装配层只把它
+ *                        传给准备阶段声明支持该选择的内核
+ *                        (ElementBinding::geometry_stress_source_supported),
+ *                        其余内核沿用自身的切线规则。
  *
  * @note 接触/罚 tie 贡献仅在 K_global != nullptr && need_tangent 时装配
  *       (沿用 runner 拆分前的分支语义); 无切线时本函数不是完整的
@@ -73,8 +73,8 @@ AssembleResult assemble_nonlinear(
     bool write_trial,
     Eigen::VectorXd& F_int,
     AssemblySystem::SparseMatrix* K_global,
-    c3d8r_lg::GeometryStressSource geometry_stress =
-        c3d8r_lg::GeometryStressSource::TrialStress
+    element::GeometryStressSource geometry_stress =
+        element::GeometryStressSource::TrialStress
 );
 
 }  // namespace nonlinearstatic

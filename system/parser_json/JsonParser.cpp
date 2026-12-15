@@ -1790,47 +1790,95 @@ void JsonParser::parse_analysis(const nlohmann::json& j, entt::registry& registr
         if (a.contains("direct") && a["direct"].is_boolean()) {
             registry.emplace_or_replace<Component::DirectIncrement>(e, a["direct"].get<bool>());
         }
-        // Abaqus 收敛判据与外推控制: 缺省时模型沿用求解器原有紧容差判据
-        if (a.contains("convergence_control") && a["convergence_control"].is_object()) {
-            const auto& c = a["convergence_control"];
-            Component::ConvergenceControl cc;
-            const auto num = [&](const char* key, double& target) {
-                if (c.contains(key) && c[key].is_number()) {
+        // Abaqus 收敛判据与外推控制: 缺省时模型沿用求解器原有紧容差判据。
+        // 声明存在但类型非法时记录 Error: 静默忽略会让模型声明与实际求解不符。
+        const std::string analysis_where =
+            "jsonc:analysis.aid=" + std::to_string(aid);
+        if (a.contains("convergence_control")) {
+            if (!a["convergence_control"].is_object()) {
+                model::diagnostics(registry).add(
+                    model::Severity::Error,
+                    analysis_where + ".convergence_control",
+                    "analysis " + std::to_string(aid),
+                    "convergence_control must be an object");
+            } else {
+                const auto& c = a["convergence_control"];
+                Component::ConvergenceControl cc;
+                const auto num = [&](const char* key, double& target) {
+                    if (!c.contains(key)) return;
+                    if (!c[key].is_number()) {
+                        model::diagnostics(registry).add(
+                            model::Severity::Error,
+                            analysis_where + ".convergence_control." + key,
+                            "analysis " + std::to_string(aid),
+                            std::string("convergence_control.") + key +
+                                " must be a number");
+                        return;
+                    }
                     target = c[key].get<double>();
-                }
-            };
-            num("residual_ratio", cc.residual_ratio);
-            num("correction_ratio", cc.correction_ratio);
-            num("initial_avg_flux", cc.initial_avg_flux);
-            num("user_avg_flux", cc.user_avg_flux);
-            num("flux_epsilon", cc.flux_epsilon);
-            num("zero_flux_residual", cc.zero_flux_residual);
-            num("zero_flux_correction", cc.zero_flux_correction);
-            num("linear_residual_ratio", cc.linear_residual_ratio);
-            registry.emplace_or_replace<Component::ConvergenceControl>(e, cc);
+                };
+                num("residual_ratio", cc.residual_ratio);
+                num("correction_ratio", cc.correction_ratio);
+                num("initial_avg_flux", cc.initial_avg_flux);
+                num("user_avg_flux", cc.user_avg_flux);
+                num("flux_epsilon", cc.flux_epsilon);
+                num("zero_flux_residual", cc.zero_flux_residual);
+                num("zero_flux_correction", cc.zero_flux_correction);
+                num("linear_residual_ratio", cc.linear_residual_ratio);
+                registry.emplace_or_replace<Component::ConvergenceControl>(e, cc);
+            }
         }
         if (a.contains("extrapolation") || a.contains("extrapolation_min_increment_ratio")) {
             Component::ExtrapolationControl ec;
-            if (a.contains("extrapolation") && a["extrapolation"].is_boolean()) {
-                ec.enabled = a["extrapolation"].get<bool>();
+            if (a.contains("extrapolation")) {
+                if (a["extrapolation"].is_boolean()) {
+                    ec.enabled = a["extrapolation"].get<bool>();
+                } else {
+                    model::diagnostics(registry).add(
+                        model::Severity::Error, analysis_where + ".extrapolation",
+                        "analysis " + std::to_string(aid),
+                        "extrapolation must be a boolean");
+                }
             }
-            if (a.contains("extrapolation_min_increment_ratio") &&
-                a["extrapolation_min_increment_ratio"].is_number()) {
-                ec.min_increment_ratio =
-                    a["extrapolation_min_increment_ratio"].get<double>();
+            if (a.contains("extrapolation_min_increment_ratio")) {
+                if (a["extrapolation_min_increment_ratio"].is_number()) {
+                    ec.min_increment_ratio =
+                        a["extrapolation_min_increment_ratio"].get<double>();
+                } else {
+                    model::diagnostics(registry).add(
+                        model::Severity::Error,
+                        analysis_where + ".extrapolation_min_increment_ratio",
+                        "analysis " + std::to_string(aid),
+                        "extrapolation_min_increment_ratio must be a number");
+                }
             }
             registry.emplace_or_replace<Component::ExtrapolationControl>(e, ec);
         }
-        // 精确输出时刻要求: 缺省时模型没有该要求, 求解流程不按输出时刻截断步长
-        if (a.contains("output_time_intervals") && a["output_time_intervals"].is_array()) {
-            Component::ExactOutputTimes times;
-            for (const auto& item : a["output_time_intervals"]) {
-                if (item.is_number() && item.get<double>() > 0.0) {
+        // 精确输出时刻要求: 缺省时模型没有该要求, 求解流程不按输出时刻截断步长。
+        // 非法间隔不得静默过滤: 声明了却不被兑现会让增量序列与结果采样偏离模型。
+        if (a.contains("output_time_intervals")) {
+            if (!a["output_time_intervals"].is_array()) {
+                model::diagnostics(registry).add(
+                    model::Severity::Error, analysis_where + ".output_time_intervals",
+                    "analysis " + std::to_string(aid),
+                    "output_time_intervals must be an array of positive numbers");
+            } else {
+                Component::ExactOutputTimes times;
+                for (const auto& item : a["output_time_intervals"]) {
+                    if (!item.is_number()) {
+                        model::diagnostics(registry).add(
+                            model::Severity::Error,
+                            analysis_where + ".output_time_intervals",
+                            "analysis " + std::to_string(aid),
+                            "output_time_intervals entries must be numbers");
+                        continue;
+                    }
                     times.intervals.push_back(item.get<double>());
                 }
-            }
-            if (!times.intervals.empty()) {
-                registry.emplace_or_replace<Component::ExactOutputTimes>(e, std::move(times));
+                if (!times.intervals.empty()) {
+                    registry.emplace_or_replace<Component::ExactOutputTimes>(
+                        e, std::move(times));
+                }
             }
         }
 

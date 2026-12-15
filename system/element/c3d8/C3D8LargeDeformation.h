@@ -9,6 +9,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "element/GeometryStressSource.h"
 
 // -------------------------------------------------------------------
 // **C3D8 全积分大变形 (NLGEOM) 单元内核 — 8 高斯点 Hughes-Winget 中点增量**
@@ -49,13 +50,12 @@ namespace c3d8_lg {
 
 /**
  * @brief 几何切线 (初始应力刚度) 使用的应力来源
- * @details 语义同 c3d8r_lg::GeometryStressSource：Abaqus/Standard 由增量内的
- *          线性求解计数选择材料阶段的输出 (控制字段 ctrl[+0x11c] ←
- *          count[+0x68] <= 1 ? 2 : 1)，本增量尚未做过线性求解时几何切线
- *          只用旋转后的收敛应力 σᵣ = dR σₙ dRᵀ，之后的求解才用含弹性增量
- *          的完整试算应力。两种情况下内力与材料切线 (B̄ᵀDB̄) 相同。
+ * @details 公共数值语义见 element::GeometryStressSource; 本内核实现该选择:
+ *          本增量尚未做过线性求解时几何切线只用旋转后的收敛应力
+ *          σᵣ = dR σₙ dRᵀ，之后的求解才用含弹性增量的完整试算应力。
+ *          两种情况下内力与材料切线 (B̄ᵀDB̄) 相同。
  */
-enum class GeometryStressSource { TrialStress, RotatedCommittedStress };
+using GeometryStressSource = element::GeometryStressSource;
 
 struct C3D8FullLGElementResult {
     bool geom_ok = false;        // false -> 调用方触发 cutback (同 UEL pnewdt)

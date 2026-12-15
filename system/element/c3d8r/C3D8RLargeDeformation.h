@@ -8,6 +8,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "element/GeometryStressSource.h"
 
 // -------------------------------------------------------------------
 // **C3D8R 大变形 (NLGEOM) 单元内核**
@@ -25,15 +26,11 @@ namespace c3d8r_lg {
 
 /**
  * @brief 几何切线 (初始应力刚度) 使用的应力来源
- * @details Abaqus/Standard 由增量内的线性求解计数选择材料阶段的输出
- *          (控制字段 ctrl[+0x11c] ← count[+0x68] <= 1 ? 2 : 1): 本增量尚未
- *          做过线性求解时, 传给 lbricd 的应力只有旋转后的收敛应力; 之后的
- *          求解才用含弹性增量的完整试算应力。两种情况下内力与材料切线
- *          (BᵀDB) 相同, 只有几何切线不同。
+ * @details 公共数值语义见 element::GeometryStressSource; 本内核实现该选择。
  *          依据: abaqus-research 2026-12-11-t05-lbricd-stress-origin 与
  *          2026-12-11-t05-ctrl11c-writer (T05, R2019x)。
  */
-enum class GeometryStressSource { TrialStress, RotatedCommittedStress };
+using GeometryStressSource = element::GeometryStressSource;
 
 struct C3D8LGElementResult {
     bool geom_ok = false;        // false -> 调用方触发 cutback（对应 UEL pnewdt=0.25）

@@ -27,6 +27,12 @@ namespace nonlinearstatic {
  * @details 与显式求解器一致: CLI 输出时写 .vtu 序列 + .pvd 集合,
  *          否则写 result/ 下的 legacy .vtk 帧序列; 另含接触诊断 CSV。
  *
+ *          两套时间规则 (docs/design.md P1/P2):
+ *          - OutputIntervalTime 决定结果帧的采样网格 (默认总时长/10);
+ *          - 用户声明的精确输出时刻 (ExactOutputTimes) 是求解必须到达并且
+ *            必须实际写出结果的时刻。求解器按它截断增量, 本类保证到达时
+ *            写出一帧, 不受采样网格约束。两者都命中同一时刻时只写一帧。
+ *
  *          构形语义: Position 是参考构形, 求解器不写它。本类只把位移写回
  *          Component::Displacement; 当前构形由导出器按 Position + Displacement
  *          派生, 因此帧输出不会污染后续增量的接触/载荷几何。
@@ -38,6 +44,14 @@ public:
                           const DofMap& dof_map,
                           int ndof,
                           double endtime);
+
+    /**
+     * @brief 声明必须写出结果的精确输出时刻间隔
+     * @param intervals 各请求间隔 (正数); 空表示没有该要求
+     * @param time_tolerance 判定"已到达该时刻"的容差 (与求解器端点判定一致)
+     */
+    void request_exact_output_times(std::vector<double> intervals,
+                                    double time_tolerance);
 
     /** 初始帧 (do_output=false 时 no-op): 建目录、写回零位移、保存第 0 帧 */
     bool begin_frame_series();
@@ -61,6 +75,8 @@ private:
     std::filesystem::path frame_path(int index) const;
     bool save_frame(const std::filesystem::path& path) const;
     void write_back_displacements(const Eigen::VectorXd& u);
+    /// t 是否落在某个已声明的精确输出时刻上 (容差内)
+    bool is_requested_output_time(double t) const;
 
     DataContext& data_context_;
     entt::registry& registry_;
@@ -74,6 +90,9 @@ private:
     std::filesystem::path frame_dir_;
     std::string frame_stem_;
     std::string frame_ext_;
+
+    std::vector<double> exact_output_intervals_;
+    double exact_time_tolerance_ = 0.0;
 
     int output_index_ = 0;
     double next_output_time_ = 0.0;

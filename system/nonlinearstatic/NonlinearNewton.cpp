@@ -17,7 +17,7 @@
 #include "contact/TieGapRuntime.h"
 #include "contact/ContactPreprocessor.h"
 #include "prepare/PrepareAnalysis.h"
-#include "element/c3d8r/C3D8RLargeDeformation.h"
+#include "element/GeometryStressSource.h"
 #include "state/StateManager.h"
 
 #include <algorithm>
@@ -44,13 +44,21 @@ struct TimeAverageFlux {
     bool established = false;
 };
 
+/// 当前时间平均力 (未建立非零通量时为初值)。
+double running_average_flux(double flux_sum, int flux_count,
+                            const ConvergenceCriteria& c) {
+    return flux_count > 0 ? flux_sum / static_cast<double>(flux_count)
+                          : c.initial_avg_flux;
+}
+
 /**
  * @brief Abaqus 时间平均力: 已完成增量各自最后一次迭代的空间平均力与本次
  *        迭代空间平均力的算术平均; q_bar <= eps * q_tilde 的增量视为零通量,
  *        不参与统计; 全部为零通量时保留初值 (首步 1e-2)。
+ * @details 已完成增量的统计量来自已接受状态 (state::NonlinearIncrementState);
+ *          本次迭代的 q_bar 只在本地副本上并入, 不写状态。
  */
-TimeAverageFlux time_average_flux(const std::vector<double>& history,
-                                  double q_bar,
+TimeAverageFlux time_average_flux(double flux_sum, int flux_count, double q_bar,
                                   const ConvergenceCriteria& c) {
     TimeAverageFlux out;
     if (c.user_avg_flux > 0.0) {
@@ -58,23 +66,29 @@ TimeAverageFlux time_average_flux(const std::vector<double>& history,
         out.established = true;
         return out;
     }
-    double sum = 0.0;
-    int n = 0;
-    double running = c.initial_avg_flux;
-    const auto include = [&](double q) {
-        if (q <= c.flux_epsilon * running) return;
-        sum += q;
+    double sum = flux_sum;
+    int n = flux_count;
+    double running = running_average_flux(sum, n, c);
+    if (!(q_bar <= c.flux_epsilon * running)) {
+        sum += q_bar;
         ++n;
         running = sum / static_cast<double>(n);
-    };
-    for (const double q : history) include(q);
-    include(q_bar);
+    }
     out.established = (n > 0);
     out.value = out.established ? running : c.initial_avg_flux;
     return out;
 }
 
 }  // namespace
+
+void accumulate_average_flux(const ConvergenceCriteria& criteria, double q_bar,
+                             double& flux_sum, int& flux_count) {
+    if (criteria.user_avg_flux > 0.0) return;  // 用户指定平均力时统计无意义
+    const double running = running_average_flux(flux_sum, flux_count, criteria);
+    if (q_bar <= criteria.flux_epsilon * running) return;  // 零通量不参与统计
+    flux_sum += q_bar;
+    ++flux_count;
+}
 
 NewtonAttemptResult run_newton_attempt(
     entt::registry& registry,
@@ -132,11 +146,13 @@ NewtonAttemptResult run_newton_attempt(
     // 材料阶段控制 ctrl[+0x11c] ← count[+0x68] <= 1 ? 2 : 1: 计数仍为 1 时
     // 几何切线只用旋转后的收敛应力, 之后的装配用完整试算应力。
     // 依据: abaqus-research 2026-12-11-t05-count68-writer / -ctrl11c-writer。
+    // 这里只表达"本次迭代需要哪种线性化"; 是否实现该选择由准备阶段的绑定决定,
+    // 装配层只向声明支持的内核传递 (element::GeometryStressSource)。
     int solve_count = 1;
     const auto geometry_stress_source = [&solve_count]() {
         return solve_count <= 1
-                   ? c3d8r_lg::GeometryStressSource::RotatedCommittedStress
-                   : c3d8r_lg::GeometryStressSource::TrialStress;
+                   ? element::GeometryStressSource::RotatedCommittedStress
+                   : element::GeometryStressSource::TrialStress;
     };
 
     // ---- 增量初值 ----
@@ -146,18 +162,21 @@ NewtonAttemptResult run_newton_attempt(
     // 延迟施加路径下规定自由度同样外推 (试算位移 = 上一接受总位移 + 外推增量);
     // 直接取目标值的路径保持规定分量不外推。
     // 不再单设平衡预测器: 规定修正量由本次试算的首轮线性求解施加。
+    // 外推历史 (上一增量起点位移与步长) 属于已接受状态, 从 accepted 读取。
+    const state::NonlinearIncrementState& history = accepted.nonlinear;
     const bool extrapolated =
         predictor != nullptr && predictor->extrapolate &&
-        predictor->u_prev != nullptr &&
-        predictor->u_prev->size() == u_n.size() && predictor->dt_prev > 0.0 &&
-        predictor->dt_current > predictor->min_increment_ratio * predictor->dt_prev;
+        history.has_previous_increment &&
+        history.previous_u.size() == u_n.size() && history.previous_dt > 0.0 &&
+        predictor->dt_current >
+            predictor->min_increment_ratio * history.previous_dt;
     if (extrapolated) {
-        const double ratio = predictor->dt_current / predictor->dt_prev;
+        const double ratio = predictor->dt_current / history.previous_dt;
         double max_du_prev = 0.0;
         for (int i = 0; i < ndof; ++i) {
             if (!defer_prescribed &&
                 cons.is_constrained[static_cast<size_t>(i)]) continue;
-            const double du_prev = u_n[i] - (*predictor->u_prev)[i];
+            const double du_prev = u_n[i] - history.previous_u[i];
             max_du_prev = std::max(max_du_prev, std::abs(du_prev));
             u_trial[i] = u_n[i] + ratio * du_prev;
         }
@@ -554,7 +573,9 @@ NewtonAttemptResult run_newton_attempt(
             du_max = std::max(du_max, std::abs(u_trial[gi] - u_n[gi]));
         }
 
-        const TimeAverageFlux q = time_average_flux(c.avg_flux_history, s.avg_flux, c);
+        const TimeAverageFlux q = time_average_flux(
+            accepted.nonlinear.flux_sum, accepted.nonlinear.flux_count,
+            s.avg_flux, c);
         const double r_max = s.residual_norm;
         const bool residual_ok = q.established
                                      ? (r_max <= c.residual_ratio * q.value)

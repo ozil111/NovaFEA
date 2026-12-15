@@ -42,9 +42,10 @@ enum class NewtonStatus {
 };
 
 /**
- * @brief Abaqus/Standard 公开收敛判据参数与控制器输入
- * @details 由 runner 从模型组件 (Component::ConvergenceControl) 填充, 并持有
- *          无法由模型或离散问题重建的增量间历史 (已完成增量的空间平均力)。
+ * @brief Abaqus/Standard 公开收敛判据参数
+ * @details 由 runner 从准备阶段的分析控制 (prepare::ConvergenceControl) 填充。
+ *          判据本身是规则; 它所需的历史 (已完成增量的空间平均力统计) 属于
+ *          已接受状态 (state::NonlinearIncrementState), 不再由本结构持有。
  *          传入该结构时, 平衡检查按 Abaqus 语义在**应用本次修正之后**的试算
  *          构形上取值:
  *            - r_max   : 自由自由度上最大节点残差;
@@ -67,20 +68,17 @@ struct ConvergenceCriteria {
     double zero_flux_residual = 1.0e-5;
     double zero_flux_correction = 1.0e-3;
     double linear_residual_ratio = 1.0e-8;
-    /// 已完成增量各自最后一次迭代的空间平均力 (只读; 由 runner 维护)
-    std::vector<double> avg_flux_history;
 };
 
 /**
- * @brief 增量初值外推输入 (*STEP, EXTRAPOLATION=LINEAR 默认 100% 线性外推)
- * @details u_prev 为上一已接受增量的起点位移; dt_prev 为上一成功增量步长;
- *          dt_current 为本次尝试步长。dt_current <= min_increment_ratio * dt_prev
- *          时放弃外推 (Abaqus D_E 默认 0.1)。u_prev 为空或 dt_prev <= 0 时
- *          (首增量) 不外推, 沿用求解器原有初值构造。
+ * @brief 增量初值外推规则 (*STEP, EXTRAPOLATION=LINEAR 默认 100% 线性外推)
+ * @details 外推所需的上一增量起点位移与上一成功步长属于已接受状态
+ *          (state::NonlinearIncrementState), 由 Newton 从 accepted 读取;
+ *          本结构只表达规则与本次尝试的步长。dt_current <= min_increment_ratio *
+ *          dt_prev 时放弃外推 (Abaqus D_E 默认 0.1)。没有上一增量时不外推,
+ *          沿用求解器原有初值构造。
  */
 struct PredictorControl {
-    const Eigen::VectorXd* u_prev = nullptr;
-    double dt_prev = 0.0;
     double dt_current = 0.0;
     bool extrapolate = false;
     double min_increment_ratio = 0.1;
@@ -91,9 +89,18 @@ struct NewtonAttemptResult {
     Eigen::VectorXd u_trial;  // 试位移 (kConverged: 收敛试算, 未应用最后一次校正)
     Eigen::VectorXd F_ext;    // 收敛试算的外力向量 (ALM 检查取力尺度)
     int iterations = 0;
-    /// 收敛迭代上的空间平均力 q_bar (runner 记入时间平均力历史)
+    /// 收敛迭代上的空间平均力 q_bar (runner 记入已接受状态的时间平均力统计)
     double average_flux = 0.0;
 };
+
+/**
+ * @brief 把一个已完成增量的空间平均力并入时间平均力统计
+ * @details 零通量筛选 (q_bar <= flux_epsilon * 当前时间平均力) 与累加顺序
+ *          与逐条重放历史完全一致; 统计量本身存放在已接受状态中
+ *          (state::NonlinearIncrementState), 由 runner 在提交边界前更新候选值。
+ */
+void accumulate_average_flux(const ConvergenceCriteria& criteria, double q_bar,
+                             double& flux_sum, int& flux_count);
 
 /**
  * @brief 执行单次 Newton 尝试 (一个步长尝试内的完整迭代序列)
