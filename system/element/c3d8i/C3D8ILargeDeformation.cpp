@@ -169,34 +169,42 @@ bool center_jacobian(const double* x, Matrix3d& t, double& det_t) {
 //   体积模态（列 9+l）：ε_11 = ε_22 = ε_33 = ϑ_l·[j(0)/j(ξ)]
 // Voigt 行序：0->XX, 1->YY, 2->ZZ, 3->XY, 4->YZ, 5->XZ（工程剪应变）。
 // -------------------------------------------------------------------
-void form_enhanced_matrices(
+// B_q 每列恰好 3 个非零元, 行号固定且升序:
+//   主模态列 3i+m: 法向行 m 与两个工程剪行 (m=0→{0,3,5}, 1→{1,3,4}, 2→{2,4,5})
+//   体积模态列 9+l: 三个法向行 {0,1,2}
+// 凝聚方程的投影只用到 Tᵀ·(·), 按该稀疏模式直接累加, 与稠密 6×13 乘积
+// 逐项一致 (被省去的项恒为 0, 其余项的累加顺序不变)。
+constexpr int kBqRow[13][3] = {
+    {0, 3, 5}, {1, 3, 4}, {2, 4, 5},
+    {0, 3, 5}, {1, 3, 4}, {2, 4, 5},
+    {0, 3, 5}, {1, 3, 4}, {2, 4, 5},
+    {0, 1, 2}, {0, 1, 2}, {0, 1, 2}, {0, 1, 2}};
+
+// 紧凑 B_q: val[col][j] 是列 col 在行 kBqRow[col][j] 上的非零元。
+void form_enhanced_compact(
     double xi, double eta, double zeta,
     const Matrix3d& t_inv,
     double j0_over_j,
-    Mat6x13& Bq
+    double (&val)[13][3]
 ) {
-    Bq.setZero();
     const double par[3] = {xi, eta, zeta};
     for (int i = 0; i < 3; ++i) {
         // g_j = ξ_i·(t⁻¹)_ij·j(0)/j(ξ)
         const Eigen::Vector3d g = j0_over_j * par[i] * t_inv.row(i).transpose();
-        for (int m = 0; m < 3; ++m) {
-            const int col = 3 * i + m;
-            Bq(m, col) += g(m);
-            if (m == 1) Bq(3, col) += g(0);  // γ_12: ∂u_2/∂x_1
-            if (m == 0) Bq(3, col) += g(1);  // γ_12: ∂u_1/∂x_2
-            if (m == 2) Bq(4, col) += g(1);  // γ_23: ∂u_3/∂x_2
-            if (m == 1) Bq(4, col) += g(2);  // γ_23: ∂u_2/∂x_3
-            if (m == 2) Bq(5, col) += g(0);  // γ_13: ∂u_3/∂x_1
-            if (m == 0) Bq(5, col) += g(2);  // γ_13: ∂u_1/∂x_3
-        }
+        const double g0 = g(0), g1 = g(1), g2 = g(2);
+        double* c0 = val[3 * i + 0];
+        c0[0] = g0; c0[1] = g1; c0[2] = g2;
+        double* c1 = val[3 * i + 1];
+        c1[0] = g1; c1[1] = g0; c1[2] = g2;
+        double* c2 = val[3 * i + 2];
+        c2[0] = g2; c2[1] = g1; c2[2] = g0;
     }
     const double theta[4] = {xi * eta, xi * zeta, eta * zeta, xi * eta * zeta};
     for (int l = 0; l < 4; ++l) {
         const double value = j0_over_j * theta[l];
-        Bq(0, 9 + l) = value;
-        Bq(1, 9 + l) = value;
-        Bq(2, 9 + l) = value;
+        val[9 + l][0] = value;
+        val[9 + l][1] = value;
+        val[9 + l][2] = value;
     }
 }
 
@@ -405,10 +413,13 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     // 几何退化返回 false -> cutback。
     // 注意 Kqq = Σ w·Tqᵀ·C_mat·Cq 中 Tq (增量末端 F_p^{-1}) 与 Cq (中点
     // (I+F_p)/2 逆) 不同源, 含剪切增量时一般**非对称**, 分解必须用一般 LU。
+    // need_residual=false 时只装配不动点方程 (Kqq, rhs): 残量、尺度与噪声
+    // 参考量只在收敛后的最终校核用到, 迭代步内不需要。
     const auto assemble_condensation = [&](const Vec13& dq_in, Mat13& Kqq,
                                            Vec13& rhs, Vec13& res_eq,
                                            double& res_scale,
-                                           double& res_noise) -> bool {
+                                           double& res_noise,
+                                           bool need_residual) -> bool {
         Kqq.setZero();
         rhs.setZero();
         res_eq.setZero();
@@ -435,12 +446,11 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
             const Matrix3d t_eff = t_n_inv * inv_mid;
             const Matrix3d t_end = t_n_inv * f_p.inverse();
 
-            Mat6x13 Cq;
-            form_enhanced_matrices(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_eff,
-                                   j0j, Cq);
-            Mat6x13 Tq;
-            form_enhanced_matrices(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_end,
-                                   j0j, Tq);
+            double cq[13][3], tq[13][3];
+            form_enhanced_compact(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_eff,
+                                  j0j, cq);
+            form_enhanced_compact(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_end,
+                                  j0j, tq);
             const Matrix3d c_dq = enhanced_primary_tensor(
                                       kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                                       t_eff, j0j, dq_in) + dFv;
@@ -457,21 +467,50 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
             const double w = det_n_ip[ip];
             const Vec6 sig_rot_v = stress_to_voigt(sig_rot);
             const Vec6 sig0 = sig_rot_v + D * strain_to_voigt(e_inc);
-            Kqq.noalias() += w * (Tq.transpose() * (D * Cq));
-            rhs.noalias() -= w * (Tq.transpose() * sig0);
+
+            // Kqq += w·Tqᵀ·D·Cq、rhs -= w·Tqᵀ·sig0: B_q 每列只有 3 个非零元,
+            // 按 kBqRow 的行号直接累加, 与稠密 6×13 乘积逐项相同。
+            double dc[6][13];
+            for (int q = 0; q < 13; ++q) {
+                const int r0 = kBqRow[q][0], r1 = kBqRow[q][1], r2 = kBqRow[q][2];
+                const double c0 = cq[q][0], c1 = cq[q][1], c2 = cq[q][2];
+                for (int r = 0; r < 6; ++r) {
+                    dc[r][q] = D(r, r0) * c0 + D(r, r1) * c1 + D(r, r2) * c2;
+                }
+            }
+            for (int p = 0; p < 13; ++p) {
+                const int p0 = kBqRow[p][0], p1 = kBqRow[p][1], p2 = kBqRow[p][2];
+                const double t0 = tq[p][0], t1 = tq[p][1], t2 = tq[p][2];
+                rhs(p) -= w * (t0 * sig0(p0) + t1 * sig0(p1) + t2 * sig0(p2));
+                for (int q = 0; q < 13; ++q) {
+                    Kqq(p, q) += w * (t0 * dc[p0][q] + t1 * dc[p1][q]
+                                      + t2 * dc[p2][q]);
+                }
+            }
+
+            if (!need_residual) continue;
 
             // 凝聚平衡残量、各项绝对值量级（相对判据尺度）与舍入噪声参考量
             const Vec6 sig_trial = sig_rot_v + D * strain_to_voigt(l_inc);
-            res_eq.noalias() += w * (Tq.transpose() * sig_trial);
-            scale = std::max(
-                scale,
-                w * (Tq.cwiseAbs().transpose() * sig_trial.cwiseAbs())
-                        .maxCoeff());
             const Vec6 mag = D.cwiseAbs() * Vec6::Ones() + sig_rot_v.cwiseAbs();
-            noise.noalias() += w * (Tq.cwiseAbs().transpose() * mag);
+            for (int p = 0; p < 13; ++p) {
+                const int p0 = kBqRow[p][0], p1 = kBqRow[p][1], p2 = kBqRow[p][2];
+                const double t0 = tq[p][0], t1 = tq[p][1], t2 = tq[p][2];
+                res_eq(p) += w * (t0 * sig_trial(p0) + t1 * sig_trial(p1)
+                                  + t2 * sig_trial(p2));
+                noise(p) += w * (std::abs(t0) * mag(p0) + std::abs(t1) * mag(p1)
+                                 + std::abs(t2) * mag(p2));
+                scale = std::max(
+                    scale,
+                    w * (std::abs(t0) * std::abs(sig_trial(p0))
+                         + std::abs(t1) * std::abs(sig_trial(p1))
+                         + std::abs(t2) * std::abs(sig_trial(p2))));
+            }
         }
-        res_scale = scale;
-        res_noise = noise.maxCoeff();
+        if (need_residual) {
+            res_scale = scale;
+            res_noise = noise.maxCoeff();
+        }
         return true;
     };
 
@@ -484,7 +523,7 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         double res_scale = 0.0;
         double res_noise = 0.0;
         if (!assemble_condensation(dq, Kqq, rhs, res_eq, res_scale,
-                                   res_noise)) {
+                                   res_noise, /*need_residual=*/false)) {
             return core;  // 增强模式运动学退化 -> cutback
         }
 
@@ -520,7 +559,7 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         double res_scale = 0.0;
         double res_noise = 0.0;
         if (!assemble_condensation(dq, Kqq, rhs, res_eq, res_scale,
-                                   res_noise)) {
+                                   res_noise, /*need_residual=*/true)) {
             return core;
         }
         const double res_allow =
