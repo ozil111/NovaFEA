@@ -1,0 +1,6 @@
+name = "novafea-formal"
+version = "0.1.0"
+defaultTargets = ["NovaFEA"]
+
+[[lean_lib]]
+name = "NovaFEA"

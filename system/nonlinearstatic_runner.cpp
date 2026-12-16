@@ -386,6 +386,8 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
             if (dt_try < dt_min) {
                 spdlog::error("NonlinearStatic: time step {} below minimum {} in increment {}. Aborting.",
                               dt_try, dt_min, increment);
+                // 终止出口不得留下活动试算 (docs/state.md 第 3 节)。
+                solver_state.discard_trial();
                 return analysis::Outcome::failure(
                     "NonlinearStatic: time step fell below the minimum before the "
                     "analysis reached its end time.");
@@ -475,6 +477,7 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
             // 在收敛的试算状态上评估乘子修正量 k*|g_n|: 超过容差时乘子已在
             // 试算对象中更新, 不提交本增量, 以更新后的乘子重跑同一增量
             // 的 Newton。同一目标内不丢弃试算, 暂存乘子继续有效 (P5)。
+            // 容差内的修正随候选一起提交; 外层次数用尽仍超差则拒绝本次尝试。
             if (has_alm_contact || has_alm_mortar) {
                 double corr = 0.0;
                 if (has_alm_contact) {
@@ -494,9 +497,22 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                                      alm_outer, corr, alm_tol);
                         continue;  // 不提交: 同一增量以更新后的乘子重解
                     }
-                    spdlog::warn("  ALM did not converge within {} outer iterations "
-                                 "(correction {:.3e} > tol {:.3e}); accepting state.",
-                                 kMaxAlmOuter, corr, alm_tol);
+                    // 外层次数用尽仍超差: 拒绝本次尝试 (docs/state.md 第 3 节)。
+                    // 候选连同暂存乘子整体丢弃; 自动模式按实际尝试步长缩步后
+                    // 从同一已接受状态重建候选, DIRECT 模式终止。
+                    spdlog::error("  ALM did not converge within {} outer iterations "
+                                  "(correction {:.3e} > tol {:.3e}); rejecting the increment.",
+                                  kMaxAlmOuter, corr, alm_tol);
+                    solver_state.discard_trial();
+                    if (direct_mode) {
+                        return analysis::Outcome::failure(
+                            "NonlinearStatic: ALM multiplier correction did not converge "
+                            "within the outer iteration limit (DIRECT mode).");
+                    }
+                    solver_state.begin_trial();
+                    dt_try = dt_step * kCutbackFactor;
+                    alm_outer = 0;
+                    continue;
                 }
             }
             alm_outer = 0;

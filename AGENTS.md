@@ -66,6 +66,7 @@
 - 从 NovaFEA 仓库根目录使用项目 `.venv`。统一通过 `run_build_and_test.py` 构建。常规完整检查可用 `python run_build_and_test.py --build --utest --itest --mode release`。
 - 执行测试、独立验证和基准晋升前阅读 [docs/testing.md](docs/testing.md)。先运行受影响的用例。涉及公共求解路径、数据契约或状态边界时，兼顾直接测试和端到端回归。
 - 把冻结基准回归与 Abaqus、解析解等独立验证分开报告。出现非预期差异时先查原因。预期的数值变化按测试文档验证并显式晋升基准。记录实际执行的命令、结果和已知限制。
+- `formal/` 是独立的 Lean 4 工程（状态层与非线性静力增量控制流的形式化模型），不参与求解器构建。改动 `system/state/` 或 `system/nonlinearstatic_runner.cpp` 的试算、接受与失败语义时，同步更新 `formal/` 中的模型与定理，并运行 `lake build`。
 
 ## 仓库边界与交付
 
