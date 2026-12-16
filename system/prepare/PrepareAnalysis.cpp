@@ -35,6 +35,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <functional>
 #include <map>
 #include <memory>
@@ -326,6 +327,18 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     // 1) Parse-time rejections become preparation-time rejections.
     report_parse_errors(model::find_diagnostics(registry), &result.errors);
 
+    const auto reject_binding = [&result](const std::string& message) {
+        result.errors.push_back("prepare: " + message);
+        spdlog::error("{}", result.errors.back());
+    };
+    const auto before_connectivity = result.errors.size();
+    for (auto element : registry.view<Component::ElementType>()) {
+        if (!registry.all_of<Component::Connectivity>(element)) {
+            reject_binding(element_label(registry, element) + " has no connectivity");
+        }
+    }
+    if (result.errors.size() != before_connectivity) return result;
+
     // 2) Derived topology is needed for the element -> material binding.
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
         try {
@@ -390,6 +403,15 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         }
 
         const int npts = formulation::element_integration_points(registry, element);
+
+        const auto& conn = registry.get<Component::Connectivity>(element);
+        if (registry.get<Component::ElementType>(element).type_id != definition->topology_type_id ||
+            conn.nodes.size() != static_cast<std::size_t>(definition->nodes)) {
+            reject_binding(element_label(registry, element) + " formulation " + definition->name +
+                           " requires topology " + std::to_string(definition->topology_type_id) +
+                           " with " + std::to_string(definition->nodes) + " nodes");
+            continue;
+        }
 
         if (!formulation::integration_rule_compatible(*definition, npts)) {
             ++reported;
@@ -592,6 +614,31 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     };
     collect_loads(plan.nodal_loads, registry.view<Component::NodalLoad>());
     plan.nodal_load_bindings = LoadSystem::bind_nodal_loads(registry);
+    // One definition can target many nodes. Check coverage by entity, not totals.
+    std::unordered_map<entt::entity, std::size_t> bound_nodes;
+    for (const auto& binding : plan.nodal_load_bindings) {
+        if (registry.all_of<Component::Position>(binding.node)) ++bound_nodes[binding.load];
+        else reject_binding("nodal load target has no position");
+    }
+    const auto load_label = [&registry](entt::entity entity) {
+        const auto* id = registry.try_get<Component::LoadID>(entity);
+        return id ? "load " + std::to_string(id->value) : std::string("load");
+    };
+    for (auto load : registry.view<Component::NodalLoad>()) {
+        const auto& force = registry.get<Component::NodalLoad>(load);
+        // The generic mask parser also sees the 'x' in 'rx'. A moment is not a force.
+        std::string dof = force.dof;
+        std::transform(dof.begin(), dof.end(), dof.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (!bound_nodes.count(load) ||
+            (dof != "all" && dof.find_first_not_of("xyz123, \t") != std::string::npos)) {
+            reject_binding(load_label(load) + " requires a node target and translational dofs"
+                           " (got '" + force.dof + "')");
+        }
+    }
+    for (auto load : registry.view<Component::BaseAccelerationLoad>()) {
+        reject_binding(load_label(load) + " declares unsupported base acceleration");
+    }
     std::vector<std::string> pressure_errors;
     plan.surface_pressures = LoadSystem::bind_surface_pressures(registry, pressure_errors);
     for (const auto& error : pressure_errors) {
@@ -654,14 +701,14 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
                 // 校验 (唯一来源是 analysis_entity), 这里不再重复判定。
             } else {
                 if (const auto* end = registry.try_get<Component::EndTime>(analysis_entity)) {
-                    if (!(end->value > 0.0)) {
+                    if (!is_finite(end->value) || !(end->value > 0.0)) {
                         reject("analysis end time must be positive (got " +
                                std::to_string(end->value) + ")");
                     }
                 }
                 if (const auto* dt =
                         registry.try_get<Component::FixedTimeStep>(analysis_entity)) {
-                    if (!(dt->value > 0.0)) {
+                    if (!is_finite(dt->value) || !(dt->value > 0.0)) {
                         reject("analysis time step must be positive (got " +
                                std::to_string(dt->value) + ")");
                     }
@@ -687,7 +734,7 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         if (output_entity != entt::null && registry.valid(output_entity)) {
             if (const auto* interval =
                     registry.try_get<Component::OutputIntervalTime>(output_entity)) {
-                if (!(interval->interval_time > 0.0)) {
+                if (!is_finite(interval->interval_time) || !(interval->interval_time > 0.0)) {
                     reject("output interval must be positive (got " +
                            std::to_string(interval->interval_time) + ")");
                 }

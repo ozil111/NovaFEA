@@ -626,14 +626,14 @@ void process_material(const AbaqusBlock& block,
     ctx.registry.emplace<Component::MaterialModel>(e, "IsotropicElastic");
     ctx.material_name_map[name] = e;
 
+    // Density does not select a constitutive law. Resolve it after all cards.
+    double density = 0.0;
     for (const auto& sub : sub_blocks) {
         if (sub.keyword == "DENSITY") {
             if (!sub.data_lines.empty()) {
                 auto f = split_csv(sub.data_lines[0]);
                 if (!f.empty() && !trim_copy(f[0]).empty()) {
-                    double rho = std::stod(trim_copy(f[0]));
-                    auto& p = ctx.registry.get_or_emplace<Component::LinearElasticParams>(e);
-                    p.rho = rho;
+                    density = std::stod(trim_copy(f[0]));
                 }
             }
         } else if (sub.keyword == "ELASTIC") {
@@ -700,17 +700,13 @@ void process_material(const AbaqusBlock& block,
             auto& p = ctx.registry.get_or_emplace<Component::ReducedPolynomialParams>(e);
             p.c_i0.assign(vals.begin(), vals.begin() + order);
             p.d_i.assign(vals.begin() + order, vals.end());
-            // *DENSITY precedes *HYPERELASTIC and writes into LinearElasticParams;
-            // mirror rho onto the hyperelastic params so the implicit runner can
-            // use the hyperelastic kernel without a linear-elastic card.
-            if (auto* le = ctx.registry.try_get<Component::LinearElasticParams>(e)) {
-                p.rho = le->rho;
-            }
             ctx.registry.get<Component::MaterialModel>(e).value = "ReducedPolynomial";
             spdlog::debug("  MATERIAL '{}': ReducedPolynomial N={}, C10={}, D1={}",
                           name, order, p.c_i0.front(), p.d_i.front());
         }
     }
+    if (auto* le = ctx.registry.try_get<Component::LinearElasticParams>(e)) le->rho = density;
+    if (auto* he = ctx.registry.try_get<Component::ReducedPolynomialParams>(e)) he->rho = density;
 }
 
 void process_section_controls(const AbaqusBlock& block, ParseCtx& ctx) {
@@ -1570,7 +1566,9 @@ void process_step(const AbaqusBlock& block,
                 const std::vector<entt::entity> target_nodes =
                     resolve_nodes_by_name_or_label(ctx, set_name);
                 if (target_nodes.empty()) {
-                    spdlog::warn("CLOAD references unknown node set or label '{}'", set_name);
+                    model::diagnostics(ctx.registry).add(
+                        model::Severity::Error, "*CLOAD", set_name,
+                        "unknown or empty node set or label");
                     continue;
                 }
 

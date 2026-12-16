@@ -1,8 +1,15 @@
 import NovaFEA.Core.State
 import NovaFEA.Core.Fields
+import NovaFEA.Core.Capability
+import NovaFEA.Core.Model
+import NovaFEA.Core.DiscreteProblem
+import NovaFEA.Core.Support
 import NovaFEA.Semantics.Attempt
 import NovaFEA.Semantics.Increment
+import NovaFEA.Semantics.Prepare
 import NovaFEA.Theorems.Isolation
 import NovaFEA.Theorems.Commit
 import NovaFEA.Theorems.Termination
 import NovaFEA.Theorems.DesignGaps
+import NovaFEA.Theorems.Prepare
+import NovaFEA.Theorems.PrepareGaps

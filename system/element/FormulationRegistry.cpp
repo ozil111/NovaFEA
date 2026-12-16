@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <string_view>
 #include <unordered_map>
 
 namespace formulation {
@@ -26,7 +27,7 @@ std::string to_upper(std::string s) {
     return s;
 }
 
-const Definition kDefinitions[] = {
+constexpr Definition kDefinitions[] = {
     // C3D8: full integration hex8. Linear/nonlinear stiffness; no small-strain
     // internal-force kernel (explicit path only implemented for reduced).
     {"C3D8", "C3D8", 308, 8, 8,
@@ -86,6 +87,15 @@ const Definition kDefinitions[] = {
 
 constexpr std::size_t kDefinitionCount =
     sizeof(kDefinitions) / sizeof(kDefinitions[0]);
+
+static_assert([] {
+    for (std::size_t i = 0; i < kDefinitionCount; ++i) {
+        for (std::size_t j = 0; j < i; ++j) {
+            if (std::string_view(kDefinitions[i].name) == kDefinitions[j].name) return false;
+        }
+    }
+    return true;
+}(), "Formulation names must be unique");
 
 // Abaqus spellings that are recognised as solid element requests but have no
 // kernel in this build. Rejecting them by name prevents the silent
@@ -240,16 +250,16 @@ std::uint32_t required_capabilities(AnalysisKind kind) {
 }
 
 bool integration_rule_compatible(const Definition& definition, int integration_points) {
-    const int npts = integration_points > 0 ? integration_points : 1;
+    const int npts = integration_points;
     const std::string name = to_upper(definition.name);
     if (name == "C3D8") {
         // Abaqus states 8 points; Simdroid's "Hex8" states 2 per direction.
         // Both select the 2x2x2 full-integration kernel.
-        return npts >= 2;
+        return npts == 2 || npts == 8;
     }
     if (name == "C3D8I") {
         // 8-point rule; Simdroid decks state 2 per direction for the same rule.
-        return npts >= 2;
+        return npts == 2 || npts == 8;
     }
     if (name == "C3D8R" || name == "C3D4") return npts == 1;
     if (name == "C3D10") return npts == 4;
@@ -306,6 +316,10 @@ bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elas
     const unsigned have =
         (has_linear_elastic ? kLinearElastic : 0u) |
         (has_hyperelastic ? kHyperelastic : 0u);
+    if (has_linear_elastic && has_hyperelastic) {
+        if (why) *why = "ambiguous material: both linear elastic and hyperelastic laws";
+        return false;
+    }
     if (have == 0u) {
         if (why) {
             *why = std::string("bound material has neither LinearElasticParams nor "
@@ -328,7 +342,7 @@ bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elas
         return false;
     }
 
-    if (has_hyperelastic && !has_linear_elastic &&
+    if (has_hyperelastic &&
         (definition.materials & kHyperelastic) == 0u) {
         if (why) {
             *why = std::string("formulation '") + definition.name +
