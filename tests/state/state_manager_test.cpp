@@ -271,3 +271,28 @@ TEST(ModelScope, ReplacingTheModelDropsDerivedState) {
 }
 
 }  // namespace
+
+TEST(StateManager, RebindWithSameCountsDropsAllHistory) {
+    entt::registry registry;
+    auto& manager = state::StateManager::register_in(registry);
+    manager.bind(3, 1, 1);
+    const auto node = registry.create();
+    auto& trial = manager.begin_trial();
+    trial.contact.per_contact[0][node].normal_lambda = 4;
+    trial.mortar.per_contact[0][node].lambda = 5;
+    trial.set_element(7, Component::C3D8LGState{});
+    trial.nonlinear.previous_dt = 0.5;
+    trial.time = 0.5;
+    trial.increment = 1;
+    ASSERT_TRUE(manager.accept_trial().ok);
+    manager.begin_trial();
+    manager.bind(3, 1, 1);
+    const auto& fresh = manager.accepted();
+    EXPECT_FALSE(manager.trial_active());
+    EXPECT_TRUE(fresh.contact.per_contact.at(0).empty());
+    EXPECT_TRUE(fresh.mortar.per_contact.at(0).empty());
+    EXPECT_TRUE(fresh.elements.empty());
+    EXPECT_EQ(fresh.increment, 0);
+    EXPECT_EQ(fresh.time, 0.);
+    EXPECT_EQ(fresh.nonlinear.previous_dt, 0.);
+}

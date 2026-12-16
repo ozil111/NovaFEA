@@ -18,7 +18,12 @@
 #include <map>
 #include <string>
 
+#include <algorithm>
+#include <nlohmann/json.hpp>
 #include "DataContext.h"
+#include "DofMap.h"
+#include "TopologyData.h"
+#include "components/simdroid_components.h"
 #include "components/mesh_components.h"
 #include "element/FormulationRegistry.h"
 #include "explicit_runner.h"
@@ -228,4 +233,100 @@ TEST(RepeatSolve, ReadOnlyInspectionLeavesAcceptedStateUntouched) {
     EXPECT_DOUBLE_EQ(manager->accepted().time, time_before);
     EXPECT_EQ(manager->accepted().increment, increment_before);
     EXPECT_TRUE(manager->accepted().u.isApprox(u_before));
+}
+
+TEST(RepeatSolve, ReimportSameLabelsReordersEquationsWithoutReusingHandles) {
+    DataContext data;
+    auto& r = data.registry;
+    const auto kind = formulation::AnalysisKind::LinearStatic;
+    ASSERT_TRUE(parse_model("before.jsonc", kStaticModel, data));
+    ASSERT_TRUE(prepare::prepare(data, kind).ok);
+    ASSERT_TRUE(run_linearstatic_solver(data).ok);
+    const auto first = displacements(r);
+    ASSERT_EQ(first.size(), 8u);
+    std::map<int, std::pair<entt::entity, int>> old;
+    for (auto [n, id] : r.view<Component::NodeUid>().each()) {
+        old[id.value] = {n, r.ctx().get<DofMap>().get_dof_index(n, 0)};
+    }
+    auto changed = nlohmann::json::parse(kStaticModel);
+    auto& nodes = changed["mesh"]["nodes"];
+    std::reverse(nodes.begin(), nodes.end());
+    ASSERT_TRUE(parse_model("reordered.jsonc", changed.dump().c_str(), data));
+    ASSERT_EQ(prepare::plan(r), nullptr);
+    EXPECT_FALSE(r.ctx().contains<DofMap>());
+    EXPECT_FALSE(r.ctx().contains<std::unique_ptr<TopologyData>>());
+    EXPECT_TRUE(displacements(r).empty());
+    ASSERT_TRUE(prepare::prepare(data, kind).ok);
+    const auto& map = r.ctx().get<DofMap>();
+    bool renumbered = false;
+    for (auto [n, id] : r.view<Component::NodeUid>().each()) {
+        const auto [previous, base] = old.at(id.value);
+        EXPECT_FALSE(map.has_node(previous));
+        EXPECT_TRUE(map.has_node(n));
+        EXPECT_EQ(map.get_dof_index(n, 3), -1);
+        renumbered |= map.get_dof_index(n, 0) != base;
+    }
+    EXPECT_TRUE(renumbered);
+    EXPECT_LT(map.node_to_dof_index.size(), 100u);
+    ASSERT_TRUE(run_linearstatic_solver(data).ok);
+    const auto second = displacements(r);
+    ASSERT_EQ(first.size(), second.size());
+    for (const auto& [uid, u] : first) {
+        for (int i = 0; i < 3; ++i) EXPECT_NEAR(u[i], second.at(uid)[i], 1.e-12);
+    }
+}
+
+TEST(RepeatSolve, FragmentInvalidatesPlanBeforeMutationAndRebindsOldSections) {
+    DataContext data;
+    auto& r = data.registry;
+    const auto kind = formulation::AnalysisKind::LinearStatic;
+    ASSERT_TRUE(parse_model("fragment_base.jsonc", kStaticModel, data));
+    ASSERT_TRUE(prepare::prepare(data, kind).ok);
+    ASSERT_TRUE(run_linearstatic_solver(data).ok);
+    auto& manager = state::StateManager::register_in(r);
+    manager.bind(24, 0, 0);
+    manager.begin_trial();
+    const auto epoch = manager.epoch();
+    auto fragment = write_model("add.jsonc", R"({"mesh":{"elements":[
+        {"eid":2,"etype":308,"pid":1,"nids":[1,2,3,4,5,6,7,8]}]}})");
+    ASSERT_TRUE(JsonParser::apply_fragment(fragment.string(), data));
+    EXPECT_GT(manager.epoch(), epoch);
+    EXPECT_FALSE(manager.trial_active());
+    EXPECT_TRUE(displacements(r).empty());
+    EXPECT_EQ(prepare::plan(r), nullptr);
+    EXPECT_FALSE(r.ctx().contains<DofMap>());
+    EXPECT_FALSE(r.ctx().contains<std::unique_ptr<TopologyData>>());
+    ASSERT_TRUE(prepare::prepare(data, kind).ok);
+    ASSERT_EQ(prepare::plan(r)->elements.size(), 2u);
+    const auto bad = write_model("bad.jsonc", R"({"mesh":{"nodes":[{"nid":91,"x":"bad"}]}})");
+    EXPECT_FALSE(JsonParser::apply_fragment(bad.string(), data));
+    EXPECT_EQ(prepare::plan(r), nullptr);
+    EXPECT_FALSE(r.ctx().contains<DofMap>());
+}
+
+TEST(RepeatSolve, MeshFragmentLeavesForeignPartsAlone) {
+    DataContext data;
+    ASSERT_TRUE(parse_model("foreign_part.jsonc", kStaticModel, data));
+    auto& r = data.registry;
+    const auto part = r.view<Component::Part>().front();
+    r.remove<Component::JsonDerived>(part);
+    auto fragment = write_model("empty_mesh.jsonc", R"({"mesh":{"elements":[]}})");
+    ASSERT_TRUE(JsonParser::apply_fragment(fragment.string(), data));
+    EXPECT_TRUE(r.valid(part));
+    EXPECT_EQ(r.view<Component::Part>().size(), 1u);
+}
+
+TEST(RepeatSolve, ReprepareChecksCurrentMaterialBinding) {
+    DataContext data;
+    ASSERT_TRUE(parse_model("material.jsonc", kStaticModel, data));
+    const auto kind = formulation::AnalysisKind::LinearStatic;
+    ASSERT_TRUE(prepare::prepare(data, kind).ok);
+    auto& r = data.registry;
+    auto& binding = r.get<Component::MaterialBinding>(r.view<Component::MaterialBinding>().front());
+    const auto material = binding.material;
+    binding.material = entt::null;
+    EXPECT_FALSE(prepare::prepare(data, kind).ok);
+    EXPECT_EQ(prepare::plan(r), nullptr);
+    binding.material = material;
+    EXPECT_TRUE(prepare::prepare(data, kind).ok);
 }

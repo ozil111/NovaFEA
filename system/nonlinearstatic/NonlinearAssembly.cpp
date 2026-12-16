@@ -131,7 +131,6 @@ AssembleResult assemble_nonlinear(
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
     auto& topology = *registry.ctx().get<std::unique_ptr<TopologyData>>();
-    const int* dof_ptr = dof_map.get_dof_array_ptr();
 
     F_int.setZero(ndof);
     const bool want_K = (K_global != nullptr && need_tangent);
@@ -243,7 +242,8 @@ AssembleResult assemble_nonlinear(
                 bool node_error = false;
                 for (int a = 0; a < nnode; ++a) {
                     const entt::entity n = conn.nodes[static_cast<size_t>(a)];
-                    if (!registry.all_of<Component::Position>(n) || !dof_map.has_node(n)) {
+                    const int base = dof_map.get_dof_index(n, 0);
+                    if (!registry.all_of<Component::Position>(n) || base < 0) {
                         node_error = true;
                         break;
                     }
@@ -252,8 +252,6 @@ AssembleResult assemble_nonlinear(
                     coords0[3 * a + 0] = p.x;
                     coords0[3 * a + 1] = p.y;
                     coords0[3 * a + 2] = p.z;
-                    const uint32_t nid = static_cast<uint32_t>(n);
-                    const int base = dof_ptr[nid];
                     for (int d = 0; d < 3; ++d) {
                         const int g = base + d;
                         dof_g[3 * a + d] = g;

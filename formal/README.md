@@ -25,15 +25,23 @@ lake build
 | `NovaFEA/Core/Model.lean` | 模型声明（单元、接触、指定位移、载荷、分析与输出声明）与准备环境 |
 | `NovaFEA/Core/DiscreteProblem.lean` | 离散问题（`SolvePlan`）、绑定构造、`WellFormed` / `BindsModel` 规格 |
 | `NovaFEA/Core/Support.lean` | 受支持范围 `Supported` 与独立分析需求表 `Needs` |
+| `NovaFEA/Core/Quantity.lean` | 物理量与构形：输入坐标、参考构形、位移、节点力、当前与候选构形 |
+| `NovaFEA/Core/Identity.lean` | 标识与作用域：输入标签、实体句柄、方程号、局部索引、模型世代；重编号与按稳定标识读取 |
+| `NovaFEA/Core/Geometry.lean` | 参考几何与 Tie ADJUST：约束行、调整、还原与重复准备 |
+| `NovaFEA/Core/Derived.lean` | 派生数据、模型世代与读取条件 |
 | `NovaFEA/Semantics/Attempt.lean` | 尝试脚本 `Attempt`、策略 `Policy`、结果 `Outcome` |
 | `NovaFEA/Semantics/Increment.lean` | 单增量控制流 `runIncrementAux` / `runIncrement` |
 | `NovaFEA/Semantics/Prepare.lean` | 准备入口 `prepare`：拒绝项、逐项静态检查、物化离散问题 |
+| `NovaFEA/Semantics/Scope.lean` | 会话：作废上一份离散问题、准备、重新导入、切换分析、提交镜像 |
 | `NovaFEA/Theorems/Isolation.lean` | 丢弃、重试、cutback、ALM 重解、reset |
 | `NovaFEA/Theorems/Commit.lean` | 提交原子性、失败不部分写入、输出失败不回滚 |
 | `NovaFEA/Theorems/Termination.lean` | 契约策略下的终止性质 |
 | `NovaFEA/Theorems/DesignGaps.lean` | 修订前策略的反例与契约边界实例 |
 | `NovaFEA/Theorems/Prepare.lean` | 准备正确性、完备性、绑定可解析、注册表扩展 |
 | `NovaFEA/Theorems/PrepareGaps.lean` | 准备阶段的边界算例、反例与设计缺口 |
+| `NovaFEA/Theorems/Renumbering.lean` | 置换不变性：绑定与可观察结果按同一映射变换 |
+| `NovaFEA/Theorems/Reprepare.lean` | 重复准备等价与旧数据隔离 |
+| `NovaFEA/Theorems/ScopeGaps.lean` | 02 阶段的合法实例与反例 |
 
 ## 模型与 C++ 的对应
 
@@ -226,3 +234,104 @@ C++ 侧由 `tests/state/nonlinear_acceptance_test.cpp` 的
 - `prepare_sound` 的内核非空假设为 `kernelsBoundB reg = true`。注册表的能力声明本身仍需与 C++ 对照。新增公式需复核实际内核及材料适配。Lean 不证明 C++ 与模型等价。
 - 在 `formal/` 运行 `lake build`。临时移除拓扑检查、载荷平动条件、输出间隔有限性时，分别由 `meshOk_iff`、`loads_ok`、`paramsOk_iff` 阻止通过。
 - 在项目根目录用 .venv 运行 `python run_build_and_test.py --build --utest --itest --mode release`。针对性 GoogleTest 过滤器为 `PrepareAnalysis.*:AbaqusMaterial.*:FormulationRegistry.*:PlanRequired.*`。正常入口用 `bin/Release/NovaFEA_app.exe -i test_case/implicit/contact/tie_tension_two_block_nlgeom.jsonc --explain` 检查。
+
+## 物理语义、身份与重新准备（02 阶段）
+
+物理量与构形、对象身份与作用域、参考几何的调整与还原、派生数据的读取条件。
+对应 `data_center/components/mesh_components.h`、`data_center/DofMap.h`、
+`system/contact/ContactState.h`、`system/contact/TieMortarPreprocessor.cpp`、
+`system/prepare/PrepareAnalysis.cpp` 的 `discard_preparation` 与
+`system/state/StateManager.*`。
+
+### 模型与 C++ 的对应
+
+| Lean | C++ |
+|---|---|
+| `InputCoord` / `RefCoord` / `Displacement` / `NodalForce` | `Component::InputPosition` / `Position` / `Displacement`、`AcceptedState::u`、节点力组件 |
+| `currentOf` / `trialOf` / `displacementOf` | `Position + Displacement`、`Position + u_trial`（当前构形不单独存储） |
+| `NodeUid` / `ElementUid` | `Component::NodeUid` / `ElementUid`（输入标签） |
+| `EntityId` | `entt::entity`（进程内句柄） |
+| `Equation` | `DofMap::node_to_dof_index` 的起始方程号 |
+| `NodeScope` / `readNode` | 标签 → 句柄 → 方程号 → 存储位置；`StateManager::node_key`  提供转换接口 |
+| `Renumbering` / `renumberScope` / `renumberEntities` / `renumberBoth` | C++ 目前没有方程重编号或实体重排能力 |
+| `HistoryEntry` / `readByUid` | `AcceptedState::elements`（键为 `ElementUid`） |
+| `readByIndex` / `readIpByIndex` | `ContactStateCollection::per_contact` 的外层下标、`ContactNodeState::anchor_face` |
+| `IpHistory` / `readIp` | `C3D8FullLGState` / `C3D8ILGState` 的按积分点载荷 |
+| `TieRow` / `applyRow` / `applyRows` | `TieMortarData::Row`、`tiemortar::relocate_slave_nodes`（Eq.26，alpha = 1） |
+| `Geometry` / `adjust` / `restore` | `Position` / `PreAdjustPosition` 的写入与还原 |
+| `prepareGeometry` | `prepare()` 开头的还原加上 `apply_tie_adjust` |
+| `Derived` / `readDerived` / `Cache.read` | `registry.ctx()` 的派生数据与节点镜像；C++ 用所有权和生命周期隔离，DOF 表另校验实体版本 |
+| `Session.invalidate` | `discard_preparation`（丢弃派生数据、还原几何、`StateManager::reset`、移除镜像） |
+| `Session.reimport` | `DataContext::clear` 与 `data::reset_derived` |
+| `Session.bumpOnly` | 修订前策略：只递增 `epoch_`，不清空也不校验 |
+| `Session.commit` | `accept_trial()` 之后写入节点镜像 |
+
+### 定理清单
+
+| 定理 | 位置 | 验证的设计性质 |
+|---|---|---|
+| `displacementOf_currentOf` | Quantity | 当前构形可由参考构形与位移重建 |
+| `currentOf_add` | Quantity | 位移是相对参考构形的总位移，不是增量 |
+| `readNode_renumber` | Identity | 方程号重编号不改变按稳定标识读到的值 |
+| `readNode_renumber_entities` | Identity | 句柄重编号不改变按稳定标识读到的值 |
+| `readNode_renumber_both` | Identity | 句柄与方程号同时重编号，读数仍不变 |
+| `renumberScope_legal` / `renumberEntities_legal` | Identity | 合法置换保持作用域链单射 |
+| `readByUid_of_unique` / `readByUid_perm_invariant` | Identity | 按稳定标识读历史与容器顺序无关 |
+| `restore_adjust` / `prepareGeometry_idempotent` | Geometry | 还原后再调整等价于还原；重复准备得到同一参考几何 |
+| `readDerived_none_of_ne` / `readDerived_some_iff` | Derived | 读取要求模型、世代与版本均匹配 |
+| `stale_unreadable` / `cache_read_stale_empty` | Derived | 世代推进后旧数据不可读，即使仍留在容器里 |
+| `cache_read_current` | Derived | 合法读取只返回当前世代的数据 |
+| `resolveElement_renameDecl` / `bindElement_renameDecl` | Renumbering | 公式解析不依赖句柄；绑定按同一置换变换 |
+| `buildPlan_renameModel` | Renumbering | 重编号后的模型准备出的绑定列表是原列表按同一置换变换 |
+| `findBindingIn_map_rename` / `findBinding_rename` | Renumbering | 消费者按句柄查找绑定，重编号前后一一对应 |
+| `renumbering_preserves_legal` | Renumbering | 置换保持作用域链合法 |
+| `prepare_geometry_idempotent` | Reprepare | 会话层面重复准备得到同一参考几何 |
+| `invalidate_clears_state` / `reimport_starts_from_declarations` / `switchAnalysis_drops_state` | Reprepare | 重新准备、重新导入、切换分析都不继承旧状态与旧派生数据 |
+| `stale_scope_unreadable_after_invalidate` / `stale_mirror_unreadable_after_invalidate` | Reprepare | 旧映射与旧镜像无法通过读取条件 |
+| `bumpOnly_reads_nothing_stale` | Reprepare | 保留旧数据但校验标记时，世代变化足以阻止读取 |
+| `session_reads_are_current` | Reprepare | 会话读到的映射与镜像都产生于当前世代 |
+| `commit_mirror_matches_accepted` / `invalidate_hides_previous_commit` | Reprepare | 镜像与权威状态同世代一致；重新准备后先前的提交不可见 |
+| `trial_matches_current_on_accept` / `residual_balance` | Quantity | 同一位移对应的试算和接受坐标一致，残差加内力等于外力 |
+| `prepare_renameModel` / `residual_renumber` | Renumbering | 完整计划随实体映射变换，拒绝列表不变，力向量同步置换后残差读数不变 |
+| `readIp_perm` | Identity | 单元标签唯一时任意重排保持积分点读数，包括查询失败 |
+| `foreign_unreadable` / `old_caches_rejected` | Reprepare | 拒绝其他模型的同代数据，以及重新导入或切换分析前的缓存 |
+| `prepare_commit_fresh` / `commit_replaces_mirror` | Reprepare | 准备并提交后缓存无未来条目，再次提交仅更新镜像版本 |
+| `reprepare_from_input` / `failed_prepare_cleanup` | Reprepare | 换行和映射后仍从输入构形准备，部分物化失败后还原为失效状态 |
+| `observe_after_commit` / `observe_wrong_field` | Reprepare | 已接受场与当前映射同时有效时可查询，拒绝其他版本的向量 |
+
+### 合法实例与反例
+
+`Theorems/ScopeGaps.lean`：
+
+- **合法实例**：`twoBlock_reads`（双块拉伸算例按稳定标识读节点 5、11 的位移）、
+  `twoBlock_unmapped_node`、`shiftScope_legal`（前提可满足）、
+  `swapRenumbering_legal`、`twoBlock_reads_after_renumbering`（重编号后读数不变）、
+  `uid_read_is_order_independent`、`ip_read_is_order_independent`、
+  `reprepare_keeps_geometry`、`adjust_moves_reference_not_input`、
+  `guarded_read_depends_on_generation`。
+- **反例**：`collapsing_is_illegal` / `collapsing_breaks_invariance` / `collapsing_scope_is_illegal`
+  （把方程号压到同一处的“重编号”破坏读数不变性与单射）、
+  `double_adjust_moves_again`（不还原就再次 ADJUST，从节点被二次移动）、
+  `index_read_mismatches`（按容器下标读历史，重排后错配）、
+  `ip_index_read_mismatches`（只按积分点序、丢掉单元身份）、
+  `same_generation_collision`（仅检查世代会放行其他模型的映射）、
+  `cross_model_mirror_leak` / `cross_model_scope_leak`（不校验世代时跨模型复用相同编号）、
+  `stale_data_rejected_after_reimport`（契约读取下旧镜像与旧映射都被拒绝）。
+
+### 证明范围与验证
+
+- Lean 证明的是读数在合法置换下的不变性、重复准备的几何幂等性，以及读取条件对旧数据的拒绝。
+  节点目标解析、实际编号、接触集合顺序、几何合法性校验与数值结果都是环境输入；模型不证明 C++ 与 Lean 等价。
+- 合法置换的前提是显式的（`Renumbering.Legal`）。去掉这条前提后不变性无法证明：
+  临时把 `Renumbering.Legal` 改成 `True`，`Renumbering.injective`、`readNode_renumber`、
+  `readNode_renumber_entities`、`readNode_renumber_both`、`Renumbering.bwd_injective` 全部失败。
+- 通过 `lake env lean --stdin` 临时只比较世代、冻结提交版本、漏改实体句柄、颠倒内外力，分别破坏 `readDerived_none_of_ne`、`commit_replaces_mirror`、`bindElement_renameDecl`、`residual_balance`。在 `formal/` 运行 `lake build` 并从根模块检查定理公理依赖。
+- C++ 验证沿用 01 的 Release 命令。定向过滤器为 `PrepareAnalysis.*:StateManager.*:RepeatSolve.*:TiePreprocessor.*:PlanRequired.*`。双块拉伸的 penalty tie 提供实际位移，mortar ADJUST 由 `TiePreprocessor` 单独覆盖。
+
+### 作用域与实现边界
+
+- `Index` 区分节点标签、单元标签、局部节点序和积分点序。实体、方程与世代用自然数表示，分别经映射和标记传递。01 的单元声明仍使用数字标签。置换证明假定公式、输入标签及物化环境不随句柄变化。求解器没有任意方程置换接口。
+- `Stamp` 假定独立 registry 的 owner 唯一，世代单调，计划用版本 0，镜像按提交递增。行、映射和向量由当前生产者生成，模型不识别伪造标记或把旧值重新标成新值。几何模型使用整数、单分量和给定约束行，不验证投影算法。
+- C++ 用 registry 内当前对象实现这个边界。完整导入销毁管理器，epoch 仅在管理器内部连续。DOF 表按槽位存储并核对完整句柄。裸句柄没有 registry 身份，不能跨模型传递。直接构造的独立拓扑由提供方维护，从声明提取的拓扑随准备重建。
+- 片段解析前作废旧计划，失败不撤销输入修改。准备失败清除部分产物并还原 ADJUST。幂等保证覆盖 `prepare()`，底层 mortar 构造器要求调用方提供未调整的几何。penalty tie 不执行该调整。线性静力直接写位移组件，重新准备同样清除它。
+- 接触序和面序仅在同一冻结计划内有效。重新绑定清空历史，跨重排续算需要另行定义稳定键与迁移规则。本阶段不证明跨进程恢复，也不证明 C++ 与 Lean 等价。

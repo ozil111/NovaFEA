@@ -262,7 +262,6 @@ void AssemblySystem::assemble_stiffness(
     double Ke_raw[MAX_ELEMENT_DOFS * MAX_ELEMENT_DOFS];
     int element_dofs = 0;
 
-    const int* dof_array_ptr = dof_map.get_dof_array_ptr();
 
     auto view = registry.view<Component::Connectivity, Component::ElementType>();
 
@@ -285,12 +284,22 @@ void AssemblySystem::assemble_stiffness(
         const auto& conn = view.get<Component::Connectivity>(entity);
         constexpr int num_dofs_per_node = 3;
 
+        int bases[MAX_ELEMENT_DOFS / num_dofs_per_node];
+        bool mapped = true;
+        for (int n = 0; n < element_dofs / num_dofs_per_node; ++n) {
+            bases[n] = dof_map.get_dof_index(conn.nodes[n], 0);
+            if (bases[n] < 0) mapped = false;
+        }
+        if (!mapped) {
+            ++skipped_count;
+            if (first_error.empty()) first_error = "element node missing from current DOF map";
+            continue;
+        }
         for (int i = 0; i < element_dofs; ++i) {
             int local_node_i = i / num_dofs_per_node;
             int local_dof_i = i % num_dofs_per_node;
 
-            uint32_t entity_id_i = static_cast<uint32_t>(conn.nodes[local_node_i]);
-            int global_row = dof_array_ptr[entity_id_i] + local_dof_i;
+            int global_row = bases[local_node_i] + local_dof_i;
 
             const double* Ke_row = Ke_raw + i * element_dofs;
 
@@ -300,8 +309,7 @@ void AssemblySystem::assemble_stiffness(
                     int local_node_j = j / num_dofs_per_node;
                     int local_dof_j = j % num_dofs_per_node;
 
-                    uint32_t entity_id_j = static_cast<uint32_t>(conn.nodes[local_node_j]);
-                    int global_col = dof_array_ptr[entity_id_j] + local_dof_j;
+                    int global_col = bases[local_node_j] + local_dof_j;
 
                     triplets.emplace_back(global_row, global_col, value);
                 }

@@ -43,6 +43,9 @@ struct VectorHasher {
 // Stored in the registry's context for use by subsequent systems
 // -------------------------------------------------------------------
 struct TopologyData {
+    // Extracted caches must be rebuilt from Part / MaterialBinding on reprepare.
+    // A standalone topology supplied directly has no registry source to rebuild.
+    bool extracted_from_registry = false;
     // --- Core topological entities ---
 
     // 1. Face entities

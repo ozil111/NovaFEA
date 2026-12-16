@@ -23,6 +23,7 @@ void TopologySystems::extract_topology(entt::registry& registry) {
     // Create a new TopologyData instance
     auto topology_ptr = std::make_unique<TopologyData>();
     TopologyData& topology = *topology_ptr;
+    topology.extracted_from_registry = true;
 
     // Get a view of all element entities with Connectivity and ElementType
     auto element_view = registry.view<const Component::Connectivity, const Component::ElementType>();

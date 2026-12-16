@@ -100,6 +100,8 @@ ElementKey StateManager::element_key(const entt::registry& registry,
 
 void StateManager::bind(int ndof, std::size_t general_contacts,
                         std::size_t mortar_contacts) {
+    // Equal sizes do not imply the same elements, contact order or anchor faces.
+    accepted_ = AcceptedState{};
     accepted_.u = Eigen::VectorXd::Zero(ndof > 0 ? ndof : 0);
     accepted_.v = Eigen::VectorXd::Zero(ndof > 0 ? ndof : 0);
     accepted_.a = Eigen::VectorXd::Zero(ndof > 0 ? ndof : 0);
