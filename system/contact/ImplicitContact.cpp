@@ -737,7 +737,7 @@ bool ImplicitContact::commit_contact_state(entt::registry& registry,
     return true;
 }
 
-double ImplicitContact::alm_augment_if_needed(entt::registry& registry,
+std::optional<double> ImplicitContact::alm_augment_if_needed(entt::registry& registry,
                                               ContactStateCollection& states,
                                               const Eigen::VectorXd& u) {
     const auto* collection = registry.ctx().find<ContactSurfaceCollection>();
@@ -752,7 +752,7 @@ double ImplicitContact::alm_augment_if_needed(entt::registry& registry,
     if (!evaluate_contact_pairs(registry, &states, u, pairs)) {
         spdlog::error("ImplicitContact::alm_augment_if_needed: pair evaluation "
                       "failed at the converged trial state.");
-        return 0.0;
+        return std::nullopt;
     }
 
     double corr_max = 0.0;
@@ -772,7 +772,9 @@ double ImplicitContact::alm_augment_if_needed(entt::registry& registry,
                                                        : s.normal_lambda;
         // Signed-gap update: penetrating pairs (g_n < 0) raise lambda,
         // opening pairs (g_n > 0) reduce it toward zero (never tensile).
-        const double lambda_new = std::max(0.0, lambda_eff - pair.k * pair.proj.gap);
+        const double update = lambda_eff - pair.k * pair.proj.gap;
+        if (!std::isfinite(update)) return std::nullopt;
+        const double lambda_new = std::max(0.0, update);
         s.lambda_trial = lambda_new;
         s.lambda_trial_valid = true;
         corr_max = std::max(corr_max, std::abs(lambda_new - lambda_eff));

@@ -134,4 +134,21 @@ theorem alm_limit_restarts_or_stops (p : Policy) (strict : p.requireAlmConverged
   rw [runIncrementAux]
   simp only [hdt, hn, ha, Nat.not_lt.mpr hl, strict, ↓reduceIte, hdiscard, runIncrement]
 
+/-- 候选步长不足时直接终止，不读取本轮 Newton 结果或后续脚本，DIRECT 同样适用。 -/
+theorem below_min_stops (p : Policy) (clean : p.discardOnStepBelowMin = true)
+    (limit outer : Nat) (a : Attempt) (rest : List Attempt) (s : RunState)
+    (small : a.dt < a.dtMin) :
+    runIncrementAux p limit outer (a :: rest) s =
+      (discardTrial s, .failed .stepBelowMinimum) := by
+  simp [runIncrementAux, small, clean]
+
+/-- 任何接触的判据求值失败都必须终止，即使还有重试机会。 -/
+theorem alm_evaluation_failure_stops (p : Policy) (limit outer : Nat)
+    (a : Attempt) (rest : List Attempt) (s : RunState) (u : List Int) (iters : Nat)
+    (hdt : ¬ a.dt < a.dtMin) (hn : a.newton = .converged u iters)
+    (ha : a.alm = .evaluationFailed) :
+    runIncrementAux p limit outer (a :: rest) s =
+      (discardTrial s, .failed .almEvaluation) := by
+  cases ht : s.trial <;> simp [runIncrementAux, hdt, hn, ha, discardTrial, writeTrial, ht]
+
 end NovaFEA.Theorems

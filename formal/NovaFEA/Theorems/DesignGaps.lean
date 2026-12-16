@@ -92,9 +92,14 @@ def almLimitScript : List Attempt :=
   almPrefix ++ [{ almExceededAttempt with alm := .exceedsTolerance 30 }]
 
 theorem alm_before_limit_is_still_retrying :
-    let r := runIncrement currentPolicy 30 almPrefix gapState
+    let r := runIncrement contractPolicy 30 almPrefix gapState
     r.2 = .exhausted ∧ r.1.accepted = gapFields ∧
       r.1.trial = some (stageMultiplier 29 { gapFields with u := [1, 2] }) := by
+  decide
+
+theorem legacy_matches_contract_through_29 :
+    runIncrement currentPolicy 30 almPrefix gapState =
+      runIncrement contractPolicy 30 almPrefix gapState := by
   decide
 
 /-- 最后一次增广后直接提交，脚本没有用乘子 30 再做一次 Newton。 -/
@@ -139,5 +144,16 @@ theorem within_tolerance_promotes_final_multiplier :
     r.2 = .accepted last ∧ r.1.trial = none ∧ r.1.accepted.contact =
       [{ gapContact with normalLambda := 30, lambdaTrial := 30 }] := by
   decide
+
+/-- 旧的“没有超差”条件无法排除求值失败。把错误编码成零修正甚至会走到提交。 -/
+theorem evaluation_error_is_not_zero :
+    let bad := { almExceededAttempt with alm := .evaluationFailed }
+    let masked := { bad with alm := .withinTolerance 0 }
+    (∀ l, bad.alm ≠ .exceedsTolerance l) ∧
+      runIncrement contractPolicy 30 [bad] gapState = (gapState, .failed .almEvaluation) ∧
+      (runIncrement contractPolicy 30 [masked] gapState).2 = .accepted masked := by
+  refine ⟨?_, ?_⟩
+  · intro l; simp
+  · decide
 
 end NovaFEA.Theorems

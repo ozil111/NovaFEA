@@ -334,7 +334,7 @@ bool ImplicitMortarContact::assemble_mortar(entt::registry& registry,
     return true;
 }
 
-double ImplicitMortarContact::alm_augment_mortar(entt::registry& registry,
+std::optional<double> ImplicitMortarContact::alm_augment_mortar(entt::registry& registry,
                                                  MortarStateCollection& states,
                                                  const Eigen::VectorXd& u) {
     const auto* collection = registry.ctx().find<MortarSurfaceCollection>();
@@ -345,7 +345,7 @@ double ImplicitMortarContact::alm_augment_mortar(entt::registry& registry,
         states.resize_for(collection->contacts.size());
     }
     if (!registry.ctx().contains<DofMap>()) {
-        return 0.0;
+        return std::nullopt;
     }
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
@@ -360,14 +360,14 @@ double ImplicitMortarContact::alm_augment_mortar(entt::registry& registry,
         if (!build_context(registry, msd, u, dof_map, ndof, &states, ci, ctx)) {
             spdlog::error("ImplicitMortarContact: context build failed during "
                           "ALM augmentation (contact {}).", msd.ctid);
-            return 0.0;
+            return std::nullopt;
         }
         std::vector<Vec3> f1;
         std::vector<Vec3> f2;
         std::vector<mortar_asm::NodeState> node_states;
         if (!mortar_asm::residual(ctx.problem, ctx.x1, ctx.x2, ctx.lambda,
                                   f1, f2, &node_states)) {
-            return 0.0;
+            return std::nullopt;
         }
         for (int i = 0; i < ctx.problem.n_slave; ++i) {
             const mortar_asm::NodeState& st = node_states[static_cast<size_t>(i)];
@@ -382,8 +382,9 @@ double ImplicitMortarContact::alm_augment_mortar(entt::registry& registry,
             // — the same one residual/assembly use — so re-augmenting a
             // converged state with a nonzero trial multiplier keeps it.
             const double lambda_eff = ctx.lambda[static_cast<size_t>(i)];
-            const double lambda_new =
-                std::max(0.0, lambda_eff - ctx.problem.kappa * st.gap);
+            const double update = lambda_eff - ctx.problem.kappa * st.gap;
+            if (!std::isfinite(update)) return std::nullopt;
+            const double lambda_new = std::max(0.0, update);
             s.lambda_trial = lambda_new;
             s.trial_valid = true;
             corr_max = std::max(corr_max, std::abs(lambda_new - lambda_eff));

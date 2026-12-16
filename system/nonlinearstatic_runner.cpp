@@ -479,17 +479,27 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
             // 的 Newton。同一目标内不丢弃试算, 暂存乘子继续有效 (P5)。
             // 容差内的修正随候选一起提交; 外层次数用尽仍超差则拒绝本次尝试。
             if (has_alm_contact || has_alm_mortar) {
+                const auto reject_evaluation = [&solver_state]() {
+                    solver_state.discard_trial();
+                    return analysis::Outcome::failure(
+                        "NonlinearStatic: ALM multiplier correction evaluation failed.");
+                };
                 double corr = 0.0;
                 if (has_alm_contact) {
-                    corr = ImplicitContact::alm_augment_if_needed(
+                    const auto value = ImplicitContact::alm_augment_if_needed(
                         registry, trial.contact, u_trial);
+                    if (!value || !std::isfinite(*value)) return reject_evaluation();
+                    corr = *value;
                 }
                 if (has_alm_mortar) {
-                    corr = std::max(corr, ImplicitMortarContact::alm_augment_mortar(
-                                              registry, trial.mortar, u_trial));
+                    const auto value = ImplicitMortarContact::alm_augment_mortar(
+                        registry, trial.mortar, u_trial);
+                    if (!value || !std::isfinite(*value)) return reject_evaluation();
+                    corr = std::max(corr, *value);
                 }
                 const double alm_force_scale = F_ext.cwiseAbs().maxCoeff();
                 const double alm_tol = 1.0e-6 * alm_force_scale + 1.0e-9;
+                if (!std::isfinite(alm_tol)) return reject_evaluation();
                 if (corr > alm_tol) {
                     if (alm_outer + 1 < kMaxAlmOuter) {
                         ++alm_outer;

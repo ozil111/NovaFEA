@@ -22,6 +22,7 @@
 
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include <entt/entt.hpp>
@@ -52,8 +53,9 @@ public:
     /**
      * @brief ALM augmentation on the converged trial state.
      * @return max |multiplier correction| (0.0 when converged / no ALM)
+     *         nullopt on evaluation failure. Discard the entire trial in that case.
      */
-    static double alm_augment_mortar(entt::registry& registry,
+    [[nodiscard]] static std::optional<double> alm_augment_mortar(entt::registry& registry,
                                      MortarStateCollection& states,
                                      const Eigen::VectorXd& u);
 

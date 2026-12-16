@@ -2,8 +2,8 @@
   单个增量的尝试脚本、策略与结果（第一版）。
 
   环境（Newton 结果、ALM 修正量、接触提交、输出、步长）作为输入脚本，
-  控制流由 `Increment.lean` 中的模型给出。这样“契约”与“当前实现”的差别
-  只落在 `Policy` 的两个布尔开关上。
+  控制流由 `Increment.lean` 中的模型给出。`Policy` 保留修订前的两处分支。
+  求值错误误报为零修正的旧接口由 DesignGaps 单独构造。
 -/
 import NovaFEA.Core.Fields
 
@@ -23,6 +23,8 @@ inductive AlmOutcome where
   | notApplicable
   | withinTolerance (lambda : Int)
   | exceedsTolerance (lambda : Int)
+  /-- 任一接触求值失败，或修正量、容差非有限。 -/
+  | evaluationFailed
   deriving DecidableEq, Repr
 
 /-- 一次尝试：环境返回给控制流的全部可观察结果。 -/
@@ -43,9 +45,12 @@ def Attempt.actualDt (a : Attempt) : Int :=
   min a.dt (a.outputStep.getD a.dt)
 
 /-- 数值接受条件独立于提交和输出。Newton 与 ALM 判据来自本轮脚本。 -/
+def AlmOutcome.eligible (outcome : AlmOutcome) : Prop :=
+  outcome = .notApplicable ∨ ∃ l, outcome = .withinTolerance l
+
 def Attempt.numericallyEligible (a : Attempt) : Prop :=
   (∃ u iters, a.newton = .converged u iters) ∧
-    (∀ l, a.alm ≠ .exceedsTolerance l)
+    a.alm.eligible
 
 /-- 控制流策略。两个开关区分状态契约与旧实现。 -/
 structure Policy where
@@ -55,7 +60,7 @@ structure Policy where
       （`nonlinearstatic_runner.cpp` 的 `dt_try < dt_min` 早退分支）。 -/
   discardOnStepBelowMin : Bool
   /-- ALM 外层达到上限仍未收敛时是否拒绝接受
-      （`nonlinearstatic_runner.cpp` 的 “ALM did not converge … accepting state” 分支）。 -/
+      （修订前的 runner 在此处仍会提交）。 -/
   requireAlmConverged : Bool
   deriving DecidableEq, Repr
 
@@ -76,6 +81,7 @@ inductive Failure where
   | contactCommit
   | stateCommit
   | almNotConverged
+  | almEvaluation
   | output (committed : Attempt)
   deriving DecidableEq, Repr
 

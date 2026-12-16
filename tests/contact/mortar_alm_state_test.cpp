@@ -23,6 +23,8 @@
 #include <Eigen/Dense>
 
 #include "contact/ImplicitMortarContact.h"
+#include "contact/ImplicitContact.h"
+#include "ContactSurfaceData.h"
 #include "contact/ContactPreprocessor.h"
 #include "components/mesh_components.h"
 #include "DofMap.h"
@@ -118,7 +120,7 @@ TEST(MortarAlmState, ZeroGapPreservesStagedTrialMultiplier) {
     stage_converged_trial(c);
 
     const Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
-    const double corr = ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u);
+    const double corr = ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u).value();
 
     EXPECT_NEAR(corr, 0.0, 1.0e-9);
     const auto& per_node = c.states.per_contact[0];
@@ -143,7 +145,7 @@ TEST(MortarAlmState, CorrectionMeasuredFromEffectiveMultiplier) {
     stage_converged_trial(c);
 
     const Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
-    const double corr = ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u);
+    const double corr = ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u).value();
 
     constexpr double kExpected = -kEref * kGap;  // kappa * |g_n| = 0.05
     EXPECT_NEAR(corr, kExpected, 1.0e-9);
@@ -162,7 +164,7 @@ TEST(MortarAlmState, TrialAugmentationDoesNotTouchAcceptedState) {
     Case c = make_case(kPen);
 
     const Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
-    const double first = ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u);
+    const double first = ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u).value();
     EXPECT_GT(first, 0.0);
 
     const auto& per_node = c.states.per_contact[0];
@@ -174,7 +176,7 @@ TEST(MortarAlmState, TrialAugmentationDoesNotTouchAcceptedState) {
     }
 
     // Second trial evaluation (increment still not accepted).
-    ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u);
+    ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u).value();
     for (int i = 0; i < 4; ++i) {
         const MortarNodeState& s = per_node.at(c.slave[i]);
         EXPECT_NEAR(s.lambda, 0.0, 1.0e-12) << "rejected trial polluted accepted state";
@@ -203,7 +205,7 @@ TEST(MortarAlmState, CutbackDiscardsStagedMultiplier) {
     const Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
     state::AcceptedState& trial = manager.begin_trial();
     const double corr =
-        ImplicitMortarContact::alm_augment_mortar(c.registry, trial.mortar, u);
+        ImplicitMortarContact::alm_augment_mortar(c.registry, trial.mortar, u).value();
     EXPECT_GT(corr, 0.0);
     ASSERT_FALSE(trial.mortar.per_contact[0].empty());
     EXPECT_TRUE(trial.mortar.per_contact[0].at(c.slave[0]).trial_valid);
@@ -221,7 +223,7 @@ TEST(MortarAlmState, CutbackDiscardsStagedMultiplier) {
 
     // 同一目标内的再次增广保留暂存乘子 (不丢弃试算)。
     const double again =
-        ImplicitMortarContact::alm_augment_mortar(c.registry, retry.mortar, u);
+        ImplicitMortarContact::alm_augment_mortar(c.registry, retry.mortar, u).value();
     EXPECT_GT(again, 0.0);
     EXPECT_TRUE(retry.mortar.per_contact[0].at(c.slave[0]).trial_valid);
 
@@ -241,6 +243,19 @@ TEST(MortarAlmState, CutbackDiscardsStagedMultiplier) {
     }
 }
 
+TEST(AlmEvaluation, MissingDofMapIsNotZeroCorrection) {
+    entt::registry registry;
+    auto& contacts = registry.ctx().emplace<ContactSurfaceCollection>().contacts;
+    contacts.emplace_back().augmented_lagrange = true;
+    ContactStateCollection states;
+    const Eigen::VectorXd u = Eigen::VectorXd::Zero(24);
+    EXPECT_FALSE(ImplicitContact::alm_augment_if_needed(registry, states, u).has_value());
+
+    Case c = make_case(0.0);
+    c.registry.ctx().erase<DofMap>();
+    EXPECT_FALSE(ImplicitMortarContact::alm_augment_mortar(c.registry, c.states, u).has_value());
+}
+
 TEST(MortarAlmState, LaterContactFailureRejectsCandidateHistory) {
     Case c = make_case(0.0);
     stage_converged_trial(c);
@@ -252,6 +267,9 @@ TEST(MortarAlmState, LaterContactFailureRejectsCandidateHistory) {
 
     auto& manager = state::StateManager::register_in(c.registry);
     manager.bind(24, 0, 2);
+    auto candidate = c.states;
+    EXPECT_FALSE(ImplicitMortarContact::alm_augment_mortar(
+        c.registry, candidate, Eigen::VectorXd::Zero(24)).has_value());
     auto& trial = manager.begin_trial();
     trial.mortar.per_contact[0] = c.states.per_contact[0];
     trial.time = 0.5;

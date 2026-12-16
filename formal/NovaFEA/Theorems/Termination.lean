@@ -71,28 +71,33 @@ theorem finish_accepted_attempt (a₀ a : Attempt) (iters : Nat) (s s' : RunStat
     rw [h1] at h
     cases snd_eq h
 
+/-- 两种提交结果使用同一组前提。下限约束候选步长，允许精确输出截短实际步长。 -/
+def CommitRequirements (p : Policy) (a : Attempt) : Prop :=
+  a.dtMin ≤ a.dt ∧ a.contactCommitOk = true ∧
+    (∃ u iters, a.newton = .converged u iters) ∧
+    (p.requireAlmConverged = true → a.alm.eligible)
+
 /-- 对任意策略分开检查两个开关。脚本耗尽只表示观察中断。
     输出失败发生在提交之后，不能归入提交前的失败。 -/
 def IncrementPost (p : Policy) (before : Fields) (r : RunState × Outcome) : Prop :=
   match r.2 with
   | .exhausted => r.1.accepted = before
-  | .failed (.output a) => r.1.trial = none ∧ r.1.accepted.increment = before.increment + 1 ∧
-      (p.requireAlmConverged = true → a.numericallyEligible)
+  | .accepted a | .failed (.output a) =>
+      r.1.trial = none ∧ r.1.accepted.increment = before.increment + 1 ∧ CommitRequirements p a
   | .failed f => r.1.accepted = before ∧
       (p.discardOnStepBelowMin = true ∨ f ≠ .stepBelowMinimum → r.1.trial = none)
-  | .accepted a => r.1.trial = none ∧ r.1.accepted.increment = before.increment + 1 ∧
-      (∃ u iters, a.newton = .converged u iters) ∧
-      (p.requireAlmConverged = true → ∀ l, a.alm ≠ .exceedsTolerance l)
 
 private theorem finish_post (p : Policy) (a : Attempt) (s : RunState) (u : List Int)
     (iters : Nat) (hn : a.newton = .converged u iters)
-    (ha : p.requireAlmConverged = true → ∀ l, a.alm ≠ .exceedsTolerance l) :
+    (valid : ¬ a.dt < a.dtMin)
+    (ha : p.requireAlmConverged = true → a.alm.eligible) :
     ∀ before, s.accepted = before → IncrementPost p before (finishIncrement a iters s) := by
   intro before he
   subst before
   unfold finishIncrement
   split
   · simp [IncrementPost, discardTrial]
+  have ready : a.contactCommitOk = true := by grind
   unfold commitOrFail
   cases h : acceptTrial sameSize (commitCandidate a iters s) with
   | error => simp [IncrementPost, discardTrial, commitCandidate, writeTrial_preserves_accepted]
@@ -102,10 +107,8 @@ private theorem finish_post (p : Policy) (a : Attempt) (s : RunState) (u : List 
       cases h : s.trial <;> simp [commitCandidate, writeTrial, h] at ht
       subst t
       rfl
-    cases ho : a.outputOk <;> simp [afterCommit, ho, IncrementPost, hi, hn]
-    · intro strict
-      exact ⟨⟨u, iters, hn⟩, ha strict⟩
-    · exact ha
+    cases ho : a.outputOk <;> simp [afterCommit, ho, IncrementPost, hi]
+    all_goals exact ⟨Int.not_lt.mp valid, ready, ⟨u, iters, hn⟩, ha⟩
 
 /-- 沿增量循环的递归分支归纳。cutback 从已接受状态重建，ALM 重解只写候选。 -/
 theorem increment_post (p : Policy) (limit outer : Nat) (as : List Attempt) (s : RunState) :
@@ -123,10 +126,12 @@ theorem increment_post (p : Policy) (limit outer : Nat) (as : List Attempt) (s :
     rename_i ih
     simpa +zetaDelta only [beginTrial, discardTrial, writeTrial_preserves_accepted] using ih
   -- 只有这三条路径能进入提交阶段。
-  case case11 | case12 | case13 =>
+  case case11 | case13 | case14 =>
     apply finish_post
     · assumption
-    · grind
+    · assumption
+    · unfold AlmOutcome.eligible
+      grind
     · simp +zetaDelta only [writeTrial_preserves_accepted]
   all_goals simp +zetaDelta [IncrementPost, discardTrial, writeTrial_preserves_accepted]
 
@@ -164,22 +169,23 @@ theorem terminal_has_no_trial (maxOuter : Nat) :
   | failed f =>
     cases f <;> first | exact post.1 | exact post.2 (.inl rfl)
 
-/-- 收敛指脚本报告 Newton 收敛且 ALM 未超容差。 -/
+/-- 收敛指脚本报告 Newton 收敛且 ALM 不适用或求值达标。 -/
 theorem accepted_is_converged (maxOuter : Nat) :
     ∀ (as : List Attempt) (outer : Nat) (s s' : RunState) (a : Attempt),
       runIncrementAux contractPolicy maxOuter outer as s = (s', .accepted a) →
       (∃ u iters, a.newton = .converged u iters) ∧
-        (∀ l, a.alm ≠ .exceedsTolerance l) := by
+        a.alm.eligible := by
   intro as outer s s' a h
   have post := increment_post contractPolicy maxOuter outer as s
   rw [h] at post
-  exact ⟨post.2.2.1, post.2.2.2 rfl⟩
+  obtain ⟨_, _, hn, ha⟩ := post.2.2
+  exact ⟨hn, ha rfl⟩
 
-/-- 任何采用严格 ALM 判据的策略，包括 DIRECT 和提交后输出失败的路径。 -/
-theorem committed_is_numerically_eligible (p : Policy) (strict : p.requireAlmConverged = true)
+/-- 任意策略下的提交前提，包括 DIRECT 和提交后输出失败的路径。 -/
+theorem committed_meets_requirements (p : Policy)
     (limit : Nat) (as : List Attempt) (s : RunState) (a : Attempt)
     (h : (runIncrement p limit as s).2.committedAttempt = some a) :
-    a.numericallyEligible := by
+    CommitRequirements p a := by
   have post := increment_post p limit 0 as (beginTrial (discardTrial s))
   unfold runIncrement at h
   generalize runIncrementAux p limit 0 as (beginTrial (discardTrial s)) = r at h post
@@ -190,10 +196,17 @@ theorem committed_is_numerically_eligible (p : Policy) (strict : p.requireAlmCon
     | accepted b =>
       simp [Outcome.committedAttempt] at h
       subst a
-      exact ⟨post.2.2.1, post.2.2.2 strict⟩
+      exact post.2.2
     | failed f =>
       cases f <;> simp [Outcome.committedAttempt] at h
       subst a
-      exact post.2.2 strict
+      exact post.2.2
+
+theorem committed_is_numerically_eligible (p : Policy) (strict : p.requireAlmConverged = true)
+    (limit : Nat) (as : List Attempt) (s : RunState) (a : Attempt)
+    (h : (runIncrement p limit as s).2.committedAttempt = some a) :
+    a.numericallyEligible := by
+  obtain ⟨_, _, hn, ha⟩ := committed_meets_requirements p limit as s a h
+  exact ⟨hn, ha strict⟩
 
 end NovaFEA.Theorems

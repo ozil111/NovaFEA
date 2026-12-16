@@ -1,7 +1,7 @@
 /-
   非线性静力单个增量的控制流模型（第一版）。
 
-  主要分支对应 `system/nonlinearstatic_runner.cpp` 的增量循环（371-601 行）：
+  主要分支对应 `system/nonlinearstatic_runner.cpp` 的增量循环（371-626 行）：
   步长下限检查 → Newton 尝试 → ALM 外层增广 → 接触历史提交 → 控制器历史 → 提交 → 输出。
 
   环境结果由 `Attempt` 脚本给出；控制流由本文件决定。
@@ -89,6 +89,7 @@ def runIncrementAux (p : Policy) (maxOuter : Nat) (outer : Nat) :
                     runIncrementAux p maxOuter 0 rest (beginTrial (discardTrial s2))
                 else
                   finishIncrement a iters s2
+            | .evaluationFailed => (discardTrial s1, .failed .almEvaluation)
             | .notApplicable => finishIncrement a iters s1
             | .withinTolerance lambda =>
                 finishIncrement a iters (writeTrial (stageMultiplier lambda) s1)
