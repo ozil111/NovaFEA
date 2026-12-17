@@ -9,6 +9,8 @@ import NovaFEA.Core.Identity
 import NovaFEA.Core.Geometry
 import NovaFEA.Core.Derived
 import NovaFEA.Core.Operator
+import NovaFEA.Core.Checkpoint
+import NovaFEA.Core.Dependency
 import NovaFEA.Core.Control
 import NovaFEA.Core.Output
 import NovaFEA.Semantics.Attempt
@@ -20,6 +22,7 @@ import NovaFEA.Semantics.Step
 import NovaFEA.Semantics.Analysis
 import NovaFEA.Semantics.Explicit
 import NovaFEA.Semantics.OneShot
+import NovaFEA.Semantics.Restart
 import NovaFEA.Theorems.Isolation
 import NovaFEA.Theorems.Commit
 import NovaFEA.Theorems.Termination
@@ -33,3 +36,5 @@ import NovaFEA.Theorems.Composition
 import NovaFEA.Theorems.CompositionGaps
 import NovaFEA.Theorems.Progression
 import NovaFEA.Theorems.ProgressionGaps
+import NovaFEA.Theorems.Restart
+import NovaFEA.Theorems.RestartGaps

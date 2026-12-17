@@ -54,6 +54,11 @@ lake build
 | `NovaFEA/Semantics/OneShot.lean` | 一步完成型分析（线性静力、模态）的完成条件 |
 | `NovaFEA/Theorems/Progression.lean` | 增量单调、拒绝不推进控制器历史、终止无候选、失败帧不入索引、终止性 |
 | `NovaFEA/Theorems/ProgressionGaps.lean` | 04 阶段的合法实例与反例 |
+| `NovaFEA/Core/Checkpoint.lean` | 检查点：稳定键、按稳定标识保存与恢复、废弃暂存数值的规范化、形状前提 |
+| `NovaFEA/Core/Dependency.lean` | 字段引用 `FieldRef`、`Fields.observe`、消费者读取声明、必须保存与不保存的分类 |
+| `NovaFEA/Semantics/Restart.lean` | 续算入口：相容性检查、恢复状态、隐式静力与显式续算 |
+| `NovaFEA/Theorems/Restart.lean` | 保存-恢复往返、恢复状态无暂存、可观察等价、续算一致、跨进程重编号、不兼容拒绝 |
+| `NovaFEA/Theorems/RestartGaps.lean` | 05 阶段的合法实例与反例 |
 
 ## 模型与 C++ 的对应
 
@@ -543,3 +548,98 @@ ALM 增广与历史提交）、`NonlinearStaticConstraints.cpp` 的 `build_force
 - `StepEnv.report` 同时接收已接受状态和本轮候选接触表。`alm_retry_consumes_candidate` 要求第二轮读到第一轮暂存的 9 才能提交 10。`extrapolation_uses_actual_step` 用输出截断后的步长外推。`collection_failure_after_completion` 检查到达终点后仍可交付失败。
 - `startExplicit_fresh` 检查显式重新绑定。`explicitStep_commitFailed` 保证尺寸或提交错误时丢弃候选。`explicit_terminal` 从无候选、索引良构的起点证明退出无候选、完成时已达到或越过终点、失败帧不入索引。`explicit_delivery_iff` 另检查汇总输出。显式固定步长不截尾，模型保留实际积分时间。
 - C++ 两条推进路径均检查时间停滞和增量号溢出。线性静力无自由度、模态迭代未收敛时返回失败。一步型的 Lean 输入不含状态层，C++ 的跨分析隔离另由 RepeatSolve 测试覆盖。
+
+## 状态完整性与重启动等价（05 阶段）
+
+检查点按稳定标识保存已接受状态。
+无效暂存乘子的废弃数值不保存，试算候选、世代 `epoch_`、派生缓存与帧索引都不进检查点。
+对外使用 `saveAccepted` 与 `checkedRestore`。底层 `save` 和 `restoreCheckpoint` 只负责键翻译，允许构造非法输入。
+
+### 模型与 C++ 的对应
+
+| Lean | C++ |
+| --- | --- |
+| `ContactKey`（接触定义 + 从属节点稳定标识） | `Component::ContactID` 与 `Component::NodeUid`；内存里是接触定义序号 + `entt::entity` |
+| `SavedContact.anchorFace : Option Nat` | `ContactNodeState::anchor_face`（`ContactSurfaceData::faces` 的容器下标） |
+| `SavedContact.anchorWeights / anchorOffset / traction / slipping` | `ContactNodeState` 的同名已接受字段 |
+| `SavedMortar` | `MortarNodeState::lambda` |
+| `SavedControl.previousU` | `NonlinearIncrementState::previous_u`（按方程号索引的 `VectorXd`） |
+| `SaveKeys.uidOfEquation` | `DofMap` 的反向映射（C++ 目前没有） |
+| `SaveKeys.faceOf` / `RestoreKeys.faceIndexOf` | 面集合的稳定标识与新问题里的下标 |
+| `restartState` | 验证成功后执行 `StateManager::reset()` + `seed()` |
+| `resumeRun` / `resumeExplicit` | 恢复后直接进入 `runAnalysisAux` / `runExplicitAux`，不经过 `startRun` |
+| `clearScratch` | 提交后遗留的 `lambda_trial` 数值（`lambda_trial_valid = false`） |
+
+### 定理清单
+
+| 定理 | 位置 | 验证的设计性质 |
+| --- | --- | --- |
+| `restore_save` / `restart_restores` | Restart | 相容的离散问题下，恢复出的状态恰是原已接受状态的规范化形式 |
+| `restore_noStaged` | Restart | 恢复出的状态里没有任何暂存乘子（检查点不保存它们） |
+| `restart_observe_eq` | Restart | 恢复前后任何字段（`FieldRef`）的观察值都相同 |
+| `restart_readSlot_eq` | Restart | 恢复前后所有槽位读数相同（算子读到的历史不变） |
+| `resume_continues_normalized` | Restart | 恢复后的完整分析流程与从规范化状态继续求解逐步相同（任意环境与预算） |
+| `resume_equivalent_of_normalized` | Restart | 已接受状态本身已规范化时，续算与连续求解完全相同 |
+| `restart_renumber_reads_stable` | Restart | 方程号按置换重新分配时，每个新方程读到的仍是同一稳定标识保存的值 |
+| `restore_rejects_unknown_contact_key` 等 | Restart | 新问题里出现检查点没有的接触槽位、mortar 槽位、单元或方程时，恢复被拒绝 |
+| `resumeRun_rejects_control` | Restart | 控制参数非法时续算入口拒绝 |
+| `observe_clearScratch` / `readSlot_clearScratch` | Dependency / Checkpoint | 规范化不改变任何声明的读取（字段观察值与槽位读数） |
+| `candidateDt_clearScratch` 等 | Restart | 候选步长、完成判定、外推初值、尺寸检查与输出截断在规范化下不变 |
+
+### 合法实例与反例
+
+`Theorems/RestartGaps.lean`：
+
+- **合法实例**：`twoBlock_roundtrip`（双块算例的已接受状态经保存-恢复后等于 `clearScratch`）、
+  `twoBlock_differs_only_in_dead_scratch`（逐字段不同但位移、单元历史、接触乘子、
+  暂存乘子与控制器历史的观察值都相同）、`twoBlock_no_staged`、`twoBlock_resume_accepted`、
+  `stable_key_remaps_contacts`（槽位顺序反转后每个槽位仍拿到自己的历史）。
+- **位移相同、历史不同**：`same_displacement_different_history`、
+  `element_history_changes_next_response`（单元算子写入的候选历史不同）、
+  `contact_multiplier_changes_force`（接触力不同）、`nextDt_changes_candidate_step`、
+  `previousU_changes_initial_guess`、`velocity_changes_explicit_step`。
+- **把试算当已接受状态保存**：`staging_is_not_checkpointable`（直接调用底层编码器可以保存候选，
+  但恢复出的状态读不到暂存乘子）。
+- **按下标恢复**：`index_keyed_restore_mismatches` 对照 `stable_key_remaps_contacts`。
+- **重复键、孤儿键与不兼容问题**：`duplicate_keys_rejected`、
+  `duplicate_key_restore_is_order_dependent`、`orphan_keys_rejected`、
+  `incompatible_problem_rejected`。
+
+### 证明范围与验证
+
+- `accepted_only` 保证活动试算与世代不影响保存。`checkedRestore_spec` 证明恢复成功必定通过问题身份、源键和目标槽位唯一性检查。模型版本、分析种类、公式版本、历史布局由准备阶段提供，版本须覆盖材料、边界、接触规则和其他影响续算的配置。映射的真实性和面下标有效范围仍由准备阶段保证。单元历史类型还会按绑定逐项核对。
+- `Shape` 要求运动向量等长、无有效暂存和单元键唯一。`ContactShape` 要求未锚定时面号为 -1。`saveAccepted` 检查这一前提。C++ 分离路径可能留下旧面号，未来生产保存器须先处理该差异。`twoBlock_compatible` 给出 `Compatible` 的实例。
+- `futureTrace` 记录任意有限后续请求中的状态读取、分析结果、帧索引和显式镜像。连续求解和恢复求解都从已接受边界使用 `continueRun` 或 `continueExplicit`，先清理失效暂存值。`raw_scratch_changes_delivery` 证明直接把未清理的状态交给任意环境会破坏等价。`restart_future_eq` 证明成功保存、校验恢复后与原始状态的轨迹相同，包括失败和预算耗尽。两条路径使用同一后续输入和输出策略。初始帧索引由调用者提供。
+- `restart_reindexed_future` 将恢复结果同直接置换原 u/v/a 及 previousU 的参考状态比较，后续请求按目标编号解释。适用前提是方程映射满足范围与单射约束，previousU 为空或完整，单元和接触保持逻辑顺序，锚点面映射互逆。接触槽位和面下标同时换序由 `remap_contact_and_face` 实例检查，未证明任意接触置换下数值内核的等变性。
+- `mustSave` 从声明读集合中剔除试算专用暂存乘子并去重。保存格式是覆盖两种分析的超集。`omission_impossible` 与 `element_omission_impossible` 证明可区分的历史对无法由相同编码同时正确恢复。速度影响下一步运动，加速度影响当前镜像，滑移标志影响状态观察。后两项未主张为计算下一步力所必需。
+- 审查复验临时去掉目标键唯一性检查使 `alias_rejected` 失败，绕开连续入口清理使 `future_clearScratch` 失败。定向 GoogleTest 加入 ExplicitIntegration 和 RepeatSolve 后共 68 项通过。
+- 在 `formal/` 运行 `lake build`（85 项），根导入覆盖全部新模块；关键定理的
+  `#print axioms` 只有 `propext`、`Classical.choice`、`Quot.sound` 或无依赖，
+  仓库内没有 `sorry` 与自设公理。
+- 破坏性验证（临时改动后还原，未留在仓库文件里）：
+  把恢复出的接触条目标成暂存有效，`restoreContact_saveContact` 与
+  `rebuildContactsAux_noStaged` 失败；把 `findBy` 改成忽略稳定键、只取首项，
+  `findBy_of_mem` 失败；把 `clearContact` 改成恒等，`observe_clearScratch` 失败。
+- C++ 未改动。定向回归
+  `bin/Release/novafea_tests.exe --gtest_filter="NonlinearAcceptance.*:AlmEvaluation.*:MortarAlmState.*:StateManager.*:TiePreprocessor.*:PrepareAnalysis.*"`
+  56/56 通过；正常入口 `--explain` 给出 2 个 C3D8R、48 个自由度、12 个约束自由度与罚函数 Tie。
+
+### 发现的设计问题（未在 C++ 中修正）
+
+- **没有检查点实现。** `docs/state.md §5` 只给出前提：已接受量都在 `AcceptedState` 内、
+  持久化键是稳定标识、每个状态量标注“可重建”或“必须保存”。
+- **接触历史没有稳定键。** `ContactStateCollection` 按接触定义序号与 `entt::entity` 索引，
+  `anchor_face` 是 `ContactSurfaceData::faces` 的容器下标；一般接触的
+  `ContactSurfaceData` 不保存 `ctid`。跨进程恢复需要接触定义稳定标识、从属节点稳定标识
+  与面的稳定标识，`DofMap` 也需要反向映射（方程号 → 节点与自由度分量）。
+- **`node_key()` / `element_key()` 没有生产调用者**，实现检查点前必须先补稳定键接口。
+- **提交后保留废弃暂存数值。** `commit_contact_state` 只提升乘子并清除有效标志，
+  `lambda_trial` 的旧数值留在已接受状态里。它不影响任何读取，但会让
+  “保存整个 `AcceptedState` 再写回”得到与原状态不逐字段相等的结果。
+- **C++ 尚未强制 `ContactShape`。** 没有锚点时 `anchor_face` 是否为 `-1` 由写入方保证，
+  恢复等价把它列为前提。
+- **`bind()` 只按数量 resize**，接触数量相同不代表历史对应；重新 bind 清空历史，
+  续算必须显式 `seed`。
+- **`epoch_` 没有生产消费者**，跨进程判断不能依赖它。
+- **03 的接触内核模型只读乘子**，C++ 接触求值还读锚点与牵引，粘滑由当前返回映射重新判断。
+  `Core/Dependency.lean` 的 `contactDecls` 把它们补进必须保存的字段。
