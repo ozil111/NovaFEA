@@ -9,6 +9,11 @@ import NovaFEA.Core.Identity
 import NovaFEA.Core.Geometry
 import NovaFEA.Core.Derived
 import NovaFEA.Core.Operator
+import NovaFEA.Core.Linear
+import NovaFEA.Core.Assembly
+import NovaFEA.Core.Transform
+import NovaFEA.Core.TieElim
+import NovaFEA.Core.Penalty
 import NovaFEA.Core.Checkpoint
 import NovaFEA.Core.Dependency
 import NovaFEA.Core.Control
@@ -38,3 +43,5 @@ import NovaFEA.Theorems.Progression
 import NovaFEA.Theorems.ProgressionGaps
 import NovaFEA.Theorems.Restart
 import NovaFEA.Theorems.RestartGaps
+import NovaFEA.Theorems.Mechanics
+import NovaFEA.Theorems.MechanicsGaps

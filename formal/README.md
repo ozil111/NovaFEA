@@ -55,6 +55,13 @@ lake build
 | `NovaFEA/Theorems/Progression.lean` | 增量单调、拒绝不推进控制器历史、终止无候选、失败帧不入索引、终止性 |
 | `NovaFEA/Theorems/ProgressionGaps.lean` | 04 阶段的合法实例与反例 |
 | `NovaFEA/Core/Checkpoint.lean` | 检查点：稳定键、按稳定标识保存与恢复、废弃暂存数值的规范化、形状前提 |
+| `NovaFEA/Core/Linear.lean` | 有限维精确算术线性代数：有限求和、点积、矩阵向量乘、对称、二次型、正定、恒等矩阵 |
+| `NovaFEA/Core/Assembly.lean` | 局部贡献与整体装配：条目（三元组）累加、顺序无关、装配保持虚功、单元散射 |
+| `NovaFEA/Core/Transform.lean` | 固定仿射变换 `u = T q + c`：`Tᵀ K T`、`Tᵀ (f − K c)`、伴随、对称、正定与满列秩、选择矩阵 |
+| `NovaFEA/Core/TieElim.lean` | Tie 约束行到 `T` 的构造：保留未知量、`u0` 偏置、满列秩、恢复位移满足约束行 |
+| `NovaFEA/Core/Penalty.lean` | 罚函数 Tie `K + k GᵀG`：保持对称与正定、能量分解 |
+| `NovaFEA/Theorems/Mechanics.lean` | 06 阶段定理：装配与约束变换的组合、重复装配、罚函数性质、模态同一变换 |
+| `NovaFEA/Theorems/MechanicsGaps.lean` | 06 阶段的合法实例与反例 |
 | `NovaFEA/Core/Dependency.lean` | 字段引用 `FieldRef`、`Fields.observe`、消费者读取声明、必须保存与不保存的分类 |
 | `NovaFEA/Semantics/Restart.lean` | 续算入口：相容性检查、恢复状态、隐式静力与显式续算 |
 | `NovaFEA/Theorems/Restart.lean` | 保存-恢复往返、恢复状态无暂存、可观察等价、续算一致、跨进程重编号、不兼容拒绝 |
@@ -643,3 +650,93 @@ ALM 增广与历史提交）、`NonlinearStaticConstraints.cpp` 的 `build_force
 - **`epoch_` 没有生产消费者**，跨进程判断不能依赖它。
 - **03 的接触内核模型只读乘子**，C++ 接触求值还读锚点与牵引，粘滑由当前返回映射重新判断。
   `Core/Dependency.lean` 的 `contactDecls` 把它们补进必须保存的字段。
+
+## 有限元数学与离散等价性（06 阶段）
+
+装配、约束变换与罚函数三条路径的数学关系，全部在精确算术（`Int`）下证明。
+依赖 01～03：`Core/Assembly.lean` 直接复用 03 的 `contribOf` 归约。
+
+### 模型与 C++ 的对应
+
+| Lean | C++ |
+| --- | --- |
+| `Vec` / `Mat` / `dot` / `mulVec` | `Eigen::VectorXd` / `Eigen::SparseMatrix<double>` 上的量 |
+| `Entry` / `matOf` | `Eigen::Triplet<double>` 与 `setFromTriplets`（重复项相加） |
+| `Element` / `entriesOf` / `assemble` | `AssemblySystem::assemble_stiffness` 的 `dof_map.get_dof_index` 散射 |
+| `contribOf` | 03 阶段的逐方程归约（`F_int[gi] += r.f_int[i]`） |
+| `colT` / `applyT` / `applyTT` | `TieEliminationTransform::t_columns` / `recover_update` / `apply_residual` |
+| `sandwich` | `TieEliminationTransform::apply_tangent`（`K' = Tᵀ K T`） |
+| `affine` / `reducedRhs` / `residual` | `solve_with_tie_elimination` 的 `u = u0 + T q`、`rhs = Tᵀ (F − K u0)` |
+| `selectT` | 普通 SPC 缩减的 `old_to_free` / `free_to_old`（`K_ff`、`rhs −= K_fc u_c`） |
+| `tieT` / `u0Of` / `rowT` / `rowU0` | `init` 的保留未知量与 SPC 优先、`u0` 的规定值与规定主自由度贡献 |
+| `penaltyMat` / `ConstraintRow` | `ImplicitContact::assemble_tie` 的 `K += k GᵀG`（`g = u_s − Σ w u_m`） |
+
+### 定理清单
+
+| 定理 | 位置 | 验证的数学性质 |
+| --- | --- | --- |
+| `assembly_virtual_work` | Assembly | 装配保持虚功：`δuᵀ K u` 等于各条目贡献之和（行、列须在求和范围内） |
+| `element_virtual_work` / `assemble_virtual_work` | Assembly | 单元散射后的全局虚功等于单元局部虚功；整体装配的虚功等于各单元局部虚功之和 |
+| `matOf_perm` / `assemble_perm` | Assembly | 装配与条目、单元的遍历顺序无关（精确算术） |
+| `contribOf_virtual_work` | Assembly | 向量贡献的虚功等于各条目贡献之和（连接 03 的归约） |
+| `duplicate_assembly_doubles` | Mechanics | 同一单元装配两次虚功翻倍 |
+| `applyTT_adjoint` | Transform | 伴随：`δqᵀ (Tᵀ r) = (T δq)ᵀ r` |
+| `sandwich_apply` / `sandwich_bilinear` | Transform / Mechanics | `Tᵀ (K (T q)) = (Tᵀ K T) q`；`δqᵀ (Tᵀ K T) q = (T δq)ᵀ K (T q)` |
+| `sandwich_symmetric` | Transform | K 对称时 `Tᵀ K T` 对称 |
+| `quad_sandwich` | Transform | 约束流形上的二次型等于全自由度二次型在 `T q` 上的取值 |
+| `sandwich_posDef` | Transform | K 正定且 T 满列秩时 `Tᵀ K T` 正定（满列秩是显式前提 `FullColumnRank`） |
+| `reduced_residual` | Transform | `Tᵀ (f − K (T q + c)) = Tᵀ (f − K c) − (Tᵀ K T) q` |
+| `reduced_virtual_work` / `reduced_equilibrium_of_virtual_work` | Transform | 变换后方程 ⇔ 全自由度残差在所有容许虚位移 `T δq` 上为零 |
+| `modal_reduced_residual` / `modal_mass_energy` / `modal_mass_posDef` | Transform / Mechanics | 模态用同一齐次变换：变换后特征残差等于 `Tᵀ` 作用在全自由度特征残差上；质量二次型不变；原质量正定且变换满列秩时保持正定 |
+| `sandwich_selectT` / `selectT_fullColumnRank` | Transform | 普通 SPC 缩减是同一变换的特例：`Tᵀ K T` 就是 `K_ff`，选择矩阵满列秩 |
+| `tieT_fullColumnRank` | TieElim | 由 Tie 约束行构造的 T 满列秩（每个保留自由度带单位列），前提为 `WellFormed` |
+| `recover_satisfies_rows` | TieElim | 精确消元恢复的位移 `u0 + T q` 严格满足约束行 |
+| `penaltyMat_symmetric` / `penaltyMat_posDef` / `quad_penaltyMat` | Penalty | 罚函数保持对称与正定；能量等于原二次型加 `k` 倍约束违反量平方和 |
+
+### 合法实例与反例
+
+`Theorems/MechanicsGaps.lean`：
+
+- **合法实例（双块形状）**：三自由度链式刚度、一个规定自由度、一条 Tie 约束行。
+  `twoBlock_reduced_stiffness`（`K̂ = 2`）、`twoBlock_reduced_rhs`（`Tᵀ(f − K u0) = 4`）、
+  `twoBlock_solution`（`q = 2`）、`twoBlock_recovered_*`（三个自由度都是 2）、
+  `twoBlock_satisfies_row`（约束行严格满足）、`twoBlock_virtual_work`（虚功为零）、
+  `barElement_virtual_work`（单元局部虚功等于散射后的全局虚功）。
+- **遗漏偏置**：`twoBlock_rhs_without_offset`（`Tᵀ f = 2` ≠ `Tᵀ (f − K c) = 4`）、
+  `omitted_offset_solves_wrong_system`、`omitted_offset_breaks_virtual_work`（虚功为 2 而非 0）、
+  `omitted_offset_differs_from_solution`。
+- **秩亏**：`rank_defT_not_full_column_rank`；`rank_deficient_sandwich_not_posDef`
+  （`K = I` 正定，而 `Tᵀ K T` 在核向量上二次型为零）。对照 `identMat_is_posDef`。
+- **错误质量变换**：`modal_reduced_stiffness` / `modal_reduced_mass`（同一变换下 `K̂ = 2`、`M̂ = 2`）、
+  `modal_correct_mode` 与 `modal_reduced_residual_matches_full`；质量只做指标缩减时
+  `modal_wrong_mass_transform`（`M̂' = 1`）、`modal_wrong_mass_breaks_mode`。
+- **罚函数近似**：`penalty_solution_solves_penalized_system`（`u = (6, 4)` 满足 `(K + GᵀG) u = f`）、
+  `penalty_solution_violates_constraint`（违反量 −2）、
+  `elimination_solution_solves_reduced_system` 与 `elimination_solution_satisfies_constraint`（`q = 5`，违反量 0）、
+  `penalty_and_elimination_differ`。
+
+### 约束空间与审查反例
+
+- `TieElim.Admissible` 直接按规定值和已展开的从属行定义容许位移。`WellFormed` 只约束已经保留的列。`missing_column_false_equilibrium` 漏掉第二个自由度后仍满列秩，任意约化虚位移的残差功都为零，但沿第二个自由度做功为 1。
+- `TieElim.Complete` 补足规定优先、独立自由度覆盖和终端主自由度范围。`affine_admissible` 与 `admissible_represented` 证明变换的像恰好覆盖容许位移。`twoBlock_complete` 验证前提可以满足。`homogeneous_tie`、`tie_equilibrium_iff`、`tie_modal_iff` 把静力与模态约化方程同所有物理容许虚位移上的零残差功联系起来。全空间残差允许包含约束反力。
+- 对称性保持无需满列秩。`posDef_requires_rank` 证明约化矩阵正定必然要求满列秩。结合 `sandwich_posDef`，当原矩阵正定时，满列秩是约化矩阵正定的充要条件。原矩阵可含刚体模态，此时须另查它在容许子空间的正定性。
+- `rowCoef_action` 证明有符号的行作用等于从属值减主值加权和。反例直接从行构造 G。`penalty_signed_gap` 检查违反量为 −2，避免翻转整行符号仍通过平方能量检查。
+
+### 工具链与证据边界
+
+本阶段用 Lean 4.37.0 核心库完成整数有限求和与矩阵恒等式，无新增依赖。未下载 Mathlib，未实测其安装和缓存成本。以后若要研究实数正定性、谱理论或罚函数极限再评估引入。整数矩阵可以用非零子式判定跨域秩，单靠有理数稠密性不能排除实数零方向。这里的整数定理不保证线性方程存在整数解，也不直接覆盖分数权重。
+
+- `lake build` 99 项通过，根导入检查 160 条定理，仅标准公理或无依赖。通过 stdin 临时漏掉保留列、清零从属偏置、翻转罚函数行符号，分别破坏 `twoBlock_complete`、`recover_satisfies_rows`、`penalty_signed_gap`。
+- `TieElimination.AffineStaticAndHomogeneousModalProjection` 取规定值 2，从属位移为规定值的一半加两个自由位移之和的四分之一。手算得到刚度 [[3,1],[1,4]]、右端 [12,26]、全位移 [2,2,6,3]、质量 [[4,1],[1,6]]。直接检查投影和齐次恢复。系数可用二进制精确表示，求解位移采用绝对二范数误差小于 1e−12。另有独立鞍点解与合并模型对照。
+- 双块 JSONC 正常入口为罚函数 Tie（48 自由度、12 约束），模态 s05 为 mortar Tie（456 自由度、27 约束、75 条从属行）。Lean 的小型弹簧模型只用于检验代数关系。Release 定向 32/32，单测 221/221，冻结回归 403/403。
+- `NonlinearNewton.cpp` 已澄清原切线可能非对称，保留 SparseLU。模态的普通 SPC 分支只取质量对角，适用于当前集中质量。引入一致质量时须保留自由主子块的非对角项。固定约束齐次约定见 `docs/design.md`。
+
+### 未覆盖范围
+
+- 浮点容差、条件数、逐位可复现、实数意义上的正定性与满列秩等价。
+- 特征值与特征向量理论（`subspace_iteration`、Rayleigh-Ritz、Cholesky M-正交化），
+  已证明固定约束下特征残差的投影关系与虚功等价。
+- 罚函数 `k → ∞` 的极限、罚刚度引起的病态。
+- 非线性构形相关约束：保留间隙 Tie 的 `W ⊕ dh/du` 重建、约束曲率项 `G`（`K' = Tᵀ (K − G) T`）。
+- 链式 Tie 的展开权重与环检测、`init` 的分支顺序。
+- C++ 与 Lean 的等价性；本阶段没有做 Abaqus 独立验证。
