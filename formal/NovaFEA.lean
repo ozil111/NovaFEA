@@ -45,3 +45,6 @@ import NovaFEA.Theorems.Restart
 import NovaFEA.Theorems.RestartGaps
 import NovaFEA.Theorems.Mechanics
 import NovaFEA.Theorems.MechanicsGaps
+import NovaFEA.Theorems.Extension
+import NovaFEA.Theorems.ExtensionHistory
+import NovaFEA.Theorems.ExtensionContact

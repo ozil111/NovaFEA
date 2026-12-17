@@ -66,6 +66,10 @@ lake build
 | `NovaFEA/Semantics/Restart.lean` | 续算入口：相容性检查、恢复状态、隐式静力与显式续算 |
 | `NovaFEA/Theorems/Restart.lean` | 保存-恢复往返、恢复状态无暂存、可观察等价、续算一致、跨进程重编号、不兼容拒绝 |
 | `NovaFEA/Theorems/RestartGaps.lean` | 05 阶段的合法实例与反例 |
+| `NovaFEA/Theorems/Extension.lean` | 07 阶段扩展 A：同拓扑新公式 C3D8I 的逐层演练（回放 `547a075`、`a105300`） |
+| `NovaFEA/Theorems/ExtensionContact.lean` | 07 阶段一般接触 ALM 乘子的增广、失败与续算（回放 `8d743cb`） |
+| `NovaFEA/Theorems/ExtensionHistory.lean` | 07 阶段扩展 B：单元历史（累计 F̄）的逐层演练（回放 `b496cb7`） |
+| `CONTRACT_INDEX.md` | 契约索引：从「我要改什么」到「查哪个定义、证明什么、跑哪些测试」 |
 
 ## 模型与 C++ 的对应
 
@@ -740,3 +744,13 @@ ALM 增广与历史提交）、`NonlinearStaticConstraints.cpp` 的 `build_force
 - 非线性构形相关约束：保留间隙 Tie 的 `W ⊕ dh/du` 重建、约束曲率项 `G`（`K' = Tᵀ (K − G) T`）。
 - 链式 Tie 的展开权重与环检测、`init` 的分支顺序。
 - C++ 与 Lean 的等价性；本阶段没有做 Abaqus 独立验证。
+
+## 用真实扩展检验整套设计（07 阶段）
+
+从[契约索引](CONTRACT_INDEX.md)按改动类型查定义、可复用的证明、反例与测试。根模块导入三组回放。
+
+- `Extension` 用同拓扑 C3D8I 区分显式声明、能力缺失与内核漏绑。`registered_prepare_sound` 从注册检查和准备成功推出注册表良构、模型受支持、计划良构且绑定原模型。
+- `ExtensionHistory` 用 C3D8I 单元历史替换检验投影前的类型检查。`mismatch_rejected` 依赖调用方给出正确的预期类型。`stress_only_loses_gradient` 用两个独立整数说明只保存应力的损失。
+- `ExtensionContact` 回放一般接触 ALM。首轮暂存 10，下一轮达标提交 11，求值失败则保留 9。`restart_reads_promoted` 检查恢复后的下一次接触贡献。`multiplier_omission_impossible` 说明单独擦除生效乘子就会丢失后续可观察的差异。
+
+原始 `prepare` 和 `elementOp` 保留作绕过校验的对照。C++ 的注册表静态检查和装配入口分别实现对应保护。Lean 未验证 C++ 调用关系、输入到 ALM 的映射、浮点收敛或文件级重启。

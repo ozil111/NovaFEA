@@ -39,9 +39,8 @@ constexpr Definition kDefinitions[] = {
     // C3D8I: 8-node brick with incompatible modes (13 internal dofs).
     // Large deformation uses the c3d8i_lg kernel: 8 Gauss points with
     // per-IP Cauchy stress history, the incompatible modes evaluated on the
-    // trial configuration and condensed per residual evaluation. The
-    // history payload is the same C3D8FullLGState the full-integration
-    // kernel writes, so output reads it without a formulation branch.
+    // trial configuration and condensed per residual evaluation. C3D8ILGState also stores
+    // the accumulated enhanced deformation gradient for strain output.
     // Lumped mass uses the standard 8-node brick shape functions: the
     // incompatible modes change the stiffness condensation only, not inertia.
     {"C3D8I", "C3D8I", 308, 8, 8,
@@ -96,6 +95,16 @@ static_assert([] {
     }
     return true;
 }(), "Formulation names must be unique");
+
+static_assert([] {
+    for (const auto& d : kDefinitions) {
+        if ((d.capabilities & kLinearStiffness) && d.stiffness == StiffnessKernel::None) return false;
+        if ((d.capabilities & kLumpedMass) && d.mass == MassKernel::None) return false;
+        if ((d.capabilities & kInternalForce) && d.internal_force == ForceKernel::None) return false;
+        if ((d.capabilities & (kResidual | kTangent)) && d.nonlinear == NonlinearKernel::None) return false;
+    }
+    return true;
+}(), "Every advertised formulation capability must have a kernel");
 
 // Abaqus spellings that are recognised as solid element requests but have no
 // kernel in this build. Rejecting them by name prevents the silent

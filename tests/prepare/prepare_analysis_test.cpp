@@ -38,6 +38,7 @@
 #include "dof/DofNumberingSystem.h"
 #include "element/FormulationRegistry.h"
 #include "material/mat1/LinearElasticMatrixSystem.h"
+#include "nonlinearstatic/NonlinearAssembly.h"
 #include "prepare/PrepareAnalysis.h"
 #include "state/StateManager.h"
 
@@ -268,6 +269,42 @@ TEST(PrepareAnalysis, AcceptsC3D8IForLinearAndNonlinearStaticAndModal) {
         modal_plan->binding(modal_view.front());
     ASSERT_NE(modal_binding, nullptr);
     EXPECT_EQ(modal_binding->mass_kernel, formulation::MassKernel::Hex8);
+}
+
+TEST(PrepareAnalysis, C3D8IRejectsFullIntegrationHistoryBeforeWriteback) {
+    Fixture fixture;
+    add_material(fixture.data);
+    fixture.property = add_section(fixture.data, 8);
+    auto& registry = fixture.data.registry;
+    fixture.material = registry.view<Component::MaterialID>().front();
+    add_topology_binding(fixture.data, fixture.material, {1});
+    add_cube(fixture.data, 1, 8, 0.0, "C3D8I", fixture.property);
+    ASSERT_TRUE(prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic).ok);
+    auto& manager = state::StateManager::register_in(registry);
+    manager.bind(24, 0, 0);
+    auto assemble = [&]() {
+        auto& trial = manager.begin_trial();
+        const auto& accepted = manager.accepted();
+        Eigen::VectorXd internal;
+        return nonlinearstatic::assemble_nonlinear(
+            registry, accepted, &trial, accepted.u, trial.u, false, true, internal, nullptr);
+    };
+    const auto initial = assemble();
+    ASSERT_TRUE(initial.ok) << initial.first_error;
+    ASSERT_TRUE(initial.geom_ok);
+    ASSERT_NE(manager.begin_trial().incompatible_history(1), nullptr);
+    ASSERT_TRUE(manager.accept_trial().ok);
+    ASSERT_TRUE(assemble().ok);
+    manager.discard_trial();
+
+    manager.begin_trial().set_element(1, Component::C3D8FullLGState{});
+    ASSERT_TRUE(manager.accept_trial().ok);
+    const auto bad = assemble();
+    EXPECT_FALSE(bad.ok);
+    EXPECT_NE(bad.first_error.find("incompatible history type"), std::string::npos);
+    EXPECT_NE(manager.begin_trial().full_history(1), nullptr);
+    manager.discard_trial();
+    EXPECT_NE(manager.accepted().full_history(1), nullptr);
 }
 
 TEST(PrepareAnalysis, RejectsParseTimeErrorsEvenWhenElementsLookValid) {

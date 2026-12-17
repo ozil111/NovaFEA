@@ -274,7 +274,20 @@ AssembleResult assemble_nonlinear(
 
                 // 单元状态 (无历史 = 首增量零状态)。历史来自状态层的已接受
                 // 状态，按稳定单元标识读取 (docs/state.md)。
-                const auto* reduced_history = accepted.reduced_history(eid);
+                const auto* history = accepted.element(eid);
+                const auto* reduced_history = std::get_if<Component::C3D8LGState>(history);
+                const auto* full_history = std::get_if<Component::C3D8FullLGState>(history);
+                const auto* incomp_history = std::get_if<Component::C3D8ILGState>(history);
+                const bool matches =
+                    kernel == formulation::NonlinearKernel::C3D8Full ? full_history != nullptr :
+                    kernel == formulation::NonlinearKernel::C3D8ILinearElastic ? incomp_history != nullptr :
+                    reduced_history != nullptr;
+                if (history && !matches) {
+                    out.elem_ok = false;
+                    out.error = "Element " + std::to_string(eid) + " (formulation '" +
+                                definition->name + "'): incompatible history type";
+                    continue;
+                }
                 Component::C3D8LGState state_n;
                 if (reduced_history != nullptr) {
                     state_n = *reduced_history;
@@ -361,7 +374,6 @@ AssembleResult assemble_nonlinear(
                 // C3D8 全积分公式大变形: 8 高斯点内核, 逐 IP 独立应力/LE 历史
                 // (LG 套件 gap#1); C3D8R 单点内核路径保持冻结。
                 if (kernel == formulation::NonlinearKernel::C3D8Full) {
-                    const auto* full_history = accepted.full_history(eid);
                     Component::C3D8FullLGState full_state_n;
                     if (full_history != nullptr) {
                         full_state_n = *full_history;
@@ -402,7 +414,6 @@ AssembleResult assemble_nonlinear(
                 // 除逐 IP 应力外还保存累计总变形梯度 F̄（含不相容模式），
                 // LE 输出由它得到。
                 if (kernel == formulation::NonlinearKernel::C3D8ILinearElastic) {
-                    const auto* incomp_history = accepted.incompatible_history(eid);
                     Component::C3D8ILGState incomp_state_n;
                     if (incomp_history != nullptr) {
                         incomp_state_n = *incomp_history;
@@ -504,6 +515,7 @@ AssembleResult assemble_nonlinear(
     if (skipped_count > 0) {
         spdlog::warn("NonlinearStatic: skipped {} of {} elements. First failure: {}",
                      skipped_count, n_elem, result.first_error);
+        return result;  // A failed element invalidates the entire assembly.
     }
 
     // F_int 装配: 按单元顺序累加, 与串行版本求和顺序逐位一致
