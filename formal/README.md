@@ -29,10 +29,12 @@ lake build
 | `NovaFEA/Core/Identity.lean` | 标识与作用域：输入标签、实体句柄、方程号、局部索引、模型世代；重编号与按稳定标识读取 |
 | `NovaFEA/Core/Geometry.lean` | 参考几何与 Tie ADJUST：约束行、调整、还原与重复准备 |
 | `NovaFEA/Core/Derived.lean` | 派生数据、模型世代与读取条件 |
+| `NovaFEA/Core/Operator.lean` | 算子契约：层与槽位、读写范围、局部贡献归约、失败传播、写入序列的读数刻画 |
 | `NovaFEA/Semantics/Attempt.lean` | 尝试脚本 `Attempt`、策略 `Policy`、结果 `Outcome` |
 | `NovaFEA/Semantics/Increment.lean` | 单增量控制流 `runIncrementAux` / `runIncrement` |
 | `NovaFEA/Semantics/Prepare.lean` | 准备入口 `prepare`：拒绝项、逐项静态检查、物化离散问题 |
 | `NovaFEA/Semantics/Scope.lean` | 会话：作废上一份离散问题、准备、重新导入、切换分析、提交镜像 |
+| `NovaFEA/Semantics/Evaluate.lean` | 求值链：单元（路径相关材料）、接触、ALM 增广、接触历史提交、载荷与约束算子 |
 | `NovaFEA/Theorems/Isolation.lean` | 丢弃、重试、cutback、ALM 重解、reset |
 | `NovaFEA/Theorems/Commit.lean` | 提交原子性、失败不部分写入、输出失败不回滚 |
 | `NovaFEA/Theorems/Termination.lean` | 契约策略下的终止性质 |
@@ -42,6 +44,8 @@ lake build
 | `NovaFEA/Theorems/Renumbering.lean` | 置换不变性：绑定与可观察结果按同一映射变换 |
 | `NovaFEA/Theorems/Reprepare.lean` | 重复准备等价与旧数据隔离 |
 | `NovaFEA/Theorems/ScopeGaps.lean` | 02 阶段的合法实例与反例 |
+| `NovaFEA/Theorems/Composition.lean` | 算子组合安全：已接受只读、失败不部分提交、写入不越界、独立算子可交换、cutback 后重求值 |
+| `NovaFEA/Theorems/CompositionGaps.lean` | 03 阶段的合法实例与反例 |
 
 ## 模型与 C++ 的对应
 
@@ -335,3 +339,107 @@ C++ 侧由 `tests/state/nonlinear_acceptance_test.cpp` 的
 - C++ 用 registry 内当前对象实现这个边界。完整导入销毁管理器，epoch 仅在管理器内部连续。DOF 表按槽位存储并核对完整句柄。裸句柄没有 registry 身份，不能跨模型传递。直接构造的独立拓扑由提供方维护，从声明提取的拓扑随准备重建。
 - 片段解析前作废旧计划，失败不撤销输入修改。准备失败清除部分产物并还原 ADJUST。幂等保证覆盖 `prepare()`，底层 mortar 构造器要求调用方提供未调整的几何。penalty tie 不执行该调整。线性静力直接写位移组件，重新准备同样清除它。
 - 接触序和面序仅在同一冻结计划内有效。重新绑定清空历史，跨重排续算需要另行定义稳定键与迁移规则。本阶段不证明跨进程恢复，也不证明 C++ 与 Lean 等价。
+
+## 算子契约与组合安全（03 阶段）
+
+求值链上的算子：物理输入、作用域、读写范围、历史依赖、局部贡献与失败传播。
+对应 `NonlinearAssembly.cpp`（单元算子与试算写回）、`ImplicitContact.cpp`（接触装配、
+ALM 增广与历史提交）、`NonlinearStaticConstraints.cpp` 的 `build_force_vector_at`（载荷）、
+`ImplicitContact::assemble_tie`（罚 tie 约束）与 `StateManager`（唯一提交边界）。
+
+### 模型与 C++ 的对应
+
+| Lean | C++ |
+|---|---|
+| `Layer.accepted` / `.candidate` | `StateManager::accepted()` / `trial()` |
+| `SolverState.read` | `assemble_nonlinear` 的 `trial != nullptr ? trial->contact : accepted.contact` |
+| `Slot.element` | `AcceptedState::elements`（键为 `ElementUid`）与 `trial->set_element` |
+| `Slot.contact` / `.staged` | `ContactNodeState::normal_lambda` / `lambda_trial` + `lambda_trial_valid` |
+| `Slot.mortar` | `MortarNodeState::lambda` |
+| `Assembled` / `addContrib` | `F_int` 的逐自由度累加与 `setFromTriplets` 的重复项求和 |
+| `applyWrites` / `lastWrite` | 覆盖写入序列；同一槽位后写覆盖先写 |
+| `Operator.reads` / `.writes` | 算子声明的读写范围 |
+| `Operator.Contract` | 写范围约束实际写入；读范围约束输出（框架条件） |
+| `applyOp` / `runOps` | `evaluate` 中的逐算子调用；失败即返回 `kFatal` / `kCutback` |
+| `elementOp` | 阶段1 纯计算 + 阶段2 `write_trial`；`geom_ok = false` 触发 cutback |
+| `contactOp` | `assemble_contact`：读状态与试位移的纯函数，不写历史 |
+| `almAugmentOp` | `alm_augment_if_needed`：只写候选的暂存乘子 |
+| `prepareContactHistory` | `commit_contact_state` 的乘子提升（仍在候选内） |
+| `loadOp` / `tiePenaltyOp` | `build_force_vector_at` / `assemble_tie`：纯贡献，行非法时失败 |
+| `evaluateAttempt` | `discard_trial(); begin_trial();` 与 `F_int.setZero`、`reset_external_forces` |
+| `Independent` / `ObsEq` | 交换次序所需的独立性前提；可观察结果（已接受状态、候选读数、装配值） |
+
+### 定理清单
+
+| 定理 | 位置 | 验证的设计性质 |
+|---|---|---|
+| `applyOp_preserves_accepted` / `runOps_preserves_accepted` | Composition | 任意算子序列（含中途失败）都不改已接受状态 |
+| `runOps_ok_accepted` / `evaluateAttempt_preserves_accepted` | Composition | 成功的求值链与一次试算求值都不推进已接受状态 |
+| `applyOp_failed_atomic` | Composition | 算子失败时不写候选、不累加贡献、不产生状态 |
+| `runOps_failure_yields_nothing` | Composition | 链中途失败时不返回任何可提交的部分结果 |
+| `failure_then_cutback_starts_from_accepted` | Composition | 失败后丢弃再试算，候选恰为已接受状态（复用 00 的 `retry_from_accepted`） |
+| `chain_commit_is_atomic` | Composition | 求值链之后的提交仍是整体提升（复用 00 的 `commit_atomic`） |
+| `read_writeTrial_applyWrites_of_ne` | Composition | 不落在读取槽位上的写入不改变该读取 |
+| `body_after_disjoint_writes` | Composition | 别的算子写下的槽位不在本算子读范围内时，本算子输出不变 |
+| `applyOp_no_hidden_write` | Composition | 满足契约的算子不会改动声明范围之外的候选历史 |
+| `Fields.readSlot_applyWrites` | Operator | 写入序列后的读数：写过则取最后一次（槽位须存在），否则不变 |
+| `readSlot_applyWrites_comm` | Operator | 槽位两两不同的两组写入可交换 |
+| `contribOf_append` / `addContrib_comm` / `addContrib_assoc` | Operator | 共享归约可交换、可结合 |
+| `independent_ops_commute` | Composition | 独立算子交换次序后结果可观察等价 |
+| `runOps_congr` | Composition | 已接受状态与候选相同时，同一条链给出相同结果 |
+| `reevaluation_after_cutback_depends_only_on_accepted` | Composition | cutback 后重新求值只取决于已接受状态，与被丢弃的旧候选无关 |
+| `cutback_candidate_reads_accepted` | Composition | cutback 后的候选层读到的就是已接受历史 |
+| `elementOp_contract` 等五条 | Evaluate | 单元、接触、ALM 增广、载荷与约束算子满足契约 |
+
+### 合法实例与反例
+
+`Theorems/CompositionGaps.lean`：
+
+- **合法实例**：`twoBlock_chain_runs`、`twoBlock_chain_preserves_accepted`、
+  `twoBlock_shared_reduction`（两个单元与接触对方程 1 的贡献相加）、
+  `twoBlock_element_writes_candidate`（单元历史只写候选）、
+  `element_reads_accepted_not_candidate`（单元读已接受层）、
+  `contact_reads_candidate_staged`（ALM 增广后接触读到暂存乘子）、
+  `twoBlock_elements_independent` / `twoBlock_elements_commute`、
+  `pure_contributions_commute`。
+- **隐式写入历史**：`contract_write_stays_in_candidate` 对照
+  `implicit_history_survives_cutback`（写入同时落到已接受状态时，cutback 擦不掉它）；
+  `sneakyOp_violates_contract`（未声明的写入被契约识别）。
+- **重复装配**：`duplicate_assembly_doubles`（同一算子两次应用贡献翻倍）、
+  `unreset_buffer_double_counts`（缓冲不清零会重复计入）、
+  `fresh_evaluation_starts_empty`（一次试算求值从空缓冲开始）。
+- **冲突写入**：`conflicting_writes_not_independent`、
+  `conflicting_writes_order_matters`（后写覆盖先写，结果依赖次序）。
+- **cutback 不丢弃候选**：`retry_without_discard_reads_staged` 对照
+  `cutback_forgets_staged`（不丢弃会读到被拒绝候选里的暂存乘子）。
+- **失败传播**：`contact_failure_stops_chain`、`failed_chain_keeps_accepted`。
+
+### 证明范围与验证
+
+- 算子契约只约束读写范围、失败传播与归约方式；数值内容由调用方以“内核”参数给出，
+  模型不证明任何数值结果。装配值用 `Int` 占位，共享归约的可交换性依赖整数加法，
+  不代表浮点累加顺序无关（逐位可复现是 P7 的单独契约）。
+- 写入只覆盖已有槽位，不新增条目（槽位存在是模型前提）；
+  C++ 的 `set_element` 与接触状态表会按需新增条目，模型把这条留给 05 阶段的重启动键讨论。
+- 试位移作为算子输入传入，不作为槽位；规定位移与 mortar 消元行作用在试位移上，
+  属于推进阶段（04 阶段）。显式路径的力在已接受构形上求值，模型里对应读已接受层。
+- 在 `formal/` 运行 `lake build`（59 项），根导入覆盖全部新模块；关键定理的
+  `#print axioms` 只有 `propext`、`Classical.choice`、`Quot.sound` 或无依赖，
+  没有 `sorry` 与自设公理。
+- 破坏性验证（`lake env lean` 临时副本，不改仓库文件）：
+  把写入同时落到已接受状态，则“应用算子不改变已接受状态”不成立；
+  去掉契约中“实际写入在声明范围内”一条，`sneakyOp` 通过弱契约并确实隐藏写入；
+  把候选层改成读已接受状态，则 ALM 增广后的暂存乘子读不到。
+- C++ 未改动。定向回归
+  `bin/Release/novafea_tests.exe --gtest_filter="NonlinearAcceptance.*:AlmEvaluation.*:MortarAlmState.*:StateManager.*:TiePreprocessor.*"`
+  42/42 通过；正常入口
+  `NovaFEA_app.exe -i test_case/implicit/contact/tie_tension_two_block_nlgeom.jsonc --explain`
+  给出 2 个 C3D8R、48 自由度、12 个约束自由度与罚函数 Tie。
+
+### 03 审查补充约定
+
+`evaluateAttempt` 接受带证明的 `AssemblyPlan`。`runOps` 保留为底层语义，允许构造反例。一次装配按算子种类和绑定标识区分贡献来源。同一来源只能出现一次，候选槽位只能有一个写者。不同来源允许向同一方程归约。ALM 重解另起一轮装配，保留本次试算候选。单元从已接受历史积分，接触读取候选内的暂存乘子。成功准备提交时统一用 00 的 promoteStaged 提升并清除暂存标志。局部失败必须使整轮结果不可提交，内部工作区允许残留，runner 负责丢弃。
+
+- `twoBlockPlan` 和 `checked_chain_runs` 验证合法计划可执行。`duplicate_rejected`、`conflict_rejected`、`hiddenRead_rejected` 分别排除重复来源、多个写者和通过失败分支偷读历史。单个算子返回的写列表也须无重复。绑定身份和内核内部贡献的正确性仍由调用方保证。
+- `local_failure_propagates` 覆盖任意成功前缀和任意后缀。`prepared_commit_no_staged` 要求经 `prepareContactHistory` 后成功接受，普通和 mortar 暂存标志均已清除。旧的只复制乘子策略保留在 `legacy_leaks_staged`。接触分离、摩擦与接受判据不由该定理保证。
+- 双块 Lean 示例额外加入一般接触以检查共享归约。JSONC 算例只有罚 tie。C++ 可在装配失败时保留局部结果，Newton 和 runner 在试算边界拒绝并丢弃。

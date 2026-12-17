@@ -8,10 +8,12 @@ import NovaFEA.Core.Quantity
 import NovaFEA.Core.Identity
 import NovaFEA.Core.Geometry
 import NovaFEA.Core.Derived
+import NovaFEA.Core.Operator
 import NovaFEA.Semantics.Attempt
 import NovaFEA.Semantics.Increment
 import NovaFEA.Semantics.Prepare
 import NovaFEA.Semantics.Scope
+import NovaFEA.Semantics.Evaluate
 import NovaFEA.Theorems.Isolation
 import NovaFEA.Theorems.Commit
 import NovaFEA.Theorems.Termination
@@ -21,3 +23,5 @@ import NovaFEA.Theorems.PrepareGaps
 import NovaFEA.Theorems.Renumbering
 import NovaFEA.Theorems.Reprepare
 import NovaFEA.Theorems.ScopeGaps
+import NovaFEA.Theorems.Composition
+import NovaFEA.Theorems.CompositionGaps
