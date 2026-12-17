@@ -13,6 +13,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <string_view>
 #include <unordered_map>
 
 namespace formulation {
@@ -26,7 +27,7 @@ std::string to_upper(std::string s) {
     return s;
 }
 
-const Definition kDefinitions[] = {
+constexpr Definition kDefinitions[] = {
     // C3D8: full integration hex8. Linear/nonlinear stiffness; no small-strain
     // internal-force kernel (explicit path only implemented for reduced).
     {"C3D8", "C3D8", 308, 8, 8,
@@ -38,9 +39,8 @@ const Definition kDefinitions[] = {
     // C3D8I: 8-node brick with incompatible modes (13 internal dofs).
     // Large deformation uses the c3d8i_lg kernel: 8 Gauss points with
     // per-IP Cauchy stress history, the incompatible modes evaluated on the
-    // trial configuration and condensed per residual evaluation. The
-    // history payload is the same C3D8FullLGState the full-integration
-    // kernel writes, so output reads it without a formulation branch.
+    // trial configuration and condensed per residual evaluation. C3D8ILGState also stores
+    // the accumulated enhanced deformation gradient for strain output.
     // Lumped mass uses the standard 8-node brick shape functions: the
     // incompatible modes change the stiffness condensation only, not inertia.
     {"C3D8I", "C3D8I", 308, 8, 8,
@@ -86,6 +86,25 @@ const Definition kDefinitions[] = {
 
 constexpr std::size_t kDefinitionCount =
     sizeof(kDefinitions) / sizeof(kDefinitions[0]);
+
+static_assert([] {
+    for (std::size_t i = 0; i < kDefinitionCount; ++i) {
+        for (std::size_t j = 0; j < i; ++j) {
+            if (std::string_view(kDefinitions[i].name) == kDefinitions[j].name) return false;
+        }
+    }
+    return true;
+}(), "Formulation names must be unique");
+
+static_assert([] {
+    for (const auto& d : kDefinitions) {
+        if ((d.capabilities & kLinearStiffness) && d.stiffness == StiffnessKernel::None) return false;
+        if ((d.capabilities & kLumpedMass) && d.mass == MassKernel::None) return false;
+        if ((d.capabilities & kInternalForce) && d.internal_force == ForceKernel::None) return false;
+        if ((d.capabilities & (kResidual | kTangent)) && d.nonlinear == NonlinearKernel::None) return false;
+    }
+    return true;
+}(), "Every advertised formulation capability must have a kernel");
 
 // Abaqus spellings that are recognised as solid element requests but have no
 // kernel in this build. Rejecting them by name prevents the silent
@@ -240,16 +259,16 @@ std::uint32_t required_capabilities(AnalysisKind kind) {
 }
 
 bool integration_rule_compatible(const Definition& definition, int integration_points) {
-    const int npts = integration_points > 0 ? integration_points : 1;
+    const int npts = integration_points;
     const std::string name = to_upper(definition.name);
     if (name == "C3D8") {
         // Abaqus states 8 points; Simdroid's "Hex8" states 2 per direction.
         // Both select the 2x2x2 full-integration kernel.
-        return npts >= 2;
+        return npts == 2 || npts == 8;
     }
     if (name == "C3D8I") {
         // 8-point rule; Simdroid decks state 2 per direction for the same rule.
-        return npts >= 2;
+        return npts == 2 || npts == 8;
     }
     if (name == "C3D8R" || name == "C3D4") return npts == 1;
     if (name == "C3D10") return npts == 4;
@@ -306,6 +325,10 @@ bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elas
     const unsigned have =
         (has_linear_elastic ? kLinearElastic : 0u) |
         (has_hyperelastic ? kHyperelastic : 0u);
+    if (has_linear_elastic && has_hyperelastic) {
+        if (why) *why = "ambiguous material: both linear elastic and hyperelastic laws";
+        return false;
+    }
     if (have == 0u) {
         if (why) {
             *why = std::string("bound material has neither LinearElasticParams nor "
@@ -328,7 +351,7 @@ bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elas
         return false;
     }
 
-    if (has_hyperelastic && !has_linear_elastic &&
+    if (has_hyperelastic &&
         (definition.materials & kHyperelastic) == 0u) {
         if (why) {
             *why = std::string("formulation '") + definition.name +

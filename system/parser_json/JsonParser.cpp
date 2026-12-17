@@ -15,6 +15,7 @@
 #include "components/contact_components.h"
 #include "components/analysis_component.h"
 #include "ModelDiagnostics.h"
+#include "prepare/PrepareAnalysis.h"
 #include "element/FormulationRegistry.h"
 #include "nlohmann/json.hpp"
 #include <spdlog/spdlog.h>
@@ -53,11 +54,11 @@ void fill_id_maps_from_registry(
     for (auto e : registry.view<Component::PropertyID>()) {
         property_id_map[registry.get<Component::PropertyID>(e).value] = e;
     }
-    for (auto e : registry.view<Component::Part>()) {
+    // Rebuild only parts owned by the JSON importer.
+    for (auto e : registry.view<Component::Part, Component::JsonDerived>()) {
         if (!registry.all_of<Component::MaterialBinding>(e)) {
             continue;
         }
-        const auto& part = registry.get<Component::Part>(e);
         const auto& binding = registry.get<Component::MaterialBinding>(e);
         if (!registry.valid(binding.section) || !registry.all_of<Component::PropertyID>(binding.section)) {
             continue;
@@ -139,6 +140,9 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
         // A full import replaces the model: previous model issues and the
         // prepared solve plan no longer describe it.
         model::clear_diagnostics(data_context.registry);
+    } else {
+        // Even a partially applied fragment invalidates the previous discrete problem.
+        prepare::invalidate_model(data_context.registry);
     }
 
     auto& registry = data_context.registry;
@@ -186,7 +190,6 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
         }
 
         // Step 2: Property (depends on Material)
-        std::unordered_map<int, entt::entity> property_id_to_material;
         if (j.contains("property")) {
             parse_properties(j, registry, material_id_map, property_id_map, property_id_to_material);
         }
@@ -202,7 +205,7 @@ bool JsonParser::run_parse_pipeline(const json& j, DataContext& data_context, bo
         }
 
         // Step 4.5: Build Part and element sets from Property (materials bound through MaterialBinding)
-        if (j.contains("property") && j.contains("mesh") && j["mesh"].contains("elements")) {
+        if (j.contains("mesh") && j["mesh"].contains("elements")) {
             if (!replace_context) {
                 destroy_json_derived_simdroid_parts(registry);
             }

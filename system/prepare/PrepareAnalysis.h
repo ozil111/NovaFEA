@@ -199,6 +199,9 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis);
 /// Stored plan, or nullptr when preparation has not run or has failed.
 const SolvePlan* plan(const entt::registry& registry);
 
+/// Restore pre-ADJUST geometry and forget all solver data before editing declarations.
+void invalidate_model(entt::registry& registry);
+
 /// Remove a stale plan (e.g. before re-preparing a mutated model).
 void clear_plan(entt::registry& registry);
 

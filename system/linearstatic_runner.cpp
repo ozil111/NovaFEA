@@ -100,8 +100,7 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
     const auto& dof_map = registry.ctx().get<DofMap>();
     const int ndof = dof_map.num_total_dofs;
     if (ndof <= 0) {
-        spdlog::warn("LinearStatic: Zero DOFs. Nothing to solve.");
-        return analysis::Outcome::success();
+        return analysis::Outcome::failure("LinearStatic: zero DOFs.");
     }
 
     // 2.5) Mortar tie (dual mortar S2S, Puso 2004): the constraint weights and

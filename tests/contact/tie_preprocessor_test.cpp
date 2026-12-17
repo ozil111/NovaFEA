@@ -11,6 +11,8 @@
 #include <nlohmann/json.hpp>
 
 #include "DataContext.h"
+#include "DofMap.h"
+#include "TopologyData.h"
 #include "components/contact_components.h"
 #include "components/mesh_components.h"
 #include "contact/ContactPreprocessor.h"
@@ -710,3 +712,27 @@ TEST_F(TiePreprocessor, EqualWeightDoesNotFallBackForUncoveredSlaveFace) {
 }
 
 } // namespace
+
+TEST_F(TiePreprocessor, FailureAfterAdjustRestoresGeometryAndDiscardsPartialPlan) {
+    DataContext c;
+    ASSERT_NO_FATAL_FAILURE(parse_gapped(c, 0.1));
+    auto& r = c.registry;
+    const auto before = node_positions(r);
+    const auto broken = r.create();
+    r.emplace<Component::ContactID>(broken, 999);
+    r.emplace<Component::ContactGeneral>(broken).surface_elesets.push_back(r.create());
+    const auto kind = formulation::AnalysisKind::NonlinearStatic;
+    const auto result = prepare::prepare(c, kind);
+    ASSERT_FALSE(result.ok);
+    ASSERT_FALSE(result.errors.empty());
+    ASSERT_EQ(result.errors.back(), "prepare: contact preprocessing failed");
+    EXPECT_EQ(prepare::plan(r), nullptr);
+    EXPECT_FALSE(r.ctx().contains<DofMap>());
+    EXPECT_FALSE(r.ctx().contains<TieMortarCollection>());
+    EXPECT_FALSE(r.ctx().contains<std::unique_ptr<TopologyData>>());
+    EXPECT_TRUE(r.view<Component::PreAdjustPosition>().empty());
+    EXPECT_EQ(before, node_positions(r));
+    r.destroy(broken);
+    ASSERT_TRUE(prepare::prepare(c, kind).ok);
+    EXPECT_GT((node_positions(r).at(9) - before.at(9)).norm(), 1.e-6);
+}

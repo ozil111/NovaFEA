@@ -16,67 +16,28 @@
 void DofNumberingSystem::build_dof_map(entt::registry& registry) {
     spdlog::info("DofNumberingSystem: Building DOF map...");
     
-    // 1. 获取或创建 Context 中的 DofMap
-    DofMap* dof_map_ptr = nullptr;
-    if (registry.ctx().contains<DofMap>()) {
-        dof_map_ptr = &registry.ctx().get<DofMap>();
-        // 如果已存在，清空并重置
-        dof_map_ptr->node_to_dof_index.clear();
-        dof_map_ptr->num_total_dofs = 0;
-    } else {
-        // 创建新的 DofMap 并存储到 Context
-        dof_map_ptr = &registry.ctx().emplace<DofMap>();
+    auto& dof_map = registry.ctx().emplace<DofMap>();
+    auto view = registry.view<Component::Position>();
+    // The entity version changes on reimport and is not part of the dense slot index.
+    std::size_t slots = 0;
+    for (auto node : view) {
+        const std::size_t end = static_cast<std::size_t>(entt::to_entity(node)) + 1;
+        if (end > slots) slots = end;
     }
-    auto& dof_map = *dof_map_ptr;
-    
-    // 2. 确定数组大小
-    // EnTT 的 entity ID 可能不是从 0 开始连续，我们需要足够大的空间
-    // 先遍历一次找出最大 entity ID
-    size_t estimated_size = 1000;  // 初始大小
-    
-    // 如果映射已存在且大小足够，可以选择保留或重置
-    // 这里选择重建以确保一致性
-    dof_map.node_to_dof_index.assign(estimated_size, -1);
-    dof_map.num_total_dofs = 0;
-    dof_map.dofs_per_node = 3;  // 默认 3D 实体单元，每个节点 3 个自由度
-    
-    // 3. 遍历所有节点并分配 DOF 编号
-    auto view = registry.view<Component::Position>();  // 所有几何节点
+    dof_map.node_to_dof_index.assign(slots, -1);
+    dof_map.node_handles.assign(slots, entt::null);
+    dof_map.dofs_per_node = 3;
     int current_dof = 0;
-    size_t node_count = 0;
-    
-    // 为了正确处理 entity ID，我们需要确保 vector 足够大
-    // 遍历两次：第一次找出最大 entity ID，第二次分配 DOF
-    uint32_t max_entity_id = 0;
-    for (auto entity : view) {
-        uint32_t entity_id = static_cast<uint32_t>(entity);
-        if (entity_id > max_entity_id) {
-            max_entity_id = entity_id;
-        }
-    }
-    
-    // 确保 vector 足够大（添加一些余量）
-    if (max_entity_id + 1 > dof_map.node_to_dof_index.size()) {
-        dof_map.node_to_dof_index.resize(max_entity_id + 1000, -1);
-    }
-    
-    // 分配 DOF 编号
-    for (auto entity : view) {
-        uint32_t entity_id = static_cast<uint32_t>(entity);
-        
-        // 存储映射关系：该节点的起始全局自由度编号
-        dof_map.node_to_dof_index[entity_id] = current_dof;
-        
-        // 每个节点分配 3 个自由度（x, y, z）
-        // 未来可以根据节点类型判断（比如梁节点是 6 个自由度）
+    for (auto node : view) {
+        const auto slot = entt::to_entity(node);
+        dof_map.node_handles[slot] = node;
+        dof_map.node_to_dof_index[slot] = current_dof;
         current_dof += dof_map.dofs_per_node;
-        node_count++;
     }
-    
     dof_map.num_total_dofs = current_dof;
     
     spdlog::info("DofNumberingSystem: DOF map built successfully.");
-    spdlog::debug("  - Node count: {}", static_cast<int>(node_count));
+    spdlog::debug("  - Node count: {}", static_cast<int>(view.size()));
     spdlog::debug("  - Total DOFs: {}", dof_map.num_total_dofs);
     spdlog::debug("  - DOFs per node: {}", dof_map.dofs_per_node);
     spdlog::debug("  - Mapping table size: {}", static_cast<int>(dof_map.node_to_dof_index.size()));

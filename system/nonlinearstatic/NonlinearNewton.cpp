@@ -372,7 +372,7 @@ NewtonAttemptResult run_newton_attempt(
         if (has_mortar_tie) {
             // Dual mortar tie (Puso 2004):
             //   (T^T K T) dq = T^T R, du = T dq (slave 随动)
-            // T^T K T 一般非对称, 直接走 SparseLU。含非线性保留间隙
+            // 对称 K 经 T^T K T 仍对称。此处 K 可能非对称，使用 SparseLU。含非线性保留间隙
             // 时, 减去约束曲率项 G = sum_i R_i d2u_i/du/du (约束反力
             // 对应的切线贡献): K' = T^T (K - G) T。
             AssemblySystem::SparseMatrix Kmod = s.K;

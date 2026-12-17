@@ -19,6 +19,8 @@
 #include <array>
 #include <algorithm>
 #include <memory>
+#include <limits>
+#include "components/load_components.h"
 #include <string>
 #include <vector>
 
@@ -36,6 +38,7 @@
 #include "dof/DofNumberingSystem.h"
 #include "element/FormulationRegistry.h"
 #include "material/mat1/LinearElasticMatrixSystem.h"
+#include "nonlinearstatic/NonlinearAssembly.h"
 #include "prepare/PrepareAnalysis.h"
 #include "state/StateManager.h"
 
@@ -268,6 +271,42 @@ TEST(PrepareAnalysis, AcceptsC3D8IForLinearAndNonlinearStaticAndModal) {
     EXPECT_EQ(modal_binding->mass_kernel, formulation::MassKernel::Hex8);
 }
 
+TEST(PrepareAnalysis, C3D8IRejectsFullIntegrationHistoryBeforeWriteback) {
+    Fixture fixture;
+    add_material(fixture.data);
+    fixture.property = add_section(fixture.data, 8);
+    auto& registry = fixture.data.registry;
+    fixture.material = registry.view<Component::MaterialID>().front();
+    add_topology_binding(fixture.data, fixture.material, {1});
+    add_cube(fixture.data, 1, 8, 0.0, "C3D8I", fixture.property);
+    ASSERT_TRUE(prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic).ok);
+    auto& manager = state::StateManager::register_in(registry);
+    manager.bind(24, 0, 0);
+    auto assemble = [&]() {
+        auto& trial = manager.begin_trial();
+        const auto& accepted = manager.accepted();
+        Eigen::VectorXd internal;
+        return nonlinearstatic::assemble_nonlinear(
+            registry, accepted, &trial, accepted.u, trial.u, false, true, internal, nullptr);
+    };
+    const auto initial = assemble();
+    ASSERT_TRUE(initial.ok) << initial.first_error;
+    ASSERT_TRUE(initial.geom_ok);
+    ASSERT_NE(manager.begin_trial().incompatible_history(1), nullptr);
+    ASSERT_TRUE(manager.accept_trial().ok);
+    ASSERT_TRUE(assemble().ok);
+    manager.discard_trial();
+
+    manager.begin_trial().set_element(1, Component::C3D8FullLGState{});
+    ASSERT_TRUE(manager.accept_trial().ok);
+    const auto bad = assemble();
+    EXPECT_FALSE(bad.ok);
+    EXPECT_NE(bad.first_error.find("incompatible history type"), std::string::npos);
+    EXPECT_NE(manager.begin_trial().full_history(1), nullptr);
+    manager.discard_trial();
+    EXPECT_NE(manager.accepted().full_history(1), nullptr);
+}
+
 TEST(PrepareAnalysis, RejectsParseTimeErrorsEvenWhenElementsLookValid) {
     Fixture fixture;
     add_material(fixture.data);
@@ -296,19 +335,29 @@ TEST(PrepareAnalysis, RejectsParseTimeErrorsEvenWhenElementsLookValid) {
 TEST(PrepareAnalysis, RejectsAnalysisWithoutRequiredCapability) {
     Fixture fixture;
     add_material(fixture.data);
-    fixture.property = add_section(fixture.data, 1);
-    fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
-    add_topology_binding(fixture.data, fixture.material, {1});
-    add_cube(fixture.data, 1, 1, 0.0, "C3D10", fixture.property);
-
-    // C3D10 has a stiffness kernel but neither residual/tangent nor lumped mass.
-    const prepare::Result nonlinear =
-        prepare::prepare(fixture.data, formulation::AnalysisKind::NonlinearStatic);
-    EXPECT_FALSE(nonlinear.ok);
-
-    const prepare::Result modal =
-        prepare::prepare(fixture.data, formulation::AnalysisKind::Modal);
-    EXPECT_FALSE(modal.ok);
+    auto& data = fixture.data;
+    auto& registry = data.registry;
+    add_topology_binding(data, registry.view<Component::MaterialID>().front(), {1});
+    add_cube(data, 1, 4, 0.0, "C3D10", add_section(data, 4));
+    const auto element = registry.view<Component::ElementUid>().front();
+    registry.get<Component::ElementType>(element).type_id = 310;
+    auto& nodes = registry.get<Component::Connectivity>(element).nodes;
+    for (int i = 0; i < 2; ++i) {
+        auto node = registry.create();
+        registry.emplace<Component::Position>(node, 0.0, 0.0, 1.0 + i);
+        registry.emplace<Component::NodeUid>(node, 108 + i);
+        nodes.push_back(node);
+    }
+    using Kind = formulation::AnalysisKind;
+    ASSERT_TRUE(prepare::prepare(data, Kind::LinearStatic).ok);
+    const auto nonlinear = prepare::prepare(data, Kind::NonlinearStatic);
+    ASSERT_FALSE(nonlinear.ok);
+    ASSERT_FALSE(nonlinear.errors.empty());
+    EXPECT_NE(nonlinear.errors.front().find("residual|tangent"), std::string::npos);
+    const auto modal = prepare::prepare(data, Kind::Modal);
+    ASSERT_FALSE(modal.ok);
+    ASSERT_FALSE(modal.errors.empty());
+    EXPECT_NE(modal.errors.front().find("lumped-mass"), std::string::npos);
 }
 
 // 重新准备分析时, 上一份离散问题的派生数据与求解状态都必须失效
@@ -537,4 +586,61 @@ TEST(PrepareAnalysis, DeclaresGeometryStressSourceSupportPerKernel) {
         plan->binding(fixture.data.registry.view<Component::ElementUid>().front());
     ASSERT_NE(binding, nullptr);
     EXPECT_TRUE(binding->geometry_stress_source_supported);
+}
+
+TEST(PrepareAnalysis, RejectsTopologyAndIntegrationMismatch) {
+    auto f = make_nonlinear_fixture();
+    auto& r = f.data.registry;
+    const auto e = r.view<Component::ElementUid>().front();
+    auto& id = r.get<Component::ElementFormulation>(e);
+    using Kind = formulation::AnalysisKind;
+    id.name = "C3D4";
+    EXPECT_TRUE(mentions(prepare::prepare(f.data, Kind::LinearStatic), "requires topology"));
+    id.name = "C3D8";
+    id.integration_points = 27;
+    EXPECT_TRUE(mentions(prepare::prepare(f.data, Kind::LinearStatic), "integration rule"));
+    id.integration_points = 2;
+    ASSERT_TRUE(prepare::prepare(f.data, Kind::LinearStatic).ok);
+    r.get<Component::Connectivity>(e).nodes.pop_back();
+    EXPECT_TRUE(mentions(prepare::prepare(f.data, Kind::LinearStatic), "requires topology"));
+    EXPECT_EQ(prepare::plan(r), nullptr);
+}
+
+TEST(PrepareAnalysis, RequiresOneLawAndFiniteTime) {
+    auto f = make_nonlinear_fixture();
+    auto& r = f.data.registry;
+    const auto mat = r.view<Component::MaterialID>().front();
+    r.emplace<Component::ReducedPolynomialParams>(mat);
+    using Kind = formulation::AnalysisKind;
+    EXPECT_TRUE(mentions(prepare::prepare(f.data, Kind::NonlinearStatic), "ambiguous material"));
+    r.remove<Component::ReducedPolynomialParams>(mat);
+    r.get<Component::EndTime>(f.analysis).value = std::numeric_limits<double>::infinity();
+    for (auto kind : {Kind::LinearStatic, Kind::Modal, Kind::Explicit}) {
+        EXPECT_TRUE(mentions(prepare::prepare(f.data, kind), "end time"));
+    }
+}
+
+TEST(PrepareAnalysis, ChecksEachLoadEvenWhenBindingCountMatches) {
+    auto f = make_nonlinear_fixture();
+    auto& r = f.data.registry;
+    auto load = r.create();
+    r.emplace<Component::NodalLoad>(load).dof = "z";
+    auto element = r.view<Component::ElementUid>().front();
+    const auto& nodes = r.get<Component::Connectivity>(element).nodes;
+    for (auto node : {nodes[0], nodes[1]}) {
+        r.emplace<Component::AppliedLoadRef>(node).load_entities.push_back(load);
+    }
+    auto run = [&] { return prepare::prepare(f.data, formulation::AnalysisKind::LinearStatic); };
+    ASSERT_TRUE(run().ok);
+    auto other = r.create();
+    r.emplace<Component::LoadID>(other, 42);
+    r.emplace<Component::NodalLoad>(other).dof = "z";
+    EXPECT_TRUE(mentions(run(), "load 42"));
+    r.get<Component::AppliedLoadRef>(nodes[0]).load_entities.push_back(other);
+    r.get<Component::NodalLoad>(other).dof = "rx";
+    EXPECT_TRUE(mentions(run(), "load 42"));
+    r.get<Component::NodalLoad>(other).dof = "x";
+    ASSERT_TRUE(run().ok);
+    r.emplace<Component::BaseAccelerationLoad>(r.create());
+    EXPECT_TRUE(mentions(run(), "unsupported base acceleration"));
 }

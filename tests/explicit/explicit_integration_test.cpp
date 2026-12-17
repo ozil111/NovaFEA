@@ -130,3 +130,15 @@ TEST(ExplicitIntegration, UnloadedNodeKeepsZeroDisplacement) {
     EXPECT_DOUBLE_EQ(accepted.u[1], 0.0);
     EXPECT_DOUBLE_EQ(accepted.u[2], 0.0);
 }
+
+TEST(ExplicitIntegration, RejectsUnboundCandidateBeforeWriting) {
+    entt::registry registry;
+    add_node(registry, 0, 0, 0);
+    DofNumberingSystem::build_dof_map(registry);
+    const auto& map = registry.ctx().get<DofMap>();
+    state::AcceptedState trial;
+    trial.a = Eigen::VectorXd::Ones(map.num_total_dofs);
+    ASSERT_GT(trial.a.size(), 0);
+    EXPECT_FALSE(ExplicitSolver::integrate(registry, map, {}, trial, 1.0e-3));
+    EXPECT_TRUE(trial.a.isOnes());
+}

@@ -7,6 +7,7 @@
  */
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include <entt/entt.hpp>
@@ -135,8 +136,9 @@ struct ImplicitContact {
      * @param states contact history of the current trial. Staged multipliers
      *               live in this trial object only and disappear with it.
      * @return max |lambda update| over active ALM pairs (0.0 when converged/none)
+     *         nullopt on evaluation failure. Discard the entire trial in that case.
      */
-    static double alm_augment_if_needed(entt::registry& registry,
+    [[nodiscard]] static std::optional<double> alm_augment_if_needed(entt::registry& registry,
                                         ContactStateCollection& states,
                                         const Eigen::VectorXd& u);
 

@@ -2239,6 +2239,46 @@ TEST(TieRelocation, InvalidRowsLeavePositionsUnmodified) {
 // 3. Elimination vs saddle point on a hand-crafted SPD system
 // ===========================================================================
 
+TEST(TieElimination, AffineStaticAndHomogeneousModalProjection) {
+    // u0 = 2, u3 = u0/2 + (u1 + u2)/4. Substitution in the two
+    // free equilibrium equations gives 3x+y=12 and x+4y=26.
+    TieRow row;
+    row.slave = 3;
+    row.masters = {{0, 0.5}, {1, 0.25}, {2, 0.25}};
+    tiemortar::TieEliminationTransform tf;
+    ASSERT_TRUE(tf.init(4, {row}, {0}));
+    ASSERT_EQ(tf.nretained(), 2);
+    const Eigen::MatrixXd K = Eigen::Vector4d(1, 2, 3, 16).asDiagonal();
+    const Eigen::Vector4d F(0, 6, 20, 40);
+    const Eigen::Vector4d offset(2, 0, 0, 1);
+    const Eigen::VectorXd rhs = tf.apply_residual(F - K * offset);
+    ASSERT_EQ(rhs.size(), 2);
+    EXPECT_DOUBLE_EQ(rhs[0], 12);
+    EXPECT_DOUBLE_EQ(rhs[1], 26);
+    const auto Kr = tf.apply_tangent(to_sparse(K));
+    EXPECT_DOUBLE_EQ(Kr.coeff(0, 0), 3);
+    EXPECT_DOUBLE_EQ(Kr.coeff(0, 1), 1);
+    EXPECT_DOUBLE_EQ(Kr.coeff(1, 0), 1);
+    EXPECT_DOUBLE_EQ(Kr.coeff(1, 1), 4);
+    Eigen::VectorXd u;
+    ASSERT_TRUE(tiemortar::solve_with_tie_elimination(
+        to_sparse(K), F, {row}, {0}, Eigen::VectorXd::Constant(1, 2), u));
+    ASSERT_EQ(u.size(), 4);
+    EXPECT_LT((u - Eigen::Vector4d(2, 2, 6, 3)).norm(), 1e-12);
+
+    // Twice the kinetic energy is 3x² + 5y² + (x+y)².
+    const Eigen::MatrixXd M = Eigen::Vector4d(1, 3, 5, 16).asDiagonal();
+    const auto Mr = tf.apply_tangent(to_sparse(M));
+    EXPECT_DOUBLE_EQ(Mr.coeff(0, 0), 4);
+    EXPECT_DOUBLE_EQ(Mr.coeff(0, 1), 1);
+    EXPECT_DOUBLE_EQ(Mr.coeff(1, 0), 1);
+    EXPECT_DOUBLE_EQ(Mr.coeff(1, 1), 6);
+    const Eigen::VectorXd mode = tf.recover_update(Eigen::Vector2d(2, 6));
+    ASSERT_EQ(mode.size(), 4);
+    EXPECT_DOUBLE_EQ(mode[0], 0);
+    EXPECT_DOUBLE_EQ(mode[3], 2);
+}
+
 TEST(TieElimination, HandCraftedSPDMatchesSaddleSolve) {
     constexpr int ndof = 10;
     std::mt19937 rng(42);

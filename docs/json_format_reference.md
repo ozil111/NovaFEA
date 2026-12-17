@@ -163,7 +163,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 
 **字段说明**：
 - `integration_network`：积分点数（如 Hex8 全积分 8 或每方向 2、缩减积分 1）
-- `formulation`：显式单元公式名，可选。接受 Abaqus 名（`C3D8`、`C3D8R`、`C3D4`、`C3D10`、`C3D20`）与 Simdroid 名（`Hex8`、`Hex8RPH`、`Tet4` 等）。省略时按 `integration_network` 推导：308 且 1 点 → `C3D8R`，308 且 >1 点 → `C3D8`，304 → `C3D4`，310(4 点) → `C3D10`，320(27 点) → `C3D20`。显式值与积分点规则冲突（如 `C3D8R` 配 8 点）会在准备阶段报错。
+- `formulation`：显式单元公式名，可选。接受 Abaqus 名（`C3D8`、`C3D8R`、`C3D4`、`C3D10`、`C3D20`）与 Simdroid 名（`Hex8`、`Hex8RPH`、`Tet4` 等）。省略时按 `integration_network` 推导：308 且 1 点 → `C3D8R`，308 且 2 或 8 点 → `C3D8`，304 → `C3D4`，310(4 点) → `C3D10`，320(27 点) → `C3D20`。显式值与积分点规则冲突（如 `C3D8R` 配 8 点）会在准备阶段报错。
 - `hourglass_control` 可取值：`eas`、`rph`、`enhanced`、`stiffness`、`relax_stiffness`、`standard`、`viscous`、`""`（无）。当前缩减积分内核固定使用 enhanced assumed strain：`eas`/`enhanced`/空值与之一致，其他取值会被记录为「已识别但未生效」警告，不影响求解。
 
 **说明**：

@@ -35,6 +35,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cctype>
 #include <functional>
 #include <map>
 #include <memory>
@@ -257,7 +258,11 @@ void bind_nonlinear_static_control(const entt::registry& registry,
 // (docs/state.md "作用域与 epoch"): 旧自由度映射、旧接触/绑定集合、旧接触
 // 诊断与旧已接受状态都不得被新准备的分析继续使用; 上一次准备对参考几何的
 // 修正 (Tie ADJUST) 也在此还原, 使重新准备得到同一离散问题。
-void invalidate_previous_preparation(entt::registry& registry) {
+void discard_preparation(entt::registry& registry) {
+    const auto* topology = registry.ctx().find<std::unique_ptr<TopologyData>>();
+    if (topology && (!*topology || (*topology)->extracted_from_registry)) {
+        drop_ctx<std::unique_ptr<TopologyData>>(registry);
+    }
     clear_plan(registry);
     drop_ctx<DofMap>(registry);
     drop_ctx<ContactSurfaceCollection>(registry);
@@ -266,57 +271,41 @@ void invalidate_previous_preparation(entt::registry& registry) {
     drop_ctx<TieMortarCollection>(registry);
     drop_ctx<ContactHistory>(registry);
     drop_ctx<ContactDiagnostics>(registry);
-    if (state::StateManager* manager = state::StateManager::find(registry)) {
-        manager->reset();  // 清空已接受状态与试算, epoch 递增
-    }
-
-    // 还原上一次准备改写过的参考几何 (Tie ADJUST)。先收集再修改: 遍历期间不能
-    // 擦除视图中的组件。
-    std::vector<entt::entity> adjusted_nodes;
-    for (auto node : registry.view<Component::Position, Component::PreAdjustPosition>()) {
-        adjusted_nodes.push_back(node);
-    }
-    for (auto node : adjusted_nodes) {
-        const auto& before = registry.get<Component::PreAdjustPosition>(node);
-        auto& position = registry.get<Component::Position>(node);
+    // Restore before erasing the backup. Cleanup also runs on exceptions.
+    for (auto [node, position, before] :
+         registry.view<Component::Position, Component::PreAdjustPosition>().each()) {
         position.x = before.x;
         position.y = before.y;
         position.z = before.z;
-        registry.erase<Component::PreAdjustPosition>(node);
     }
-
-    // 节点上的状态镜像与求解暂存: 位移/速度/加速度是状态层的镜像, 力分量是
-    // 每步清零重建的暂存。重新准备时全部移除, 使下一次求解从初始条件开始,
-    // 不会继承上一次的运动状态 (docs/state.md "作用域与 epoch")。
-    for (auto node : registry.view<Component::Position>()) {
-        if (registry.all_of<Component::Displacement>(node)) {
-            registry.erase<Component::Displacement>(node);
-        }
-        if (registry.all_of<Component::Velocity>(node)) {
-            registry.erase<Component::Velocity>(node);
-        }
-        if (registry.all_of<Component::Acceleration>(node)) {
-            registry.erase<Component::Acceleration>(node);
-        }
-        if (registry.all_of<Component::ExternalForce>(node)) {
-            registry.erase<Component::ExternalForce>(node);
-        }
-        if (registry.all_of<Component::InternalForce>(node)) {
-            registry.erase<Component::InternalForce>(node);
-        }
-        if (registry.all_of<Component::ContactForce>(node)) {
-            registry.erase<Component::ContactForce>(node);
-        }
-    }
+    registry.clear<Component::PreAdjustPosition, Component::Displacement, Component::Velocity,
+                   Component::Acceleration, Component::ExternalForce, Component::InternalForce,
+                   Component::ContactForce>();
 }
 
+struct PreparationGuard {
+    entt::registry& registry;
+    bool published = false;
+    ~PreparationGuard() {
+        if (!published) discard_preparation(registry);
+    }
+};
+
 }  // namespace
+
+void invalidate_model(entt::registry& registry) {
+    discard_preparation(registry);
+    drop_ctx<std::unique_ptr<TopologyData>>(registry);
+    if (auto* manager = state::StateManager::find(registry)) manager->reset();
+}
 
 Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     Result result;
     auto& registry = data_context.registry;
 
-    invalidate_previous_preparation(registry);
+    discard_preparation(registry);
+    if (auto* manager = state::StateManager::find(registry)) manager->reset();
+    PreparationGuard guard{registry};
 
     spdlog::info("PrepareAnalysis: analysis '{}', required capabilities [{}]",
                  formulation::analysis_name(analysis),
@@ -325,6 +314,18 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
 
     // 1) Parse-time rejections become preparation-time rejections.
     report_parse_errors(model::find_diagnostics(registry), &result.errors);
+
+    const auto reject_binding = [&result](const std::string& message) {
+        result.errors.push_back("prepare: " + message);
+        spdlog::error("{}", result.errors.back());
+    };
+    const auto before_connectivity = result.errors.size();
+    for (auto element : registry.view<Component::ElementType>()) {
+        if (!registry.all_of<Component::Connectivity>(element)) {
+            reject_binding(element_label(registry, element) + " has no connectivity");
+        }
+    }
+    if (result.errors.size() != before_connectivity) return result;
 
     // 2) Derived topology is needed for the element -> material binding.
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
@@ -390,6 +391,15 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         }
 
         const int npts = formulation::element_integration_points(registry, element);
+
+        const auto& conn = registry.get<Component::Connectivity>(element);
+        if (registry.get<Component::ElementType>(element).type_id != definition->topology_type_id ||
+            conn.nodes.size() != static_cast<std::size_t>(definition->nodes)) {
+            reject_binding(element_label(registry, element) + " formulation " + definition->name +
+                           " requires topology " + std::to_string(definition->topology_type_id) +
+                           " with " + std::to_string(definition->nodes) + " nodes");
+            continue;
+        }
 
         if (!formulation::integration_rule_compatible(*definition, npts)) {
             ++reported;
@@ -592,6 +602,31 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     };
     collect_loads(plan.nodal_loads, registry.view<Component::NodalLoad>());
     plan.nodal_load_bindings = LoadSystem::bind_nodal_loads(registry);
+    // One definition can target many nodes. Check coverage by entity, not totals.
+    std::unordered_map<entt::entity, std::size_t> bound_nodes;
+    for (const auto& binding : plan.nodal_load_bindings) {
+        if (registry.all_of<Component::Position>(binding.node)) ++bound_nodes[binding.load];
+        else reject_binding("nodal load target has no position");
+    }
+    const auto load_label = [&registry](entt::entity entity) {
+        const auto* id = registry.try_get<Component::LoadID>(entity);
+        return id ? "load " + std::to_string(id->value) : std::string("load");
+    };
+    for (auto load : registry.view<Component::NodalLoad>()) {
+        const auto& force = registry.get<Component::NodalLoad>(load);
+        // The generic mask parser also sees the 'x' in 'rx'. A moment is not a force.
+        std::string dof = force.dof;
+        std::transform(dof.begin(), dof.end(), dof.begin(),
+                       [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+        if (!bound_nodes.count(load) ||
+            (dof != "all" && dof.find_first_not_of("xyz123, \t") != std::string::npos)) {
+            reject_binding(load_label(load) + " requires a node target and translational dofs"
+                           " (got '" + force.dof + "')");
+        }
+    }
+    for (auto load : registry.view<Component::BaseAccelerationLoad>()) {
+        reject_binding(load_label(load) + " declares unsupported base acceleration");
+    }
     std::vector<std::string> pressure_errors;
     plan.surface_pressures = LoadSystem::bind_surface_pressures(registry, pressure_errors);
     for (const auto& error : pressure_errors) {
@@ -654,14 +689,14 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
                 // 校验 (唯一来源是 analysis_entity), 这里不再重复判定。
             } else {
                 if (const auto* end = registry.try_get<Component::EndTime>(analysis_entity)) {
-                    if (!(end->value > 0.0)) {
+                    if (!is_finite(end->value) || !(end->value > 0.0)) {
                         reject("analysis end time must be positive (got " +
                                std::to_string(end->value) + ")");
                     }
                 }
                 if (const auto* dt =
                         registry.try_get<Component::FixedTimeStep>(analysis_entity)) {
-                    if (!(dt->value > 0.0)) {
+                    if (!is_finite(dt->value) || !(dt->value > 0.0)) {
                         reject("analysis time step must be positive (got " +
                                std::to_string(dt->value) + ")");
                     }
@@ -687,7 +722,7 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         if (output_entity != entt::null && registry.valid(output_entity)) {
             if (const auto* interval =
                     registry.try_get<Component::OutputIntervalTime>(output_entity)) {
-                if (!(interval->interval_time > 0.0)) {
+                if (!is_finite(interval->interval_time) || !(interval->interval_time > 0.0)) {
                     reject("output interval must be positive (got " +
                            std::to_string(interval->interval_time) + ")");
                 }
@@ -809,6 +844,7 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     }
 
     registry.ctx().emplace<SolvePlan>(std::move(plan));
+    guard.published = true;
     result.ok = true;
     return result;
 }

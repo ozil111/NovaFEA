@@ -370,6 +370,9 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     };
     while (solver_state.accepted().time < endtime - time_done_tol) {
         const double t = solver_state.accepted().time;
+        if (solver_state.accepted().increment == std::numeric_limits<int>::max()) {
+            return analysis::Outcome::failure("NonlinearStatic: increment limit reached.");
+        }
         const int increment = solver_state.accepted().increment + 1;
         const double dt_candidate = solver_state.accepted().nonlinear.next_dt;
         double dt_try = std::min(dt_candidate, endtime - t);
@@ -386,6 +389,8 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
             if (dt_try < dt_min) {
                 spdlog::error("NonlinearStatic: time step {} below minimum {} in increment {}. Aborting.",
                               dt_try, dt_min, increment);
+                // 终止出口不得留下活动试算 (docs/state.md 第 3 节)。
+                solver_state.discard_trial();
                 return analysis::Outcome::failure(
                     "NonlinearStatic: time step fell below the minimum before the "
                     "analysis reached its end time.");
@@ -405,6 +410,10 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                     spdlog::info("  Time increment reduced to {} to meet next output time point {}",
                                  dt_step, t_new);
                 }
+            }
+            if (!std::isfinite(t_new) || t_new <= t) {
+                solver_state.discard_trial();
+                return analysis::Outcome::failure("NonlinearStatic: time cannot advance.");
             }
             if (limited_by_output && dt_step < dt_min) {
                 spdlog::warn("NonlinearStatic: increment {} uses time step {} below minimum {} "
@@ -475,18 +484,29 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
             // 在收敛的试算状态上评估乘子修正量 k*|g_n|: 超过容差时乘子已在
             // 试算对象中更新, 不提交本增量, 以更新后的乘子重跑同一增量
             // 的 Newton。同一目标内不丢弃试算, 暂存乘子继续有效 (P5)。
+            // 容差内的修正随候选一起提交; 外层次数用尽仍超差则拒绝本次尝试。
             if (has_alm_contact || has_alm_mortar) {
+                const auto reject_evaluation = [&solver_state]() {
+                    solver_state.discard_trial();
+                    return analysis::Outcome::failure(
+                        "NonlinearStatic: ALM multiplier correction evaluation failed.");
+                };
                 double corr = 0.0;
                 if (has_alm_contact) {
-                    corr = ImplicitContact::alm_augment_if_needed(
+                    const auto value = ImplicitContact::alm_augment_if_needed(
                         registry, trial.contact, u_trial);
+                    if (!value || !std::isfinite(*value)) return reject_evaluation();
+                    corr = *value;
                 }
                 if (has_alm_mortar) {
-                    corr = std::max(corr, ImplicitMortarContact::alm_augment_mortar(
-                                              registry, trial.mortar, u_trial));
+                    const auto value = ImplicitMortarContact::alm_augment_mortar(
+                        registry, trial.mortar, u_trial);
+                    if (!value || !std::isfinite(*value)) return reject_evaluation();
+                    corr = std::max(corr, *value);
                 }
                 const double alm_force_scale = F_ext.cwiseAbs().maxCoeff();
                 const double alm_tol = 1.0e-6 * alm_force_scale + 1.0e-9;
+                if (!std::isfinite(alm_tol)) return reject_evaluation();
                 if (corr > alm_tol) {
                     if (alm_outer + 1 < kMaxAlmOuter) {
                         ++alm_outer;
@@ -494,9 +514,22 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                                      alm_outer, corr, alm_tol);
                         continue;  // 不提交: 同一增量以更新后的乘子重解
                     }
-                    spdlog::warn("  ALM did not converge within {} outer iterations "
-                                 "(correction {:.3e} > tol {:.3e}); accepting state.",
-                                 kMaxAlmOuter, corr, alm_tol);
+                    // 外层次数用尽仍超差: 拒绝本次尝试 (docs/state.md 第 3 节)。
+                    // 候选连同暂存乘子整体丢弃; 自动模式按实际尝试步长缩步后
+                    // 从同一已接受状态重建候选, DIRECT 模式终止。
+                    spdlog::error("  ALM did not converge within {} outer iterations "
+                                  "(correction {:.3e} > tol {:.3e}); rejecting the increment.",
+                                  kMaxAlmOuter, corr, alm_tol);
+                    solver_state.discard_trial();
+                    if (direct_mode) {
+                        return analysis::Outcome::failure(
+                            "NonlinearStatic: ALM multiplier correction did not converge "
+                            "within the outer iteration limit (DIRECT mode).");
+                    }
+                    solver_state.begin_trial();
+                    dt_try = dt_step * kCutbackFactor;
+                    alm_outer = 0;
+                    continue;
                 }
             }
             alm_outer = 0;

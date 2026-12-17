@@ -9,6 +9,8 @@
 #include <gtest/gtest.h>
 
 #include "DataContext.h"
+#include "components/material_components.h"
+#include "prepare/PrepareAnalysis.h"
 #include "parser_abaqus/AbaqusParser.h"
 #include "mesh/TopologySystems.h"
 #include "components/mesh_components.h"
@@ -200,5 +202,30 @@ TEST(AbaqusParserSolidSection, MixedElsetC3D8RFirstPreservesPerElementSubtype) {
         ASSERT_TRUE(data_context.registry.valid(binding.section));
         ASSERT_TRUE(data_context.registry.all_of<Component::IntegrationPoints>(binding.section));
         EXPECT_EQ(1, data_context.registry.get<Component::IntegrationPoints>(binding.section).value);
+    }
+}
+
+TEST(AbaqusMaterial, DensityDoesNotSelectElasticity) {
+    for (bool density_first : {true, false}) {
+        const auto path = std::filesystem::temp_directory_path() / "nova_density_law.inp";
+        std::ofstream out(path);
+        out << kDeckHeader << "*ELEMENT, TYPE=C3D8R\n1,1,2,3,4,5,6,7,8\n*ELSET, ELSET=SOLID\n1\n"
+            << "*MATERIAL, NAME=RUBBER\n";
+        if (density_first) out << "*DENSITY\n1.25\n";
+        out << "*HYPERELASTIC, NEO HOOKE\n2.,0.1\n";
+        if (!density_first) out << "*DENSITY\n1.25\n";
+        out << "*SOLID SECTION, ELSET=SOLID, MATERIAL=RUBBER\n,\n";
+        out.close();
+        ASSERT_TRUE(out);
+        DataContext data;
+        ASSERT_TRUE(AbaqusParser::parse(path.string(), data));
+        auto& r = data.registry;
+        auto mats = r.view<Component::ReducedPolynomialParams>();
+        ASSERT_FALSE(mats.empty());
+        EXPECT_DOUBLE_EQ(r.get<Component::ReducedPolynomialParams>(mats.front()).rho, 1.25);
+        EXPECT_FALSE(r.all_of<Component::LinearElasticParams>(mats.front()));
+        ASSERT_TRUE(prepare::prepare(data, formulation::AnalysisKind::NonlinearStatic).ok);
+        EXPECT_EQ(prepare::plan(r)->elements.front().nonlinear_kernel,
+                  formulation::NonlinearKernel::C3D8RHyperelastic);
     }
 }

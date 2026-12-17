@@ -128,6 +128,7 @@ static bool subspace_iteration(
             return false;
         }
         const Eigen::VectorXd& lam_new = es.eigenvalues();  // ascending
+        if (!lam_new.allFinite()) return false;
         X = Z * es.eigenvectors();
 
         // Convergence on the requested lowest modes.
@@ -146,9 +147,10 @@ static bool subspace_iteration(
     }
 
     if (!converged) {
-        spdlog::warn("Modal: subspace iteration reached {} steps without "
+        spdlog::error("Modal: subspace iteration reached {} steps without "
                      "convergence (last relative change {:.3e}); results are "
                      "unconverged.", max_iter, last_delta);
+        return false;
     }
 
     eigenvalues_out = lam.head(num_modes);
