@@ -42,7 +42,7 @@ public:
      * @param trial candidate state; u / v / a are advanced in place
      * @param dt Time step size
      */
-    static void integrate(entt::registry& registry, const DofMap& dof_map,
+    static bool integrate(entt::registry& registry, const DofMap& dof_map,
                           const std::vector<char>& is_constrained,
                           state::AcceptedState& trial, double dt);
 

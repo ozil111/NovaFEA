@@ -46,6 +46,14 @@ lake build
 | `NovaFEA/Theorems/ScopeGaps.lean` | 02 阶段的合法实例与反例 |
 | `NovaFEA/Theorems/Composition.lean` | 算子组合安全：已接受只读、失败不部分提交、写入不越界、独立算子可交换、cutback 后重求值 |
 | `NovaFEA/Theorems/CompositionGaps.lean` | 03 阶段的合法实例与反例 |
+| `NovaFEA/Core/Control.lean` | 分析流程控制：候选步长、精确输出时刻截断、缩步与涨步、增量初值外推、完成判定 |
+| `NovaFEA/Core/Output.lean` | 结果帧、索引、采样网格与“失败帧不入索引” |
+| `NovaFEA/Semantics/Step.lean` | 单个增量的控制流（步长由控制器决定）、重试预算度量 |
+| `NovaFEA/Semantics/Analysis.lean` | 完整分析流程：多增量循环、帧输出、收尾交付、分析入口 |
+| `NovaFEA/Semantics/Explicit.lean` | 显式动力学：u/v/a 与时间、增量一次提交，镜像在提交后写入 |
+| `NovaFEA/Semantics/OneShot.lean` | 一步完成型分析（线性静力、模态）的完成条件 |
+| `NovaFEA/Theorems/Progression.lean` | 增量单调、拒绝不推进控制器历史、终止无候选、失败帧不入索引、终止性 |
+| `NovaFEA/Theorems/ProgressionGaps.lean` | 04 阶段的合法实例与反例 |
 
 ## 模型与 C++ 的对应
 
@@ -443,3 +451,95 @@ ALM 增广与历史提交）、`NonlinearStaticConstraints.cpp` 的 `build_force
 - `twoBlockPlan` 和 `checked_chain_runs` 验证合法计划可执行。`duplicate_rejected`、`conflict_rejected`、`hiddenRead_rejected` 分别排除重复来源、多个写者和通过失败分支偷读历史。单个算子返回的写列表也须无重复。绑定身份和内核内部贡献的正确性仍由调用方保证。
 - `local_failure_propagates` 覆盖任意成功前缀和任意后缀。`prepared_commit_no_staged` 要求经 `prepareContactHistory` 后成功接受，普通和 mortar 暂存标志均已清除。旧的只复制乘子策略保留在 `legacy_leaks_staged`。接触分离、摩擦与接受判据不由该定理保证。
 - 双块 Lean 示例额外加入一般接触以检查共享归约。JSONC 算例只有罚 tie。C++ 可在装配失败时保留局部结果，Newton 和 runner 在试算边界拒绝并丢弃。
+
+## 完整分析流程与跨步推进（04 阶段）
+
+从单个增量扩展到完整分析步、跨步衔接与多种分析流程：把候选步长、输出时刻截断、
+缩步与涨步、初值外推和完成判定从脚本移回控制流，环境只提供本轮数值结果。
+
+对应 `system/nonlinearstatic_runner.cpp`（增量循环、涨步/缩步、输出时刻截断、帧输出与收尾）、
+`system/nonlinearstatic/NonlinearStaticOutput.cpp`（帧索引）、`system/nonlinearstatic/NonlinearNewton.cpp`
+（增量初值外推）、`system/explicit_runner.cpp` 与 `system/explicit/ExplicitSolver.cpp`（显式 u/v/a 与镜像）、
+`system/linearstatic_runner.cpp` 与 `system/modal_runner.cpp`（一步完成型分析）。
+
+### 模型与 C++ 的对应
+
+| Lean | C++ |
+| --- | --- |
+| `Control` | `prepare::NonlinearStaticControl` 及其输出设置（准备阶段绑定） |
+| `Control.finished` | `while (accepted.time < endtime - time_done_tol)` |
+| `Control.candidateDt` | `dt_try = min(dt_candidate, endtime - t)` |
+| `Control.nextOutput` / `clipStep` | `next_output_time` 与输出时刻截断（只缩短本次尝试） |
+| `cutbackDt` / `growDt` / `Control.grows` | `kCutbackFactor`、`kIncreaseFactor`、`kIncreaseIterations` 与涨步判断 |
+| `Control.nextControl` / `commitFields` | 提交边界对 `trial.nonlinear` / `trial.time` / `trial.increment` 的赋值 |
+| `Control.extrapolates` / `extrapolate` / `initialGuess` | `NonlinearNewton.cpp` 的 `extrapolated` 与线性外推初值 |
+| `StepEnv.report` | `run_newton_attempt`、ALM 增广、`commit_contact_state` 的可观察结果 |
+| `StepEnv.frameOk` / `collectionOk` | `output_frame_if_due`、`write_final_frame_if_needed` / `write_pvd` / `write_contact_csv` |
+| `Ledger` / `appendFrame` / `frameDue` | `frame_records_`、`output_index_`、`next_output_time_`、`is_requested_output_time` |
+| `runStepAux` / `runStep` | 增量循环与 `discard_trial(); begin_trial();` |
+| `runAnalysisAux` / `deliver` / `startRun` | 增量外层循环、收尾输出、`reset()` + `bind()` + `seed()` + `begin_frame_series` |
+| `explicitStep` / `integrateFields` / `explicitStepRun` | 显式一步：候选上积分 u/v/a、`accept_trial()`、提交后 `write_mirrors` |
+| `runOneShot` | 线性静力与模态的完成条件（不使用状态层） |
+
+### 定理清单
+
+| 定理 | 位置 | 验证的设计性质 |
+| --- | --- | --- |
+| `step_post` | Progression | 步长下限为正、容差非负时，对任意环境和重试预算，接受时试算结束、时间与增量号一起推进、实际步长为正且不超过候选步长、控制器历史记录本增量起点；终止失败保留已接受状态且不留活动试算 |
+| `rejection_keeps_controller_history` | Progression | 被拒绝的试算（终止失败、预算耗尽）不推进控制器历史 |
+| `step_accepted_advances` | Progression | 接受一次增量后时间严格前进、增量号加一 |
+| `step_terminates` | Progression | 步长下限为正时，重试预算有可计算的充分界（`retryMeasure`），控制流不会耗尽预算 |
+| `analysis_terminates` | Progression | 步长下限为正、容差非负、候选步长有界、预算足够时，完整分析必定交付结果或明确失败 |
+| `analysis_time_monotone` | Progression | 已接受时间与增量号在整个分析过程中单调不减 |
+| `analysis_terminal_no_trial` | Progression | 终止时不存在活动试算（预算耗尽除外） |
+| `analysis_frameFailed_not_indexed` | Progression | 写帧失败时失败帧不进入结果索引 |
+| `delivered_requires_finished` | Progression | 报告交付结果时已接受时间满足终点容差 |
+| `startState_fresh` / `startRun_fresh` | Progression | 分析入口从空状态开始、世代递增，不继承上一次分析的运动状态与历史 |
+| `explicitStep_committed` / `explicit_mirror_after_commit` | Progression | 显式 u/v/a 与时间、增量一次提交；镜像只在提交后由已接受状态写入；加速度来自已接受构形 |
+| `explicit_terminates` | Progression | 步长为正时显式时间循环在可计算的步数内终止 |
+| `runOneShot_completed_iff_linear` / `runOneShot_completed_iff_modal` | Progression | 一步完成型分析按自身完成条件判定 |
+
+### 合法实例与反例
+
+`Theorems/ProgressionGaps.lean`：
+
+- **合法实例**：`twoBlock_analysis_delivered`（四个增量推进到终点并交付）、
+  `twoBlock_delivered_state`（时间 4、增量号 4、索引 5 帧）、
+  `twoBlock_output_clip_shortens_step`（候选 2 被输出时刻截到 1 仍被接受）、
+  `twoBlock_growth_after_two_fast_increments`（连续两个快速增量后候选步长 2 → 3）、
+  `twoBlock_auto_cutback_stops_below_min`（自动缩步到下限以下明确失败、已接受状态不变）、
+  `twoBlock_direct_stops_without_cutback`（DIRECT 立即终止）、
+  `twoBlock_frame_failure_keeps_increment`（提交后写帧失败保留增量、索引不变）。
+- **正步长前提**：`stalled_step_accepts_zero_dt`、`stalled_analysis_exhausts_budget`
+  （步长下限与初始步长为零时零步长被接受，时间不前进，分析永远到不了终点）。
+- **输出时刻截断**：`legacy_clip_can_go_backwards`（不跳过已到达时刻会截出反向步长）、
+  `contract_clip_skips_reached_time`。
+- **失败帧不入索引**：`legacy_index_keeps_failed_frame`（先记索引再写文件会把失败帧留在索引里）。
+- **不同分析不误用旧状态**：`keep_state_inherits_previous_analysis`（不 reset/seed 的入口沿用上一次的时间）。
+- **错误成功**：`legacy_finish_reports_success_early`（把“时间推进过”当完成会误报成功）。
+- **显式未绑定**：`explicit_unbound_commits_time_without_motion`（旧策略积分静默返回但时间与增量照常提交）。
+- **模态未收敛**：`modal_unconverged_reported_as_completed`（旧策略报告完成，当前规格拒绝）。
+- **一步完成型分析读状态**：`legacy_oneShot_depends_on_state`。
+- **预算耗尽**：`no_budget_no_attempt`（没有预算时不做任何尝试）。
+
+### 证明范围与验证
+
+- 环境（Newton、ALM、接触提交、写帧）由 `StepEnv` 给出，本阶段不对它做任何假设，
+  因此“Newton 必然收敛”不是任何定理的前提；终止结论都以显式前提给出。
+- 时间与步长用 `Int` 占位：0.25 缩步写作 `dt / 4`，1.5 涨步写作 `dt * 3 / 2`，
+  只保留单调性与严格性，不追求与浮点逐位一致。精确输出时刻由准备阶段推导后以升序列表给出。
+- 未覆盖：数值内核与浮点次序、线性求解、Newton/ALM 的实际收敛、接触与摩擦语义、
+  显式接触力、模态振型与质量变换、检查点与重启动（05 阶段）、帧号在写失败时的消耗、
+  采样网格与精确时刻的容差差异、时间平均力的零通量筛选规则。模型不证明 C++ 与 Lean 等价。
+- 在 `formal/` 运行 `lake build`（75 项），根导入覆盖全部新模块；关键定理的 `#print axioms`
+  只有 `propext`、`Classical.choice`、`Quot.sound` 或无依赖，没有 `sorry` 与自设公理。
+- 破坏性验证（`lake env lean --stdin` 临时副本，不改仓库文件）：
+  把缩步改成恒等使 `retryMeasure_cutback` 的结论失败；把下一个输出时刻改成“取列表首个时刻”
+  使 `clipStep_pos` 失败；把收尾的写帧失败分支改成先记索引使 `deliver_frameFailed_frame` 失败。
+
+### 04 审查补充
+
+- `startRun_unfinished` 要求新分析步长下限为正，容差非负且小于终点。入口重新绑定准备阶段提供的初始位移与接触表，拒绝未清除的暂存值。准备数据来源正确是环境前提。`normal_entry_delivers` 从含旧候选的状态走完整入口。`runStep_within_end` 证明非线性静力接受的增量严格前进且不越过终点。
+- `StepEnv.report` 同时接收已接受状态和本轮候选接触表。`alm_retry_consumes_candidate` 要求第二轮读到第一轮暂存的 9 才能提交 10。`extrapolation_uses_actual_step` 用输出截断后的步长外推。`collection_failure_after_completion` 检查到达终点后仍可交付失败。
+- `startExplicit_fresh` 检查显式重新绑定。`explicitStep_commitFailed` 保证尺寸或提交错误时丢弃候选。`explicit_terminal` 从无候选、索引良构的起点证明退出无候选、完成时已达到或越过终点、失败帧不入索引。`explicit_delivery_iff` 另检查汇总输出。显式固定步长不截尾，模型保留实际积分时间。
+- C++ 两条推进路径均检查时间停滞和增量号溢出。线性静力无自由度、模态迭代未收敛时返回失败。一步型的 Lean 输入不含状态层，C++ 的跨分析隔离另由 RepeatSolve 测试覆盖。

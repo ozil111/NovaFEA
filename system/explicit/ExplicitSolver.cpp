@@ -26,12 +26,12 @@
 // the candidate state's u / v / a; the nodal components are mirrors written by
 // the driver after the commit.
 
-void ExplicitSolver::integrate(entt::registry& registry, const DofMap& dof_map,
+bool ExplicitSolver::integrate(entt::registry& registry, const DofMap& dof_map,
                                const std::vector<char>& is_constrained,
                                state::AcceptedState& trial, double dt) {
     const int ndof = dof_map.num_total_dofs;
     if (trial.u.size() != ndof || trial.v.size() != ndof || trial.a.size() != ndof) {
-        return;  // the driver must bind the state to the prepared dof numbering
+        return false;  // the driver must bind the state to the prepared dof numbering
     }
 
     // Step 1: acceleration a = M^-1 * (f_ext - f_int + f_contact). The candidate
@@ -89,6 +89,7 @@ void ExplicitSolver::integrate(entt::registry& registry, const DofMap& dof_map,
     // Step 4: displacement u_{t+1} = u_t + v_{t+1/2} * dt
     trial.v += trial.a * dt;
     trial.u += trial.v * dt;
+    return true;
 }
 
 double ExplicitSolver::compute_stable_timestep(entt::registry& registry) {

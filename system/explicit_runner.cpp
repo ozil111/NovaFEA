@@ -28,6 +28,8 @@
 #include "components/contact_components.h"
 #include "output/VtkExporter.h"
 #include "output/CsvExporter.h"
+#include <cmath>
+#include <limits>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -127,7 +129,7 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
     }
     
     // 6. Time step loop (dt, total_time from analysis entity when present)
-    double t = 0.0;
+
     double dt = 1e-6;
     double total_time = 1e-3;
     if (data_context.analysis_entity != entt::null && data_context.registry.valid(data_context.analysis_entity)) {
@@ -200,16 +202,24 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
         frame_records.emplace_back(0.0, frame_path(0).filename().string());
     }
     
-    int step_count = 0;
+    if (!std::isfinite(dt) || dt <= 0 || !std::isfinite(total_time) || total_time <= 0) {
+        return failure("Explicit: invalid time controls.");
+    }
     ContactHistory contact_history;
-    while (t < total_time) {
+    while (solver_state.accepted().time < total_time) {
+        const double start = solver_state.accepted().time;
+        const double next = start + dt;
+        if (!std::isfinite(next) || next <= start ||
+            solver_state.accepted().increment == std::numeric_limits<int>::max()) {
+            return failure("Explicit: time or increment cannot advance.");
+        }
         // Forces are evaluated on the accepted configuration (its mirrors).
         InternalForceSystem::reset_internal_forces(data_context.registry);
         InternalForceSystem::compute_internal_forces(data_context.registry);
 
         LoadSystem::reset_external_forces(data_context.registry);
-        LoadSystem::apply_nodal_loads(data_context.registry, t);
-        LoadSystem::apply_surface_pressures(data_context.registry, t);
+        LoadSystem::apply_nodal_loads(data_context.registry, start);
+        LoadSystem::apply_surface_pressures(data_context.registry, start);
 
         // Contact forces are always reset; they are only computed when the
         // model declares contact (a stale force must never leak into a run).
@@ -220,19 +230,23 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
 
         // 试算 → 积分 → 提交: 位移、速度、加速度与时间在同一逻辑边界生效。
         state::AcceptedState& trial = solver_state.begin_trial();
-        ExplicitSolver::integrate(data_context.registry, dof_map,
-                                  plan->spc_binding.is_constrained, trial, dt);
-        trial.time = t + dt;
+        if (!ExplicitSolver::integrate(data_context.registry, dof_map,
+                                       plan->spc_binding.is_constrained, trial, dt)) {
+            solver_state.discard_trial();
+            return failure("Explicit: integration state does not match the DOF map.");
+        }
+        trial.time = next;
         trial.increment = solver_state.accepted().increment + 1;
         const state::CommitResult committed = solver_state.accept_trial();
         if (!committed.ok) {
+            solver_state.discard_trial();
             spdlog::error("Explicit: state commit failed: {}", committed.error);
             return failure("Explicit: state commit failed: " + committed.error);
         }
         write_mirrors(solver_state.accepted());
 
-        t += dt;
-        step_count++;
+        const double t = solver_state.accepted().time;
+        const int step_count = solver_state.accepted().increment;
 
         // Sample contact/system diagnostics once per step
         if (has_contact) {
@@ -268,11 +282,11 @@ analysis::Outcome run_explicit_solver(DataContext& data_context) {
         
         // Output progress every 100 steps
         if (step_count % 100 == 0) {
-            spdlog::info("Time: {:.6e} s, Step: {}", t, step_count);
+            spdlog::info("Time: {:.6e} s, Step: {}", solver_state.accepted().time, solver_state.accepted().increment);
         }
     }
     
-    spdlog::info("Explicit solver completed. Final time: {:.6e} s, Total steps: {}", t, step_count);
+    spdlog::info("Explicit solver completed. Final time: {:.6e} s, Total steps: {}", solver_state.accepted().time, solver_state.accepted().increment);
 
     // PVD collection (with --output): lists the XML .vtu series frames. The
     // legacy .vtk final frame exported by the CLI layer is not part of the

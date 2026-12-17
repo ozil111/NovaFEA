@@ -370,6 +370,9 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
     };
     while (solver_state.accepted().time < endtime - time_done_tol) {
         const double t = solver_state.accepted().time;
+        if (solver_state.accepted().increment == std::numeric_limits<int>::max()) {
+            return analysis::Outcome::failure("NonlinearStatic: increment limit reached.");
+        }
         const int increment = solver_state.accepted().increment + 1;
         const double dt_candidate = solver_state.accepted().nonlinear.next_dt;
         double dt_try = std::min(dt_candidate, endtime - t);
@@ -407,6 +410,10 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                     spdlog::info("  Time increment reduced to {} to meet next output time point {}",
                                  dt_step, t_new);
                 }
+            }
+            if (!std::isfinite(t_new) || t_new <= t) {
+                solver_state.discard_trial();
+                return analysis::Outcome::failure("NonlinearStatic: time cannot advance.");
             }
             if (limited_by_output && dt_step < dt_min) {
                 spdlog::warn("NonlinearStatic: increment {} uses time step {} below minimum {} "
