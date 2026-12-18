@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 312" width="960" height="312" role="img" aria-labelledby="title desc">
+  <title id="title">NovaFEA · Four bricks in pure bending</title>
+  <desc id="desc">Transverse displacement relative to the end chord at nodes 1, 5, 9, 13 and 17. C3D8I reaches nearly twice the midspan deflection of C3D8 on this mesh.</desc>
+  <rect width="960" height="312" rx="14" fill="#101d30"/>
+  <g font-family="Arial, sans-serif" fill="#eef5ff">
+    <text x="42" y="45" font-size="24" font-weight="bold">Pure bending</text>
+    <text x="42" y="72" font-size="16" fill="#b0c2d9">4 elements · 20 nodes</text>
+    <text x="705" y="45" font-size="16" fill="#b0c2d9">MIDSPAN DEFLECTION</text>
+    <g stroke="#31455e" stroke-dasharray="4 5">
+      <path d="M48 104V264M198 104V264M348 104V264M498 104V264M648 104V264"/>
+      <path d="M48 184H648M48 264H648"/>
+    </g>
+    <path d="M48 104H648" stroke="#8da7c7"/>
+    <g fill="#b0c2d9" font-size="16" text-anchor="middle">
+      <text x="48" y="293">1</text><text x="198" y="293">5</text><text x="348" y="293">9</text><text x="498" y="293">13</text><text x="648" y="293">17</text>
+      <text x="348" y="95">end chord</text>
+    </g>
+    <!-- 200000 vertical pixels per model length unit. Straight segments join sampled nodes. -->
+    <g fill="#ffb66b">
+      <path d="M48 104L198 164.667 348 184.889 498 164.667 648 104" stroke="#ffb66b" stroke-width="4" fill="none"/>
+      <path d="M192 158.667h12v12h-12zM342 178.889h12v12h-12zM492 158.667h12v12h-12zM706 89h12v12h-12z"/>
+      <text x="732" y="102" font-size="20">C3D8</text>
+      <text x="705" y="144" font-size="34" font-weight="bold">0.0004044</text>
+    </g>
+    <g fill="#58e1cc">
+      <path d="M48 104L198 224 348 264 498 224 648 104" stroke="#58e1cc" stroke-width="4" fill="none"/>
+      <circle cx="198" cy="224" r="7"/><circle cx="348" cy="264" r="7"/><circle cx="498" cy="224" r="7"/><circle cx="712" cy="210" r="7"/>
+      <text x="732" y="217" font-size="20">C3D8I</text>
+      <text x="705" y="259" font-size="34" font-weight="bold">0.0008000</text>
+    </g>
+    <circle cx="48" cy="104" r="7"/><circle cx="648" cy="104" r="7"/>
+  </g>
+</svg>

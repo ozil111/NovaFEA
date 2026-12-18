@@ -1,105 +1,57 @@
 # NovaFEA
 
-[![License](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
+**An open-source structural finite element solver written in C++20.**
 
-**NovaFEA** 是一个工业有限元软件的开源替代项目。包括隐式结构求解器和显式结构求解器。
+[简体中文](README.zh-CN.md) · [Build](#build) · [CLI manual](docs/manual.md) · [MPL 2.0](LICENSE)
 
-[NovaFEA 的核心设计](docs/design.md)从一个双块拉伸算例出发，介绍模型、离散问题和已接受状态。
+## How far can an open-source finite element solver go?
 
-## 核心特性
+I started NovaFEA to learn how solvers work. Then I ran a four-element beam through NovaFEA and Abaqus. The largest absolute difference in the displacement CSV was **8.15 × 10⁻¹¹** in the model’s length units. That made me wonder what it would take to build an open solver that engineers could test and trust.
 
-当前支持的求解功能：
+That figure comes from [one C3D8I pure bending test](docs/validation/20261201T071013284477Z.md). All five displacement comparisons in that run passed. [Geometrically nonlinear bending](docs/validation/20261215T071006685702Z.md) has its own tolerances and results.
 
-- **单元**：C3D8R 八节点六面体（单点缩减积分，几何非线性路径采用 Puso, Michael A.. “A highly efficient enhanced assumed strain physically stabilized hexahedral element.” International Journal for Numerical Methods in Engineering 49 (2000): 1029-1064 的 EAS 稳定化；行为对标 Abaqus C3D8R）；C3D8 全积分八节点六面体；C3D8I 不相容模式八节点六面体（13 个内部自由度逐单元静力凝聚，含 NLGEOM 大变形内核，仅线弹性）；Tet4 四节点四面体（含 NLGEOM 大变形内核）；C3D10 二阶四面体（线性静力与结果导出，暂不支持非线性/显式/接触）
-- **材料**：各向同性线弹性；减缩多项式（N=1..3，含 Yeoh 与 NEO HOOKE）超弹性，支持试验数据拟合
-- **分析类型**：线性静力；隐式几何非线性静力（Newton-Raphson + cutback，跟随载荷、指定位移加载）；显式动力学（中心差分 + 集中质量，CFL 稳定步长估算）
-- **接触**：penalty 节点对面通用接触（含库仑摩擦、增广拉格朗日法向）；Puso & Laursen mortar 面对面接触；接触诊断 CSV 输出
-- **绑定约束**：面面绑定（mesh tying），支持 penalty 与 dual mortar（Puso & Laursen 2004）自由度消元两种方法；mortar 消元支持线性与非线性静力路径、不匹配网格与从节点 ADJUST 重定位，行为对标 Abaqus `*TIE`（SURFACE TO SURFACE）
-- **载荷与边界**：节点集中力（`*CLOAD`）、面压（`*DSLOAD`）、SPC 位移约束（含指定位移加载）、幅值曲线（线性/周期）
-- **输入输出**：Abaqus INP 解析/导出、JSON/JSONC 原生格式双向、VTK 与 Abaqus 兼容 CSV 结果输出
-- **验证与回归分离**：开发时使用 Abaqus 校核；日常与 CI 使用已冻结的 NovaFEA 输出回归。[测试流程](docs/testing.md) · [验证记录](docs/validation/README.md)
+**Matching Abaqus is a milestone. Matching reality is the goal.** [The story behind NovaFEA](docs/how-far.md)
 
-## 安装与构建
+## Try the beam
 
-项目使用 `vcpkg`管理 C++ 依赖，并提供了一套脚本来简化环境配置。
+After [building](#build), run these commands from the repository root. The first shows which formulation the [input](test_case/implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect.inp) selected. The next two solve the C3D8I and C3D8 variants. All three run without Abaqus.
 
-### 1. 依赖管理 (Vcpkg)
-
-在首次构建前，需安装 C++ 依赖项：
-
-- **Windows**: 运行 `.\build_scripts\vcpkg_install.bat`
-- **Linux/macOS**: 运行 `./build_scripts/vcpkg_install.sh`
-
-该脚本会自动下载并引导 vcpkg，随后安装 `vcpkg.json`中定义的所有库。
-
-> **Linux/macOS 前置条件**：需要 `cmake >= 3.19`、`ninja` 和支持 C++20 的编译器（GCC/Clang）；
-> vcpkg 需可通过 `vcpkg` 命令访问，或设置环境变量 `VCPKG_ROOT`（CMake 据此定位 vcpkg 工具链）。
-> Linux 构建使用 `linux` / `linux-release` 预设，即沿用原有命令：
-> `python run_build_and_test.py --build --itest --mode release`。
-
-### 2. 自动化构建与测试工具
-
-我们推荐使用根目录下的 `run_build_and_test.py`脚本，它整合了构建与集成测试流程。
-
-**基本用法：**
-
-```bash
-python run_build_and_test.py [OPTIONS]
+```sh
+./bin/Release/NovaFEA_app -i test_case/implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect.inp --explain
+./bin/Release/NovaFEA_app -i test_case/implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect.inp --output-csv incompatible
+./bin/Release/NovaFEA_app -i test_case/implicit/element/c3d8i/c3d8i_bend_rect/c3d8i_bend_rect_c3d8.inp --output-csv full
 ```
 
-**常用选项：**
+In `incompatible_disp.csv`, look for node 9. Its transverse displacement `u2` should be about **0.0008**. In each `*_disp.csv`, compute `(u2[1] + u2[17]) / 2 - u2[9]` using node labels. Expect midspan deflections of 0.0008000 and 0.0004044, respectively.
 
-- `--build`: 执行 CMake 构建流程。
-- `--itest`: 运行回归测试（位于 `test_case/`目录，默认不需要 Abaqus）。
-- `--suite {regression, validation}`: 选择回归或开发阶段的 Abaqus 验证。
-- `--mode {debug, release, gcc, gcc-release, msvc, msvc-release}`: 指定构建模式（默认为 `debug`）。
-- `--rebuild`: 在构建前清理之前的构建目录。
+## Solver scope
 
-**示例：**
+- Linear and geometrically nonlinear statics, modal analysis and explicit dynamics. Examples include hyperelasticity, frictional contact and ties between nonmatching meshes.
+- [JSON/JSONC](docs/json_format_reference.md) and a subset of Abaqus INP in, VTK and CSV out. Check combinations with `--explain` or inspect the [formulation registry](system/element/FormulationRegistry.cpp).
+- [Solid Core](docs/design.md) separates the input model, discrete problem and accepted state. [Lean 4 proofs](formal/CONTRACT_INDEX.md) cover selected properties of the formal model. [Numerical comparisons](docs/validation) exercise the C++ solver.
 
-```bash
-# 构建并运行集成测试
-python run_build_and_test.py --build --itest
+## Build
+
+Use a C++20 compiler, CMake 3.30+, Python 3.12 and a bootstrapped vcpkg. Run from the repository root in an active Python environment. The example and regression suite run without Abaqus.
+
+```sh
+git clone https://github.com/ozil111/NovaFEA.git
+cd NovaFEA
+python -m pip install -r requirements.txt
 ```
 
-### VS Code 与 clangd
+**Linux** · Install Ninja and set `VCPKG_ROOT` to the vcpkg checkout.
 
-把当前 worktree 根目录作为 VS Code 文件夹打开。安装 clangd 和 CMake Tools 扩展，选择 Ninja 预设（Windows 可用 `default` 或 `release`，Linux 可用 `linux`）。CMake Tools 配置成功后会将当前 worktree 的 `compile_commands.json` 复制到根目录，clangd 会自动读取。首次配置需要先准备好 vcpkg 依赖。
+```sh
+"$VCPKG_ROOT/vcpkg" install --triplet x64-linux
+python run_build_and_test.py --build --itest --mode release
+```
 
-如果用命令行配置，也可以将当前 worktree 构建目录里的 `compile_commands.json` 复制到该 worktree 根目录。
-
-## 测试框架
-
-基于 `symtest-cli`，默认回归无需安装 Abaqus；开发阶段保留显式选择的 Abaqus 验证。Python 依赖及版本统一以 [requirements.txt](requirements.txt) 为准，本地和 CI 使用同一安装入口。
+**Windows** · Use Visual Studio 2022 with Desktop development with C++. The `msvc_release` [preset](CMakePresets.json) assumes vcpkg is at `D:/Document/vcpkg`. Adjust its `toolchainFile` for your installation or use the [CI build commands](.github/workflows/ci.yml).
 
 ```powershell
-python -m pip install -r requirements.txt
-# 日常 / CI：当前 NovaFEA 与冻结的 NovaFEA 结果比较
-symtest run --workspace test_case
-# 开发：重新运行 Abaqus 校核（提取脚本位于 extern/extractODB 子模块，
-# 克隆后先执行 git submodule update --init）
-python test_case/validate_solver.py --mode release --workers 1
-# 验证全部通过后更新 NovaFEA 回归基准，并保存验证文档
-python test_case/validate_solver.py --mode release --promote-baseline --workers 1
+D:/Document/vcpkg/vcpkg.exe install --triplet x64-windows
+python run_build_and_test.py --build --itest --mode msvc-release
 ```
 
-详细命令、容差、产物与提交规则见 [测试说明](docs/testing.md)。实际 Abaqus 对照结果见 [验证记录](docs/validation/README.md)。
-
-## 目录结构
-
-```markdown
-.
-├── system/             # C++ 求解系统（单元、材料、装配、时间积分、IO 等）
-├── data_center/        # C++ 核心数据（网格、组件、上下文等）
-├── extern/fea_codegen/ # FEA 代码生成器（git submodule）
-├── docs/demos/jax/     # JAX 示例脚本
-├── case/               # 仿真算例输入文件
-├── build_scripts/      # 基础构建脚本 (vcpkg_install, build)
-├── test_case/          # 基于 cli-test-framework 的集成测试
-├── run_build_and_test.py # 统一工作流脚本
-└── vcpkg.json          # C++ 依赖定义
-```
-
-## 许可
-
-本项目采用[Mozilla Public License 2.0 (MPL-2.0)](LICENSE) 许可证
+`--itest` compares against frozen NovaFEA outputs. To compare with a fresh Abaqus run, follow the [validation workflow](docs/testing.md) with the `extern/extractODB` submodule.
