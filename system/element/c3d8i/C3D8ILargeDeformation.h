@@ -12,7 +12,7 @@
 
 // -------------------------------------------------------------------
 // **C3D8I 大变形 (NLGEOM) 单元内核 — 8 高斯点 Hughes-Winget 中点增量
-//   + 当前构形不可压缩模式 (13 个内部自由度逐增量静力凝聚)**
+//   + 当前构形不相容模式 (13 个内部自由度逐增量静力凝聚)**
 //
 // 首版目标: 让 C3D8I + NLGEOM 能被求解、被输出并进入与 Abaqus 的结果
 // 对比阶段, 不追求与 Abaqus 逐点一致。已知简化见下方「首版限制」。
@@ -23,7 +23,7 @@
 //   - 增量运动学: x_mid = x_n + (u_trial - u_n)/2, H = grad_mid(Δu),
 //     de_u = sym(H) (Voigt 工程剪), W = skew(H),
 //     dR = (I - W/2)^-1 (I + W/2) (Cayley 旋转);
-//   - 不可压缩模式 (Abaqus Theory "Continuum elements with incompatible
+//   - 不相容模式 (Abaqus Theory "Continuum elements with incompatible
 //     modes", 几何非线性一节): 不相容模式加在**增量变形梯度**上,
 //       ΔF̄ = ΔF + ΔF̃,  ΔF̃(ξ) = Δα_i·[j(0)/j(ξ)]|_t·ξ_i·t_t⁻¹
 //                          + Δβ_l·[j(0)/j(ξ)]|_t·ϑ_l·I,

@@ -56,7 +56,8 @@ constexpr Definition kDefinitions[] = {
      StiffnessKernel::C3D8R, MassKernel::Hex8, ForceKernel::C3D8R,
      NonlinearKernel::C3D8RLinearElastic},
 
-    // C3D4: linear tetrahedron (small strain and total-Lagrange SVK).
+    // C3D4: linear tetrahedron (small strain; NLGEOM uses the Hughes-Winget
+    // midpoint-increment Cauchy kernel, not total-Lagrange SVK).
     {"C3D4", "C3D4", 304, 4, 1,
      kLinearStiffness | kResidual | kTangent | kLumpedMass | kInternalForce,
      kLinearElastic,

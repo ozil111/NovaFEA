@@ -10,7 +10,7 @@
 
 当前支持的求解功能：
 
-- **单元**：C3D8R 八节点六面体（单点缩减积分，几何非线性路径采用 Puso, Michael A.. “A highly efficient enhanced assumed strain physically stabilized hexahedral element.” International Journal for Numerical Methods in Engineering 49 (2000): 1029-1064 的 EAS 稳定化；行为对标 Abaqus C3D8R）；C3D8 全积分八节点六面体；Tet4 四节点四面体（含 NLGEOM 大变形内核）；C3D10 二阶四面体（线性静力与结果导出，暂不支持非线性/显式/接触）
+- **单元**：C3D8R 八节点六面体（单点缩减积分，几何非线性路径采用 Puso, Michael A.. “A highly efficient enhanced assumed strain physically stabilized hexahedral element.” International Journal for Numerical Methods in Engineering 49 (2000): 1029-1064 的 EAS 稳定化；行为对标 Abaqus C3D8R）；C3D8 全积分八节点六面体；C3D8I 不相容模式八节点六面体（13 个内部自由度逐单元静力凝聚，含 NLGEOM 大变形内核，仅线弹性）；Tet4 四节点四面体（含 NLGEOM 大变形内核）；C3D10 二阶四面体（线性静力与结果导出，暂不支持非线性/显式/接触）
 - **材料**：各向同性线弹性；减缩多项式（N=1..3，含 Yeoh 与 NEO HOOKE）超弹性，支持试验数据拟合
 - **分析类型**：线性静力；隐式几何非线性静力（Newton-Raphson + cutback，跟随载荷、指定位移加载）；显式动力学（中心差分 + 集中质量，CFL 稳定步长估算）
 - **接触**：penalty 节点对面通用接触（含库仑摩擦、增广拉格朗日法向）；Puso & Laursen mortar 面对面接触；接触诊断 CSV 输出

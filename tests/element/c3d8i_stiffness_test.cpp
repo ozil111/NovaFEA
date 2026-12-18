@@ -6,7 +6,7 @@
  * Copyright (c) 2025 NovaFEA. All rights reserved.
  */
 //
-// C3D8I 不可压缩模式单元核的物理性质测试。
+// C3D8I 不相容模式单元核的物理性质测试。
 //
 // 覆盖三项与 Abaqus 公式直接对应的性质：
 //   1. 畸变网格上的常应变 patch test：体积因子 j(0)/j(ξ) 使 ∫G̃ dV = 0，
@@ -242,7 +242,7 @@ TEST(C3D8IStiffness, StiffnessIsSymmetricAndSofterInBendingThanC3D8) {
     const double energy_i = 0.5 * u.dot(Ki * u);
     const double energy_f = 0.5 * u.dot(Kf * u);
     EXPECT_GT(energy_i, 0.0);
-    // 单元素弯曲场下 C3D8I 的寄生剪应变被不可压缩模式吸收，能量更低
+    // 单元素弯曲场下 C3D8I 的寄生剪应变被不相容模式吸收，能量更低
     //（多单元梁的曲率判据见 validation 套件 element_c3d8i_bend_rect）。
     EXPECT_LT(energy_i, 0.9 * energy_f)
         << "incompatible modes must remove part of the parasitic shear of full integration";

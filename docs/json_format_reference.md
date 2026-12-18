@@ -163,7 +163,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 
 **字段说明**：
 - `integration_network`：积分点数（如 Hex8 全积分 8 或每方向 2、缩减积分 1）
-- `formulation`：显式单元公式名，可选。接受 Abaqus 名（`C3D8`、`C3D8R`、`C3D4`、`C3D10`、`C3D20`）与 Simdroid 名（`Hex8`、`Hex8RPH`、`Tet4` 等）。省略时按 `integration_network` 推导：308 且 1 点 → `C3D8R`，308 且 2 或 8 点 → `C3D8`，304 → `C3D4`，310(4 点) → `C3D10`，320(27 点) → `C3D20`。显式值与积分点规则冲突（如 `C3D8R` 配 8 点）会在准备阶段报错。
+- `formulation`：显式单元公式名，可选。接受 Abaqus 名（`C3D8`、`C3D8I`、`C3D8R`、`C3D4`、`C3D10`、`C3D20`）与 Simdroid 名（`Hex8`、`Hex8RPH`、`Tet4` 等）。省略时按 `integration_network` 推导：308 且 1 点 → `C3D8R`，308 且 2 或 8 点 → `C3D8`，304 → `C3D4`，310(4 点) → `C3D10`，320(27 点) → `C3D20`；`C3D8I` 与 `C3D8` 同为 8 点规则，无法由积分点推导，必须显式指定。显式值与积分点规则冲突（如 `C3D8R` 配 8 点）会在准备阶段报错。
 - `hourglass_control` 可取值：`eas`、`rph`、`enhanced`、`stiffness`、`relax_stiffness`、`standard`、`viscous`、`""`（无）。当前缩减积分内核固定使用 enhanced assumed strain：`eas`/`enhanced`/空值与之一致，其他取值会被记录为「已识别但未生效」警告，不影响求解。
 
 **说明**：
@@ -213,7 +213,7 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 - `pid` 必须指向已定义的 Property，否则该单元被跳过；重复 `eid` 也会被跳过
 - `nids` 中任一节点未定义会报错并**中止整个解析**
 
-> **注意**：当前求解器（线性静力 / 显式）主要实现 `308`（C3D8R）和 `304`（Tet4）的刚度/质量组装，其他类型仅保证解析与导出。
+> **注意**：当前求解器的刚度/质量组装内核覆盖 `308`（`C3D8R`、`C3D8`、`C3D8I`）和 `304`（`C3D4`），线性静力与非线性静力（NLGEOM）都可用；`310`（C3D10）、`320`（C3D20）只有线性静力刚度内核，其余类型仅保证解析与导出。显式分析目前只有 `C3D8R` 与 `C3D4` 有内力内核。
 
 ### 4. NodeSet（节点集）
 

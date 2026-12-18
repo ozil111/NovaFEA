@@ -6,12 +6,12 @@
  * Copyright (c) 2026 NovaFEA. All rights reserved.
  *
  * C3D8I 大变形 (NLGEOM) 单元内核 — 8 高斯点 Hughes-Winget 中点增量
- * + 当前构形不可压缩模式 (13 个内部自由度逐增量静力凝聚)。
+ * + 当前构形不相容模式 (13 个内部自由度逐增量静力凝聚)。
  *
  * 几何机械（高斯表、形函数导数、相对 Hadamard detJ 准则、增强模态矩阵
  * B_q 的布局）复用小应变 C3D8I 核 (C3D8IStiffnessMatrix.cpp)；增量运动学、
  * Cauchy 客观应力更新、当前构形内力与 FD 切线复用 C3D8 全积分大变形核
- * (C3D8LargeDeformation.cpp)。与两者的差别只有一处: 不可压缩模式的
+ * (C3D8LargeDeformation.cpp)。与两者的差别只有一处: 不相容模式的
  * Jacobian (t, j(ξ)) 取试算终点构形, 且内部自由度在每次残差求值内
  * 按当前构形虚功凝聚。
  */
@@ -135,7 +135,7 @@ bool config_gradients(const double* x, double xi, double eta, double zeta,
 }
 
 // -------------------------------------------------------------------
-// 单元中心 Jacobian t = ∂x/∂ξ|ξ=0（不可压缩模式梯度用）。
+// 单元中心 Jacobian t = ∂x/∂ξ|ξ=0（不相容模式梯度用）。
 // 准则同小应变 C3D8I 核 center_jacobian: det 非有限/非正或相对 Hadamard
 // 上界近奇异时返回 false。
 // -------------------------------------------------------------------
@@ -163,7 +163,7 @@ bool center_jacobian(const double* x, Matrix3d& t, double& det_t) {
 }
 
 // -------------------------------------------------------------------
-// 不可压缩模式应变矩阵 B_q = [B_α (6×9), B_β (6×4)]（布局同小应变核）。
+// 不相容模式应变矩阵 B_q = [B_α (6×9), B_β (6×4)]（布局同小应变核）。
 //   主模态（列 3·i+m：参数方向 i、位移分量 m）：
 //     G̃_mj = ξ_i·(t⁻¹)_ij·[j(0)/j(ξ)]·α_{i,m}
 //   体积模态（列 9+l）：ε_11 = ε_22 = ε_33 = ϑ_l·[j(0)/j(ξ)]
@@ -305,7 +305,7 @@ struct C3D8ILGCore {
     Vec13 dq = Vec13::Zero();         // 凝聚得到的内部自由度增量（诊断用）
 };
 
-// 8 点 HW 中点增量 + 不可压缩模式凝聚 + 逐 IP Cauchy 应力更新 + 当前构形内力。
+// 8 点 HW 中点增量 + 不相容模式凝聚 + 逐 IP Cauchy 应力更新 + 当前构形内力。
 // 纯函数: 每次试算均从已提交状态 (u_n, sigma_n^ip) 出发, 全部几何量按
 // 试算构形重算 (不做 rank-1 增量更新), 因此 FD 扰动与直接求值代数等价,
 // 且内部自由度凝聚随扰动一致变化 -> FD 切线是凝聚残差的一致线性化。
@@ -324,7 +324,7 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         x_end[i] = coords0[i] + u_trial[i];
     }
 
-    // --- 增量起点构形中心 Jacobian（不可压缩模式梯度用）---
+    // --- 增量起点构形中心 Jacobian（不相容模式梯度用）---
     // Abaqus 理论: ΔF̃(ξ) = [j(0)/j(ξ)]|_t · Δg̃(ξ) · t_t⁻¹, 其中
     // t_t = ∂x_t/∂ξ|ξ=0 与 j(ξ)|_t 均取**增量起点**构形。
     Matrix3d t_n = Matrix3d::Zero();
@@ -387,7 +387,7 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     }
 
     // --- 不动点凝聚: 13 个内部自由度的增量 ---
-    // 不可压缩模式同时参与中点运动学与应力旋转 (Abaqus 理论: 增强应变加在
+    // 不相容模式同时参与中点运动学与应力旋转 (Abaqus 理论: 增强应变加在
     // 增量变形梯度上, 中点梯度与旋转都作用在含增强梯度的总梯度上):
     //   ΔF̃_p = 主模态增强梯度, ΔF̃_v = 体积模态增强梯度,
     //   F_p   = ΔF + ΔF̃_p                 (含主模态的增量总梯度)
@@ -531,7 +531,7 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         // 静默求解另一个方程组, 使不动点收敛到并非平衡解的 Δq。
         const Eigen::FullPivLU<Mat13> lu(Kqq);
         if (!lu.isInvertible()) {
-            return core;  // 不可压缩模式刚度奇异 -> cutback
+            return core;  // 不相容模式刚度奇异 -> cutback
         }
         const Vec13 dq_new = lu.solve(rhs);
         if (!dq_new.allFinite()) {
