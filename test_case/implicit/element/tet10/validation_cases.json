@@ -1755,14 +1755,14 @@
             "baseline": "./implicit/element/tet10/t01_fx_lg/t01_fx_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t01_fx_lg/t01_fx_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t01_fx_lg/t01_fx_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t01_fx_lg/t01_fx_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -1849,14 +1849,14 @@
             "baseline": "./implicit/element/tet10/t01_fy_lg/t01_fy_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t01_fy_lg/t01_fy_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t01_fy_lg/t01_fy_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t01_fy_lg/t01_fy_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -1943,14 +1943,14 @@
             "baseline": "./implicit/element/tet10/t01_fz_lg/t01_fz_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t01_fz_lg/t01_fz_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t01_fz_lg/t01_fz_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t01_fz_lg/t01_fz_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -2037,14 +2037,14 @@
             "baseline": "./implicit/element/tet10/t02_e11_lg/t02_e11_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t02_e11_lg/t02_e11_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t02_e11_lg/t02_e11_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t02_e11_lg/t02_e11_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -2131,14 +2131,14 @@
             "baseline": "./implicit/element/tet10/t02_e22_lg/t02_e22_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t02_e22_lg/t02_e22_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t02_e22_lg/t02_e22_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t02_e22_lg/t02_e22_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -2225,14 +2225,14 @@
             "baseline": "./implicit/element/tet10/t02_e33_lg/t02_e33_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t02_e33_lg/t02_e33_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t02_e33_lg/t02_e33_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t02_e33_lg/t02_e33_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -2319,14 +2319,14 @@
             "baseline": "./implicit/element/tet10/t02_e12_lg/t02_e12_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t02_e12_lg/t02_e12_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t02_e12_lg/t02_e12_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t02_e12_lg/t02_e12_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -2413,14 +2413,14 @@
             "baseline": "./implicit/element/tet10/t02_e13_lg/t02_e13_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t02_e13_lg/t02_e13_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t02_e13_lg/t02_e13_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t02_e13_lg/t02_e13_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -2507,14 +2507,14 @@
             "baseline": "./implicit/element/tet10/t02_e23_lg/t02_e23_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t02_e23_lg/t02_e23_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t02_e23_lg/t02_e23_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t02_e23_lg/t02_e23_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -2601,14 +2601,14 @@
             "baseline": "./implicit/element/tet10/t03_tension_lg/t03_tension_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t03_tension_lg/t03_tension_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t03_tension_lg/t03_tension_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t03_tension_lg/t03_tension_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -2695,14 +2695,14 @@
             "baseline": "./implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -2789,14 +2789,14 @@
             "baseline": "./implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -2883,14 +2883,14 @@
             "baseline": "./implicit/element/tet10/t04_oblique_lg/t04_oblique_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t04_oblique_lg/t04_oblique_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t04_oblique_lg/t04_oblique_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t04_oblique_lg/t04_oblique_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -2977,14 +2977,14 @@
             "baseline": "./implicit/element/tet10/t04_rotated_lg/t04_rotated_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t04_rotated_lg/t04_rotated_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t04_rotated_lg/t04_rotated_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t04_rotated_lg/t04_rotated_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -3071,14 +3071,14 @@
             "baseline": "./implicit/element/tet10/t04_permuted_lg/t04_permuted_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t04_permuted_lg/t04_permuted_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t04_permuted_lg/t04_permuted_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t04_permuted_lg/t04_permuted_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -3165,14 +3165,14 @@
             "baseline": "./implicit/element/tet10/t05_tension_lg/t05_tension_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t05_tension_lg/t05_tension_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t05_tension_lg/t05_tension_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t05_tension_lg/t05_tension_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -3259,14 +3259,14 @@
             "baseline": "./implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
@@ -3353,14 +3353,14 @@
             "baseline": "./implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg_abaqus_disp.csv",
             "actual": "./implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg_abaqus_elements.csv",
             "actual": "./implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-05,
             "atol": 0.01
           }
         ]
