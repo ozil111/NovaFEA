@@ -7,7 +7,7 @@
  *
  * C3D10 (二阶四面体) 大变形 (NLGEOM) 单元内核 — 4 高斯点 Hughes-Winget 中点增量格式。
  * 算法约定复用 tet4_lg / c3d8_lg 的 HW 增量运动学 / Cauchy 应力增量更新 /
- * 当前构形内力 / FD 切线框架，几何机械（高斯表、形函数导数、相对 Hadamard
+ * 当前构形内力，几何计算（高斯表、形函数导数、相对 Hadamard
  * detJ 准则）复用小应变 Tet10 核 (Tet10StiffnessMatrix.cpp) 的约定，逐积分点
  * 独立计算：
  *   - 4 个高斯点（第 k 点 = 第 k 个体积坐标取 b，权重 w = 1/24），每点独立
@@ -16,7 +16,7 @@
  *     -> geom_ok=false -> 调用方 cutback；
  *   - sigma_trial^ip = dR^ip sigma_n^ip dR^ipᵀ + C : de^ip；
  *   - f_Aa = Σ_ip w·detJ_end^ip·sigma_aj^ip·∂N_A/∂x_j|_end；
- *   - 切线：对试位移的中心差分 FD + 对称化（装配端 LDLT 只读下三角）；
+ *   - 切线：终点构形材料刚度与试算应力几何刚度；
  *   - 逐 IP LE = 0.5 log(FFᵀ)（工程剪输出），EVOL = Σ w·detJ_end。
  */
 
@@ -25,10 +25,8 @@
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
-#include <algorithm>
 #include <array>
 #include <cmath>
-#include <limits>
 
 namespace tet10_lg {
 namespace {
@@ -36,7 +34,6 @@ namespace {
 using Eigen::Matrix3d;
 using Vec6 = Eigen::Matrix<double, 6, 1>;
 using Mat6 = Eigen::Matrix<double, 6, 6>;
-using Mat30 = Eigen::Matrix<double, 30, 30>;
 
 // 高斯点坐标与权重（与 Tet10StiffnessMatrix.cpp 同一张表）。
 constexpr double kGaussA = 0.13819660112501050798;  // (5-√5)/20
@@ -169,7 +166,7 @@ Mat6 tet10_dmat(double e, double nu) {
     return d;
 }
 
-// HW 核心计算结果（FD 切线复用；LE 仅 trial 输出需要，不在核心内计算）。
+// HW 核心计算结果（LE 仅 trial 输出需要，不在核心内计算）。
 struct Tet10LGCore {
     bool ok = false;
     std::array<Matrix3d, 4> sigma{};  // trial Cauchy 应力（逐 IP）
@@ -337,81 +334,34 @@ Tet10LGElementResult compute_tet10_lg_element(
         result.f_int[i] = core.f_int[i];
     }
 
-    // --- 4) 切线: 对试位移的中心差分 FD + 对称化 ---
-    //     步长由单元局部几何导出，与绝对坐标量级解耦（同 tet4_lg）：
-    //       h = 1e-5 * l_max（当前提交构形角点最大边长）；
-    //     数值下限 h_floor = 1e4 * eps * x_mag 仅在大坐标下生效。
+    // --- 4) 当前构形的对称空间切线，逐点全积分，无 B-bar 修正 ---
     if (need_tangent) {
-        double x_n_cur[30];
-        double l_max2 = 0.0, x_mag = 0.0;
-        for (int i = 0; i < 30; ++i) {
-            x_n_cur[i] = coords0[i] + u_n[i];
-            x_mag = std::max(x_mag, std::abs(x_n_cur[i]));
-        }
-        static constexpr int kEdges[6][2] = {
-            {0, 1}, {0, 2}, {0, 3}, {1, 2}, {1, 3}, {2, 3}};
-        for (const auto& edge : kEdges) {
-            double l2 = 0.0;
-            for (int d = 0; d < 3; ++d) {
-                const double dd = x_n_cur[3 * edge[0] + d] - x_n_cur[3 * edge[1] + d];
-                l2 += dd * dd;
-            }
-            l_max2 = std::max(l_max2, l2);
-        }
-        const double l_max = std::sqrt(l_max2);
-        const double h_floor = 1.0e4 * std::numeric_limits<double>::epsilon() * x_mag;
-        const double h_step = std::max(1.0e-5 * l_max, h_floor);
-        if (!std::isfinite(l_max) || !(h_step > 0.0) || !std::isfinite(h_step)) {
-            return result;  // 无有效局部尺度 -> cutback, 不产出无意义切线
-        }
-
-        Mat30 ke = Mat30::Zero();
-        double u_plus[30], u_minus[30];
-        double x_mid_p[30], x_mid_m[30], x_end_p[30], x_end_m[30];
-        for (int j = 0; j < 30; ++j) {
-            std::copy(u_trial, u_trial + 30, u_plus);
-            std::copy(u_trial, u_trial + 30, u_minus);
-            u_plus[j] += h_step;
-            u_minus[j] -= h_step;
-            for (int i = 0; i < 30; ++i) {
-                const double x_n_i = coords0[i] + u_n[i];
-                x_mid_p[i] = x_n_i + 0.5 * (u_plus[i] - u_n[i]);
-                x_mid_m[i] = x_n_i + 0.5 * (u_minus[i] - u_n[i]);
-                x_end_p[i] = coords0[i] + u_plus[i];
-                x_end_m[i] = coords0[i] + u_minus[i];
-            }
-            ConfigGeom geom_mid_p, geom_end_p, geom_mid_m, geom_end_m;
-            if (!build_config_geom(x_mid_p, geom_mid_p) ||
-                !build_config_geom(x_end_p, geom_end_p) ||
-                !build_config_geom(x_mid_m, geom_mid_m) ||
-                !build_config_geom(x_end_m, geom_end_m)) {
-                return result;  // 扰动构形失效 -> cutback, 不产出不一致切线
-            }
-            const Tet10LGCore rp =
-                tet10_lg_core(u_n, s_n, u_plus, E, nu, geom_mid_p, geom_end_p);
-            const Tet10LGCore rm =
-                tet10_lg_core(u_n, s_n, u_minus, E, nu, geom_mid_m, geom_end_m);
-            if (!rp.ok || !rm.ok) {
-                return result;
-            }
-            for (int i = 0; i < 30; ++i) {
-                ke(i, j) = (rp.f_int[i] - rm.f_int[i]) / (2.0 * h_step);
+        const Mat6 d = tet10_dmat(E, nu);
+        const double lambda = d(0, 1), mu = d(3, 3);
+        const Matrix3d identity = Matrix3d::Identity();
+        Eigen::Map<Eigen::Matrix<double, 30, 30, Eigen::RowMajor>> ke(result.ke);
+        for (int ip = 0; ip < 4; ++ip) {
+            const double w = kGaussWeight * geom_end.det[ip];
+            const Matrix3d& sigma = core.sigma[ip];
+            for (int A = 0; A < 10; ++A) {
+                const Eigen::Map<const Eigen::Vector3d> a(geom_end.grad[ip][A]);
+                const Eigen::Vector3d sa = sigma * a;
+                for (int B = 0; B <= A; ++B) {
+                    const Eigen::Map<const Eigen::Vector3d> b(geom_end.grad[ip][B]);
+                    const Eigen::Vector3d sb = sigma * b;
+                    const double ab = a.dot(b);
+                    // B_Aᵀ D B_B，剪应变按工程剪定义。
+                    const Matrix3d material = lambda * a * b.transpose()
+                        + mu * (ab * identity + b * a.transpose());
+                    // 客观应力率对应的几何项，使用终点试算 Cauchy 应力。
+                    const Matrix3d geometric = 0.5 * (a.dot(sb) * identity
+                        - ab * sigma - b * sa.transpose() - sb * a.transpose());
+                    ke.block<3, 3>(3*A, 3*B) += w * (material + geometric);
+                }
             }
         }
-        // 对称化 (装配端 LDLT 只读下三角会静默对称化)
-        for (int i = 0; i < 30; ++i) {
-            for (int j = i + 1; j < 30; ++j) {
-                const double k_sym = 0.5 * (ke(i, j) + ke(j, i));
-                ke(i, j) = k_sym;
-                ke(j, i) = k_sym;
-            }
-        }
-        // 行主序拷贝 (装配端 NonlinearAssembly.cpp 按 ke[i*30+j] 读取)
-        for (int r = 0; r < 30; ++r) {
-            for (int c = 0; c < 30; ++c) {
-                result.ke[r * 30 + c] = ke(r, c);
-            }
-        }
+        ke.triangularView<Eigen::StrictlyUpper>() = ke.transpose();
+        if (!ke.allFinite()) return result;
         result.tangent_valid = true;
     }
 

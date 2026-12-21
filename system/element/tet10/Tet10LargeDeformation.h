@@ -13,9 +13,6 @@
 // **C3D10 (二阶四面体) 大变形 (NLGEOM) 单元内核 — 4 高斯点 Hughes-Winget
 //   中点增量**
 //
-// 首版目标: 让 C3D10 + NLGEOM 能被求解、被输出并进入与 Abaqus 的结果对比
-// 阶段, 不追求与 Abaqus 逐点一致 (本轮为红灯阶段)。
-//
 // 算法约定与 tet4_lg / c3d8_lg / c3d8i_lg 同源:
 //   - 4 个高斯点 (与 Tet10StiffnessMatrix.cpp 同一张表: 第 k 个积分点 =
 //     第 k 个体积坐标取 b, 权重 w = 1/24), 每点独立运动学与 Cauchy 应力历史;
@@ -26,8 +23,7 @@
 //     (sigma_n 取自已提交 state_n.stress[ip], 首增量为零);
 //   - 内力为当前构形 Cauchy 应力格式:
 //     f_Aa = Σ_ip w·detJ_end·sigma_aj·∂N_A/∂x_j|_end;
-//   - 切线: 对试位移的中心差分 FD + 对称化 (参照 tet4_lg / c3d8i_lg;
-//     装配端 LDLT 只读下三角);
+//   - 切线: 终点构形逐点积分 BᵀDB 与试算 Cauchy 应力几何项 (对称空间切线);
 //   - trial 状态写 Component::C3D10LGState (4 IP Cauchy 应力 S、空间对数
 //     应变 LE = 0.5 log(FFᵀ) 且剪分量为工程剪、当前体积 EVOL)。
 //
@@ -37,7 +33,7 @@
 // 首版限制 (实现取舍, 不是隐含语义):
 //   1. 材料为小应变各向同性线弹性 D(E, ν) 的客观增量 (hypoelastic);
 //   2. 无 B-bar / 选择性缩减积分 (二阶四面体按 4 点全积分);
-//   3. 切线为 FD 切线, 不实现几何切线应力来源选择
+//   3. 几何项固定用试算应力，不支持切换应力来源
 //      (formulation::supports_geometry_stress_source 对本内核返回 false)。
 // -------------------------------------------------------------------
 
