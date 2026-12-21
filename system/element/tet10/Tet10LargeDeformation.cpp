@@ -22,6 +22,10 @@
 
 #include "Tet10LargeDeformation.h"
 
+#include "element/large_deformation/HughesWinget.h"
+#include "element/large_deformation/SpatialOperator.h"
+#include "element/large_deformation/SpatialTangent.h"
+
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
@@ -34,6 +38,7 @@ namespace {
 using Eigen::Matrix3d;
 using Vec6 = Eigen::Matrix<double, 6, 1>;
 using Mat6 = Eigen::Matrix<double, 6, 6>;
+namespace ld = element::large_deformation;
 
 // 高斯点坐标与权重（与 Tet10StiffnessMatrix.cpp 同一张表）。
 constexpr double kGaussA = 0.13819660112501050798;  // (5-√5)/20
@@ -186,11 +191,12 @@ Tet10LGCore tet10_lg_core(const double* u_n,
 
     for (int ip = 0; ip < 4; ++ip) {
         const double (&g_mid)[10][3] = geom_mid.grad[ip];
-        const double (&g_end)[10][3] = geom_end.grad[ip];
         const double det_end = geom_end.det[ip];
 
-        // --- HW 中点增量运动学（同 tet4_lg / c3d8_lg，逐 IP）---
-        // H = grad_mid(u_trial - u_n)
+        // --- HW 中点增量运动学 + Cauchy 应力增量更新（公共算子）---
+        // H = grad_mid(u_trial - u_n)；de = sym(H)（Voigt 工程剪）；
+        // dR = (I - W/2)^-1 (I + W/2)（Cayley 旋转）；
+        // sigma = dR sigma_n dR^T + C : de。
         Matrix3d h_inc = Matrix3d::Zero();
         for (int A = 0; A < 10; ++A) {
             for (int a = 0; a < 3; ++a) {
@@ -200,42 +206,20 @@ Tet10LGCore tet10_lg_core(const double* u_n,
                 }
             }
         }
-        // 增量应变（Voigt 工程剪 [11,22,33,12,23,13]）
-        Vec6 de;
-        de << h_inc(0, 0), h_inc(1, 1), h_inc(2, 2),
-            h_inc(0, 1) + h_inc(1, 0),
-            h_inc(1, 2) + h_inc(2, 1),
-            h_inc(0, 2) + h_inc(2, 0);
-        // Cayley 旋转: dR = (I - W/2)^-1 (I + W/2), W = skew(H)
-        const Matrix3d dw = 0.5 * (h_inc - h_inc.transpose());
-        const Matrix3d amat = Matrix3d::Identity() - 0.5 * dw;
-        const Matrix3d bmat = Matrix3d::Identity() + 0.5 * dw;
-        const Matrix3d dr = amat.inverse() * bmat;
-
-        // --- Cauchy 应力增量更新: sigma = dR sigma_n dR^T + C:de ---
-        const Vec6 ds = D * de;
-        Matrix3d& sig = core.sigma[static_cast<size_t>(ip)];
-        sig = dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
-        sig(0, 0) += ds(0);
-        sig(1, 1) += ds(1);
-        sig(2, 2) += ds(2);
-        sig(0, 1) += ds(3);
-        sig(1, 0) += ds(3);
-        sig(1, 2) += ds(4);
-        sig(2, 1) += ds(4);
-        sig(0, 2) += ds(5);
-        sig(2, 0) += ds(5);
+        const ld::HughesWingetUpdate update =
+            ld::update_stress(h_inc, s_n[static_cast<size_t>(ip)], D);
+        const Matrix3d& sig = update.trial_stress;
+        core.sigma[static_cast<size_t>(ip)] = sig;
 
         // --- 当前构形内力: f_Aa += w·detJ_end·sigma_aj·∂N_A/∂x_j|_end ---
+        // 公共内力 f_A = w·(s·g_A + p·v_A)，全积分单元 g_A = v_A。
         const double weight = kGaussWeight * det_end;
         core.evol += weight;
         for (int A = 0; A < 10; ++A) {
+            const Eigen::Map<const Eigen::Vector3d> g(geom_end.grad[ip][A]);
+            const Eigen::Vector3d f = ld::internal_force(sig, g, g, weight);
             for (int a = 0; a < 3; ++a) {
-                double acc = 0.0;
-                for (int j = 0; j < 3; ++j) {
-                    acc += sig(a, j) * g_end[A][j];
-                }
-                core.f_int[3 * A + a] += weight * acc;
+                core.f_int[3 * A + a] += f(a);
             }
         }
     }
@@ -335,28 +319,29 @@ Tet10LGElementResult compute_tet10_lg_element(
     }
 
     // --- 4) 当前构形的对称空间切线，逐点全积分，无 B-bar 修正 ---
+    // 公共算子: 材料块 w·B̄_AᵀDB̄_B (g_A = v_A 退化为 BᵀDB) 与几何块
+    // w·[G(g_A,g_B,s) + p·L_AB]，全积分单元 L_AB = −g_B·g_Aᵀ。
     if (need_tangent) {
         const Mat6 d = tet10_dmat(E, nu);
-        const double lambda = d(0, 1), mu = d(3, 3);
-        const Matrix3d identity = Matrix3d::Identity();
         Eigen::Map<Eigen::Matrix<double, 30, 30, Eigen::RowMajor>> ke(result.ke);
         for (int ip = 0; ip < 4; ++ip) {
             const double w = kGaussWeight * geom_end.det[ip];
             const Matrix3d& sigma = core.sigma[ip];
+            const double pressure =
+                (sigma(0, 0) + sigma(1, 1) + sigma(2, 2)) / 3.0;
+            const Matrix3d deviatoric = sigma - pressure * Matrix3d::Identity();
             for (int A = 0; A < 10; ++A) {
                 const Eigen::Map<const Eigen::Vector3d> a(geom_end.grad[ip][A]);
-                const Eigen::Vector3d sa = sigma * a;
                 for (int B = 0; B <= A; ++B) {
                     const Eigen::Map<const Eigen::Vector3d> b(geom_end.grad[ip][B]);
-                    const Eigen::Vector3d sb = sigma * b;
-                    const double ab = a.dot(b);
-                    // B_Aᵀ D B_B，剪应变按工程剪定义。
-                    const Matrix3d material = lambda * a * b.transpose()
-                        + mu * (ab * identity + b * a.transpose());
+                    const Matrix3d material =
+                        ld::material_tangent_block(a, a, b, b, d, w);
                     // 客观应力率对应的几何项，使用终点试算 Cauchy 应力。
-                    const Matrix3d geometric = 0.5 * (a.dot(sb) * identity
-                        - ab * sigma - b * sa.transpose() - sb * a.transpose());
-                    ke.block<3, 3>(3*A, 3*B) += w * (material + geometric);
+                    const Matrix3d geometric =
+                        ld::geometric_tangent_block(a, b, deviatoric, w)
+                        + ld::pressure_tangent_block(
+                              w * pressure, ld::local_volume_log_hessian(a, b));
+                    ke.block<3, 3>(3*A, 3*B) += material + geometric;
                 }
             }
         }

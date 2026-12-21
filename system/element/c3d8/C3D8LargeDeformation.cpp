@@ -30,6 +30,10 @@
 
 #include "C3D8LargeDeformation.h"
 
+#include "element/large_deformation/HughesWinget.h"
+#include "element/large_deformation/SpatialOperator.h"
+#include "element/large_deformation/SpatialTangent.h"
+
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
@@ -44,6 +48,7 @@ using Eigen::Matrix3d;
 using Vec6 = Eigen::Matrix<double, 6, 1>;
 using Mat6 = Eigen::Matrix<double, 6, 6>;
 using Mat24 = Eigen::Matrix<double, 24, 24>;
+namespace ld = element::large_deformation;
 
 // 节点参数坐标（与 C3D8StiffnessMatrix.cpp 一致，Abaqus 六面体节点编号）
 constexpr double kXiNode[8]   = {-1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0, -1.0};
@@ -235,7 +240,6 @@ C3D8LGCore c3d8_lg_core(const double* u_n,
     // --- Pass 2: 逐 IP HW 增量 + B-bar 应变修正 + 当前构形内力 ---
     for (int ip = 0; ip < 8; ++ip) {
         const double(&g_mid)[8][3] = geom_mid.grad[ip];
-        const double(&g_end)[8][3] = geom_end.grad[ip];
         const double det_end = geom_end.det[ip];
 
         // --- HW 中点增量运动学（同 tet4_lg，逐 IP）---
@@ -251,11 +255,7 @@ C3D8LGCore c3d8_lg_core(const double* u_n,
         }
         // 增量应变（Voigt 工程剪 [11,22,33,12,23,13]）+ 体积平均修正：
         // 正应变 dē_ii = H_ii + (⟨tr H⟩_mid − tr H)/3，剪分量不变。
-        Vec6 de;
-        de << h_inc(0, 0), h_inc(1, 1), h_inc(2, 2),
-            h_inc(0, 1) + h_inc(1, 0),
-            h_inc(1, 2) + h_inc(2, 1),
-            h_inc(0, 2) + h_inc(2, 0);
+        Vec6 de = ld::symmetric_strain_increment(h_inc);
         const double tr_h = h_inc(0, 0) + h_inc(1, 1) + h_inc(2, 2);
         double tr_h_avg = 0.0;  // ⟨tr H⟩ = Σ_{A,a} Δu_Aa·⟨∂N_A/∂x_a⟩_mid
         for (int A = 0; A < 8; ++A) {
@@ -268,46 +268,28 @@ C3D8LGCore c3d8_lg_core(const double* u_n,
         de(0) += vol_corr;
         de(1) += vol_corr;
         de(2) += vol_corr;
-        // Cayley 旋转: dR = (I - W/2)^-1 (I + W/2), W = skew(H)
-        const Matrix3d dw = 0.5 * (h_inc - h_inc.transpose());
-        const Matrix3d amat = Matrix3d::Identity() - 0.5 * dw;
-        const Matrix3d bmat = Matrix3d::Identity() + 0.5 * dw;
-        const Matrix3d dr = amat.inverse() * bmat;
-
-        // --- Cauchy 应力增量更新: sigma = dR sigma_n dR^T + C:dē ---
-        const Vec6 ds = D * de;
-        Matrix3d& sig = core.sigma[static_cast<size_t>(ip)];
-        sig = dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
+        // Cayley 旋转与 Cauchy 应力增量更新（公共算子）:
+        // sigma = dR sigma_n dR^T + C:de
+        const ld::HughesWingetUpdate update = ld::update_stress(
+            ld::cayley_rotation(h_inc), de, s_n[static_cast<size_t>(ip)], D);
+        const Matrix3d& sig = update.trial_stress;
+        core.sigma[static_cast<size_t>(ip)] = sig;
         // 旋转后的收敛应力（不含弹性增量），供几何切线按来源选用
-        core.sigma_rot[static_cast<size_t>(ip)] = sig;
-        sig(0, 0) += ds(0);
-        sig(1, 1) += ds(1);
-        sig(2, 2) += ds(2);
-        sig(0, 1) += ds(3);
-        sig(1, 0) += ds(3);
-        sig(1, 2) += ds(4);
-        sig(2, 1) += ds(4);
-        sig(0, 2) += ds(5);
-        sig(2, 0) += ds(5);
+        core.sigma_rot[static_cast<size_t>(ip)] = update.rotated_stress;
 
-        // --- 当前构形内力贡献（B̄ᵀ σ 体积修正项）---
-        // f_Aa += J̄·detJ0 · [ sigma_aj·grad_end(N_A)_j
-        //        + (tr σ/3)·(⟨∂N_A/∂x_a⟩_end − ∂N_A/∂x_a|_end) ]
-        // （修正体积权重 J̄ = V_end/V_0，lg09 内力候选 A/B；均匀变形下
-        //   J̄·detJ0 = detJ_end，退化回标准格式；平均梯度 avg_end 仍按
-        //   detJ_end 加权；EVOL 保持实际当前体积 Σ detJ_end）
-        const double tr_sig_third =
-            (sig(0, 0) + sig(1, 1) + sig(2, 2)) / 3.0;
+        // --- 当前构形内力贡献（公共内力 f_A = w·(s·g_A + p·v_A)）---
+        // g_A = ∂N_A/∂x_a|_end（偏应变梯度），v_A = ⟨∂N_A/∂x_a⟩_end
+        // （体积梯度），即 B̄ᵀσ 的体积修正项；权重用修正体积 J̄·detJ0
+        // （lg09 内力候选 A/B，均匀变形下退化为 detJ_end），EVOL 保持实际
+        // 当前体积 Σ detJ_end。
         const double f_weight = (core.vol_end / vol0) * det0_ip[ip];
         core.evol += det_end;
         for (int A = 0; A < 8; ++A) {
+            const Eigen::Map<const Eigen::Vector3d> g(geom_end.grad[ip][A]);
+            const Eigen::Map<const Eigen::Vector3d> v(core.avg_end[A]);
+            const Eigen::Vector3d f = ld::internal_force(sig, g, v, f_weight);
             for (int a = 0; a < 3; ++a) {
-                double acc = 0.0;
-                for (int j = 0; j < 3; ++j) {
-                    acc += sig(a, j) * g_end[A][j];
-                }
-                acc += tr_sig_third * (core.avg_end[A][a] - g_end[A][a]);
-                core.f_int[3 * A + a] += f_weight * acc;
+                core.f_int[3 * A + a] += f(a);
             }
         }
     }
@@ -339,22 +321,24 @@ void spatial_log_strain(const Matrix3d& F, double (&le6)[6]) {
 }
 
 // -------------------------------------------------------------------
-// C3D8 切线：逐 IP 材料项 abtdb + 几何项 lbricd。
-//   - 材料项 Σ_ip w_ip·B̄_ipᵀ·D·B̄_ip：B̄ 取终点构形物理梯度与单元体积平均
-//     梯度（与内力同一算子），w_ip = J̄·detJ0_ip（与内力同一权重）；
+// C3D8 切线：逐 IP 材料项 abtdb + 几何项 lbricd，全部调用公共算子。
+//   - 材料项 Σ_ip w_ip·B̄_Aᵀ·D·B̄_B：B̄ 由终点构形物理梯度 g（偏应变）与
+//     单元体积平均梯度 v（体积应变）给出（与内力同一算子），
+//     w_ip = J̄·detJ0_ip（与内力同一权重）；
 //   - 几何项取调用方选定的 Cauchy 应力 σ_ip（试算应力或旋转后的收敛应力，
-//     见 GeometryStressSource）：压力部分 (Σ_ip w_ip·p_ip)·(Hᵥ/V − v·vᵀ)，
-//     Hᵥ = ∂²V/∂x∂x，v = ∂lnV/∂x = ⟨∂N/∂x⟩_end；偏应力部分逐 IP 累加
-//     q = −w·(σ − p·I) 与终点梯度的外积。
+//     见 GeometryStressSource）：偏应力部分逐 IP 累加 w·G(g_A,g_B,s)，
+//     压力部分 (Σ_ip w_ip·p_ip)·L_AB，L_AB = Hᵥ/V − v·vᵀ，
+//     Hᵥ = ∂²V/∂x∂x，v = ∂lnV/∂x = ⟨∂N/∂x⟩_end。
 // 旋转后的收敛应力来源由 tests/element/c3d8_lg09_predictor_test.cpp 验收
 // （LG09 mesh50，inc=2 外推构形首次求解的 253/U2 对角）。
 // -------------------------------------------------------------------
 void c3d8_lg_abaqus_tangent(const ConfigGeom& geom_end,
                             const double (&avg_end)[8][3], double vol_end,
                             const double (&det0_ip)[8], double vol0,
-                            const std::array<Matrix3d, 8>& sigma_geom,
+                            const std::array<Matrix3d, 8>& sigma_trial,
+                            const std::array<Matrix3d, 8>& sigma_rot,
+                            GeometryStressSource geometry_stress,
                             double e, double nu, Mat24& ke) {
-    using Mat624 = Eigen::Matrix<double, 6, 24>;
     ke.setZero();
     const Mat6 D = c3d8_dmat(e, nu);
     const double j_bar = vol_end / vol0;
@@ -363,63 +347,32 @@ void c3d8_lg_abaqus_tangent(const ConfigGeom& geom_end,
     for (int ip = 0; ip < 8; ++ip) {
         const double w = j_bar * det0_ip[ip];
         const double (&g)[8][3] = geom_end.grad[ip];
-
-        // B̄（Voigt [11,22,33,12,23,13]，工程剪；与内力的 B̄ᵀσ 同一算子）
-        Mat624 b = Mat624::Zero();
-        for (int A = 0; A < 8; ++A) {
-            for (int a = 0; a < 3; ++a) {
-                const double iso = (avg_end[A][a] - g[A][a]) / 3.0;
-                b(0, 3 * A + a) = iso;
-                b(1, 3 * A + a) = iso;
-                b(2, 3 * A + a) = iso;
-                b(a, 3 * A + a) += g[A][a];
-            }
-            b(3, 3 * A + 0) = g[A][1];
-            b(3, 3 * A + 1) = g[A][0];
-            b(4, 3 * A + 1) = g[A][2];
-            b(4, 3 * A + 2) = g[A][1];
-            b(5, 3 * A + 0) = g[A][2];
-            b(5, 3 * A + 2) = g[A][0];
-        }
-        // abtdb：w·B̄ᵀ·D·B̄
-        const Mat624 db = D * b;
-        ke.noalias() += (w * b.transpose()) * db;
-
-        // lbricd 偏应力部分：q = −w·(σ − p·I) 与终点梯度外积
-        const Matrix3d& s = sigma_geom[static_cast<size_t>(ip)];
-        const double p = (s(0, 0) + s(1, 1) + s(2, 2)) / 3.0;
+        const Matrix3d& sigma = ld::select_geometry_stress(
+            geometry_stress, sigma_trial[static_cast<size_t>(ip)],
+            sigma_rot[static_cast<size_t>(ip)]);
+        const double p = (sigma(0, 0) + sigma(1, 1) + sigma(2, 2)) / 3.0;
+        const Matrix3d s = sigma - p * Matrix3d::Identity();
         pressure_sum += w * p;
-        const Matrix3d q = -w * (s - p * Matrix3d::Identity());
         for (int A = 0; A < 8; ++A) {
+            const Eigen::Map<const Eigen::Vector3d> ga(g[A]);
+            const Eigen::Map<const Eigen::Vector3d> va(avg_end[A]);
             for (int B = 0; B < 8; ++B) {
-                for (int i = 0; i < 3; ++i) {
-                    const int o1 = (i + 1) % 3;
-                    const int o2 = (i + 2) % 3;
-                    ke(3 * A + i, 3 * B + i) +=
-                        q(i, i) * g[A][i] * g[B][i]
-                        + 0.5 * ((q(i, i) - q(o1, o1)) * g[A][o1] * g[B][o1]
-                               + (q(i, i) - q(o2, o2)) * g[A][o2] * g[B][o2]
-                               - q(o1, o2) * (g[A][o1] * g[B][o2]
-                                              + g[A][o2] * g[B][o1]));
-                    for (int j = 0; j < 3; ++j) {
-                        if (j == i) continue;
-                        const int k = 3 - i - j;
-                        ke(3 * A + i, 3 * B + j) +=
-                            0.5 * ((q(i, i) + q(j, j)) * g[A][j] * g[B][i]
-                                   + q(j, k) * g[A][k] * g[B][i]
-                                   + q(i, k) * g[A][j] * g[B][k])
-                            + q(i, j) * (g[A][i] * g[B][i]
-                                         + g[A][j] * g[B][j]
-                                         + 0.5 * g[A][k] * g[B][k]);
-                    }
-                }
+                const Eigen::Map<const Eigen::Vector3d> gb(g[B]);
+                const Eigen::Map<const Eigen::Vector3d> vb(avg_end[B]);
+                // abtdb：w·B̄_Aᵀ·D·B̄_B（与内力同一 B̄ 与同一权重）
+                ke.block<3, 3>(3 * A, 3 * B) +=
+                    ld::material_tangent_block(ga, va, gb, vb, D, w)
+                    // lbricd 偏应力部分：w·G(g_A, g_B, s)
+                    + ld::geometric_tangent_block(ga, gb, s, w);
             }
         }
     }
 
-    // lbricd 压力部分：(Σ_ip w_ip·p_ip)·(Hᵥ/V − v·vᵀ)
+    // lbricd 压力部分：(Σ_ip w_ip·p_ip)·L_AB，L_AB = ∂²lnV/∂x∂x
+    // = Hᵥ/V − v·vᵀ，Hᵥ = ∂²V/∂x∂x，v = ∂lnV/∂x = ⟨∂N/∂x⟩_end
     for (int A = 0; A < 8; ++A) {
         for (int B = 0; B < 8; ++B) {
+            Matrix3d l_ab;
             for (int i = 0; i < 3; ++i) {
                 for (int j = 0; j < 3; ++j) {
                     double hess = 0.0;
@@ -428,11 +381,11 @@ void c3d8_lg_abaqus_tangent(const ConfigGeom& geom_end,
                             * (geom_end.grad[ip][A][i] * geom_end.grad[ip][B][j]
                                - geom_end.grad[ip][A][j] * geom_end.grad[ip][B][i]);
                     }
-                    ke(3 * A + i, 3 * B + j) +=
-                        pressure_sum * (hess / vol_end
-                                        - avg_end[A][i] * avg_end[B][j]);
+                    l_ab(i, j) = hess / vol_end - avg_end[A][i] * avg_end[B][j];
                 }
             }
+            ke.block<3, 3>(3 * A, 3 * B) +=
+                ld::pressure_tangent_block(pressure_sum, l_ab);
         }
     }
 }
@@ -517,12 +470,9 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
     //        终点 B̄、权重 J̄·detJ0；几何项应力按来源选取 ---
     if (need_tangent) {
         Mat24 ke = Mat24::Zero();
-        const std::array<Matrix3d, 8>& sigma_geom =
-            geometry_stress == GeometryStressSource::RotatedCommittedStress
-                ? core.sigma_rot
-                : core.sigma;
         c3d8_lg_abaqus_tangent(geom_end, core.avg_end, core.vol_end,
-                               det0_ip, vol0, sigma_geom, E, nu, ke);
+                               det0_ip, vol0, core.sigma, core.sigma_rot,
+                               geometry_stress, E, nu, ke);
         // 行主序拷贝（装配端 NonlinearAssembly.cpp 按 ke[i*24+j] 读取）
         for (int r = 0; r < 24; ++r) {
             for (int c = 0; c < 24; ++c) {

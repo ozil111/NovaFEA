@@ -18,6 +18,9 @@
 
 #include "C3D8ILargeDeformation.h"
 
+#include "element/large_deformation/HughesWinget.h"
+#include "element/large_deformation/SpatialOperator.h"
+
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
@@ -36,6 +39,7 @@ using Mat24 = Eigen::Matrix<double, 24, 24>;
 using Mat13 = Eigen::Matrix<double, 13, 13>;
 using Mat6x13 = Eigen::Matrix<double, 6, 13>;
 using Vec13 = Eigen::Matrix<double, 13, 1>;
+namespace ld = element::large_deformation;
 
 // 节点参数坐标（与 C3D8I / C3D8 核一致，Abaqus 六面体节点编号）
 constexpr double kXiNode[8]   = {-1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0, -1.0};
@@ -258,16 +262,6 @@ Matrix3d enhanced_gradient_tensor(
                * Matrix3d::Identity();
 }
 
-// 对称张量 -> Voigt 应变向量 [11,22,33,12,23,13] (工程剪)
-Vec6 strain_to_voigt(const Matrix3d& a) {
-    Vec6 v;
-    v << a(0, 0), a(1, 1), a(2, 2),
-        a(0, 1) + a(1, 0),
-        a(1, 2) + a(2, 1),
-        a(0, 2) + a(2, 0);
-    return v;
-}
-
 // 线弹性矩阵（Voigt [11,22,33,12,23,13]，工程剪；同 c3d8_lg / 小应变 D）
 Mat6 c3d8i_dmat(double e, double nu) {
     const double c1 = e / (1.0 + nu) / (1.0 - 2.0 * nu);
@@ -286,13 +280,6 @@ Mat6 c3d8i_dmat(double e, double nu) {
     d(4, 4) = c2;
     d(5, 5) = c2;
     return d;
-}
-
-// 对称张量 -> Voigt 应力向量 [11,22,33,12,23,13]
-Vec6 stress_to_voigt(const Matrix3d& s) {
-    Vec6 v;
-    v << s(0, 0), s(1, 1), s(2, 2), s(0, 1), s(1, 2), s(0, 2);
-    return v;
 }
 
 // HW 核心计算结果（FD 切线复用；LE 仅 trial 输出需要，不在核心内计算）。
@@ -457,16 +444,14 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
             const Matrix3d l_inc = (f_p - Matrix3d::Identity()) * inv_mid + dFv;
             const Matrix3d e_inc = l_inc - c_dq;
 
-            // Cayley 旋转: dR = (I - W/2)^-1 (I + W/2), W = skew(L)
-            const Matrix3d dw = 0.5 * (l_inc - l_inc.transpose());
-            const Matrix3d dr = (Matrix3d::Identity() - 0.5 * dw).inverse()
-                              * (Matrix3d::Identity() + 0.5 * dw);
+            // Cayley 旋转（公共算子）: dR = (I - W/2)^-1 (I + W/2), W = skew(L)
+            const Matrix3d dr = ld::cayley_rotation(l_inc);
             const Matrix3d sig_rot =
                 dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
 
             const double w = det_n_ip[ip];
-            const Vec6 sig_rot_v = stress_to_voigt(sig_rot);
-            const Vec6 sig0 = sig_rot_v + D * strain_to_voigt(e_inc);
+            const Vec6 sig_rot_v = ld::stress_to_voigt(sig_rot);
+            const Vec6 sig0 = sig_rot_v + D * ld::symmetric_strain_increment(e_inc);
 
             // Kqq += w·Tqᵀ·D·Cq、rhs -= w·Tqᵀ·sig0: B_q 每列只有 3 个非零元,
             // 按 kBqRow 的行号直接累加, 与稠密 6×13 乘积逐项相同。
@@ -491,7 +476,7 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
             if (!need_residual) continue;
 
             // 凝聚平衡残量、各项绝对值量级（相对判据尺度）与舍入噪声参考量
-            const Vec6 sig_trial = sig_rot_v + D * strain_to_voigt(l_inc);
+            const Vec6 sig_trial = sig_rot_v + D * ld::symmetric_strain_increment(l_inc);
             const Vec6 mag = D.cwiseAbs() * Vec6::Ones() + sig_rot_v.cwiseAbs();
             for (int p = 0; p < 13; ++p) {
                 const int p0 = kBqRow[p][0], p1 = kBqRow[p][1], p2 = kBqRow[p][2];
@@ -592,38 +577,26 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         const Matrix3d inv_mid = mid.inverse();
         const Matrix3d l_inc = (f_p - Matrix3d::Identity()) * inv_mid + dFv;
 
-        const Matrix3d dw = 0.5 * (l_inc - l_inc.transpose());
-        const Matrix3d dr = (Matrix3d::Identity() - 0.5 * dw).inverse()
-                          * (Matrix3d::Identity() + 0.5 * dw);
-
-        // σ = dR σ_n dRᵀ + C_mat:sym(L)  (L 含增强模式贡献)
-        const Vec6 ds = D * strain_to_voigt(l_inc);
-        Matrix3d& sig = core.sigma[static_cast<size_t>(ip)];
-        sig = dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
-        sig(0, 0) += ds(0);
-        sig(1, 1) += ds(1);
-        sig(2, 2) += ds(2);
-        sig(0, 1) += ds(3);
-        sig(1, 0) += ds(3);
-        sig(1, 2) += ds(4);
-        sig(2, 1) += ds(4);
-        sig(0, 2) += ds(5);
-        sig(2, 0) += ds(5);
+        // σ = dR σ_n dRᵀ + C_mat:sym(L)（公共算子；L 含增强模式贡献）
+        const ld::HughesWingetUpdate update = ld::update_stress(
+            ld::cayley_rotation(l_inc), ld::symmetric_strain_increment(l_inc),
+            s_n[static_cast<size_t>(ip)], D);
+        const Matrix3d& sig = update.trial_stress;
+        core.sigma[static_cast<size_t>(ip)] = sig;
 
         // 增量变形梯度 ΔF̄ = ΔF + ΔF̃（增强梯度取增量起点构形 Jacobian，
         // 与 Abaqus 理论一致；累计 F̄ 逐增量累乘）。
         core.dFbar[static_cast<size_t>(ip)] = dF_compat[ip] + dFp + dFv;
 
         // f_Aa = Σ_ip detJ_end · σ_aj · ∂N_A/∂x_j|_end
+        // （公共内力 f_A = w·(s·g_A + p·v_A)，外部自由度 g_A = v_A）
         const double w = det_end_ip[ip];
         core.evol += w;
         for (int A = 0; A < 8; ++A) {
+            const Eigen::Map<const Eigen::Vector3d> g(g_end[ip][A]);
+            const Eigen::Vector3d f = ld::internal_force(sig, g, g, w);
             for (int a = 0; a < 3; ++a) {
-                double acc = 0.0;
-                for (int j = 0; j < 3; ++j) {
-                    acc += sig(a, j) * g_end[ip][A][j];
-                }
-                core.f_int[3 * A + a] += w * acc;
+                core.f_int[3 * A + a] += f(a);
             }
         }
     }
