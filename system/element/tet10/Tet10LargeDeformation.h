@@ -8,6 +8,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "element/GeometryStressSource.h"
 
 // -------------------------------------------------------------------
 // **C3D10 (二阶四面体) 大变形 (NLGEOM) 单元内核 — 4 高斯点 Hughes-Winget
@@ -23,7 +24,9 @@
 //     (sigma_n 取自已提交 state_n.stress[ip], 首增量为零);
 //   - 内力为当前构形 Cauchy 应力格式:
 //     f_Aa = Σ_ip w·detJ_end·sigma_aj·∂N_A/∂x_j|_end;
-//   - 切线: 终点构形逐点积分 BᵀDB 与试算 Cauchy 应力几何项 (对称空间切线);
+//   - 切线: 终点构形逐点积分 BᵀDB 与几何项 (对称空间切线)；几何项的应力由
+//     GeometryStressSource 选择（试算应力或旋转后的收敛应力），内力与材料
+//     切线始终取完整试算应力；
 //   - trial 状态写 Component::C3D10LGState (4 IP Cauchy 应力 S、空间对数
 //     应变 LE = 0.5 log(FFᵀ) 且剪分量为工程剪、当前体积 EVOL)。
 //
@@ -32,12 +35,19 @@
 //
 // 首版限制 (实现取舍, 不是隐含语义):
 //   1. 材料为小应变各向同性线弹性 D(E, ν) 的客观增量 (hypoelastic);
-//   2. 无 B-bar / 选择性缩减积分 (二阶四面体按 4 点全积分);
-//   3. 几何项固定用试算应力，不支持切换应力来源
-//      (formulation::supports_geometry_stress_source 对本内核返回 false)。
+//   2. 无 B-bar / 选择性缩减积分 (二阶四面体按 4 点全积分)。
 // -------------------------------------------------------------------
 
 namespace tet10_lg {
+
+/**
+ * @brief 几何切线 (初始应力刚度) 使用的应力来源
+ * @details 公共数值语义见 element::GeometryStressSource; 本内核实现该选择:
+ *          本增量尚未做过线性求解时几何切线只用旋转后的收敛应力
+ *          σᵣ = dR σₙ dRᵀ，之后的求解才用含弹性增量的完整试算应力。
+ *          两种情况下内力与材料切线 (BᵀDB) 相同。
+ */
+using GeometryStressSource = element::GeometryStressSource;
 
 struct Tet10LGElementResult {
     bool geom_ok = false;        // false -> 调用方触发 cutback (同 UEL pnewdt)
@@ -55,6 +65,8 @@ struct Tet10LGElementResult {
  * @param state_n  增量起点的收敛状态（sigma_n 取自 state_n.stress[ip]）
  * @param E, nu    线弹性材料参数
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
+ * @param geometry_stress 几何切线使用的应力来源（见 GeometryStressSource）；
+ *                        由分析流程按增量内线性求解计数选择
  * @return 结果结构体；geom_ok=false 时其余输出无意义
  */
 Tet10LGElementResult compute_tet10_lg_element(
@@ -63,6 +75,7 @@ Tet10LGElementResult compute_tet10_lg_element(
     const double* u_n,
     const Component::C3D10LGState& state_n,
     double E, double nu,
-    bool need_tangent);
+    bool need_tangent,
+    GeometryStressSource geometry_stress = GeometryStressSource::TrialStress);
 
 }  // namespace tet10_lg

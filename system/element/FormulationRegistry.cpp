@@ -64,9 +64,10 @@ constexpr Definition kDefinitions[] = {
      StiffnessKernel::Tet4, MassKernel::Tet4, ForceKernel::Tet4,
      NonlinearKernel::Tet4LinearElastic},
 
-    // C3D10: 二次四面体。小应变刚度之外，首版大变形内核 c3d10_lg 提供
-    // 4 高斯点 Hughes-Winget 中点增量的残差与 FD 切线 (逐 IP 历史,
-    // Component::C3D10LGState)。质量与显式内力核仍未实现。
+    // C3D10: 二次四面体。小应变刚度之外，大变形内核 c3d10_lg 提供
+    // 4 高斯点 Hughes-Winget 中点增量的残差与解析空间切线 (逐 IP 历史,
+    // Component::C3D10LGState)，几何切线的应力来源可按请求选择。
+    // 质量与显式内力核仍未实现。
     {"C3D10", "C3D10", 310, 10, 4,
      kLinearStiffness | kResidual | kTangent,
      kLinearElastic,
@@ -425,12 +426,12 @@ bool supports_geometry_stress_source(NonlinearKernel kernel) {
     switch (kernel) {
         case NonlinearKernel::C3D8RLinearElastic:
         case NonlinearKernel::C3D8Full:
+        case NonlinearKernel::Tet10LinearElastic:
             return true;
         case NonlinearKernel::None:
         case NonlinearKernel::C3D8RHyperelastic:
         case NonlinearKernel::C3D8ILinearElastic:
         case NonlinearKernel::Tet4LinearElastic:
-        case NonlinearKernel::Tet10LinearElastic:
             return false;
     }
     return false;

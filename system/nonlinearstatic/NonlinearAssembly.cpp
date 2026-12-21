@@ -345,7 +345,8 @@ AssembleResult assemble_nonlinear(
                         registry.get<Component::LinearElasticParams>(mat_entity);
                     const auto tet10_result = tet10_lg::compute_tet10_lg_element(
                         coords0.data(), u_e.data(), u_n_e.data(), tet10_state_n,
-                        params.E, params.nu, need_tangent);
+                        params.E, params.nu, need_tangent,
+                        kernel_geometry_stress);
                     if (!tet10_result.geom_ok) {
                         out.geom_ok = false;
                         continue;

@@ -16,7 +16,8 @@
  *     -> geom_ok=false -> 调用方 cutback；
  *   - sigma_trial^ip = dR^ip sigma_n^ip dR^ipᵀ + C : de^ip；
  *   - f_Aa = Σ_ip w·detJ_end^ip·sigma_aj^ip·∂N_A/∂x_j|_end；
- *   - 切线：终点构形材料刚度与试算应力几何刚度；
+ *   - 切线：终点构形材料刚度与几何刚度；几何项的应力由
+ *     GeometryStressSource 选择（试算应力或旋转后的收敛应力）；
  *   - 逐 IP LE = 0.5 log(FFᵀ)（工程剪输出），EVOL = Σ w·detJ_end。
  */
 
@@ -174,9 +175,10 @@ Mat6 tet10_dmat(double e, double nu) {
 // HW 核心计算结果（LE 仅 trial 输出需要，不在核心内计算）。
 struct Tet10LGCore {
     bool ok = false;
-    std::array<Matrix3d, 4> sigma{};  // trial Cauchy 应力（逐 IP）
-    double f_int[30] = {};            // 当前构形内力
-    double evol = 0.0;                // 当前构形体积 Σ w·detJ_end
+    std::array<Matrix3d, 4> sigma{};      // trial Cauchy 应力（逐 IP）
+    std::array<Matrix3d, 4> sigma_rot{};  // 旋转后的收敛应力 dR σₙ dRᵀ（逐 IP）
+    double f_int[30] = {};                // 当前构形内力
+    double evol = 0.0;                    // 当前构形体积 Σ w·detJ_end
 };
 
 // 4 点 HW 中点增量 + 逐 IP Cauchy 应力更新 + 当前构形内力（纯函数）。
@@ -210,6 +212,8 @@ Tet10LGCore tet10_lg_core(const double* u_n,
             ld::update_stress(h_inc, s_n[static_cast<size_t>(ip)], D);
         const Matrix3d& sig = update.trial_stress;
         core.sigma[static_cast<size_t>(ip)] = sig;
+        // 旋转后的收敛应力（不含弹性增量），供几何切线按来源选用
+        core.sigma_rot[static_cast<size_t>(ip)] = update.rotated_stress;
 
         // --- 当前构形内力: f_Aa += w·detJ_end·sigma_aj·∂N_A/∂x_j|_end ---
         // 公共内力 f_A = w·(s·g_A + p·v_A)，全积分单元 g_A = v_A。
@@ -258,7 +262,8 @@ Tet10LGElementResult compute_tet10_lg_element(
     const double* u_n,
     const Component::C3D10LGState& state_n,
     double E, double nu,
-    bool need_tangent)
+    bool need_tangent,
+    GeometryStressSource geometry_stress)
 {
     Tet10LGElementResult result;
 
@@ -321,12 +326,16 @@ Tet10LGElementResult compute_tet10_lg_element(
     // --- 4) 当前构形的对称空间切线，逐点全积分，无 B-bar 修正 ---
     // 公共算子: 材料块 w·B̄_AᵀDB̄_B (g_A = v_A 退化为 BᵀDB) 与几何块
     // w·[G(g_A,g_B,s) + p·L_AB]，全积分单元 L_AB = −g_B·g_Aᵀ。
+    // 几何块的应力按 geometry_stress 选取，压力项与偏应力项同时使用选中
+    // 的应力；材料块与内力始终用完整试算应力。
     if (need_tangent) {
         const Mat6 d = tet10_dmat(E, nu);
         Eigen::Map<Eigen::Matrix<double, 30, 30, Eigen::RowMajor>> ke(result.ke);
         for (int ip = 0; ip < 4; ++ip) {
             const double w = kGaussWeight * geom_end.det[ip];
-            const Matrix3d& sigma = core.sigma[ip];
+            const Matrix3d& sigma = ld::select_geometry_stress(
+                geometry_stress, core.sigma[static_cast<size_t>(ip)],
+                core.sigma_rot[static_cast<size_t>(ip)]);
             const double pressure =
                 (sigma(0, 0) + sigma(1, 1) + sigma(2, 2)) / 3.0;
             const Matrix3d deviatoric = sigma - pressure * Matrix3d::Identity();
@@ -336,7 +345,7 @@ Tet10LGElementResult compute_tet10_lg_element(
                     const Eigen::Map<const Eigen::Vector3d> b(geom_end.grad[ip][B]);
                     const Matrix3d material =
                         ld::material_tangent_block(a, a, b, b, d, w);
-                    // 客观应力率对应的几何项，使用终点试算 Cauchy 应力。
+                    // 客观应力率对应的几何项，使用选定的 Cauchy 应力。
                     const Matrix3d geometric =
                         ld::geometric_tangent_block(a, b, deviatoric, w)
                         + ld::pressure_tangent_block(
