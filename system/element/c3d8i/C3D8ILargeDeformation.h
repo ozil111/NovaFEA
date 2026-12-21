@@ -46,9 +46,11 @@
 //     残量 Σ_ip detJ_n·Tᵀ·σ_trial (相对容差 kCondenseResTol + 舍入噪声地板
 //     kCondenseResNoise·eps·Σ w·|T|ᵀ·(|D| + |σ_rot|)), 超限同样 cutback;
 //   - 内力 (当前构形 Cauchy 格式): f_Aa = Σ_ip detJ_end·σ_aj·∂N_A/∂x_j;
-//   - 切线: 对试位移的中心差分 FD + 对称化 (凝聚后的残差对 u_trial
-//     求导, 内部自由度的随动已隐含在每次扰动重新凝聚中; 装配端 LDLT
-//     只读下三角);
+//   - 切线: 37 自由度解析空间切线 (u 24 + 增强主模态 9 + 增强体积模态 4)
+//     + 13 个内部自由度的 Schur 凝聚, 外部装配仍只接收 24×24 矩阵; 全部块
+//     统一取终点构形权重 detJ_end, 增强主模态梯度取终点增强梯度
+//     t_n⁻¹·F_p⁻¹, 增强体积模态只贡献材料刚度 (首版假设, 见
+//     C3D8ILargeDeformation.cpp 的 c3d8i_lg_analytic_tangent);
 //   - **累计总变形梯度** (Abaqus 理论: F̄(n+1) = ΔF̄(n+1)·…·ΔF̄(1)):
 //     逐 IP 累乘 ΔF̄ = ΔF + ΔF̃。协调部分 ΔF = ∂x_{n+1}/∂x_n = I + G
 //     (G = ∂Δu/∂x_n 取增量起点构形梯度); 由 J_mid = (I + G/2)·J_n 得

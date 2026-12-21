@@ -421,8 +421,9 @@ NonlinearKernel nonlinear_kernel_for(const Definition& definition, bool hyperela
 
 bool supports_geometry_stress_source(NonlinearKernel kernel) {
     // 只有把几何切线 (初始应力刚度) 与材料切线分开解析实现的内核才能按
-    // 请求切换几何项的应力来源。超弹 C3D8R 走解析均值场切线, Tet4 与 C3D8I
-    // 走 FD 切线, 它们沿用自身的切线规则, 没有该选择。
+    // 请求切换几何项的应力来源。超弹 C3D8R 走解析均值场切线, Tet4 走 FD
+    // 切线; C3D8I 的解析切线尚未接入几何应力来源切换, 几何项固定使用完整
+    // 试算应力, 它们沿用自身的切线规则, 没有该选择。
     switch (kernel) {
         case NonlinearKernel::C3D8RLinearElastic:
         case NonlinearKernel::C3D8Full:

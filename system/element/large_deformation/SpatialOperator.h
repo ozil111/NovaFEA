@@ -66,4 +66,21 @@ Mat3 material_tangent_block(const Vec3& g_a, const Vec3& v_a,
                             const Vec3& g_b, const Vec3& v_b,
                             const Mat6& d, double w);
 
+/**
+ * @brief 任意列数应变矩阵的材料刚度累加 K += w·Bᵀ·D·B
+ * @details 各单元的应变矩阵列数不同 (C3D8R/C3D8 6×24、C3D10 6×30、
+ *          C3D8I 6×37)，向量模式与标量模式 (C3D8I 增强体积模态) 可混在
+ *          同一个 B 中，统一用同一个材料刚度累加接口。
+ * @param b  应变矩阵 B（6×N，Voigt 行序 [11,22,33,12,23,13]，工程剪）
+ * @param d  材料矩阵 D（Voigt，工程剪）
+ * @param w  积分权重
+ * @param k  累加目标（+= w·Bᵀ·D·B）
+ */
+template <int N>
+void accumulate_material_tangent(const Eigen::Matrix<double, 6, N>& b,
+                                 const Mat6& d, double w,
+                                 Eigen::Matrix<double, N, N>& k) {
+    k.noalias() += w * (b.transpose() * (d * b));
+}
+
 }  // namespace element::large_deformation

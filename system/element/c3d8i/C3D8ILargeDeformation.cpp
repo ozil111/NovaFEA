@@ -10,7 +10,8 @@
  *
  * 几何机械（高斯表、形函数导数、相对 Hadamard detJ 准则、增强模态矩阵
  * B_q 的布局）复用小应变 C3D8I 核 (C3D8IStiffnessMatrix.cpp)；增量运动学、
- * Cauchy 客观应力更新、当前构形内力与 FD 切线复用 C3D8 全积分大变形核
+ * Cauchy 客观应力更新、当前构形内力与解析切线复用大变形公共算子
+ * (element::large_deformation) 与 C3D8 全积分大变形核
  * (C3D8LargeDeformation.cpp)。与两者的差别只有一处: 不相容模式的
  * Jacobian (t, j(ξ)) 取试算终点构形, 且内部自由度在每次残差求值内
  * 按当前构形虚功凝聚。
@@ -20,6 +21,7 @@
 
 #include "element/large_deformation/HughesWinget.h"
 #include "element/large_deformation/SpatialOperator.h"
+#include "element/large_deformation/SpatialTangent.h"
 
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
@@ -39,6 +41,11 @@ using Mat24 = Eigen::Matrix<double, 24, 24>;
 using Mat13 = Eigen::Matrix<double, 13, 13>;
 using Mat6x13 = Eigen::Matrix<double, 6, 13>;
 using Vec13 = Eigen::Matrix<double, 13, 1>;
+// 解析切线的 37 自由度布局: u(24) | 增强主模态 q_p(9) | 增强体积模态 q_v(4)
+using Mat37 = Eigen::Matrix<double, 37, 37>;
+using Mat6x37 = Eigen::Matrix<double, 6, 37>;
+using Mat24x13 = Eigen::Matrix<double, 24, 13>;
+using Mat13x24 = Eigen::Matrix<double, 13, 24>;
 namespace ld = element::large_deformation;
 
 // 节点参数坐标（与 C3D8I / C3D8 核一致，Abaqus 六面体节点编号）
@@ -282,7 +289,7 @@ Mat6 c3d8i_dmat(double e, double nu) {
     return d;
 }
 
-// HW 核心计算结果（FD 切线复用；LE 仅 trial 输出需要，不在核心内计算）。
+// HW 核心计算结果（解析切线复用；LE 仅 trial 输出需要，不在核心内计算）。
 struct C3D8ILGCore {
     bool ok = false;
     std::array<Matrix3d, 8> sigma{};  // trial Cauchy 应力（逐 IP）
@@ -290,6 +297,11 @@ struct C3D8ILGCore {
     double f_int[24] = {};            // 当前构形内力
     double evol = 0.0;                // 当前构形体积 Σ w·detJ_end
     Vec13 dq = Vec13::Zero();         // 凝聚得到的内部自由度增量（诊断用）
+    // --- 解析空间切线所需的终点构形量 ---
+    double det_end_ip[8] = {};        // 终点构形积分权重
+    double g_end[8][8][3] = {};       // 终点构形节点梯度 g_end[ip][A][i]
+    double j0_over_j[8] = {};         // 增强模式体积因子 j(0)/j(ξ)
+    std::array<Matrix3d, 8> t_end{};  // 终点增强梯度矩阵 t_n⁻¹·F_p⁻¹
 };
 
 // 8 点 HW 中点增量 + 不相容模式凝聚 + 逐 IP Cauchy 应力更新 + 当前构形内力。
@@ -557,6 +569,17 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     }
     core.dq = dq;
 
+    // --- 解析空间切线所需的终点构形量（与内力同一组梯度与权重）---
+    for (int ip = 0; ip < 8; ++ip) {
+        core.det_end_ip[ip] = det_end_ip[ip];
+        core.j0_over_j[ip] = j0_over_j[ip];
+        for (int A = 0; A < 8; ++A) {
+            for (int i = 0; i < 3; ++i) {
+                core.g_end[ip][A][i] = g_end[ip][A][i];
+            }
+        }
+    }
+
     // --- 逐 IP Cauchy 应力 + 增量变形梯度 + 当前构形内力 ---
     // 用收敛后的 Δq 重算 L 与 dR (上面循环内的量对应上一轮 Δq)。
     std::fill(core.sigma.begin(), core.sigma.end(), Matrix3d::Zero());
@@ -574,8 +597,15 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         if (!std::isfinite(det_mid) || det_mid <= 0.0) {
             return core;
         }
+        const double det_fp = f_p.determinant();
+        if (!std::isfinite(det_fp) || det_fp <= 0.0) {
+            return core;  // 增量末端 F_p 退化 -> cutback
+        }
         const Matrix3d inv_mid = mid.inverse();
         const Matrix3d l_inc = (f_p - Matrix3d::Identity()) * inv_mid + dFv;
+        // 终点增强梯度矩阵（与凝聚投影矩阵 T 同源；解析切线的增强主模态
+        // 梯度取终点增强梯度）。
+        core.t_end[static_cast<size_t>(ip)] = t_n_inv * f_p.inverse();
 
         // σ = dR σ_n dRᵀ + C_mat:sym(L)（公共算子；L 含增强模式贡献）
         const ld::HughesWingetUpdate update = ld::update_stress(
@@ -603,6 +633,95 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
 
     core.ok = true;
     return core;
+}
+
+// -------------------------------------------------------------------
+// 37 自由度解析空间切线 + 13 个内部自由度的 Schur 凝聚。
+//
+// 自由度布局: u(0..23) | 增强主模态 q_p(24..32) | 增强体积模态 q_v(33..36)。
+// 假设 (首版, 待 Abaqus 对照验证):
+//   A. 全部块统一采用终点构形积分权重 det_end_ip（对称空间切线）;
+//   B. 8 个节点梯度与 3 个增强主模态梯度 (取终点增强梯度 t_n⁻¹·F_p⁻¹) 共用
+//      公共材料切线与公共几何切线，共 11 组向量模式;
+//   C. 增强体积模态只贡献材料刚度 (几何块取零)。
+// 凝聚用的 K_qq 是本函数重新组装的 13×13 块 (Kqq_tangent), 与内部模态不动点
+// 迭代的 Kqq (中点 C、末端 T、起点权重) 无关, 不复用。
+// 几何项使用完整试算应力 (C3D8I 的几何应力来源切换尚未接入)。
+// -------------------------------------------------------------------
+bool c3d8i_lg_analytic_tangent(const C3D8ILGCore& core, double e, double nu,
+                               Mat24& ke) {
+    const Mat6 D = c3d8i_dmat(e, nu);
+    Mat37 k = Mat37::Zero();
+    for (int ip = 0; ip < 8; ++ip) {
+        const double w = core.det_end_ip[ip];
+        const double j0j = core.j0_over_j[ip];
+        const Matrix3d& t_end = core.t_end[static_cast<size_t>(ip)];
+
+        // 11 组向量模式的空间梯度: 8 个节点 + 3 个增强主模态
+        Eigen::Vector3d grad[11];
+        for (int A = 0; A < 8; ++A) {
+            grad[A] = Eigen::Vector3d(core.g_end[ip][A][0],
+                                      core.g_end[ip][A][1],
+                                      core.g_end[ip][A][2]);
+        }
+        const double par[3] = {kGpXi[ip], kGpEta[ip], kGpZeta[ip]};
+        for (int i = 0; i < 3; ++i) {
+            grad[8 + i] = j0j * par[i] * t_end.row(i).transpose();
+        }
+
+        // B_all = [B_u | B_p | B_v] (6×37)：外部自由度 g = v；增强列取与内部
+        // 平衡投影矩阵 T 同源的紧凑形式 (终点增强梯度)。
+        Mat6x37 b = Mat6x37::Zero();
+        for (int A = 0; A < 8; ++A) {
+            b.block<6, 3>(0, 3 * A) = ld::bbar_columns(grad[A], grad[A]);
+        }
+        double val[13][3];
+        form_enhanced_compact(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_end, j0j,
+                              val);
+        for (int col = 0; col < 13; ++col) {
+            for (int j = 0; j < 3; ++j) {
+                b(kBqRow[col][j], 24 + col) = val[col][j];
+            }
+        }
+        ld::accumulate_material_tangent(b, D, w, k);
+
+        // 几何块: 仅向量模式 (普通-普通 / 普通-增强 / 增强-增强)，全积分单元
+        // L_AB = −g_B·g_Aᵀ；增强体积模态按假设 C 不贡献几何刚度。
+        const Matrix3d& sigma = core.sigma[static_cast<size_t>(ip)];
+        const double pressure =
+            (sigma(0, 0) + sigma(1, 1) + sigma(2, 2)) / 3.0;
+        const Matrix3d deviatoric = sigma - pressure * Matrix3d::Identity();
+        for (int A = 0; A < 11; ++A) {
+            const int ia = (A < 8) ? 3 * A : 24 + 3 * (A - 8);
+            for (int B = 0; B < 11; ++B) {
+                const int ib = (B < 8) ? 3 * B : 24 + 3 * (B - 8);
+                k.block<3, 3>(ia, ib) +=
+                    ld::geometric_tangent_block(grad[A], grad[B], deviatoric, w)
+                    + ld::pressure_tangent_block(
+                          w * pressure,
+                          ld::local_volume_log_hessian(grad[A], grad[B]));
+            }
+        }
+    }
+    if (!k.allFinite()) {
+        return false;
+    }
+
+    // Schur 凝聚: K_eff = K_uu − K_uq·K_qq⁻¹·K_qu
+    const Mat24 kuu = k.topLeftCorner<24, 24>();
+    const Mat24x13 kuq = k.topRightCorner<24, 13>();
+    const Mat13 kqq = k.bottomRightCorner<13, 13>();
+    const Mat13x24 kqu = k.bottomLeftCorner<13, 24>();
+    const Eigen::FullPivLU<Mat13> lu(kqq);
+    if (!lu.isInvertible()) {
+        return false;  // 切线凝聚矩阵奇异 -> cutback
+    }
+    const Mat13x24 kqq_inv_kqu = lu.solve(kqu);
+    if (!kqq_inv_kqu.allFinite()) {
+        return false;
+    }
+    ke = kuu - kuq * kqq_inv_kqu;
+    return ke.allFinite();
 }
 
 // 空间对数应变 LE = 0.5 Q diag(ln λ_i) Q^T（b = FF^T 谱分解），
@@ -687,57 +806,12 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
         result.f_int[i] = core.f_int[i];
     }
 
-    // --- 4) 切线: FD 中心差分 + 对称化（凝聚残差对试位移线性化；
-    //        每次扰动重新凝聚内部自由度，dq/du 已隐含在差分中）---
+    // --- 4) 切线: 37 自由度解析空间切线 + 13 个内部自由度的 Schur 凝聚 ---
+    // 外部装配仍只接收 24×24 矩阵（见 c3d8i_lg_analytic_tangent 的假设说明）。
     if (need_tangent) {
-        // FD 步长由单元局部几何导出，与绝对坐标量级解耦：
-        //   h = 1e-5 * l_max（当前提交构形 coords0 + u_n 的最大边长）；
-        // 数值下限 h_floor = 1e4 * eps * x_mag 仅在大坐标（x±h 舍入后
-        // 无差别，中心差分失效）时生效。
-        double x_n_cur[24];
-        double l_max2 = 0.0, x_mag = 0.0;
-        for (int i = 0; i < 24; ++i) {
-            x_n_cur[i] = coords0[i] + u_n[i];
-            x_mag = std::max(x_mag, std::abs(x_n_cur[i]));
-        }
-        static constexpr int kEdges[12][2] = {
-            {0, 1}, {1, 2}, {2, 3}, {3, 0},
-            {4, 5}, {5, 6}, {6, 7}, {7, 4},
-            {0, 4}, {1, 5}, {2, 6}, {3, 7}};
-        for (const auto& edge : kEdges) {
-            double l2 = 0.0;
-            for (int d = 0; d < 3; ++d) {
-                const double dd =
-                    x_n_cur[3 * edge[0] + d] - x_n_cur[3 * edge[1] + d];
-                l2 += dd * dd;
-            }
-            l_max2 = std::max(l_max2, l2);
-        }
-        const double l_max = std::sqrt(l_max2);
-        const double h_floor =
-            1.0e4 * std::numeric_limits<double>::epsilon() * x_mag;
-        const double h_step = std::max(1.0e-5 * l_max, h_floor);
-        if (!std::isfinite(l_max) || !(h_step > 0.0) || !std::isfinite(h_step)) {
-            return result;  // 无有效局部尺度 -> cutback, 不产出无意义切线
-        }
         Mat24 ke = Mat24::Zero();
-        double u_plus[24], u_minus[24];
-        for (int j = 0; j < 24; ++j) {
-            std::copy(u_trial, u_trial + 24, u_plus);
-            std::copy(u_trial, u_trial + 24, u_minus);
-            const double h = h_step;
-            u_plus[j] += h;
-            u_minus[j] -= h;
-            const C3D8ILGCore rp =
-                c3d8i_lg_core(coords0, u_n, s_n, u_plus, E, nu);
-            const C3D8ILGCore rm =
-                c3d8i_lg_core(coords0, u_n, s_n, u_minus, E, nu);
-            if (!rp.ok || !rm.ok) {
-                return result;  // 扰动构形失效 -> cutback, 不产出不一致切线
-            }
-            for (int i = 0; i < 24; ++i) {
-                ke(i, j) = (rp.f_int[i] - rm.f_int[i]) / (2.0 * h);
-            }
+        if (!c3d8i_lg_analytic_tangent(core, E, nu, ke)) {
+            return result;  // 切线退化/奇异 -> cutback, 不产出不一致切线
         }
         // 对称化（装配端 LDLT 只读下三角会静默对称化）
         for (int i = 0; i < 24; ++i) {
