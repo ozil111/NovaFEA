@@ -74,7 +74,7 @@ NovaFEA_app -i case/model.jsonc -e case/output.jsonc -o case/result.vtk
 | `C3D8I` | Hex8 | ✔（不相容模式，13 个内部自由度） | ✔（线弹性；不相容模式在试算构形上逐次求值凝聚） | ✔（Hex8 集中质量） | ✘ |
 | `C3D8R` | Hex8 | ✔ | ✔（线弹性、ReducedPolynomial） | ✔ | ✔ |
 | `C3D4` | Tetra4 | ✔ | ✔（线弹性） | ✔ | ✔ |
-| `C3D10` | Tetra10 | ✔ | ✘ | ✘（无集中质量） | ✘ |
+| `C3D10` | Tetra10 | ✔ | ✔（线弹性；4 高斯点 HW 中点增量，FD 切线） | ✘（无集中质量） | ✘ |
 | `C3D20` | Hexa20 | ✔ | ✘ | ✘（无集中质量） | ✘ |
 
 已识别但没有内核的公式（`C3D8H`、`C3D10M/H/I`、`C3D20R/H`、`C3D6(R)`、壳/梁类型）会在准备阶段被明确拒绝，不会被近似成相邻公式求解。Abaqus 输入中的 `*DLOAD` 等会改变物理含义但尚未实现的载荷同样被拒绝；`*CONTROLS`、`*BULK VISCOSITY`、非 EAS 沙漏模式等会记录「已识别但未生效」警告后继续。

@@ -28,6 +28,7 @@ def elem (eid uid : Nat) (identity : Identity) (material : MaterialFamilies) : E
   let topology := match identity with
     | .legacy t _ => t
     | .declared .c3d10 _ => 310
+    | .declared .c3d20 _ => 320
     | .declared .c3d6 _ => 306
     | .declared .c3d4 _ => 304
     | .declared (.other 7) _ => 999
@@ -140,7 +141,7 @@ theorem hex8_c3d8r_with_eight_points_rejected :
 
 /-! ## 缺能力却被请求的分析（P6） -/
 
-/-- 缺质量却请求模态：C3D10 只有小应变刚度，被拒绝。 -/
+/-- 缺质量却请求模态：C3D10 没有质量核，被拒绝。 -/
 theorem modal_rejects_formulation_without_mass :
     accepted (prepare baseRegistry (model [elem 1 1 (.declared .c3d10 4) linearMaterial])
       .modal (readyEnv 24)) = false := by
@@ -157,9 +158,17 @@ theorem modal_accepts_c3d8r :
     accepted (prepare baseRegistry (model [c3d8rElem]) .modal (readyEnv 24)) = true := by
   decide
 
-/-- 缺切线却请求隐式非线性：C3D10 没有残差与切线，被拒绝。 -/
-theorem nonlinear_rejects_formulation_without_tangent :
+/-- C3D10 首版大变形内核提供残差与切线：隐式非线性不再被拒绝。
+    对应 `FormulationRegistry.cpp` 中 `NonlinearKernel::Tet10LinearElastic`
+    与 `tests/prepare/prepare_analysis_test.cpp` 的 `RejectsAnalysisWithoutRequiredCapability`。 -/
+theorem nonlinear_accepts_c3d10 :
     accepted (prepare baseRegistry (model [elem 1 1 (.declared .c3d10 4) linearMaterial])
+      .nonlinearStatic (readyEnv 24)) = true := by
+  decide
+
+/-- 缺切线却请求隐式非线性：C3D20 没有残差与切线，被拒绝。 -/
+theorem nonlinear_rejects_formulation_without_tangent :
+    accepted (prepare baseRegistry (model [elem 1 1 (.declared .c3d20 27) linearMaterial])
       .nonlinearStatic (readyEnv 24)) = false := by
   decide
 

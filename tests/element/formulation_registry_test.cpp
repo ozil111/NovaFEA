@@ -116,9 +116,12 @@ TEST(FormulationRegistry, CapabilitiesDecideAnalysisSupport) {
     const auto nonlinear = formulation::AnalysisKind::NonlinearStatic;
     const auto modal = formulation::AnalysisKind::Modal;
 
-    // Quadratic elements have a stiffness kernel only.
+    // C3D10 首版大变形内核提供残差与切线；C3D20 仍只有小应变刚度。
     EXPECT_TRUE(formulation::check(require("C3D10"), linear, true, false, &why));
-    EXPECT_FALSE(formulation::check(require("C3D10"), nonlinear, true, false, &why));
+    EXPECT_TRUE(formulation::check(require("C3D10"), nonlinear, true, false, &why));
+    EXPECT_EQ(require("C3D10").nonlinear,
+              formulation::NonlinearKernel::Tet10LinearElastic);
+    EXPECT_FALSE(formulation::check(require("C3D20"), nonlinear, true, false, &why));
     EXPECT_NE(why.find("residual"), std::string::npos);
     EXPECT_FALSE(formulation::check(require("C3D20"), modal, true, false, &why));
     EXPECT_NE(why.find("lumped-mass"), std::string::npos);

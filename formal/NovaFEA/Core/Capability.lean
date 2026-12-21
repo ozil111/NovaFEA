@@ -74,6 +74,7 @@ inductive NonlinearKernel
   | c3d8Full
   | c3d8iLinearElastic
   | tet4LinearElastic
+  | tet10LinearElastic
   deriving DecidableEq, Repr
 
 /-- 公式身份（P1）：拓扑相同可以承载不同公式。
@@ -259,10 +260,11 @@ def baseRegistry : Registry :=
       stiffness := .tet4, mass := .tet4, internalForce := .tet4,
       nonlinear := .tet4LinearElastic },
     { name := .c3d10, topology := 310, nodes := 10, canonicalPoints := 4,
-      provides := { linearStiffness := true, residual := false, tangent := false,
+      provides := { linearStiffness := true, residual := true, tangent := true,
                     lumpedMass := false, internalForce := false },
       materials := { linearElastic := true, hyperelastic := false },
-      stiffness := .tet10, mass := .none, internalForce := .none, nonlinear := .none },
+      stiffness := .tet10, mass := .none, internalForce := .none,
+      nonlinear := .tet10LinearElastic },
     { name := .c3d20, topology := 320, nodes := 20, canonicalPoints := 27,
       provides := { linearStiffness := true, residual := false, tangent := false,
                     lumpedMass := false, internalForce := false },

@@ -125,17 +125,19 @@ theorem listGet?_listSet_bind (l : List α) (n j : Nat) (f : α → α) (p : α 
 
 /-! ## 单元历史的读写 -/
 
-/-- 单元历史载荷：三个 variant 的载荷分量。 -/
+/-- 单元历史载荷：四个 variant 的载荷分量。 -/
 def ElementHistory.payload : ElementHistory → Int
   | .reduced p => p
   | .full p => p
   | .incompatible p => p
+  | .tet10 p => p
 
 /-- 保持 variant 身份、只替换载荷。 -/
 def ElementHistory.withPayload (v : Int) : ElementHistory → ElementHistory
   | .reduced _ => .reduced v
   | .full _ => .full v
   | .incompatible _ => .incompatible v
+  | .tet10 _ => .tet10 v
 
 theorem ElementHistory.payload_withPayload (v : Int) (h : ElementHistory) :
     (h.withPayload v).payload = v := by

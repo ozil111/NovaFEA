@@ -350,10 +350,10 @@ TEST(PrepareAnalysis, RejectsAnalysisWithoutRequiredCapability) {
     }
     using Kind = formulation::AnalysisKind;
     ASSERT_TRUE(prepare::prepare(data, Kind::LinearStatic).ok);
+    // C3D10 首版大变形内核提供残差与切线: 非线性静力不再被拒绝。
     const auto nonlinear = prepare::prepare(data, Kind::NonlinearStatic);
-    ASSERT_FALSE(nonlinear.ok);
-    ASSERT_FALSE(nonlinear.errors.empty());
-    EXPECT_NE(nonlinear.errors.front().find("residual|tangent"), std::string::npos);
+    ASSERT_TRUE(nonlinear.ok) << (nonlinear.errors.empty() ? "" : nonlinear.errors.front());
+    // 质量核仍未实现: 模态依旧按能力拒绝。
     const auto modal = prepare::prepare(data, Kind::Modal);
     ASSERT_FALSE(modal.ok);
     ASSERT_FALSE(modal.errors.empty());
