@@ -23,7 +23,7 @@
     求解器尚无 tet10 单元实现，NovaFEA 求解步骤预期失败，红/绿结果本身
     作为 tet10 单元开发的输入。
 
-五组用例（18 个线性小变形，无 NLGEOM 变体）:
+五组用例（18 个线性小变形 + 18 个 NLGEOM 变体）:
     T01 单单元节点力: 单位四面体底面节点（3 角点 + 3 边中点）全固定，
                       顶点角点分别施加 x/y/z 节点力
     T02 单单元常应变: 全部 10 节点施加线性位移场（中点值=两端平均，线性场
@@ -34,6 +34,13 @@
     T05 绑定网格无 Tie 对照: 复用 s47 同款 4×4×4 剖分 A 合并节点块体升阶
                               C3D10（125 角点 + 合并中边节点），底面全固定、
                               顶面（角点+边中点）单方向位移
+
+NLGEOM 变体（*_lg，对齐 tet4 先例）:
+    与线性用例同模型同载荷，*STEP 改为 NLGEOM=YES（jsonc 的 nlgeom 由
+    AbaqusParser 解析 INP 自动写入）；tags 含 tet10LG，可用 --tag tet10LG
+    单独运行。TDD 红灯阶段：求解器尚无 tet10 大变形路径，NovaFEA 求解步骤
+    预期失败。已通过 Abaqus 验证并 --promote-baseline 冻结基准，回归
+    test_cases.json 同步注册 *_lg 条目。
 
 网格构建复用 gen_seg2seg_tie_suite.py 的块体工具与
 gen_tet4_element_cases.py 的物理常量/位移场工具；新增 tet4 -> tet10 升阶：
@@ -258,12 +265,29 @@ CASES = [
 
 
 # ---------------------------------------------------------------------------
+# NLGEOM 变体（*_lg）
+# ---------------------------------------------------------------------------
+def _lg_variant(case):
+    """NLGEOM 大变形变体：同原用例模型与载荷，*STEP 改为 NLGEOM=YES。"""
+    out = dict(case)
+    out["name"] = case["name"] + "_lg"
+    out["desc"] = (f"LG(NLGEOM) 变体：同 {case['name']} 模型与载荷，"
+                   "*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。")
+    out["nlgeom"] = True
+    return out
+
+
+ALL_CASES = CASES + [_lg_variant(case) for case in CASES]
+
+
+# ---------------------------------------------------------------------------
 # INP 渲染
 # ---------------------------------------------------------------------------
-def _common_tail(bnd, cload):
+def _common_tail(bnd, cload, nlgeom=False):
     """STEP 尾部（含 EVOL 单元场输出块，对齐 tet4 已通过 Abaqus 验证的
     磁盘模板；提取器默认单元场含 EVOL）。"""
-    L = ["*STEP, NAME = Step-1, NLGEOM = NO", "*STATIC", "1.0,1.0",
+    nlgeom_flag = "YES" if nlgeom else "NO"
+    L = [f"*STEP, NAME = Step-1, NLGEOM = {nlgeom_flag}", "*STATIC", "1.0,1.0",
          "*BOUNDARY"]
     L += bnd
     if cload:
@@ -310,7 +334,7 @@ def render_single_inp(case):
         bnd = prescribed_bnd(linear_field_disp(case["grad"], nodes10))
 
     L += _material_section()
-    L += _common_tail(bnd, cload)
+    L += _common_tail(bnd, cload, case.get("nlgeom", False))
     return "\n".join(L) + "\n"
 
 
@@ -362,7 +386,7 @@ def render_block_inp(case):
         bnd = ["NFIX,1,3,0.0", T05_LOAD_BND[case["load"]]]
 
     L += _material_section()
-    L += _common_tail(bnd, cload)
+    L += _common_tail(bnd, cload, case.get("nlgeom", False))
     return "\n".join(L) + "\n"
 
 
@@ -379,9 +403,13 @@ def render_nova(name):
 def render_case_json(case):
     name = case["name"]
     stem = f"{SUITE_REL}/{name}/{name}"
-    tags = ["tet10", "element", "implicit", "linear-static",
+    nlgeom = case.get("nlgeom", False)
+    tags = ["tet10", "element", "implicit",
+            "nonlinear-static" if nlgeom else "linear-static",
             "single-element" if case["kind"] == "single" else "multi-element",
             "validation", case["group"]]
+    if nlgeom:
+        tags.append("tet10LG")
     return {
         "name": f"element_tet10_{name}",
         "description": case["desc"] + " Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
@@ -424,14 +452,14 @@ def render_case_json(case):
                     "baseline": f"./{stem}_abaqus_disp.csv",
                     "actual": f"./{stem}_disp.csv",
                     "type": "csv",
-                    "rtol": 0.02,
+                    "rtol": 1e-05 if nlgeom else 0.02,
                     "atol": 1e-08,
                 },
                 {
                     "baseline": f"./{stem}_abaqus_elements.csv",
                     "actual": f"./{stem}_elements.csv",
                     "type": "csv",
-                    "rtol": 0.02,
+                    "rtol": 1e-05 if nlgeom else 0.02,
                     "atol": 0.01,
                 },
             ],
@@ -445,9 +473,15 @@ def render_case_json(case):
 def render_regression_case(case):
     name = case["name"]
     stem = f"{SUITE_REL}/{name}/{name}"
-    tags = ["tet10", "element", "implicit", "linear-static",
+    nlgeom = case.get("nlgeom", False)
+    tags = ["tet10", "element", "implicit",
+            "nonlinear-static" if nlgeom else "linear-static",
             "single-element" if case["kind"] == "single" else "multi-element",
             "regression", case["group"]]
+    if nlgeom:
+        tags.append("tet10LG")
+    solver_message = ("Nonlinear static solver completed." if nlgeom
+                      else "Linear static solver completed.")
     return {
         "name": f"element_tet10_{name}",
         "description": case["desc"] + " 回归：已通过 Abaqus 验证后晋升，"
@@ -462,18 +496,18 @@ def render_regression_case(case):
                 {
                     "command": "{solver}",
                     "args": ["-s", f"{SUITE_REL}/{name}/import_export.nova"],
-                    "timeout": 120,
+                    "timeout": 300 if nlgeom else 120,
                     "expected": {"output_contains": ["Application finished successfully"]},
                 },
                 {
                     "command": "{solver}",
                     "args": ["-i", f"{stem}.jsonc", "--output", f"{stem}.vtk",
                              "--output-csv", stem],
-                    "timeout": 120,
+                    "timeout": 900 if nlgeom else 120,
                     "expected": {
                         "return_code": 0,
                         "output_contains": [
-                            "Linear static solver completed.",
+                            solver_message,
                             "Application finished successfully",
                         ],
                     },
@@ -528,7 +562,7 @@ def main(argv=None):
     entries = []
     regression_entries = []
     drift = []
-    for case in CASES:
+    for case in ALL_CASES:
         inp, nova, entry, regression = generate_case(case)
         entries.append(entry)
         regression_entries.append(regression)
@@ -566,9 +600,9 @@ def main(argv=None):
             for rel in drift:
                 print(f"  {rel}")
             return 1
-        print(f"check 通过: {len(CASES)} 个用例与配置一致")
+        print(f"check 通过: {len(ALL_CASES)} 个用例与配置一致")
         return 0
-    print(f"生成 {len(CASES)} 个用例 -> {suite_dir}")
+    print(f"生成 {len(ALL_CASES)} 个用例 -> {suite_dir}")
     print(f"配置 -> {config_path}")
     return 0
 

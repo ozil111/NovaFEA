@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg.inp
+info
+save implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg.jsonc

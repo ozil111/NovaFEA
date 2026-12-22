@@ -24,6 +24,7 @@
 #include "element/c3d8r/C3D8RLargeDeformation.h"
 #include "element/c3d8r/C3D8RHyper53.h"
 #include "element/tet4/Tet4LargeDeformation.h"
+#include "element/tet10/Tet10LargeDeformation.h"
 #include "element/FormulationRegistry.h"
 #include "prepare/PrepareAnalysis.h"
 #include "state/StateManager.h"
@@ -105,8 +106,10 @@ struct ElementCompute {
     Component::C3D8FullLGState full_trial_state{};  // 8 IP trial 状态 (full_lg)
     bool incomp_lg = false;          // C3D8I 内核: 写 incomp_trial_state
     Component::C3D8ILGState incomp_trial_state{};  // 8 IP + 累计 F̄ (incomp_lg)
-    std::array<double, 24> f_int{};
-    std::array<int, 24> dof{};       // 全局 dof 索引; <0 表示该分量不计入
+    bool tet10_lg = false;           // C3D10 内核: 写 tet10_trial_state
+    Component::C3D10LGState tet10_trial_state{};  // 4 IP trial 状态 (tet10_lg)
+    std::array<double, 30> f_int{};  // 30 = Tet10 的 10 节点 × 3 分量 (其余内核用前 12/24)
+    std::array<int, 30> dof{};       // 全局 dof 索引; <0 表示该分量不计入
 };
 
 AssembleResult assemble_nonlinear(
@@ -218,6 +221,8 @@ AssembleResult assemble_nonlinear(
                 }
                 const bool is_tet4 =
                     (kernel == formulation::NonlinearKernel::Tet4LinearElastic);
+                const bool is_tet10 =
+                    (kernel == formulation::NonlinearKernel::Tet10LinearElastic);
                 // 几何切线应力来源请求只传给准备阶段声明支持该选择的内核;
                 // 其余内核沿用自身的切线规则 (解析均值场切线 / FD 切线)。
                 const element::GeometryStressSource kernel_geometry_stress =
@@ -235,10 +240,10 @@ AssembleResult assemble_nonlinear(
                                 std::to_string(nnode) + " nodes";
                     continue;
                 }
-                std::array<double, 24> coords0{};
-                std::array<double, 24> u_e{};
-                std::array<double, 24> u_n_e{};
-                std::array<int, 24> dof_g{};
+                std::array<double, 30> coords0{};
+                std::array<double, 30> u_e{};
+                std::array<double, 30> u_n_e{};
+                std::array<int, 30> dof_g{};
                 bool node_error = false;
                 for (int a = 0; a < nnode; ++a) {
                     const entt::entity n = conn.nodes[static_cast<size_t>(a)];
@@ -264,12 +269,10 @@ AssembleResult assemble_nonlinear(
                     out.error = "Element node missing Position/DofMap entry";
                     continue;
                 }
-                if (is_tet4) {
-                    // tet4 只用前 12 个 dof 槽位; 置 -1 防止相位2把零槽位
-                    // 装配到全局 dof 0
-                    for (int i = 12; i < 24; ++i) {
-                        dof_g[static_cast<size_t>(i)] = -1;
-                    }
+                // 未使用的 dof 槽位 (nnode*3 之后) 置 -1, 防止相位2把零槽位
+                // 装配到全局 dof 0 (tet4 用 12 个槽位, hex8 用 24 个, tet10 用 30 个)。
+                for (int i = 3 * nnode; i < 30; ++i) {
+                    dof_g[static_cast<size_t>(i)] = -1;
                 }
 
                 // 单元状态 (无历史 = 首增量零状态)。历史来自状态层的已接受
@@ -278,9 +281,11 @@ AssembleResult assemble_nonlinear(
                 const auto* reduced_history = std::get_if<Component::C3D8LGState>(history);
                 const auto* full_history = std::get_if<Component::C3D8FullLGState>(history);
                 const auto* incomp_history = std::get_if<Component::C3D8ILGState>(history);
+                const auto* tet10_history = std::get_if<Component::C3D10LGState>(history);
                 const bool matches =
                     kernel == formulation::NonlinearKernel::C3D8Full ? full_history != nullptr :
                     kernel == formulation::NonlinearKernel::C3D8ILinearElastic ? incomp_history != nullptr :
+                    kernel == formulation::NonlinearKernel::Tet10LinearElastic ? tet10_history != nullptr :
                     reduced_history != nullptr;
                 if (history && !matches) {
                     out.elem_ok = false;
@@ -316,6 +321,48 @@ AssembleResult assemble_nonlinear(
                             if (gi < 0 || gi >= ndof) continue;
                             for (int j = 0; j < 12; ++j) {
                                 const double v = tet_result.ke[i * 12 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
+                }
+
+                if (is_tet10) {
+                    // C3D10 (二阶四面体) 大变形: 4 高斯点 HW 中点增量 + 逐 IP 历史
+                    out.entity = entity;  // geom 失败也要携带 entity (诊断取 uid 用)
+                    Component::C3D10LGState tet10_state_n;
+                    if (tet10_history != nullptr) {
+                        tet10_state_n = *tet10_history;
+                    }
+                    const auto& params =
+                        registry.get<Component::LinearElasticParams>(mat_entity);
+                    const auto tet10_result = tet10_lg::compute_tet10_lg_element(
+                        coords0.data(), u_e.data(), u_n_e.data(), tet10_state_n,
+                        params.E, params.nu, need_tangent,
+                        kernel_geometry_stress);
+                    if (!tet10_result.geom_ok) {
+                        out.geom_ok = false;
+                        continue;
+                    }
+                    std::copy(tet10_result.f_int, tet10_result.f_int + 30,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.tet10_trial_state = tet10_result.trial;
+                    out.tet10_lg = true;
+
+                    if (want_K) {
+                        for (int i = 0; i < 30; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 30; ++j) {
+                                const double v = tet10_result.ke[i * 30 + j];
                                 if (std::abs(v) > 1.0e-15) {
                                     const int gj = dof_g[static_cast<size_t>(j)];
                                     if (gj >= 0 && gj < ndof) {
@@ -420,7 +467,7 @@ AssembleResult assemble_nonlinear(
                     }
                     const auto ilg_result = c3d8i_lg::compute_c3d8i_lg_element(
                         coords0.data(), u_e.data(), u_n_e.data(), incomp_state_n,
-                        E_mat, nu_mat, need_tangent);
+                        E_mat, nu_mat, need_tangent, kernel_geometry_stress);
                     if (!ilg_result.geom_ok) {
                         out.geom_ok = false;
                         continue;
@@ -522,7 +569,7 @@ AssembleResult assemble_nonlinear(
     for (int idx = 0; idx < n_elem; ++idx) {
         const ElementCompute& r = results[static_cast<size_t>(idx)];
         if (!r.valid) continue;
-        for (int i = 0; i < 24; ++i) {
+        for (int i = 0; i < 30; ++i) {
             const int gi = r.dof[static_cast<size_t>(i)];
             if (gi >= 0 && gi < ndof) {
                 F_int[gi] += r.f_int[static_cast<size_t>(i)];
@@ -585,6 +632,8 @@ AssembleResult assemble_nonlinear(
                 trial->set_element(r.uid, r.incomp_trial_state);
             } else if (r.full_lg) {
                 trial->set_element(r.uid, r.full_trial_state);
+            } else if (r.tet10_lg) {
+                trial->set_element(r.uid, r.tet10_trial_state);
             } else {
                 trial->set_element(r.uid, r.trial_state);
             }

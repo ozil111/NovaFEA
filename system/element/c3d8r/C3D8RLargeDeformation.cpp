@@ -21,6 +21,10 @@
 
 #include "C3D8RLGConstants.h"
 
+#include "element/large_deformation/HughesWinget.h"
+#include "element/large_deformation/SpatialOperator.h"
+#include "element/large_deformation/SpatialTangent.h"
+
 #include <Eigen/Dense>
 
 #include <algorithm>
@@ -39,6 +43,7 @@ using Vec24 = Eigen::Matrix<double, 24, 1>;
 using Mat2424 = Eigen::Matrix<double, 24, 24>;
 using KauArray = Eigen::Matrix<double, 6, 3>[4];  // K_alpha_u[i] = K_au^i
 using Force34 = Eigen::Matrix<double, 3, 4>;      // 广义沙漏力 (dof, mode)
+namespace ld = element::large_deformation;
 
 // ===================================================================
 // 线性代数 (uel_implicit_geom.for / uel_implicit_linalg.for)
@@ -531,36 +536,21 @@ void compute_f0_reference_split(const Mat83& bii_0, const Vec24& u_np1,
     double det_fbar;
     Matrix3d fbar_inv;
     jacobian_inverse(fbar, det_fbar, fbar_inv);
+    // 偏应变梯度: 参考均值梯度按 F_bar 推前
     Mat83 b_dev;
     for (int a = 0; a < 8; ++a) {
         b_dev.row(a).noalias() = bii_0.row(a) * fbar_inv;
     }
-    Matrix3d s_ten = Matrix3d::Zero();
-    s_ten(0, 0) = sigma(0);
-    s_ten(1, 1) = sigma(1);
-    s_ten(2, 2) = sigma(2);
-    s_ten(0, 1) = sigma(3);
-    s_ten(1, 0) = sigma(3);
-    s_ten(1, 2) = sigma(4);
-    s_ten(2, 1) = sigma(4);
-    s_ten(0, 2) = sigma(5);
-    s_ten(2, 0) = sigma(5);
-    const double pressure = (s_ten(0, 0) + s_ten(1, 1) + s_ten(2, 2)) / 3.0;
-    s_ten(0, 0) -= pressure;
-    s_ten(1, 1) -= pressure;
-    s_ten(2, 2) -= pressure;
-    // Bv(x_end): 当前体积平均梯度
-    Mat83 bi_raw;
+    // 体积梯度: 当前体积平均梯度（calc_bbar_matrix 已按 V_END 归一化）
+    Mat83 bi_end;
     double vol_dummy;
-    calc_bbar_matrix(x_end, bi_raw, vol_dummy);
-    Mat83 bi_end = bi_raw;  // calc_bbar_matrix 已按其自身体积归一化 = /V_END
+    calc_bbar_matrix(x_end, bi_end, vol_dummy);
+    // 公共内力 f_A = w·(s·g_A + p·v_A)，w = V_end
+    const Matrix3d sigma_ten = ld::stress_from_voigt(sigma);
     for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            f0(3 * a + i) = v_end * (b_dev(a, 0) * s_ten(i, 0)
-                + b_dev(a, 1) * s_ten(i, 1)
-                + b_dev(a, 2) * s_ten(i, 2)
-                + pressure * bi_end(a, i));
-        }
+        f0.segment<3>(3 * a) =
+            ld::internal_force(sigma_ten, b_dev.row(a).transpose(),
+                               bi_end.row(a).transpose(), v_end);
     }
 }
 
@@ -579,23 +569,9 @@ void hughes_winget_kinematics(const Mat83& x_mid, const Vec24& du,
         }
     }
     h_inc = h_avg;
-    de << h_avg(0, 0), h_avg(1, 1), h_avg(2, 2),
-        h_avg(0, 1) + h_avg(1, 0),
-        h_avg(1, 2) + h_avg(2, 1),
-        h_avg(0, 2) + h_avg(2, 0);
-    // Cayley 旋转: dR = (I - 0.5*DW)^{-1} * (I + 0.5*DW)
-    Matrix3d dw;
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            dw(i, j) = 0.5 * (h_avg(i, j) - h_avg(j, i));
-        }
-    }
-    Matrix3d amat = Matrix3d::Identity() - 0.5 * dw;
-    Matrix3d bmat = Matrix3d::Identity() + 0.5 * dw;
-    double det_dummy;
-    Matrix3d ainv;
-    jacobian_inverse(amat, det_dummy, ainv);
-    dr = ainv * bmat;
+    // 公共算子: de = sym(H)（Voigt 工程剪）与 Cayley 旋转
+    de = ld::symmetric_strain_increment(h_avg);
+    dr = ld::cayley_rotation(h_avg);
 }
 
 // Fortran COMPUTE_REFBAR_STRAIN_ROTATION (T07 LG 参考均值梯度运动学)
@@ -621,31 +597,18 @@ void compute_refbar_strain_rotation(const Mat83& bii_0, const Vec24& u_n,
 
     const double tr_ref = h_ref(0, 0) + h_ref(1, 1) + h_ref(2, 2);
     const double tr_vol = h_vol(0, 0) + h_vol(1, 1) + h_vol(2, 2);
-    Matrix3d e_sym;
+    Matrix3d de_ten;
     for (int i = 0; i < 3; ++i) {
         for (int j = 0; j < 3; ++j) {
-            e_sym(i, j) = 0.5 * (h_ref(i, j) + h_ref(j, i));
+            de_ten(i, j) = 0.5 * (h_ref(i, j) + h_ref(j, i));
         }
     }
-    Matrix3d de_ten = e_sym;
     de_ten(0, 0) += (tr_vol - tr_ref) / 3.0;
     de_ten(1, 1) += (tr_vol - tr_ref) / 3.0;
     de_ten(2, 2) += (tr_vol - tr_ref) / 3.0;
-    de << de_ten(0, 0), de_ten(1, 1), de_ten(2, 2),
-        2.0 * e_sym(0, 1), 2.0 * e_sym(1, 2), 2.0 * e_sym(0, 2);
-
-    Matrix3d dw;
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            dw(i, j) = 0.5 * (h_ref(i, j) - h_ref(j, i));
-        }
-    }
-    Matrix3d amat = Matrix3d::Identity() - 0.5 * dw;
-    Matrix3d bmat = Matrix3d::Identity() + 0.5 * dw;
-    double det_dummy;
-    Matrix3d ainv;
-    jacobian_inverse(amat, det_dummy, ainv);
-    dr = ainv * bmat;
+    // 公共算子: 对称张量 -> Voigt 工程剪；Cayley 旋转取参考均值梯度的自旋
+    de = ld::symmetric_strain_increment(de_ten);
+    dr = ld::cayley_rotation(h_ref);
 }
 
 // ===================================================================
@@ -1204,35 +1167,25 @@ void compute_meanfield_abtdb_tangent(const Mat83& bii_0, const Vec24& u_np1,
     double det_fbar = 0.0;
     Matrix3d fbar_inv;
     jacobian_inverse(fbar, det_fbar, fbar_inv);
+    // 偏应变梯度 gd: 参考均值梯度按 F_bar 推前
     Mat83 gd;
     for (int a = 0; a < 8; ++a) {
         gd.row(a).noalias() = bii_0.row(a) * fbar_inv;
     }
-
+    // 体积应变梯度 gv: 归一化的当前体积梯度
     Mat83 gv;
     double volume = 0.0;
     calc_bbar_matrix(x_end, gv, volume);
 
-    // Voigt 顺序 11,22,33,12,23,13, 剪切为工程剪应变 (与 form_b_matrix 一致)
-    Mat624 b = Mat624::Zero();
+    // 公共材料切线块 w·B̄_Aᵀ·D·B̄_B（Voigt 顺序 11,22,33,12,23,13，工程剪）
+    k_stress.setZero();
     for (int a = 0; a < 8; ++a) {
-        for (int k = 0; k < 3; ++k) {
-            const int col = 3 * a + k;
-            const double iso = (gv(a, k) - gd(a, k)) / 3.0;
-            b(0, col) = iso;
-            b(1, col) = iso;
-            b(2, col) = iso;
-            b(k, col) += gd(a, k);
+        for (int b = 0; b < 8; ++b) {
+            k_stress.block<3, 3>(3 * a, 3 * b) = ld::material_tangent_block(
+                gd.row(a).transpose(), gv.row(a).transpose(),
+                gd.row(b).transpose(), gv.row(b).transpose(), dmat, volume);
         }
-        b(3, 3 * a + 0) = gd(a, 1);
-        b(3, 3 * a + 1) = gd(a, 0);
-        b(4, 3 * a + 1) = gd(a, 2);
-        b(4, 3 * a + 2) = gd(a, 1);
-        b(5, 3 * a + 0) = gd(a, 2);
-        b(5, 3 * a + 2) = gd(a, 0);
     }
-
-    k_stress.noalias() = volume * (b.transpose() * (dmat * b));
 }
 
 void compute_meanfield_lbricd_tangent(const Mat83& bii_0, const Vec24& u_np1,
@@ -1264,48 +1217,27 @@ void compute_meanfield_lbricd_tangent(const Mat83& bii_0, const Vec24& u_np1,
     Mat2424 hessian;
     compute_volume_hessian(x_end, hessian);
 
-    Matrix3d s_ten = Matrix3d::Zero();
-    s_ten(0, 0) = sigma(0);
-    s_ten(1, 1) = sigma(1);
-    s_ten(2, 2) = sigma(2);
-    s_ten(0, 1) = sigma(3);
-    s_ten(1, 0) = sigma(3);
-    s_ten(1, 2) = sigma(4);
-    s_ten(2, 1) = sigma(4);
-    s_ten(0, 2) = sigma(5);
-    s_ten(2, 0) = sigma(5);
+    const Matrix3d s_ten = ld::stress_from_voigt(sigma);
     const double pressure = (s_ten(0, 0) + s_ten(1, 1) + s_ten(2, 2)) / 3.0;
-    const Matrix3d q = -volume * (s_ten - pressure * Matrix3d::Identity());
+    const Matrix3d deviatoric = s_ten - pressure * Matrix3d::Identity();
 
+    // 公共几何切线: w·G(g_A,g_B,s) + (w·p)·L_AB，
+    // L_AB = ∂²lnV/∂x∂x = Hᵥ/V − v·vᵀ
     k_geometry.setZero();
     for (int a = 0; a < 8; ++a) {
         const Eigen::Vector3d ga = gd.row(a).transpose();
         for (int b = 0; b < 8; ++b) {
             const Eigen::Vector3d gb = gd.row(b).transpose();
+            Matrix3d l_ab;
             for (int i = 0; i < 3; ++i) {
                 for (int j = 0; j < 3; ++j) {
-                    double value = 0.0;
-                    if (i == j) {
-                        const int o1 = (i + 1) % 3;
-                        const int o2 = (i + 2) % 3;
-                        value = q(i, i) * ga(i) * gb(i)
-                            + 0.5 * (q(i, i) - q(o1, o1)) * ga(o1) * gb(o1)
-                            + 0.5 * (q(i, i) - q(o2, o2)) * ga(o2) * gb(o2)
-                            - 0.5 * q(o1, o2) * (ga(o1) * gb(o2) + ga(o2) * gb(o1));
-                    } else {
-                        const int k = 3 - i - j;
-                        value = 0.5 * (q(i, i) + q(j, j)) * ga(j) * gb(i)
-                            + 0.5 * q(j, k) * ga(k) * gb(i)
-                            + q(i, j) * (ga(i) * gb(i) + ga(j) * gb(j)
-                                         + 0.5 * ga(k) * gb(k))
-                            + 0.5 * q(i, k) * ga(j) * gb(k);
-                    }
-                    const int row = 3 * a + i;
-                    const int col = 3 * b + j;
-                    k_geometry(row, col) = value
-                        + pressure * (hessian(row, col) - volume * gv(a, i) * gv(b, j));
+                    l_ab(i, j) = hessian(3 * a + i, 3 * b + j) / volume
+                        - gv(a, i) * gv(b, j);
                 }
             }
+            k_geometry.block<3, 3>(3 * a, 3 * b) =
+                ld::geometric_tangent_block(ga, gb, deviatoric, volume)
+                + ld::pressure_tangent_block(volume * pressure, l_ab);
         }
     }
     // 对称化 (UEL 未声明 UNSYMM)
@@ -1435,7 +1367,10 @@ C3D8LGElementResult compute_c3d8r_lg_element(
         for (int i = 0; i < 6; ++i) s_n(i) = state_n.stress[i];
     }
     Vec6 s_np1;
-    update_stress_cauchy_hw(s_n, dr_nl, de_small, dmat, s_np1);
+    // 公共算子: Cauchy 应力增量更新 σ = dR σ_n dRᵀ + C:de
+    const ld::HughesWingetUpdate stress_update = ld::update_stress(
+        dr_nl, de_small, ld::stress_from_voigt(s_n), dmat);
+    s_np1 = ld::stress_to_voigt(stress_update.trial_stress);
     // 剪应力 roundoff 截断 (相对法向应力尺度)
     {
         const double cutoff = 1.0e-12
@@ -1444,12 +1379,11 @@ C3D8LGElementResult compute_c3d8r_lg_element(
             if (std::abs(s_np1(i)) < cutoff) s_np1(i) = 0.0;
         }
     }
-    // 几何切线的应力来源: 由分析流程按增量内线性求解计数选择 (见头文件)。
-    // 旋转后的收敛应力取自同一次应力更新的旋转项, 不含弹性增量。
-    Vec6 s_geometry = s_np1;
-    if (geometry_stress == GeometryStressSource::RotatedCommittedStress) {
-        rotate_stress_cauchy(s_n, dr_nl, s_geometry);
-    }
+    // 几何切线的应力来源: 由分析流程按增量内线性求解计数选择 (见头文件)，
+    // 按公共选择规则取试算应力或同一次应力更新的旋转项 (不含弹性增量)。
+    const Vec6 s_geometry = ld::stress_to_voigt(ld::select_geometry_stress(
+        geometry_stress, stress_update.trial_stress,
+        stress_update.rotated_stress));
 
     // ---- Phase D/E: Puso §5.1 递推稳定化 ----
     // F_OLD: svars(49:60) / detJ_center(X_start)

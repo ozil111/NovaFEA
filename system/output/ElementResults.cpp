@@ -145,6 +145,26 @@ ElementResult read_element_result(const entt::registry& registry, entt::entity e
                 return result;
             }
         }
+        if (result.type_id == kTet10) {
+            // C3D10 大变形：4 个高斯点的 Cauchy 应力与对数应变是历史量
+            // (Hughes-Winget 旋转后的 Cauchy 应力)，不能由 B*u 重建，
+            // 直接读已接受单元状态。
+            if (const Component::C3D10LGState* tet10 = accepted->tet10_history(result.uid)) {
+                Eigen::Matrix<double, 4, 6> stress;
+                Eigen::Matrix<double, 4, 6> strain;
+                for (int ip = 0; ip < 4; ++ip) {
+                    for (int c = 0; c < 6; ++c) {
+                        stress(ip, c) = tet10->stress[ip][c];
+                        strain(ip, c) = tet10->le_strain[ip][c];
+                    }
+                }
+                assign_ip_field(result, stress, strain);
+                result.evol = tet10->evol;
+                result.strain_measure = StrainMeasure::LogStrain;
+                result.valid = true;
+                return result;
+            }
+        }
         if (result.type_id == kHex8 || result.type_id == kTet4) {
             // C3D8R / Tet4 大变形：应力是历史量（Hughes-Winget 旋转后的 Cauchy
             // 应力），不能由 B*u 重建，直接读已接受单元状态。

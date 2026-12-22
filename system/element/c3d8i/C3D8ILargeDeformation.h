@@ -9,6 +9,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "element/GeometryStressSource.h"
 
 // -------------------------------------------------------------------
 // **C3D8I 大变形 (NLGEOM) 单元内核 — 8 高斯点 Hughes-Winget 中点增量
@@ -46,9 +47,13 @@
 //     残量 Σ_ip detJ_n·Tᵀ·σ_trial (相对容差 kCondenseResTol + 舍入噪声地板
 //     kCondenseResNoise·eps·Σ w·|T|ᵀ·(|D| + |σ_rot|)), 超限同样 cutback;
 //   - 内力 (当前构形 Cauchy 格式): f_Aa = Σ_ip detJ_end·σ_aj·∂N_A/∂x_j;
-//   - 切线: 对试位移的中心差分 FD + 对称化 (凝聚后的残差对 u_trial
-//     求导, 内部自由度的随动已隐含在每次扰动重新凝聚中; 装配端 LDLT
-//     只读下三角);
+//   - 切线: 37 自由度解析空间切线 (u 24 + 增强主模态 9 + 增强体积模态 4)
+//     + 13 个内部自由度的 Schur 凝聚, 外部装配仍只接收 24×24 矩阵; 全部块
+//     统一取终点构形权重 detJ_end, 增强主模态梯度取终点增强梯度
+//     t_n⁻¹·F_p⁻¹, 增强体积模态只贡献材料刚度 (首版假设, 见
+//     C3D8ILargeDeformation.cpp 的 c3d8i_lg_analytic_tangent); 几何项的应力由
+//     GeometryStressSource 选择 (试算应力或旋转后的收敛应力), 在凝聚之前选取,
+//     内力与材料切线始终取完整试算应力;
 //   - **累计总变形梯度** (Abaqus 理论: F̄(n+1) = ΔF̄(n+1)·…·ΔF̄(1)):
 //     逐 IP 累乘 ΔF̄ = ΔF + ΔF̃。协调部分 ΔF = ∂x_{n+1}/∂x_n = I + G
 //     (G = ∂Δu/∂x_n 取增量起点构形梯度); 由 J_mid = (I + G/2)·J_n 得
@@ -82,6 +87,16 @@
 
 namespace c3d8i_lg {
 
+/**
+ * @brief 几何切线 (初始应力刚度) 使用的应力来源
+ * @details 公共数值语义见 element::GeometryStressSource; 本内核实现该选择:
+ *          本增量尚未做过线性求解时几何切线只用旋转后的收敛应力
+ *          σᵣ = dR σₙ dRᵀ，之后的求解才用含弹性增量的完整试算应力。
+ *          两种情况下内力与材料切线相同。应力在 Schur 凝聚之前选取, 因此
+ *          Kᵤᵤ、Kᵤq、Kqq 的几何块都使用同一个选中的应力。
+ */
+using GeometryStressSource = element::GeometryStressSource;
+
 struct C3D8ILGElementResult {
     bool geom_ok = false;        // false -> 调用方触发 cutback (同 UEL pnewdt)
     bool tangent_valid = false;  // need_tangent 且成功计算时为 true
@@ -99,6 +114,8 @@ struct C3D8ILGElementResult {
  *                 累计 F̄ 取自 state_n.fbar[ip]；首增量为零状态）
  * @param E, nu    线弹性材料参数
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
+ * @param geometry_stress 几何切线使用的应力来源（见 GeometryStressSource）；
+ *                        由分析流程按增量内线性求解计数选择
  * @return 结果结构体；geom_ok=false 时其余输出无意义
  */
 C3D8ILGElementResult compute_c3d8i_lg_element(
@@ -107,6 +124,7 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
     const double* u_n,
     const Component::C3D8ILGState& state_n,
     double E, double nu,
-    bool need_tangent);
+    bool need_tangent,
+    GeometryStressSource geometry_stress = GeometryStressSource::TrialStress);
 
 }  // namespace c3d8i_lg

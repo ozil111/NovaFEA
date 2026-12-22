@@ -64,11 +64,15 @@ constexpr Definition kDefinitions[] = {
      StiffnessKernel::Tet4, MassKernel::Tet4, ForceKernel::Tet4,
      NonlinearKernel::Tet4LinearElastic},
 
-    // Quadratic tets/hexes currently have a small-strain stiffness kernel only.
+    // C3D10: 二次四面体。小应变刚度之外，大变形内核 c3d10_lg 提供
+    // 4 高斯点 Hughes-Winget 中点增量的残差与解析空间切线 (逐 IP 历史,
+    // Component::C3D10LGState)，几何切线的应力来源可按请求选择。
+    // 质量与显式内力核仍未实现。
     {"C3D10", "C3D10", 310, 10, 4,
-     kLinearStiffness, kLinearElastic,
+     kLinearStiffness | kResidual | kTangent,
+     kLinearElastic,
      StiffnessKernel::Tet10, MassKernel::None, ForceKernel::None,
-     NonlinearKernel::None},
+     NonlinearKernel::Tet10LinearElastic},
 
     {"C3D20", "C3D20", 320, 20, 27,
      kLinearStiffness, kLinearElastic,
@@ -417,15 +421,16 @@ NonlinearKernel nonlinear_kernel_for(const Definition& definition, bool hyperela
 
 bool supports_geometry_stress_source(NonlinearKernel kernel) {
     // 只有把几何切线 (初始应力刚度) 与材料切线分开解析实现的内核才能按
-    // 请求切换几何项的应力来源。超弹 C3D8R 走解析均值场切线, Tet4 与 C3D8I
-    // 走 FD 切线, 它们沿用自身的切线规则, 没有该选择。
+    // 请求切换几何项的应力来源。超弹 C3D8R 走解析均值场切线, Tet4 走 FD
+    // 切线; 它们沿用自身的切线规则, 没有该选择。
     switch (kernel) {
         case NonlinearKernel::C3D8RLinearElastic:
         case NonlinearKernel::C3D8Full:
+        case NonlinearKernel::C3D8ILinearElastic:
+        case NonlinearKernel::Tet10LinearElastic:
             return true;
         case NonlinearKernel::None:
         case NonlinearKernel::C3D8RHyperelastic:
-        case NonlinearKernel::C3D8ILinearElastic:
         case NonlinearKernel::Tet4LinearElastic:
             return false;
     }
