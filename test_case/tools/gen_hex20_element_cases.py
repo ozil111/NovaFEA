@@ -23,7 +23,7 @@
     导入导出 -> NovaFEA 求解 -> disp/elements CSV 对比）。T00 类型识别与
     T09 非法几何待单元实现后再补。
 
-八组用例（T01–T08，29 个线性小变形，升阶自 c3d8 套件）:
+八组用例（T01–T08，29 个线性小变形 + 29 个 NLGEOM 变体，升阶自 c3d8 套件）:
     T01 单单元单轴拉伸: 单位立方体沿 x 均匀拉伸（σ=100），受载面按二次
                         单元一致节点力分配（4 角点 -σ/12、4 边中点 σ/3），
                         内部保持均匀应力
@@ -42,6 +42,13 @@
                         角点+边中点全固定）
     T08 弯曲网格序列 ×3: 悬臂梁长度方向 2/4/8 单元，根部（角点+边中点）
                         全固定，端部 4 角点节点各施加 y 向力 25（总 100）
+
+NLGEOM 变体（*_lg，对齐 tet10 先例）:
+    与线性用例同模型同载荷，*STEP 改为 NLGEOM=YES（jsonc 的 nlgeom 由
+    AbaqusParser 解析 INP 自动写入）；tags 含 hex20LG，可用 --tag hex20LG
+    单独运行。TDD 红灯阶段：求解器尚无 hex20 大变形路径，NovaFEA 求解步骤
+    预期失败。只注册到 validation_cases.json；回归 test_cases.json 不含
+    *_lg 条目，待通过 Abaqus 验证并 --promote-baseline 后再补回归注册。
 
 hex8 -> hex20 升阶: 角点 + 12 边中点，Abaqus C3D20 局部顺序
     9-12  = 底面边 (1,2)(2,3)(3,4)(4,1)
@@ -413,6 +420,22 @@ for _case in CASES:
 
 
 # ---------------------------------------------------------------------------
+# NLGEOM 变体（*_lg）
+# ---------------------------------------------------------------------------
+def _lg_variant(case):
+    """NLGEOM 大变形变体：同原用例模型与载荷，*STEP 改为 NLGEOM=YES。"""
+    out = dict(case)
+    out["name"] = case["name"] + "_lg"
+    out["desc"] = (f"LG(NLGEOM) 变体：同 {case['name']} 模型与载荷，"
+                   "*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。")
+    out["nlgeom"] = True
+    return out
+
+
+ALL_CASES = CASES + [_lg_variant(case) for case in CASES]
+
+
+# ---------------------------------------------------------------------------
 # INP 渲染
 # ---------------------------------------------------------------------------
 def _elem_lines(eid, conn20):
@@ -458,7 +481,7 @@ def _beam_loads(model, spec, block):
     return [("NFIX", root), ("NLOAD", tip)], bnd, cload
 
 
-def _hex20_common_tail(bnd, cload, dload):
+def _hex20_common_tail(bnd, cload, dload, nlgeom=False):
     """同 _common_tail，但在 PRESELECT 输出后追加显式 EVOL 请求。
 
     `*OUTPUT, FIELD, VARIABLE = PRESELECT` 不含 EVOL（整单元变量需显式
@@ -466,6 +489,8 @@ def _hex20_common_tail(bnd, cload, dload):
     行数不一致（见 hex8 套件 efac5cb 的同类补丁）。
     """
     L = list(_common_tail(bnd, cload, dload))
+    if nlgeom:
+        L[0] = "*STEP, NAME = Step-1, NLGEOM = YES"
     pos = L.index("*OUTPUT, HISTORY, VARIABLE = PRESELECT")
     L[pos:pos] = ["*OUTPUT, FIELD", "*ELEMENT OUTPUT", "EVOL"]
     return L
@@ -486,7 +511,8 @@ def render_single_inp(case):
     for name, ids in case.get("nsets", []):
         L += _nset_block(name, list(ids))
     L += _material_section()
-    L += _hex20_common_tail(case["bnd"], case["cload"], case["dload"])
+    L += _hex20_common_tail(case["bnd"], case["cload"], case["dload"],
+                            case.get("nlgeom", False))
     return "\n".join(L) + "\n"
 
 
@@ -520,7 +546,7 @@ def render_block_inp(case):
             L += _nset_block(name, ids)
 
     L += _material_section()
-    L += _hex20_common_tail(bnd, cload, [])
+    L += _hex20_common_tail(bnd, cload, [], case.get("nlgeom", False))
     return "\n".join(L) + "\n"
 
 
@@ -537,9 +563,13 @@ def render_nova(name):
 def render_case_json(case):
     name = case["name"]
     stem = f"{SUITE_REL}/{name}/{name}"
-    tags = ["hex20", "element", "implicit", "linear-static",
+    nlgeom = case.get("nlgeom", False)
+    tags = ["hex20", "element", "implicit",
+            "nonlinear-static" if nlgeom else "linear-static",
             "single-element" if case["kind"] == "single" else "multi-element",
             "validation", case["group"]]
+    if nlgeom:
+        tags.append("hex20LG")
     return {
         "name": f"element_hex20_{name}",
         "description": case["desc"] + " Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
@@ -623,7 +653,7 @@ def main(argv=None):
 
     entries = []
     drift = []
-    for case in CASES:
+    for case in ALL_CASES:
         inp, nova, entry = generate_case(case)
         entries.append(entry)
         case_dir = suite_dir / case["name"]
@@ -655,9 +685,9 @@ def main(argv=None):
             for rel in drift:
                 print(f"  {rel}")
             return 1
-        print(f"check 通过: {len(CASES)} 个用例与配置一致")
+        print(f"check 通过: {len(ALL_CASES)} 个用例与配置一致")
         return 0
-    print(f"生成 {len(CASES)} 个用例 -> {suite_dir}")
+    print(f"生成 {len(ALL_CASES)} 个用例 -> {suite_dir}")
     print(f"配置 -> {config_path}")
     return 0
 
