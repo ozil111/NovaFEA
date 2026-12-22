@@ -74,6 +74,18 @@ Component::C3D10LGState* AcceptedState::tet10_history(ElementKey key) {
                               : std::get_if<Component::C3D10LGState>(history);
 }
 
+const Component::C3D20LGState* AcceptedState::hex20_history(ElementKey key) const {
+    const ElementHistory* history = element(key);
+    return history == nullptr ? nullptr
+                              : std::get_if<Component::C3D20LGState>(history);
+}
+
+Component::C3D20LGState* AcceptedState::hex20_history(ElementKey key) {
+    ElementHistory* history = element(key);
+    return history == nullptr ? nullptr
+                              : std::get_if<Component::C3D20LGState>(history);
+}
+
 StateManager& StateManager::register_in(entt::registry& registry) {
     if (StateManager* existing = registry.ctx().find<StateManager>()) {
         return *existing;  // 复用: epoch 连续, 由调用方决定是否 reset()

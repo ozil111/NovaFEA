@@ -506,7 +506,8 @@ NewtonAttemptResult run_newton_attempt(
 
     // ---- Abaqus 公开判据: 在应用本次修正之后的试算构形上取值 ----
     // 估计修正 c_est = c_max * r_i / min(r_{i-1}, r_{i-2}) 中的 r_0 是本次
-    // 增量试算第一次线性求解前 (首次装配) 的残差, 由下方首次 evaluate 写入。
+    // 增量试算第一次线性求解前 (首次装配) 的残差, 由下方首次 evaluate 写入;
+    // 第 1 轮没有 r_{-1}, 分母只取 r_0。
     double prev_residual_1 = 0.0;  // 上一迭代的最大节点残差
     double prev_residual_2 = 0.0;  // 上上迭代的最大节点残差
     // 自由度 -> (节点 uid, 分量) 反向表, 仅用于定位最大位移修正
@@ -600,14 +601,21 @@ NewtonAttemptResult run_newton_attempt(
         } else if (residual_ok) {
             if (c_max <= correction_tol) {
                 converged = true;
-            } else if (result.iterations >= 2) {
-                // 估计再做一次迭代的修正量 (残差下降趋势外推); r_0 为首次装配残差
-                const double denom = std::min(prev_residual_1, prev_residual_2);
-                const double c_est =
-                    denom > 0.0 ? (r_max / denom) * c_max : 0.0;
-                if (c_est <= correction_tol) {
-                    converged = true;
-                    via_estimate = true;
+            } else {
+                // 估计再做一次迭代的修正量 (残差下降趋势外推); r_0 为首次装配残差。
+                // 第 1 轮只有 r_0 可用作分母 (Abaqus 首轮即给出估计修正),
+                // 第 2 轮起取 min(r_{i-1}, r_{i-2})。
+                const double denom = result.iterations >= 2
+                                         ? std::min(prev_residual_1, prev_residual_2)
+                                         : prev_residual_1;
+                // 分母非正时无法给出有效估计修正量 (如无外力位移控制首增量
+                // r_0 = 0), 不做估计修正接受, 继续 Newton。
+                if (denom > 0.0) {
+                    const double c_est = (r_max / denom) * c_max;
+                    if (c_est <= correction_tol) {
+                        converged = true;
+                        via_estimate = true;
+                    }
                 }
             }
         }
@@ -668,8 +676,8 @@ NewtonAttemptResult run_newton_attempt(
     result.F_ext = st.F_ext;
     result.average_flux = st.avg_flux;
     // 估计修正判据的 r_0: 本次试算第一次线性求解前的残差 (首次装配)。
-    // 第 1 轮检查结束时 prev_residual_2 取到该值, 第 2 轮即可以
-    // min(r_1, r_0) 作分母估计下一轮修正。
+    // 第 1 轮即以它作分母估计下一轮修正; 第 1 轮检查结束时 prev_residual_2
+    // 取到该值, 第 2 轮即可以 min(r_1, r_0) 作分母。
     prev_residual_1 = st.residual_norm;
     spdlog::info("  LARGEST RESIDUAL FORCE BEFORE FIRST SOLVE {:.3E}",
                  st.residual_norm);

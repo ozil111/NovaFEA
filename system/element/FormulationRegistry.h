@@ -70,6 +70,7 @@ enum class NonlinearKernel {
     C3D8ILinearElastic,   ///< C3D8I large deformation, per-IP history
     Tet4LinearElastic,    ///< C3D4 total-Lagrange SVK
     Tet10LinearElastic,   ///< C3D10 large deformation, 4 Gauss points, per-IP history
+    Hex20LinearElastic,   ///< C3D20 large deformation, 27 Gauss points, per-IP history
 };
 
 struct Definition {

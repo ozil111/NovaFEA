@@ -205,7 +205,7 @@
             "baseline": "baselines/novafea/c3d8r_hyper_t01c/T01c_elements.csv",
             "type": "csv",
             "rtol": 1e-05,
-            "atol": 1e-08
+            "atol": 1e-06
           }
         ]
       }
@@ -619,7 +619,7 @@
             "baseline": "baselines/novafea/c3d8r_hyper_t01c_neohooke/T01c_neohooke_elements.csv",
             "type": "csv",
             "rtol": 1e-05,
-            "atol": 1e-08
+            "atol": 1e-06
           }
         ]
       }

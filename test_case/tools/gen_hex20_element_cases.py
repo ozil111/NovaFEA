@@ -10,20 +10,20 @@
     implicit/element/hex20/<case>/<case>.inp
     implicit/element/hex20/<case>/import_export.nova
     implicit/element/hex20/validation_cases.json
+    implicit/element/hex20/test_cases.json
 
 回归注册说明:
-    本轮只生成 validation 配置（TDD 红灯：C3D20 刚度/内力/27 积分点输出尚未
-    实现，NovaFEA 求解步骤预期失败，红/绿结果本身作为 hex20 单元开发的输入）。
-    实现完成、Abaqus 验证全绿并通过 --promote-baseline 晋升之前，需要为本
-    套件补 test_cases.json 回归条目并挂入根 test_cases.json——参照
-    gen_tet10_element_cases.py 的 render_regression_case。
+    生成 validation 与 regression 两份配置。线性 29 例已通过 Abaqus 验证并
+    晋升冻结基准；NLGEOM 变体（*_lg）在通过 Abaqus 验证后同样
+    --promote-baseline 冻结基准并注册回归条目（参照
+    gen_tet10_element_cases.py 的 render_regression_case）。
 
 模型范围（对齐 Obsidian novafea20261113_开发hex20单元.md）:
     三维小变形线弹性单材料 C3D20，与 Abaqus 全流程对标（求解+提取 ->
     导入导出 -> NovaFEA 求解 -> disp/elements CSV 对比）。T00 类型识别与
     T09 非法几何待单元实现后再补。
 
-八组用例（T01–T08，29 个线性小变形，升阶自 c3d8 套件）:
+八组用例（T01–T08，29 个线性小变形 + 29 个 NLGEOM 变体，升阶自 c3d8 套件）:
     T01 单单元单轴拉伸: 单位立方体沿 x 均匀拉伸（σ=100），受载面按二次
                         单元一致节点力分配（4 角点 -σ/12、4 边中点 σ/3），
                         内部保持均匀应力
@@ -42,6 +42,12 @@
                         角点+边中点全固定）
     T08 弯曲网格序列 ×3: 悬臂梁长度方向 2/4/8 单元，根部（角点+边中点）
                         全固定，端部 4 角点节点各施加 y 向力 25（总 100）
+
+NLGEOM 变体（*_lg，对齐 tet10 先例）:
+    与线性用例同模型同载荷，*STEP 改为 NLGEOM=YES（jsonc 的 nlgeom 由
+    AbaqusParser 解析 INP 自动写入）；tags 含 hex20LG，可用 --tag hex20LG
+    单独运行。已通过 Abaqus 验证并 --promote-baseline 冻结基准，回归
+    test_cases.json 同步注册 *_lg 条目。
 
 hex8 -> hex20 升阶: 角点 + 12 边中点，Abaqus C3D20 局部顺序
     9-12  = 底面边 (1,2)(2,3)(3,4)(4,1)
@@ -413,6 +419,22 @@ for _case in CASES:
 
 
 # ---------------------------------------------------------------------------
+# NLGEOM 变体（*_lg）
+# ---------------------------------------------------------------------------
+def _lg_variant(case):
+    """NLGEOM 大变形变体：同原用例模型与载荷，*STEP 改为 NLGEOM=YES。"""
+    out = dict(case)
+    out["name"] = case["name"] + "_lg"
+    out["desc"] = (f"LG(NLGEOM) 变体：同 {case['name']} 模型与载荷，"
+                   "*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。")
+    out["nlgeom"] = True
+    return out
+
+
+ALL_CASES = CASES + [_lg_variant(case) for case in CASES]
+
+
+# ---------------------------------------------------------------------------
 # INP 渲染
 # ---------------------------------------------------------------------------
 def _elem_lines(eid, conn20):
@@ -458,7 +480,7 @@ def _beam_loads(model, spec, block):
     return [("NFIX", root), ("NLOAD", tip)], bnd, cload
 
 
-def _hex20_common_tail(bnd, cload, dload):
+def _hex20_common_tail(bnd, cload, dload, nlgeom=False):
     """同 _common_tail，但在 PRESELECT 输出后追加显式 EVOL 请求。
 
     `*OUTPUT, FIELD, VARIABLE = PRESELECT` 不含 EVOL（整单元变量需显式
@@ -466,6 +488,8 @@ def _hex20_common_tail(bnd, cload, dload):
     行数不一致（见 hex8 套件 efac5cb 的同类补丁）。
     """
     L = list(_common_tail(bnd, cload, dload))
+    if nlgeom:
+        L[0] = "*STEP, NAME = Step-1, NLGEOM = YES"
     pos = L.index("*OUTPUT, HISTORY, VARIABLE = PRESELECT")
     L[pos:pos] = ["*OUTPUT, FIELD", "*ELEMENT OUTPUT", "EVOL"]
     return L
@@ -486,7 +510,8 @@ def render_single_inp(case):
     for name, ids in case.get("nsets", []):
         L += _nset_block(name, list(ids))
     L += _material_section()
-    L += _hex20_common_tail(case["bnd"], case["cload"], case["dload"])
+    L += _hex20_common_tail(case["bnd"], case["cload"], case["dload"],
+                            case.get("nlgeom", False))
     return "\n".join(L) + "\n"
 
 
@@ -520,7 +545,7 @@ def render_block_inp(case):
             L += _nset_block(name, ids)
 
     L += _material_section()
-    L += _hex20_common_tail(bnd, cload, [])
+    L += _hex20_common_tail(bnd, cload, [], case.get("nlgeom", False))
     return "\n".join(L) + "\n"
 
 
@@ -537,9 +562,13 @@ def render_nova(name):
 def render_case_json(case):
     name = case["name"]
     stem = f"{SUITE_REL}/{name}/{name}"
-    tags = ["hex20", "element", "implicit", "linear-static",
+    nlgeom = case.get("nlgeom", False)
+    tags = ["hex20", "element", "implicit",
+            "nonlinear-static" if nlgeom else "linear-static",
             "single-element" if case["kind"] == "single" else "multi-element",
             "validation", case["group"]]
+    if nlgeom:
+        tags.append("hex20LG")
     return {
         "name": f"element_hex20_{name}",
         "description": case["desc"] + " Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
@@ -598,6 +627,74 @@ def render_case_json(case):
 
 
 # ---------------------------------------------------------------------------
+# 回归条目（--promote-baseline 后冻结 NovaFEA 输出作数值回归）
+# ---------------------------------------------------------------------------
+def render_regression_case(case):
+    name = case["name"]
+    stem = f"{SUITE_REL}/{name}/{name}"
+    nlgeom = case.get("nlgeom", False)
+    tags = ["hex20", "element", "implicit",
+            "nonlinear-static" if nlgeom else "linear-static",
+            "single-element" if case["kind"] == "single" else "multi-element",
+            "regression", case["group"]]
+    if nlgeom:
+        tags.append("hex20LG")
+    solver_messages = (["Nonlinear static solver completed."] if nlgeom else [])
+    return {
+        "name": f"element_hex20_{name}",
+        "description": case["desc"] + " Abaqus 全流程（求解+提取）与 NovaFEA "
+            "输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出"
+            "（位移/单元 CSV）作数值回归；模型与验收标准同 "
+            "implicit/element/hex20/validation_cases.json。",
+        "tags": tags,
+        "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+        "execution": {
+            "outputs": [f"{stem}.jsonc", f"{stem}.vtk",
+                        f"{stem}_disp.csv", f"{stem}_elements.csv"],
+            "steps": [
+                {
+                    "command": "{solver}",
+                    "args": ["-s", f"{SUITE_REL}/{name}/import_export.nova"],
+                    "timeout": 300 if nlgeom else 120,
+                    "expected": {"output_contains": ["Application finished successfully"]},
+                },
+                {
+                    "command": "{solver}",
+                    "args": ["-i", f"{stem}.jsonc", "--output", f"{stem}.vtk",
+                             "--output-csv", stem],
+                    "timeout": 900 if nlgeom else 300,
+                    "expected": {
+                        "return_code": 0,
+                        "output_contains": [
+                            *solver_messages,
+                            "Application finished successfully",
+                        ],
+                    },
+                },
+            ],
+        },
+        "expected": {
+            "compare_files": [
+                {
+                    "actual": f"{stem}_disp.csv",
+                    "baseline": f"baselines/novafea/element_hex20_{name}/{name}_disp.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+                {
+                    "actual": f"{stem}_elements.csv",
+                    "baseline": f"baselines/novafea/element_hex20_{name}/{name}_elements.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+            ],
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
 def generate_case(case):
@@ -606,7 +703,8 @@ def generate_case(case):
         inp = render_single_inp(case)
     else:
         inp = render_block_inp(case)
-    return inp, render_nova(case["name"]), render_case_json(case)
+    return (inp, render_nova(case["name"]), render_case_json(case),
+            render_regression_case(case))
 
 
 def main(argv=None):
@@ -622,10 +720,12 @@ def main(argv=None):
         suite_dir.mkdir(parents=True, exist_ok=True)
 
     entries = []
+    regression_entries = []
     drift = []
-    for case in CASES:
-        inp, nova, entry = generate_case(case)
+    for case in ALL_CASES:
+        inp, nova, entry, regression = generate_case(case)
         entries.append(entry)
+        regression_entries.append(regression)
         case_dir = suite_dir / case["name"]
         targets = {
             case_dir / f"{case['name']}.inp": inp,
@@ -639,15 +739,20 @@ def main(argv=None):
                 case_dir.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8", newline="\n")
 
-    config_path = suite_dir / "validation_cases.json"
-    config_text = json.dumps(
-        {"test_cases": entries}, ensure_ascii=False, indent=2) + "\n"
-    if args.check:
-        if not config_path.is_file() or \
-                config_path.read_text(encoding="utf-8") != config_text:
-            drift.append(config_path.relative_to(args.root).as_posix())
-    else:
-        config_path.write_text(config_text, encoding="utf-8", newline="\n")
+    configs = {
+        "validation_cases.json": json.dumps(
+            {"test_cases": entries}, ensure_ascii=False, indent=2) + "\n",
+        "test_cases.json": json.dumps(
+            {"test_cases": regression_entries}, ensure_ascii=False, indent=2) + "\n",
+    }
+    for fname, config_text in configs.items():
+        config_path = suite_dir / fname
+        if args.check:
+            if not config_path.is_file() or \
+                    config_path.read_text(encoding="utf-8") != config_text:
+                drift.append(config_path.relative_to(args.root).as_posix())
+        else:
+            config_path.write_text(config_text, encoding="utf-8", newline="\n")
 
     if args.check:
         if drift:
@@ -655,10 +760,11 @@ def main(argv=None):
             for rel in drift:
                 print(f"  {rel}")
             return 1
-        print(f"check 通过: {len(CASES)} 个用例与配置一致")
+        print(f"check 通过: {len(ALL_CASES)} 个用例与配置一致")
         return 0
-    print(f"生成 {len(CASES)} 个用例 -> {suite_dir}")
-    print(f"配置 -> {config_path}")
+    print(f"生成 {len(ALL_CASES)} 个用例 -> {suite_dir}")
+    for fname in configs:
+        print(f"配置 -> {suite_dir / fname}")
     return 0
 
 

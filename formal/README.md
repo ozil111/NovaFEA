@@ -233,8 +233,8 @@ C++ 侧由 `tests/state/nonlinear_acceptance_test.cpp` 的
   `hex8_legacy_points_select_formulation`、`hex8_c3d8_with_one_point_rejected`、
   `hex8_c3d8r_with_eight_points_rejected`。
 - **缺能力却被请求**：`modal_rejects_formulation_without_mass`、
-  `nonlinear_rejects_formulation_without_tangent`、`nonlinear_rejects_c3d6`、
-  `explicit_rejects_formulation_without_internal_force`，以及对应的可接受实例。
+  `nonlinear_rejects_c3d6`、`explicit_rejects_formulation_without_internal_force`，
+  以及对应的可接受实例（`nonlinear_accepts_c3d10`、`nonlinear_accepts_c3d20`）。
 - **约束家族与指定位移**：`modal_rejects_mortar_contact`、`contact_without_family_rejected`、
   `explicit_rejects_nonzero_spc`、`explicit_rejects_spc_without_translational_dof`。
 - **拒绝的其它入口**：`empty_model_rejected`、`parse_error_rejected`、

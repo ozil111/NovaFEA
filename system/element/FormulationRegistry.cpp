@@ -74,10 +74,15 @@ constexpr Definition kDefinitions[] = {
      StiffnessKernel::Tet10, MassKernel::None, ForceKernel::None,
      NonlinearKernel::Tet10LinearElastic},
 
+    // C3D20: 二次六面体。小应变刚度之外，大变形内核 hex20_lg 提供
+    // 27 高斯点 Hughes-Winget 中点增量的残差与解析空间切线 (逐 IP 历史,
+    // Component::C3D20LGState)，几何切线的应力来源可按请求选择。
+    // 质量与显式内力核仍未实现。
     {"C3D20", "C3D20", 320, 20, 27,
-     kLinearStiffness, kLinearElastic,
+     kLinearStiffness | kResidual | kTangent,
+     kLinearElastic,
      StiffnessKernel::Hex20, MassKernel::None, ForceKernel::None,
-     NonlinearKernel::None},
+     NonlinearKernel::Hex20LinearElastic},
 
     // C3D6: 6 节点楔形（penta）。Abaqus 积分规则：三角形重心 × 轴向
     // t=±1/√3 两点；集中质量用行和 ρ∫N_i dV。只有小应变刚度与质量核，
@@ -428,6 +433,7 @@ bool supports_geometry_stress_source(NonlinearKernel kernel) {
         case NonlinearKernel::C3D8Full:
         case NonlinearKernel::C3D8ILinearElastic:
         case NonlinearKernel::Tet10LinearElastic:
+        case NonlinearKernel::Hex20LinearElastic:
             return true;
         case NonlinearKernel::None:
         case NonlinearKernel::C3D8RHyperelastic:

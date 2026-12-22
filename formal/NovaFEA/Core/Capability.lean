@@ -75,6 +75,7 @@ inductive NonlinearKernel
   | c3d8iLinearElastic
   | tet4LinearElastic
   | tet10LinearElastic
+  | hex20LinearElastic
   deriving DecidableEq, Repr
 
 /-- 公式身份（P1）：拓扑相同可以承载不同公式。
@@ -182,7 +183,7 @@ def nonlinearKernelFor (d : Definition) (hyperelastic : Bool) : NonlinearKernel 
 /-- 该非线性内核是否实现几何切线应力来源选择。
     对应 `formulation::supports_geometry_stress_source`。 -/
 def supportsGeometryStressSource : NonlinearKernel → Bool
-  | .c3d8rLinearElastic | .c3d8Full => true
+  | .c3d8rLinearElastic | .c3d8Full | .hex20LinearElastic => true
   | _ => false
 
 /-- 公式为某项能力绑定的内核是否非空。注册表自身的一致性条件：
@@ -266,10 +267,11 @@ def baseRegistry : Registry :=
       stiffness := .tet10, mass := .none, internalForce := .none,
       nonlinear := .tet10LinearElastic },
     { name := .c3d20, topology := 320, nodes := 20, canonicalPoints := 27,
-      provides := { linearStiffness := true, residual := false, tangent := false,
+      provides := { linearStiffness := true, residual := true, tangent := true,
                     lumpedMass := false, internalForce := false },
       materials := { linearElastic := true, hyperelastic := false },
-      stiffness := .hex20, mass := .none, internalForce := .none, nonlinear := .none },
+      stiffness := .hex20, mass := .none, internalForce := .none,
+      nonlinear := .hex20LinearElastic },
     { name := .c3d6, topology := 306, nodes := 6, canonicalPoints := 2,
       provides := { linearStiffness := true, residual := false, tangent := false,
                     lumpedMass := true, internalForce := false },

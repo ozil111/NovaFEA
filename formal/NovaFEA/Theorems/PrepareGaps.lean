@@ -166,10 +166,12 @@ theorem nonlinear_accepts_c3d10 :
       .nonlinearStatic (readyEnv 24)) = true := by
   decide
 
-/-- 缺切线却请求隐式非线性：C3D20 没有残差与切线，被拒绝。 -/
-theorem nonlinear_rejects_formulation_without_tangent :
+/-- C3D20 大变形内核提供残差与切线：隐式非线性不再被拒绝。
+    对应 `FormulationRegistry.cpp` 中 `NonlinearKernel::Hex20LinearElastic`。
+    缺切线仍被拒绝的实例见 `nonlinear_rejects_c3d6`。 -/
+theorem nonlinear_accepts_c3d20 :
     accepted (prepare baseRegistry (model [elem 1 1 (.declared .c3d20 27) linearMaterial])
-      .nonlinearStatic (readyEnv 24)) = false := by
+      .nonlinearStatic (readyEnv 24)) = true := by
   decide
 
 /-- C3D6 只有刚度与质量，同样不能用于非线性静力。 -/

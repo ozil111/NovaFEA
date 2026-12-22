@@ -143,7 +143,7 @@ structure SaveKeys where
 
 /-- 单元历史类型来自重新准备的公式绑定。 -/
 inductive HistoryKind
-  | reduced | full | incompatible | tet10
+  | reduced | full | incompatible | tet10 | hex20
   deriving DecidableEq, Repr
 
 def historyKind : ElementHistory → HistoryKind
@@ -151,6 +151,7 @@ def historyKind : ElementHistory → HistoryKind
   | .full _ => .full
   | .incompatible _ => .incompatible
   | .tet10 _ => .tet10
+  | .hex20 _ => .hex20
 
 /-- 恢复时用的键映射和当前公式要求的历史类型。 -/
 structure RestoreKeys where
