@@ -44,11 +44,13 @@ using NodeKey = int;
 /// Element history payload. One element holds exactly one alternative, chosen
 /// by its formulation: C3D8R/EAS/Tet4 reduced history, C3D8 full-integration
 /// per-IP history, C3D8I per-IP history with the accumulated enhanced
-/// deformation gradient, or C3D10 per-IP history (4 Gauss points).
+/// deformation gradient, C3D10 per-IP history (4 Gauss points), or C3D20
+/// per-IP history (27 Gauss points).
 /// A different alternative means "no usable history".
 using ElementHistory =
     std::variant<Component::C3D8LGState, Component::C3D8FullLGState,
-                 Component::C3D8ILGState, Component::C3D10LGState>;
+                 Component::C3D8ILGState, Component::C3D10LGState,
+                 Component::C3D20LGState>;
 
 /**
  * @brief 非线性静力增量控制器的历史 (docs/state.md)
@@ -108,6 +110,8 @@ struct AcceptedState {
     Component::C3D8ILGState* incompatible_history(ElementKey key);
     const Component::C3D10LGState* tet10_history(ElementKey key) const;
     Component::C3D10LGState* tet10_history(ElementKey key);
+    const Component::C3D20LGState* hex20_history(ElementKey key) const;
+    Component::C3D20LGState* hex20_history(ElementKey key);
 };
 
 struct CommitResult {

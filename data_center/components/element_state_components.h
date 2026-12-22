@@ -93,4 +93,20 @@ namespace Component {
         bool initialized = false;
     };
 
+    /**
+     * C3D20 (二阶六面体) 大变形逐积分点历史状态：27 个高斯点 (3×3×3) 各自的
+     * Cauchy 应力与空间对数应变历史。
+     *   - stress[ip][c] / le_strain[ip][c]: Voigt 11,22,33,12,23,13，
+     *     LE 剪分量为工程剪；IP 编号与 Hex20StiffnessMatrix.cpp 的高斯表一致
+     *     （ζ 外层、η 中层、ξ 内层，ip = iz*9 + iy*3 + ix）。
+     *   - evol: 当前构形体积 Σ w·detJ_end（输出用）。
+     * 与其他状态结构一样只是载荷载体，试算/接受由状态层管理。
+     */
+    struct C3D20LGState {
+        double stress[27][6] = {};     // Cauchy stress per IP (spatial)
+        double le_strain[27][6] = {};  // spatial log strain per IP (output only)
+        double evol = 0.0;             // current volume (output only)
+        bool initialized = false;
+    };
+
 } // namespace Component

@@ -59,12 +59,13 @@ structure MortarNodeState where
   deriving DecidableEq, Repr
 
 /-- 单元历史载荷：同一单元恰好持有其中一种，由公式决定。
-    对应 `state::ElementHistory` 的四个 variant。 -/
+    对应 `state::ElementHistory` 的五个 variant。 -/
 inductive ElementHistory where
   | reduced (payload : Int)
   | full (payload : Int)
   | incompatible (payload : Int)
   | tet10 (payload : Int)
+  | hex20 (payload : Int)
   deriving DecidableEq, Repr
 
 /-- 已接受状态的全部字段（试算候选是它的整体拷贝）。
