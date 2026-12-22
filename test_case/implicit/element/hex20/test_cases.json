@@ -2203,6 +2203,2268 @@
           }
         ]
       }
+    },
+    {
+      "name": "element_hex20_t01_uniaxial_lg",
+      "description": "LG(NLGEOM) 变体：同 t01_uniaxial 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t01",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg.jsonc",
+          "implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg.vtk",
+          "implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg_disp.csv",
+          "implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t01_uniaxial_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t01_uniaxial_lg/t01_uniaxial_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t01_uniaxial_lg/t01_uniaxial_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e11_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e11 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t02_e11_lg/t02_e11_lg.jsonc",
+          "implicit/element/hex20/t02_e11_lg/t02_e11_lg.vtk",
+          "implicit/element/hex20/t02_e11_lg/t02_e11_lg_disp.csv",
+          "implicit/element/hex20/t02_e11_lg/t02_e11_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t02_e11_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t02_e11_lg/t02_e11_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t02_e11_lg/t02_e11_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t02_e11_lg/t02_e11_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t02_e11_lg/t02_e11_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e11_lg/t02_e11_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t02_e11_lg/t02_e11_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e11_lg/t02_e11_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e22_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e22 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t02_e22_lg/t02_e22_lg.jsonc",
+          "implicit/element/hex20/t02_e22_lg/t02_e22_lg.vtk",
+          "implicit/element/hex20/t02_e22_lg/t02_e22_lg_disp.csv",
+          "implicit/element/hex20/t02_e22_lg/t02_e22_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t02_e22_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t02_e22_lg/t02_e22_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t02_e22_lg/t02_e22_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t02_e22_lg/t02_e22_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t02_e22_lg/t02_e22_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e22_lg/t02_e22_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t02_e22_lg/t02_e22_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e22_lg/t02_e22_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e33_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e33 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t02_e33_lg/t02_e33_lg.jsonc",
+          "implicit/element/hex20/t02_e33_lg/t02_e33_lg.vtk",
+          "implicit/element/hex20/t02_e33_lg/t02_e33_lg_disp.csv",
+          "implicit/element/hex20/t02_e33_lg/t02_e33_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t02_e33_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t02_e33_lg/t02_e33_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t02_e33_lg/t02_e33_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t02_e33_lg/t02_e33_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t02_e33_lg/t02_e33_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e33_lg/t02_e33_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t02_e33_lg/t02_e33_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e33_lg/t02_e33_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e12_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e12 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t02_e12_lg/t02_e12_lg.jsonc",
+          "implicit/element/hex20/t02_e12_lg/t02_e12_lg.vtk",
+          "implicit/element/hex20/t02_e12_lg/t02_e12_lg_disp.csv",
+          "implicit/element/hex20/t02_e12_lg/t02_e12_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t02_e12_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t02_e12_lg/t02_e12_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t02_e12_lg/t02_e12_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t02_e12_lg/t02_e12_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t02_e12_lg/t02_e12_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e12_lg/t02_e12_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t02_e12_lg/t02_e12_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e12_lg/t02_e12_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e13_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e13 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t02_e13_lg/t02_e13_lg.jsonc",
+          "implicit/element/hex20/t02_e13_lg/t02_e13_lg.vtk",
+          "implicit/element/hex20/t02_e13_lg/t02_e13_lg_disp.csv",
+          "implicit/element/hex20/t02_e13_lg/t02_e13_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t02_e13_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t02_e13_lg/t02_e13_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t02_e13_lg/t02_e13_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t02_e13_lg/t02_e13_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t02_e13_lg/t02_e13_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e13_lg/t02_e13_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t02_e13_lg/t02_e13_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e13_lg/t02_e13_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t02_e23_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e23 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t02_e23_lg/t02_e23_lg.jsonc",
+          "implicit/element/hex20/t02_e23_lg/t02_e23_lg.vtk",
+          "implicit/element/hex20/t02_e23_lg/t02_e23_lg_disp.csv",
+          "implicit/element/hex20/t02_e23_lg/t02_e23_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t02_e23_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t02_e23_lg/t02_e23_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t02_e23_lg/t02_e23_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t02_e23_lg/t02_e23_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t02_e23_lg/t02_e23_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e23_lg/t02_e23_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t02_e23_lg/t02_e23_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t02_e23_lg/t02_e23_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_tx_lg",
+      "description": "LG(NLGEOM) 变体：同 t03_rbm_tx 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t03",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg.jsonc",
+          "implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg.vtk",
+          "implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg_disp.csv",
+          "implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t03_rbm_tx_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_tx_lg/t03_rbm_tx_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_tx_lg/t03_rbm_tx_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_ty_lg",
+      "description": "LG(NLGEOM) 变体：同 t03_rbm_ty 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t03",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg.jsonc",
+          "implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg.vtk",
+          "implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg_disp.csv",
+          "implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t03_rbm_ty_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_ty_lg/t03_rbm_ty_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_ty_lg/t03_rbm_ty_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_tz_lg",
+      "description": "LG(NLGEOM) 变体：同 t03_rbm_tz 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t03",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg.jsonc",
+          "implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg.vtk",
+          "implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg_disp.csv",
+          "implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t03_rbm_tz_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_tz_lg/t03_rbm_tz_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_tz_lg/t03_rbm_tz_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_rx_lg",
+      "description": "LG(NLGEOM) 变体：同 t03_rbm_rx 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t03",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg.jsonc",
+          "implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg.vtk",
+          "implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg_disp.csv",
+          "implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t03_rbm_rx_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_rx_lg/t03_rbm_rx_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_rx_lg/t03_rbm_rx_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_ry_lg",
+      "description": "LG(NLGEOM) 变体：同 t03_rbm_ry 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t03",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg.jsonc",
+          "implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg.vtk",
+          "implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg_disp.csv",
+          "implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t03_rbm_ry_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_ry_lg/t03_rbm_ry_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_ry_lg/t03_rbm_ry_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t03_rbm_rz_lg",
+      "description": "LG(NLGEOM) 变体：同 t03_rbm_rz 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t03",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg.jsonc",
+          "implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg.vtk",
+          "implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg_disp.csv",
+          "implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t03_rbm_rz_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_rz_lg/t03_rbm_rz_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t03_rbm_rz_lg/t03_rbm_rz_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t04_nonuniform_lg",
+      "description": "LG(NLGEOM) 变体：同 t04_nonuniform 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t04",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg.jsonc",
+          "implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg.vtk",
+          "implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg_disp.csv",
+          "implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t04_nonuniform_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t04_nonuniform_lg/t04_nonuniform_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t04_nonuniform_lg/t04_nonuniform_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t05_e11_skew_lg",
+      "description": "LG(NLGEOM) 变体：同 t05_e11_skew 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t05",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg.jsonc",
+          "implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg.vtk",
+          "implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg_disp.csv",
+          "implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t05_e11_skew_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_e11_skew_lg/t05_e11_skew_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_e11_skew_lg/t05_e11_skew_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t05_e11_warp_lg",
+      "description": "LG(NLGEOM) 变体：同 t05_e11_warp 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t05",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg.jsonc",
+          "implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg.vtk",
+          "implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg_disp.csv",
+          "implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t05_e11_warp_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_e11_warp_lg/t05_e11_warp_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_e11_warp_lg/t05_e11_warp_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t05_nonuniform_skew_lg",
+      "description": "LG(NLGEOM) 变体：同 t05_nonuniform_skew 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t05",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg.jsonc",
+          "implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg.vtk",
+          "implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg_disp.csv",
+          "implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t05_nonuniform_skew_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_nonuniform_skew_lg/t05_nonuniform_skew_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_nonuniform_skew_lg/t05_nonuniform_skew_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t05_nonuniform_warp_lg",
+      "description": "LG(NLGEOM) 变体：同 t05_nonuniform_warp 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t05",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg.jsonc",
+          "implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg.vtk",
+          "implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg_disp.csv",
+          "implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t05_nonuniform_warp_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_nonuniform_warp_lg/t05_nonuniform_warp_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t05_nonuniform_warp_lg/t05_nonuniform_warp_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t06_patch_lg",
+      "description": "LG(NLGEOM) 变体：同 t06_patch 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "multi-element",
+        "regression",
+        "t06",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t06_patch_lg/t06_patch_lg.jsonc",
+          "implicit/element/hex20/t06_patch_lg/t06_patch_lg.vtk",
+          "implicit/element/hex20/t06_patch_lg/t06_patch_lg_disp.csv",
+          "implicit/element/hex20/t06_patch_lg/t06_patch_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t06_patch_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t06_patch_lg/t06_patch_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t06_patch_lg/t06_patch_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t06_patch_lg/t06_patch_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t06_patch_lg/t06_patch_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t06_patch_lg/t06_patch_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t06_patch_lg/t06_patch_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t06_patch_lg/t06_patch_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s1_lg",
+      "description": "LG(NLGEOM) 变体：同 t07_dload_s1 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t07",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg.jsonc",
+          "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg.vtk",
+          "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
+          "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t07_dload_s1_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s1_lg/t07_dload_s1_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s2_lg",
+      "description": "LG(NLGEOM) 变体：同 t07_dload_s2 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t07",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg.jsonc",
+          "implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg.vtk",
+          "implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg_disp.csv",
+          "implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t07_dload_s2_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s2_lg/t07_dload_s2_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s2_lg/t07_dload_s2_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s3_lg",
+      "description": "LG(NLGEOM) 变体：同 t07_dload_s3 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t07",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg.jsonc",
+          "implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg.vtk",
+          "implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg_disp.csv",
+          "implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t07_dload_s3_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s3_lg/t07_dload_s3_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s3_lg/t07_dload_s3_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s4_lg",
+      "description": "LG(NLGEOM) 变体：同 t07_dload_s4 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t07",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg.jsonc",
+          "implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg.vtk",
+          "implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg_disp.csv",
+          "implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t07_dload_s4_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s4_lg/t07_dload_s4_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s4_lg/t07_dload_s4_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s5_lg",
+      "description": "LG(NLGEOM) 变体：同 t07_dload_s5 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t07",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg.jsonc",
+          "implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg.vtk",
+          "implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg_disp.csv",
+          "implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t07_dload_s5_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s5_lg/t07_dload_s5_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s5_lg/t07_dload_s5_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s6_lg",
+      "description": "LG(NLGEOM) 变体：同 t07_dload_s6 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t07",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg.jsonc",
+          "implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg.vtk",
+          "implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg_disp.csv",
+          "implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t07_dload_s6_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s6_lg/t07_dload_s6_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_s6_lg/t07_dload_s6_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_warp_lg",
+      "description": "LG(NLGEOM) 变体：同 t07_dload_warp 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t07",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg.jsonc",
+          "implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg.vtk",
+          "implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg_disp.csv",
+          "implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t07_dload_warp_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_warp_lg/t07_dload_warp_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t07_dload_warp_lg/t07_dload_warp_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t08_bend_l2_lg",
+      "description": "LG(NLGEOM) 变体：同 t08_bend_l2 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "multi-element",
+        "regression",
+        "t08",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg.jsonc",
+          "implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg.vtk",
+          "implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg_disp.csv",
+          "implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t08_bend_l2_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l2_lg/t08_bend_l2_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l2_lg/t08_bend_l2_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t08_bend_l4_lg",
+      "description": "LG(NLGEOM) 变体：同 t08_bend_l4 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "multi-element",
+        "regression",
+        "t08",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg.jsonc",
+          "implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg.vtk",
+          "implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg_disp.csv",
+          "implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t08_bend_l4_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l4_lg/t08_bend_l4_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l4_lg/t08_bend_l4_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t08_bend_l8_lg",
+      "description": "LG(NLGEOM) 变体：同 t08_bend_l8 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "multi-element",
+        "regression",
+        "t08",
+        "hex20LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg.jsonc",
+          "implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg.vtk",
+          "implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg_disp.csv",
+          "implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t08_bend_l8_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg.jsonc",
+              "--output",
+              "implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg_disp.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l8_lg/t08_bend_l8_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg_elements.csv",
+            "baseline": "baselines/novafea/element_hex20_t08_bend_l8_lg/t08_bend_l8_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
     }
   ]
 }

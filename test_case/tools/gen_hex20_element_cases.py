@@ -10,13 +10,13 @@
     implicit/element/hex20/<case>/<case>.inp
     implicit/element/hex20/<case>/import_export.nova
     implicit/element/hex20/validation_cases.json
+    implicit/element/hex20/test_cases.json
 
 回归注册说明:
-    本轮只生成 validation 配置（TDD 红灯：C3D20 刚度/内力/27 积分点输出尚未
-    实现，NovaFEA 求解步骤预期失败，红/绿结果本身作为 hex20 单元开发的输入）。
-    实现完成、Abaqus 验证全绿并通过 --promote-baseline 晋升之前，需要为本
-    套件补 test_cases.json 回归条目并挂入根 test_cases.json——参照
-    gen_tet10_element_cases.py 的 render_regression_case。
+    生成 validation 与 regression 两份配置。线性 29 例已通过 Abaqus 验证并
+    晋升冻结基准；NLGEOM 变体（*_lg）在通过 Abaqus 验证后同样
+    --promote-baseline 冻结基准并注册回归条目（参照
+    gen_tet10_element_cases.py 的 render_regression_case）。
 
 模型范围（对齐 Obsidian novafea20261113_开发hex20单元.md）:
     三维小变形线弹性单材料 C3D20，与 Abaqus 全流程对标（求解+提取 ->
@@ -46,9 +46,8 @@
 NLGEOM 变体（*_lg，对齐 tet10 先例）:
     与线性用例同模型同载荷，*STEP 改为 NLGEOM=YES（jsonc 的 nlgeom 由
     AbaqusParser 解析 INP 自动写入）；tags 含 hex20LG，可用 --tag hex20LG
-    单独运行。TDD 红灯阶段：求解器尚无 hex20 大变形路径，NovaFEA 求解步骤
-    预期失败。只注册到 validation_cases.json；回归 test_cases.json 不含
-    *_lg 条目，待通过 Abaqus 验证并 --promote-baseline 后再补回归注册。
+    单独运行。已通过 Abaqus 验证并 --promote-baseline 冻结基准，回归
+    test_cases.json 同步注册 *_lg 条目。
 
 hex8 -> hex20 升阶: 角点 + 12 边中点，Abaqus C3D20 局部顺序
     9-12  = 底面边 (1,2)(2,3)(3,4)(4,1)
@@ -628,6 +627,74 @@ def render_case_json(case):
 
 
 # ---------------------------------------------------------------------------
+# 回归条目（--promote-baseline 后冻结 NovaFEA 输出作数值回归）
+# ---------------------------------------------------------------------------
+def render_regression_case(case):
+    name = case["name"]
+    stem = f"{SUITE_REL}/{name}/{name}"
+    nlgeom = case.get("nlgeom", False)
+    tags = ["hex20", "element", "implicit",
+            "nonlinear-static" if nlgeom else "linear-static",
+            "single-element" if case["kind"] == "single" else "multi-element",
+            "regression", case["group"]]
+    if nlgeom:
+        tags.append("hex20LG")
+    solver_messages = (["Nonlinear static solver completed."] if nlgeom else [])
+    return {
+        "name": f"element_hex20_{name}",
+        "description": case["desc"] + " Abaqus 全流程（求解+提取）与 NovaFEA "
+            "输出对比。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出"
+            "（位移/单元 CSV）作数值回归；模型与验收标准同 "
+            "implicit/element/hex20/validation_cases.json。",
+        "tags": tags,
+        "variables": {"python": "python", "solver": "../bin/Release/NovaFEA_app"},
+        "execution": {
+            "outputs": [f"{stem}.jsonc", f"{stem}.vtk",
+                        f"{stem}_disp.csv", f"{stem}_elements.csv"],
+            "steps": [
+                {
+                    "command": "{solver}",
+                    "args": ["-s", f"{SUITE_REL}/{name}/import_export.nova"],
+                    "timeout": 300 if nlgeom else 120,
+                    "expected": {"output_contains": ["Application finished successfully"]},
+                },
+                {
+                    "command": "{solver}",
+                    "args": ["-i", f"{stem}.jsonc", "--output", f"{stem}.vtk",
+                             "--output-csv", stem],
+                    "timeout": 900 if nlgeom else 300,
+                    "expected": {
+                        "return_code": 0,
+                        "output_contains": [
+                            *solver_messages,
+                            "Application finished successfully",
+                        ],
+                    },
+                },
+            ],
+        },
+        "expected": {
+            "compare_files": [
+                {
+                    "actual": f"{stem}_disp.csv",
+                    "baseline": f"baselines/novafea/element_hex20_{name}/{name}_disp.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+                {
+                    "actual": f"{stem}_elements.csv",
+                    "baseline": f"baselines/novafea/element_hex20_{name}/{name}_elements.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+            ],
+        },
+    }
+
+
+# ---------------------------------------------------------------------------
 # 主流程
 # ---------------------------------------------------------------------------
 def generate_case(case):
@@ -636,7 +703,8 @@ def generate_case(case):
         inp = render_single_inp(case)
     else:
         inp = render_block_inp(case)
-    return inp, render_nova(case["name"]), render_case_json(case)
+    return (inp, render_nova(case["name"]), render_case_json(case),
+            render_regression_case(case))
 
 
 def main(argv=None):
@@ -652,10 +720,12 @@ def main(argv=None):
         suite_dir.mkdir(parents=True, exist_ok=True)
 
     entries = []
+    regression_entries = []
     drift = []
     for case in ALL_CASES:
-        inp, nova, entry = generate_case(case)
+        inp, nova, entry, regression = generate_case(case)
         entries.append(entry)
+        regression_entries.append(regression)
         case_dir = suite_dir / case["name"]
         targets = {
             case_dir / f"{case['name']}.inp": inp,
@@ -669,15 +739,20 @@ def main(argv=None):
                 case_dir.mkdir(parents=True, exist_ok=True)
                 path.write_text(text, encoding="utf-8", newline="\n")
 
-    config_path = suite_dir / "validation_cases.json"
-    config_text = json.dumps(
-        {"test_cases": entries}, ensure_ascii=False, indent=2) + "\n"
-    if args.check:
-        if not config_path.is_file() or \
-                config_path.read_text(encoding="utf-8") != config_text:
-            drift.append(config_path.relative_to(args.root).as_posix())
-    else:
-        config_path.write_text(config_text, encoding="utf-8", newline="\n")
+    configs = {
+        "validation_cases.json": json.dumps(
+            {"test_cases": entries}, ensure_ascii=False, indent=2) + "\n",
+        "test_cases.json": json.dumps(
+            {"test_cases": regression_entries}, ensure_ascii=False, indent=2) + "\n",
+    }
+    for fname, config_text in configs.items():
+        config_path = suite_dir / fname
+        if args.check:
+            if not config_path.is_file() or \
+                    config_path.read_text(encoding="utf-8") != config_text:
+                drift.append(config_path.relative_to(args.root).as_posix())
+        else:
+            config_path.write_text(config_text, encoding="utf-8", newline="\n")
 
     if args.check:
         if drift:
@@ -688,7 +763,8 @@ def main(argv=None):
         print(f"check 通过: {len(ALL_CASES)} 个用例与配置一致")
         return 0
     print(f"生成 {len(ALL_CASES)} 个用例 -> {suite_dir}")
-    print(f"配置 -> {config_path}")
+    for fname in configs:
+        print(f"配置 -> {suite_dir / fname}")
     return 0
 
 
