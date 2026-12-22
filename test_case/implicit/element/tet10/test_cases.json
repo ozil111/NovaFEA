@@ -1385,6 +1385,1410 @@
           }
         ]
       }
+    },
+    {
+      "name": "element_tet10_t01_fx_lg",
+      "description": "LG(NLGEOM) 变体：同 t01_fx 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t01",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t01_fx_lg/t01_fx_lg.jsonc",
+          "implicit/element/tet10/t01_fx_lg/t01_fx_lg.vtk",
+          "implicit/element/tet10/t01_fx_lg/t01_fx_lg_disp.csv",
+          "implicit/element/tet10/t01_fx_lg/t01_fx_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t01_fx_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t01_fx_lg/t01_fx_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t01_fx_lg/t01_fx_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t01_fx_lg/t01_fx_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t01_fx_lg/t01_fx_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t01_fx_lg/t01_fx_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t01_fx_lg/t01_fx_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t01_fx_lg/t01_fx_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t01_fy_lg",
+      "description": "LG(NLGEOM) 变体：同 t01_fy 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t01",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t01_fy_lg/t01_fy_lg.jsonc",
+          "implicit/element/tet10/t01_fy_lg/t01_fy_lg.vtk",
+          "implicit/element/tet10/t01_fy_lg/t01_fy_lg_disp.csv",
+          "implicit/element/tet10/t01_fy_lg/t01_fy_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t01_fy_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t01_fy_lg/t01_fy_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t01_fy_lg/t01_fy_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t01_fy_lg/t01_fy_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t01_fy_lg/t01_fy_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t01_fy_lg/t01_fy_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t01_fy_lg/t01_fy_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t01_fy_lg/t01_fy_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t01_fz_lg",
+      "description": "LG(NLGEOM) 变体：同 t01_fz 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t01",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t01_fz_lg/t01_fz_lg.jsonc",
+          "implicit/element/tet10/t01_fz_lg/t01_fz_lg.vtk",
+          "implicit/element/tet10/t01_fz_lg/t01_fz_lg_disp.csv",
+          "implicit/element/tet10/t01_fz_lg/t01_fz_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t01_fz_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t01_fz_lg/t01_fz_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t01_fz_lg/t01_fz_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t01_fz_lg/t01_fz_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t01_fz_lg/t01_fz_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t01_fz_lg/t01_fz_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t01_fz_lg/t01_fz_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t01_fz_lg/t01_fz_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t02_e11_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e11 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t02_e11_lg/t02_e11_lg.jsonc",
+          "implicit/element/tet10/t02_e11_lg/t02_e11_lg.vtk",
+          "implicit/element/tet10/t02_e11_lg/t02_e11_lg_disp.csv",
+          "implicit/element/tet10/t02_e11_lg/t02_e11_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t02_e11_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t02_e11_lg/t02_e11_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t02_e11_lg/t02_e11_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t02_e11_lg/t02_e11_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t02_e11_lg/t02_e11_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e11_lg/t02_e11_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t02_e11_lg/t02_e11_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e11_lg/t02_e11_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t02_e22_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e22 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t02_e22_lg/t02_e22_lg.jsonc",
+          "implicit/element/tet10/t02_e22_lg/t02_e22_lg.vtk",
+          "implicit/element/tet10/t02_e22_lg/t02_e22_lg_disp.csv",
+          "implicit/element/tet10/t02_e22_lg/t02_e22_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t02_e22_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t02_e22_lg/t02_e22_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t02_e22_lg/t02_e22_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t02_e22_lg/t02_e22_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t02_e22_lg/t02_e22_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e22_lg/t02_e22_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t02_e22_lg/t02_e22_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e22_lg/t02_e22_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t02_e33_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e33 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t02_e33_lg/t02_e33_lg.jsonc",
+          "implicit/element/tet10/t02_e33_lg/t02_e33_lg.vtk",
+          "implicit/element/tet10/t02_e33_lg/t02_e33_lg_disp.csv",
+          "implicit/element/tet10/t02_e33_lg/t02_e33_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t02_e33_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t02_e33_lg/t02_e33_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t02_e33_lg/t02_e33_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t02_e33_lg/t02_e33_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t02_e33_lg/t02_e33_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e33_lg/t02_e33_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t02_e33_lg/t02_e33_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e33_lg/t02_e33_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t02_e12_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e12 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t02_e12_lg/t02_e12_lg.jsonc",
+          "implicit/element/tet10/t02_e12_lg/t02_e12_lg.vtk",
+          "implicit/element/tet10/t02_e12_lg/t02_e12_lg_disp.csv",
+          "implicit/element/tet10/t02_e12_lg/t02_e12_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t02_e12_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t02_e12_lg/t02_e12_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t02_e12_lg/t02_e12_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t02_e12_lg/t02_e12_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t02_e12_lg/t02_e12_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e12_lg/t02_e12_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t02_e12_lg/t02_e12_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e12_lg/t02_e12_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t02_e13_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e13 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t02_e13_lg/t02_e13_lg.jsonc",
+          "implicit/element/tet10/t02_e13_lg/t02_e13_lg.vtk",
+          "implicit/element/tet10/t02_e13_lg/t02_e13_lg_disp.csv",
+          "implicit/element/tet10/t02_e13_lg/t02_e13_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t02_e13_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t02_e13_lg/t02_e13_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t02_e13_lg/t02_e13_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t02_e13_lg/t02_e13_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t02_e13_lg/t02_e13_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e13_lg/t02_e13_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t02_e13_lg/t02_e13_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e13_lg/t02_e13_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t02_e23_lg",
+      "description": "LG(NLGEOM) 变体：同 t02_e23 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t02",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t02_e23_lg/t02_e23_lg.jsonc",
+          "implicit/element/tet10/t02_e23_lg/t02_e23_lg.vtk",
+          "implicit/element/tet10/t02_e23_lg/t02_e23_lg_disp.csv",
+          "implicit/element/tet10/t02_e23_lg/t02_e23_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t02_e23_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t02_e23_lg/t02_e23_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t02_e23_lg/t02_e23_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t02_e23_lg/t02_e23_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t02_e23_lg/t02_e23_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e23_lg/t02_e23_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t02_e23_lg/t02_e23_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t02_e23_lg/t02_e23_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t03_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 t03_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "multi-element",
+        "regression",
+        "t03",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t03_tension_lg/t03_tension_lg.jsonc",
+          "implicit/element/tet10/t03_tension_lg/t03_tension_lg.vtk",
+          "implicit/element/tet10/t03_tension_lg/t03_tension_lg_disp.csv",
+          "implicit/element/tet10/t03_tension_lg/t03_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t03_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t03_tension_lg/t03_tension_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t03_tension_lg/t03_tension_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t03_tension_lg/t03_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t03_tension_lg/t03_tension_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t03_tension_lg/t03_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t03_tension_lg/t03_tension_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t03_tension_lg/t03_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t03_shear_xy_lg",
+      "description": "LG(NLGEOM) 变体：同 t03_shear_xy 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "multi-element",
+        "regression",
+        "t03",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg.jsonc",
+          "implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg.vtk",
+          "implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg_disp.csv",
+          "implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t03_shear_xy_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t03_shear_xy_lg/t03_shear_xy_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t03_shear_xy_lg/t03_shear_xy_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t03_shear_xy_lg/t03_shear_xy_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t03_shear_xz_lg",
+      "description": "LG(NLGEOM) 变体：同 t03_shear_xz 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "multi-element",
+        "regression",
+        "t03",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg.jsonc",
+          "implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg.vtk",
+          "implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg_disp.csv",
+          "implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t03_shear_xz_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t03_shear_xz_lg/t03_shear_xz_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t03_shear_xz_lg/t03_shear_xz_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t03_shear_xz_lg/t03_shear_xz_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t04_oblique_lg",
+      "description": "LG(NLGEOM) 变体：同 t04_oblique 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t04",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t04_oblique_lg/t04_oblique_lg.jsonc",
+          "implicit/element/tet10/t04_oblique_lg/t04_oblique_lg.vtk",
+          "implicit/element/tet10/t04_oblique_lg/t04_oblique_lg_disp.csv",
+          "implicit/element/tet10/t04_oblique_lg/t04_oblique_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t04_oblique_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t04_oblique_lg/t04_oblique_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t04_oblique_lg/t04_oblique_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t04_oblique_lg/t04_oblique_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t04_oblique_lg/t04_oblique_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t04_oblique_lg/t04_oblique_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t04_oblique_lg/t04_oblique_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t04_oblique_lg/t04_oblique_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t04_rotated_lg",
+      "description": "LG(NLGEOM) 变体：同 t04_rotated 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t04",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t04_rotated_lg/t04_rotated_lg.jsonc",
+          "implicit/element/tet10/t04_rotated_lg/t04_rotated_lg.vtk",
+          "implicit/element/tet10/t04_rotated_lg/t04_rotated_lg_disp.csv",
+          "implicit/element/tet10/t04_rotated_lg/t04_rotated_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t04_rotated_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t04_rotated_lg/t04_rotated_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t04_rotated_lg/t04_rotated_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t04_rotated_lg/t04_rotated_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t04_rotated_lg/t04_rotated_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t04_rotated_lg/t04_rotated_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t04_rotated_lg/t04_rotated_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t04_rotated_lg/t04_rotated_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t04_permuted_lg",
+      "description": "LG(NLGEOM) 变体：同 t04_permuted 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "regression",
+        "t04",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t04_permuted_lg/t04_permuted_lg.jsonc",
+          "implicit/element/tet10/t04_permuted_lg/t04_permuted_lg.vtk",
+          "implicit/element/tet10/t04_permuted_lg/t04_permuted_lg_disp.csv",
+          "implicit/element/tet10/t04_permuted_lg/t04_permuted_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t04_permuted_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t04_permuted_lg/t04_permuted_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t04_permuted_lg/t04_permuted_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t04_permuted_lg/t04_permuted_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t04_permuted_lg/t04_permuted_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t04_permuted_lg/t04_permuted_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t04_permuted_lg/t04_permuted_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t04_permuted_lg/t04_permuted_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t05_tension_lg",
+      "description": "LG(NLGEOM) 变体：同 t05_tension 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "multi-element",
+        "regression",
+        "t05",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t05_tension_lg/t05_tension_lg.jsonc",
+          "implicit/element/tet10/t05_tension_lg/t05_tension_lg.vtk",
+          "implicit/element/tet10/t05_tension_lg/t05_tension_lg_disp.csv",
+          "implicit/element/tet10/t05_tension_lg/t05_tension_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t05_tension_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t05_tension_lg/t05_tension_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t05_tension_lg/t05_tension_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t05_tension_lg/t05_tension_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t05_tension_lg/t05_tension_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t05_tension_lg/t05_tension_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t05_tension_lg/t05_tension_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t05_tension_lg/t05_tension_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t05_shear_x_lg",
+      "description": "LG(NLGEOM) 变体：同 t05_shear_x 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "multi-element",
+        "regression",
+        "t05",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg.jsonc",
+          "implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg.vtk",
+          "implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg_disp.csv",
+          "implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t05_shear_x_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t05_shear_x_lg/t05_shear_x_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t05_shear_x_lg/t05_shear_x_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t05_shear_x_lg/t05_shear_x_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_tet10_t05_shear_y_lg",
+      "description": "LG(NLGEOM) 变体：同 t05_shear_y 模型与载荷，*STEP 开启 NLGEOM=YES；检验 tet10 几何非线性路径。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/tet10/validation_cases.json。",
+      "tags": [
+        "tet10",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "multi-element",
+        "regression",
+        "t05",
+        "tet10LG"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg.jsonc",
+          "implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg.vtk",
+          "implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg_disp.csv",
+          "implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/tet10/t05_shear_y_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg.jsonc",
+              "--output",
+              "implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg.vtk",
+              "--output-csv",
+              "implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Nonlinear static solver completed.",
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg_disp.csv",
+            "baseline": "baselines/novafea/element_tet10_t05_shear_y_lg/t05_shear_y_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "implicit/element/tet10/t05_shear_y_lg/t05_shear_y_lg_elements.csv",
+            "baseline": "baselines/novafea/element_tet10_t05_shear_y_lg/t05_shear_y_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
     }
   ]
 }

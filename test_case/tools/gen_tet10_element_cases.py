@@ -39,8 +39,8 @@ NLGEOM 变体（*_lg，对齐 tet4 先例）:
     与线性用例同模型同载荷，*STEP 改为 NLGEOM=YES（jsonc 的 nlgeom 由
     AbaqusParser 解析 INP 自动写入）；tags 含 tet10LG，可用 --tag tet10LG
     单独运行。TDD 红灯阶段：求解器尚无 tet10 大变形路径，NovaFEA 求解步骤
-    预期失败。只注册到 validation_cases.json；回归 test_cases.json 不含
-    *_lg 条目，待通过 Abaqus 验证并 --promote-baseline 后再补回归注册。
+    预期失败。已通过 Abaqus 验证并 --promote-baseline 冻结基准，回归
+    test_cases.json 同步注册 *_lg 条目。
 
 网格构建复用 gen_seg2seg_tie_suite.py 的块体工具与
 gen_tet4_element_cases.py 的物理常量/位移场工具；新增 tet4 -> tet10 升阶：
@@ -452,14 +452,14 @@ def render_case_json(case):
                     "baseline": f"./{stem}_abaqus_disp.csv",
                     "actual": f"./{stem}_disp.csv",
                     "type": "csv",
-                    "rtol": 0.02,
+                    "rtol": 1e-05 if nlgeom else 0.02,
                     "atol": 1e-08,
                 },
                 {
                     "baseline": f"./{stem}_abaqus_elements.csv",
                     "actual": f"./{stem}_elements.csv",
                     "type": "csv",
-                    "rtol": 0.02,
+                    "rtol": 1e-05 if nlgeom else 0.02,
                     "atol": 0.01,
                 },
             ],
@@ -473,9 +473,15 @@ def render_case_json(case):
 def render_regression_case(case):
     name = case["name"]
     stem = f"{SUITE_REL}/{name}/{name}"
-    tags = ["tet10", "element", "implicit", "linear-static",
+    nlgeom = case.get("nlgeom", False)
+    tags = ["tet10", "element", "implicit",
+            "nonlinear-static" if nlgeom else "linear-static",
             "single-element" if case["kind"] == "single" else "multi-element",
             "regression", case["group"]]
+    if nlgeom:
+        tags.append("tet10LG")
+    solver_message = ("Nonlinear static solver completed." if nlgeom
+                      else "Linear static solver completed.")
     return {
         "name": f"element_tet10_{name}",
         "description": case["desc"] + " 回归：已通过 Abaqus 验证后晋升，"
@@ -490,18 +496,18 @@ def render_regression_case(case):
                 {
                     "command": "{solver}",
                     "args": ["-s", f"{SUITE_REL}/{name}/import_export.nova"],
-                    "timeout": 120,
+                    "timeout": 300 if nlgeom else 120,
                     "expected": {"output_contains": ["Application finished successfully"]},
                 },
                 {
                     "command": "{solver}",
                     "args": ["-i", f"{stem}.jsonc", "--output", f"{stem}.vtk",
                              "--output-csv", stem],
-                    "timeout": 120,
+                    "timeout": 900 if nlgeom else 120,
                     "expected": {
                         "return_code": 0,
                         "output_contains": [
-                            "Linear static solver completed.",
+                            solver_message,
                             "Application finished successfully",
                         ],
                     },
@@ -559,9 +565,7 @@ def main(argv=None):
     for case in ALL_CASES:
         inp, nova, entry, regression = generate_case(case)
         entries.append(entry)
-        # *_lg 仅注册 validation：尚无通过验证的冻结基准，不进回归套件
-        if not case.get("nlgeom", False):
-            regression_entries.append(regression)
+        regression_entries.append(regression)
         case_dir = suite_dir / case["name"]
         targets = {
             case_dir / f"{case['name']}.inp": inp,
