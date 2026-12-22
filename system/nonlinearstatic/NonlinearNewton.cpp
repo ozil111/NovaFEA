@@ -608,11 +608,14 @@ NewtonAttemptResult run_newton_attempt(
                 const double denom = result.iterations >= 2
                                          ? std::min(prev_residual_1, prev_residual_2)
                                          : prev_residual_1;
-                const double c_est =
-                    denom > 0.0 ? (r_max / denom) * c_max : 0.0;
-                if (c_est <= correction_tol) {
-                    converged = true;
-                    via_estimate = true;
+                // 分母非正时无法给出有效估计修正量 (如无外力位移控制首增量
+                // r_0 = 0), 不做估计修正接受, 继续 Newton。
+                if (denom > 0.0) {
+                    const double c_est = (r_max / denom) * c_max;
+                    if (c_est <= correction_tol) {
+                        converged = true;
+                        via_estimate = true;
+                    }
                 }
             }
         }
