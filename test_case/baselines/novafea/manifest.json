@@ -2666,12 +2666,12 @@
       "validation_record": "docs/validation/20261208T072912925890Z.json"
     },
     "baselines/novafea/element_c3d8i_nlgeom_bend/c3d8i_nlgeom_bend_disp.csv": {
-      "sha256": "2892945fd7505ccf89cdac6240206a501c67f94f695e1b6a8658370d22d5d406",
-      "validation_record": "docs/validation/20261221T074523866648Z.json"
+      "sha256": "88cf4d3d2a2f83f2fcae92274221832e20d387407118ae1c40687d019edccd46",
+      "validation_record": "docs/validation/20261222T012055446411Z.json"
     },
     "baselines/novafea/element_c3d8i_nlgeom_bend/c3d8i_nlgeom_bend_elements.csv": {
-      "sha256": "6aad661e1e5e996769baea500b04fe6d197bb223347ceff773fe7a21a87e7116",
-      "validation_record": "docs/validation/20261221T074523866648Z.json"
+      "sha256": "b9ad88e48ea423106f0acd54734e4f2f9bc838d354c4676a6ddb8be4d6dfae4c",
+      "validation_record": "docs/validation/20261222T012055446411Z.json"
     },
     "baselines/novafea/element_c3d8i_nlgeom_small_load_linear/c3d8i_nlgeom_small_load_linear_disp.csv": {
       "sha256": "75dedaa66bc8495bd8383cfc0ba4c9271c476e9e94678c610920f79a36223dbe",
@@ -2698,12 +2698,12 @@
       "validation_record": "docs/validation/20261208T072912925890Z.json"
     },
     "baselines/novafea/element_c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper_disp.csv": {
-      "sha256": "a3dff47b7f92e4e0b3c790f77896eb202d188bb6cbbfd99e4cb10a65e17cf727",
-      "validation_record": "docs/validation/20261221T074523866648Z.json"
+      "sha256": "750a14a6abf97bbdd66c73a98ce008dba027987047349ff2c3c9242023889717",
+      "validation_record": "docs/validation/20261222T012055446411Z.json"
     },
     "baselines/novafea/element_c3d8i_nlgeom_bend_taper/c3d8i_nlgeom_bend_taper_elements.csv": {
-      "sha256": "951d3e4c6d8de3d47e7fdbb1b7e41db7856d41f5e43903b61ac8b78c760650b2",
-      "validation_record": "docs/validation/20261221T074523866648Z.json"
+      "sha256": "4d351650735af44ffb496d44b0cf27c7c2e19bd385042a01e5e94d424ac29c78",
+      "validation_record": "docs/validation/20261222T012055446411Z.json"
     },
     "baselines/novafea/element_c3d6_patch_warped/c3d6_patch_warped_disp.csv": {
       "sha256": "1140feefaff89a20ee15e52d74ac87e9a36d779678401c649e710da3152f1ca1",

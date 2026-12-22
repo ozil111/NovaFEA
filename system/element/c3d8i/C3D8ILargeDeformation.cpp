@@ -293,6 +293,7 @@ Mat6 c3d8i_dmat(double e, double nu) {
 struct C3D8ILGCore {
     bool ok = false;
     std::array<Matrix3d, 8> sigma{};  // trial Cauchy 应力（逐 IP）
+    std::array<Matrix3d, 8> sigma_rot{};  // 旋转后的收敛应力 dR σₙ dRᵀ（逐 IP）
     std::array<Matrix3d, 8> dFbar{}; // 增量变形梯度 ΔF̄ = ΔF + ΔF̃（逐 IP）
     double f_int[24] = {};            // 当前构形内力
     double evol = 0.0;                // 当前构形体积 Σ w·detJ_end
@@ -583,6 +584,7 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     // --- 逐 IP Cauchy 应力 + 增量变形梯度 + 当前构形内力 ---
     // 用收敛后的 Δq 重算 L 与 dR (上面循环内的量对应上一轮 Δq)。
     std::fill(core.sigma.begin(), core.sigma.end(), Matrix3d::Zero());
+    std::fill(core.sigma_rot.begin(), core.sigma_rot.end(), Matrix3d::Zero());
     std::fill(core.dFbar.begin(), core.dFbar.end(), Matrix3d::Identity());
     for (int ip = 0; ip < 8; ++ip) {
         const double j0j = j0_over_j[ip];
@@ -613,6 +615,8 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
             s_n[static_cast<size_t>(ip)], D);
         const Matrix3d& sig = update.trial_stress;
         core.sigma[static_cast<size_t>(ip)] = sig;
+        // 旋转后的收敛应力（不含弹性增量），供几何切线按来源选用
+        core.sigma_rot[static_cast<size_t>(ip)] = update.rotated_stress;
 
         // 增量变形梯度 ΔF̄ = ΔF + ΔF̃（增强梯度取增量起点构形 Jacobian，
         // 与 Abaqus 理论一致；累计 F̄ 逐增量累乘）。
@@ -646,9 +650,11 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
 //   C. 增强体积模态只贡献材料刚度 (几何块取零)。
 // 凝聚用的 K_qq 是本函数重新组装的 13×13 块 (Kqq_tangent), 与内部模态不动点
 // 迭代的 Kqq (中点 C、末端 T、起点权重) 无关, 不复用。
-// 几何项使用完整试算应力 (C3D8I 的几何应力来源切换尚未接入)。
+// 几何项的应力由 GeometryStressSource 在**凝聚之前**选取, 因此 Kᵤᵤ、Kᵤq、Kqq
+// 的几何块都使用同一个选中的应力; 压力项与偏应力项同时使用该应力。
 // -------------------------------------------------------------------
 bool c3d8i_lg_analytic_tangent(const C3D8ILGCore& core, double e, double nu,
+                               GeometryStressSource geometry_stress,
                                Mat24& ke) {
     const Mat6 D = c3d8i_dmat(e, nu);
     Mat37 k = Mat37::Zero();
@@ -687,7 +693,10 @@ bool c3d8i_lg_analytic_tangent(const C3D8ILGCore& core, double e, double nu,
 
         // 几何块: 仅向量模式 (普通-普通 / 普通-增强 / 增强-增强)，全积分单元
         // L_AB = −g_B·g_Aᵀ；增强体积模态按假设 C 不贡献几何刚度。
-        const Matrix3d& sigma = core.sigma[static_cast<size_t>(ip)];
+        // 应力按 geometry_stress 选取, 压力项与偏应力项共用选中的应力。
+        const Matrix3d& sigma = ld::select_geometry_stress(
+            geometry_stress, core.sigma[static_cast<size_t>(ip)],
+            core.sigma_rot[static_cast<size_t>(ip)]);
         const double pressure =
             (sigma(0, 0) + sigma(1, 1) + sigma(2, 2)) / 3.0;
         const Matrix3d deviatoric = sigma - pressure * Matrix3d::Identity();
@@ -754,7 +763,8 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
     const double* u_n,
     const Component::C3D8ILGState& state_n,
     double E, double nu,
-    bool need_tangent)
+    bool need_tangent,
+    GeometryStressSource geometry_stress)
 {
     C3D8ILGElementResult result;
 
@@ -810,7 +820,7 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
     // 外部装配仍只接收 24×24 矩阵（见 c3d8i_lg_analytic_tangent 的假设说明）。
     if (need_tangent) {
         Mat24 ke = Mat24::Zero();
-        if (!c3d8i_lg_analytic_tangent(core, E, nu, ke)) {
+        if (!c3d8i_lg_analytic_tangent(core, E, nu, geometry_stress, ke)) {
             return result;  // 切线退化/奇异 -> cutback, 不产出不一致切线
         }
         // 对称化（装配端 LDLT 只读下三角会静默对称化）

@@ -569,7 +569,7 @@ TEST(PrepareAnalysis, DeclaresGeometryStressSourceSupportPerKernel) {
         formulation::NonlinearKernel::C3D8Full));
     EXPECT_FALSE(formulation::supports_geometry_stress_source(
         formulation::NonlinearKernel::C3D8RHyperelastic));
-    EXPECT_FALSE(formulation::supports_geometry_stress_source(
+    EXPECT_TRUE(formulation::supports_geometry_stress_source(
         formulation::NonlinearKernel::C3D8ILinearElastic));
     EXPECT_FALSE(formulation::supports_geometry_stress_source(
         formulation::NonlinearKernel::Tet4LinearElastic));

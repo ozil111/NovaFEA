@@ -467,7 +467,7 @@ AssembleResult assemble_nonlinear(
                     }
                     const auto ilg_result = c3d8i_lg::compute_c3d8i_lg_element(
                         coords0.data(), u_e.data(), u_n_e.data(), incomp_state_n,
-                        E_mat, nu_mat, need_tangent);
+                        E_mat, nu_mat, need_tangent, kernel_geometry_stress);
                     if (!ilg_result.geom_ok) {
                         out.geom_ok = false;
                         continue;
