@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/node2seg/suite/n07_m3to2_tension/n07_m3to2_tension.inp
+info
+save implicit/tie/node2seg/suite/n07_m3to2_tension/n07_m3to2_tension.jsonc
