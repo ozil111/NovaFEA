@@ -230,7 +230,8 @@ TEST_F(TiePreprocessor, MortarTieDoesNotDisableIndependentPenaltyTie) {
         ASSERT_NO_FATAL_FAILURE(parse(c, 1., 2));
         auto& r = c.registry;
         for (auto [e, id, tie] : r.view<Component::ContactID, Component::ContactTie>().each()) {
-            tie.mortar_elimination = mixed && id.value == 2;
+            tie.method = (mixed && id.value == 2) ? Component::TieMethod::Elimination
+                                                  : Component::TieMethod::Penalty;
         }
         prepare_linear(c);
         run_linearstatic_solver(c);

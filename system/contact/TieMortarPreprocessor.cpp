@@ -395,9 +395,15 @@ bool ContactPreprocessor::build_tie_mortar(
     entt::registry& registry,
     const GeometryBindingResolver& geometry_binding) {
     auto tie_view = registry.view<Component::ContactID, Component::ContactTie>();
+    // Surface-to-surface ties with exact elimination; the node-to-surface and
+    // penalty ties are handled by their own preprocessors.
+    const auto is_mortar_tie = [](const Component::ContactTie& tie) {
+        return tie.type == Component::TieType::SurfaceToSurface &&
+               tie.method == Component::TieMethod::Elimination;
+    };
     bool any_mortar = false;
     for (auto [entity, cid, tie] : tie_view.each()) {
-        if (tie.mortar_elimination) {
+        if (is_mortar_tie(tie)) {
             any_mortar = true;
             break;
         }
@@ -429,8 +435,8 @@ bool ContactPreprocessor::build_tie_mortar(
     auto collection = std::make_unique<TieMortarCollection>();
 
     for (auto [entity, cid, tie] : tie_view.each()) {
-        if (!tie.mortar_elimination) {
-            continue;  // penalty N2S: handled by build_tie_pairs
+        if (!is_mortar_tie(tie)) {
+            continue;  // penalty tie: build_tie_pairs; N2S: build_tie_node_to_surface
         }
         TieMortarData data;
         data.ctid = cid.value;

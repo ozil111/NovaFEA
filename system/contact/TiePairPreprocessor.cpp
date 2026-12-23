@@ -128,8 +128,13 @@ bool ContactPreprocessor::build_tie_pairs(entt::registry& registry) {
     auto collection = std::make_unique<TiePairCollection>();
 
     for (auto [entity, cid, tie] : tie_view.each()) {
-        if (tie.mortar_elimination) {
-            continue;  // handled by build_tie_mortar (dual mortar S2S)
+        if (tie.method == Component::TieMethod::Elimination) {
+            continue;  // S2S: build_tie_mortar; N2S: build_tie_node_to_surface
+        }
+        if (!tie.slave_nodes.empty()) {
+            spdlog::error("Tie {}: a node-based secondary surface is only "
+                          "supported with method 'elimination'.", cid.value);
+            return false;
         }
         TiePairData data;
         data.ctid = cid.value;

@@ -267,13 +267,30 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
             json ct_j;
             ct_j["ctid"] = ctid;
             ct_j["type"] = "tie";
-            ct_j["slave"] = esid_of(tie.slave_eleset);
+            if (registry.valid(tie.slave_eleset) &&
+                registry.all_of<Component::EleSetID>(tie.slave_eleset)) {
+                ct_j["slave"] = esid_of(tie.slave_eleset);
+            }
             ct_j["master"] = esid_of(tie.master_eleset);
             ct_j["position_tolerance"] = tie.position_tolerance;
             ct_j["stiffness_scale"] = tie.stiffness_scale;
-            ct_j["method"] = tie.mortar_elimination ? "mortar" : "penalty";
+            ct_j["tie_type"] =
+                tie.type == Component::TieType::NodeToSurface ? "node_to_surface"
+                                                              : "surface_to_surface";
+            ct_j["method"] =
+                tie.method == Component::TieMethod::Elimination ? "elimination"
+                                                                : "penalty";
             ct_j["integration"] = tie.tie_integration;
             ct_j["adjust"] = tie.adjust;
+            if (!tie.slave_nodes.empty()) {
+                ct_j["slave_nodes"] = json::array();
+                for (entt::entity node : tie.slave_nodes) {
+                    if (registry.valid(node) && registry.all_of<Component::NodeUid>(node)) {
+                        ct_j["slave_nodes"].push_back(
+                            registry.get<Component::NodeUid>(node).value);
+                    }
+                }
+            }
             auto export_faces = [&](const char* field, const auto& faces) {
                 if (faces.empty()) return;
                 ct_j[field] = json::array();

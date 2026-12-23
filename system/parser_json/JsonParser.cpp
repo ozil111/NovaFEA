@@ -1066,11 +1066,58 @@ void JsonParser::parse_contacts(
         // ---- type "tie": bonded contact with explicitly named slave/master ----
         if (type == "tie") {
             Component::ContactTie tie;
-            tie.slave_eleset = resolve_eleset(contact, ctid, "slave");
+            // Constraint type and application method are separate concepts:
+            // "tie_type" selects the discrete constraint (default
+            // surface-to-surface), "method" how it is imposed.
+            if (contact.contains("tie_type")) {
+                if (!contact["tie_type"].is_string()) {
+                    throw std::runtime_error("Tie 'tie_type' must be a string");
+                }
+                const std::string tie_type = contact["tie_type"].get<std::string>();
+                if (tie_type == "node_to_surface") {
+                    tie.type = Component::TieType::NodeToSurface;
+                } else if (tie_type != "surface_to_surface") {
+                    throw std::runtime_error("Unknown tie type: " + tie_type);
+                }
+            }
+            // Node-based secondary surface: an explicit node list; the
+            // secondary EleSet is then optional.
+            if (contact.contains("slave_nodes")) {
+                const auto& input = contact["slave_nodes"];
+                if (!input.is_array() || input.empty()) {
+                    throw std::runtime_error(
+                        "Tie 'slave_nodes' must be a nonempty array of node IDs");
+                }
+                std::unordered_map<int, entt::entity> nodes;
+                for (auto n : registry.view<Component::NodeUid>()) {
+                    nodes.emplace(registry.get<Component::NodeUid>(n).value, n);
+                }
+                std::unordered_set<entt::entity> seen;
+                for (const auto& item : input) {
+                    if (!item.is_number_integer()) {
+                        throw std::runtime_error("Invalid tie 'slave_nodes' entry");
+                    }
+                    const auto it = nodes.find(item.get<int>());
+                    if (it == nodes.end()) {
+                        throw std::runtime_error(
+                            "Tie 'slave_nodes' references an unknown node");
+                    }
+                    if (seen.insert(it->second).second) {
+                        tie.slave_nodes.push_back(it->second);
+                    }
+                }
+            }
+            if (tie.slave_nodes.empty() || contact.contains("slave")) {
+                tie.slave_eleset = resolve_eleset(contact, ctid, "slave");
+            }
             tie.master_eleset = resolve_eleset(contact, ctid, "master");
             auto parse_faces = [&](const char* field, entt::entity set,
                                    std::vector<std::pair<entt::entity, int>>& faces) {
                 if (!contact.contains(field)) return;
+                if (set == entt::null) {
+                    throw std::runtime_error(std::string("Tie '") + field +
+                                             "' requires the matching EleSet");
+                }
                 const auto& input = contact[field];
                 if (!input.is_array() || input.empty()) {
                     throw std::runtime_error(std::string("Tie '") + field +
@@ -1107,7 +1154,8 @@ void JsonParser::parse_contacts(
             };
             parse_faces("slave_faces", tie.slave_eleset, tie.slave_faces);
             parse_faces("master_faces", tie.master_eleset, tie.master_faces);
-            if (tie.slave_eleset == tie.master_eleset &&
+            if (tie.slave_eleset != entt::null &&
+                tie.slave_eleset == tie.master_eleset &&
                 (tie.slave_faces.empty() || tie.master_faces.empty())) {
                 throw std::runtime_error(
                     "Contact " + std::to_string(ctid) +
@@ -1129,13 +1177,13 @@ void JsonParser::parse_contacts(
                                  "using solver default.", ctid);
                 }
             }
-            // method: "penalty" (default, legacy N2S) or "mortar" (dual
-            // mortar S2S with DOF elimination, Puso 2004).
+            // method: "penalty" (default, legacy position-adjusted N2S) or
+            // "elimination" (exact DOF elimination; legacy alias "mortar").
             if (contact.contains("method")) {
                 if (contact["method"].is_string()) {
                     const std::string method = contact["method"].get<std::string>();
-                    if (method == "mortar") {
-                        tie.mortar_elimination = true;
+                    if (method == "elimination" || method == "mortar") {
+                        tie.method = Component::TieMethod::Elimination;
                     } else if (method != "penalty") {
                         spdlog::warn("Contact {} has unknown method '{}'; "
                                      "using 'penalty'.", ctid, method);
