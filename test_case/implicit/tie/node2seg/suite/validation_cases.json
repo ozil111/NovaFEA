@@ -941,6 +941,1134 @@
       }
     },
     {
+      "name": "node2seg_tie_n11_vertex_a",
+      "description": "W2 N11 从节点位于主面顶点 A(0,0)：仅 A 施加 u1=1e-3、其余三角点 u1=0，权重应为 1（唯一非零权重）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a.jsonc",
+          "implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a.vtk",
+          "implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a_disp.csv",
+          "implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n11_vertex_a/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n11_vertex_a/n11_vertex_a_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n11_vertex_b",
+      "description": "W2 N11 从节点位于主面顶点 A(0,0)：仅 B 施加 u1=1e-3，A 的权重为 1 时 P 的 u1 应为 0。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b.jsonc",
+          "implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b.vtk",
+          "implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b_disp.csv",
+          "implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n11_vertex_b/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n11_vertex_b/n11_vertex_b_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n11_vertex_c",
+      "description": "W2 N11 从节点位于主面顶点 A(0,0)：仅 C 施加 u1=1e-3，A 的权重为 1 时 P 的 u1 应为 0。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c.jsonc",
+          "implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c.vtk",
+          "implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c_disp.csv",
+          "implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n11_vertex_c/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n11_vertex_c/n11_vertex_c_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n11_vertex_d",
+      "description": "W2 N11 从节点位于主面顶点 A(0,0)：仅 D 施加 u1=1e-3，A 的权重为 1 时 P 的 u1 应为 0。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d.jsonc",
+          "implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d.vtk",
+          "implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d_disp.csv",
+          "implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n11_vertex_d/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n11_vertex_d/n11_vertex_d_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n12_edge_mid_a",
+      "description": "W2 N12 从节点位于主面直边 AB 中点 (0.5,0)：仅 A 施加 u1=1e-3，权重应为 1/2。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a.jsonc",
+          "implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a.vtk",
+          "implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a_disp.csv",
+          "implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n12_edge_mid_a/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n12_edge_mid_a/n12_edge_mid_a_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n12_edge_mid_b",
+      "description": "W2 N12 从节点位于主面直边 AB 中点 (0.5,0)：仅 B 施加 u1=1e-3，权重应为 1/2。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b.jsonc",
+          "implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b.vtk",
+          "implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b_disp.csv",
+          "implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n12_edge_mid_b/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n12_edge_mid_b/n12_edge_mid_b_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n12_edge_mid_c",
+      "description": "W2 N12 从节点位于主面直边 AB 中点 (0.5,0)：仅 C 施加 u1=1e-3，P 的 u1 应为 0（不在该边上）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c.jsonc",
+          "implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c.vtk",
+          "implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c_disp.csv",
+          "implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n12_edge_mid_c/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n12_edge_mid_c/n12_edge_mid_c_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n12_edge_mid_d",
+      "description": "W2 N12 从节点位于主面直边 AB 中点 (0.5,0)：仅 D 施加 u1=1e-3，P 的 u1 应为 0（不在该边上）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d.jsonc",
+          "implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d.vtk",
+          "implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d_disp.csv",
+          "implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n12_edge_mid_d/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n12_edge_mid_d/n12_edge_mid_d_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n13_center_a",
+      "description": "W2 N13 从节点位于主面矩形中心 (0.5,0.5)：仅 A 施加 u1=1e-3，权重应为 1/4。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n13_center_a/n13_center_a.jsonc",
+          "implicit/tie/node2seg/suite/n13_center_a/n13_center_a.vtk",
+          "implicit/tie/node2seg/suite/n13_center_a/n13_center_a_disp.csv",
+          "implicit/tie/node2seg/suite/n13_center_a/n13_center_a_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n13_center_a/n13_center_a.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n13_center_a/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n13_center_a/n13_center_a.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n13_center_a/n13_center_a.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n13_center_a/n13_center_a"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n13_center_a/n13_center_a_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n13_center_a/n13_center_a_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n13_center_a/n13_center_a_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n13_center_a/n13_center_a_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n13_center_b",
+      "description": "W2 N13 从节点位于主面矩形中心 (0.5,0.5)：仅 B 施加 u1=1e-3，权重应为 1/4。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n13_center_b/n13_center_b.jsonc",
+          "implicit/tie/node2seg/suite/n13_center_b/n13_center_b.vtk",
+          "implicit/tie/node2seg/suite/n13_center_b/n13_center_b_disp.csv",
+          "implicit/tie/node2seg/suite/n13_center_b/n13_center_b_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n13_center_b/n13_center_b.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n13_center_b/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n13_center_b/n13_center_b.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n13_center_b/n13_center_b.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n13_center_b/n13_center_b"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n13_center_b/n13_center_b_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n13_center_b/n13_center_b_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n13_center_b/n13_center_b_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n13_center_b/n13_center_b_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n13_center_c",
+      "description": "W2 N13 从节点位于主面矩形中心 (0.5,0.5)：仅 C 施加 u1=1e-3，权重应为 1/4。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n13_center_c/n13_center_c.jsonc",
+          "implicit/tie/node2seg/suite/n13_center_c/n13_center_c.vtk",
+          "implicit/tie/node2seg/suite/n13_center_c/n13_center_c_disp.csv",
+          "implicit/tie/node2seg/suite/n13_center_c/n13_center_c_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n13_center_c/n13_center_c.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n13_center_c/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n13_center_c/n13_center_c.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n13_center_c/n13_center_c.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n13_center_c/n13_center_c"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n13_center_c/n13_center_c_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n13_center_c/n13_center_c_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n13_center_c/n13_center_c_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n13_center_c/n13_center_c_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n13_center_d",
+      "description": "W2 N13 从节点位于主面矩形中心 (0.5,0.5)：仅 D 施加 u1=1e-3，权重应为 1/4。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n13_center_d/n13_center_d.jsonc",
+          "implicit/tie/node2seg/suite/n13_center_d/n13_center_d.vtk",
+          "implicit/tie/node2seg/suite/n13_center_d/n13_center_d_disp.csv",
+          "implicit/tie/node2seg/suite/n13_center_d/n13_center_d_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n13_center_d/n13_center_d.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n13_center_d/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n13_center_d/n13_center_d.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n13_center_d/n13_center_d.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n13_center_d/n13_center_d"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n13_center_d/n13_center_d_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n13_center_d/n13_center_d_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n13_center_d/n13_center_d_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n13_center_d/n13_center_d_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
       "name": "node2seg_tie_n14_offcenter_a",
       "description": "W2 N14 偏心点权重（角点 A）：单位正方形主面 A(0,0)、B(1,0)、C(1,1)、D(0,1)，从节点 P(0.3,0.4) 零间隙；仅 A 施加 u1=1e-3、其余三角点 u1=0，由 P 的 u1 读出权重（手算 0.42）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
       "tags": [
@@ -1317,6 +2445,1886 @@
       }
     },
     {
+      "name": "node2seg_tie_n15_shared_edge",
+      "description": "W2 N15 相邻主面公共边：主侧 2×1×1 两个单元共享 x=0 边，从单元两个底面节点正好落在该公共边上；界面节点按 u1=1e-3·(1+x+0.5y) 施加可区分位移，附加约束条数检查（4 绑定 / 0 未绑）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge.jsonc",
+          "implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge.vtk",
+          "implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge_disp.csv",
+          "implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n15_shared_edge/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*4 tied / 0 untied secondary node\\(s\\).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n15_shared_edge/n15_shared_edge_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n15_shared_edge_swapped",
+      "description": "W2 N15 相邻主面公共边（交换主面面片输入顺序）：同 n15_shared_edge 模型，主面面片顺序反转，检查结果是否稳定、约束条数是否不变。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped.jsonc",
+          "implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped.vtk",
+          "implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped_disp.csv",
+          "implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n15_shared_edge_swapped/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*4 tied / 0 untied secondary node\\(s\\).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n15_shared_edge_swapped/n15_shared_edge_swapped_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n16_shared_vertex",
+      "description": "W2 N16 多面公共顶点：主侧 2×2×1 四个单元共享中心顶点 (0,0)，从单元一个底面节点正好落在该顶点；界面节点按 u1=1e-3·(1+x+0.5y) 施加可区分位移，附加约束条数检查（4 绑定 / 0 未绑）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex.jsonc",
+          "implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex.vtk",
+          "implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex_disp.csv",
+          "implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n16_shared_vertex/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*4 tied / 0 untied secondary node\\(s\\).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n16_shared_vertex/n16_shared_vertex_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n16_shared_vertex_swapped",
+      "description": "W2 N16 多面公共顶点（交换主面面片输入顺序）：同 n16_shared_vertex 模型，主面面片顺序反转，检查结果是否稳定、约束条数是否不变。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped.jsonc",
+          "implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped.vtk",
+          "implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped_disp.csv",
+          "implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n16_shared_vertex_swapped/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*4 tied / 0 untied secondary node\\(s\\).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n16_shared_vertex_swapped/n16_shared_vertex_swapped_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n17_irregular_a",
+      "description": "W2 N17 不规则平面四边形：从已知自然坐标 (xi,eta)=(-0.3,0.4) 正算物理点 P≈(0.35,0.595) 作为从节点，仅角点 A 施加 u1=1e-3、其余三角点 u1=0，由 P 的 u1 读出权重（手算 A 0.195 / B 0.105 / C 0.245 / D 0.455）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a.jsonc",
+          "implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a.vtk",
+          "implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a_disp.csv",
+          "implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n17_irregular_a/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n17_irregular_a/n17_irregular_a_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n17_irregular_b",
+      "description": "W2 N17 不规则平面四边形：从已知自然坐标 (xi,eta)=(-0.3,0.4) 正算物理点 P≈(0.35,0.595) 作为从节点，仅角点 B 施加 u1=1e-3、其余三角点 u1=0，由 P 的 u1 读出权重（手算 A 0.195 / B 0.105 / C 0.245 / D 0.455）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b.jsonc",
+          "implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b.vtk",
+          "implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b_disp.csv",
+          "implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n17_irregular_b/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n17_irregular_b/n17_irregular_b_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n17_irregular_c",
+      "description": "W2 N17 不规则平面四边形：从已知自然坐标 (xi,eta)=(-0.3,0.4) 正算物理点 P≈(0.35,0.595) 作为从节点，仅角点 C 施加 u1=1e-3、其余三角点 u1=0，由 P 的 u1 读出权重（手算 A 0.195 / B 0.105 / C 0.245 / D 0.455）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c.jsonc",
+          "implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c.vtk",
+          "implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c_disp.csv",
+          "implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n17_irregular_c/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n17_irregular_c/n17_irregular_c_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n17_irregular_d",
+      "description": "W2 N17 不规则平面四边形：从已知自然坐标 (xi,eta)=(-0.3,0.4) 正算物理点 P≈(0.35,0.595) 作为从节点，仅角点 D 施加 u1=1e-3、其余三角点 u1=0，由 P 的 u1 读出权重（手算 A 0.195 / B 0.105 / C 0.245 / D 0.455）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d.jsonc",
+          "implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d.vtk",
+          "implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d_disp.csv",
+          "implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n17_irregular_d/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n17_irregular_d/n17_irregular_d_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n18_warp_s_gap0",
+      "description": "W2 N18 翘曲四边形：主面四角 z 偏移 ±0.05（翘曲量），从节点底面位于 z=0（初始间隙），四角分别施加 u1=1e-3/2e-3/3e-3/4e-3 以区分不同投影方式下的权重分配。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0.jsonc",
+          "implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0.vtk",
+          "implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0_disp.csv",
+          "implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n18_warp_s_gap0/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n18_warp_s_gap0/n18_warp_s_gap0_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n18_warp_s_gap",
+      "description": "W2 N18 翘曲四边形：主面四角 z 偏移 ±0.05（翘曲量），从节点底面位于 z=0.05（初始间隙），四角分别施加 u1=1e-3/2e-3/3e-3/4e-3 以区分不同投影方式下的权重分配。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap.jsonc",
+          "implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap.vtk",
+          "implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap_disp.csv",
+          "implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n18_warp_s_gap/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n18_warp_s_gap/n18_warp_s_gap_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n18_warp_l_gap0",
+      "description": "W2 N18 翘曲四边形：主面四角 z 偏移 ±0.2（翘曲量），从节点底面位于 z=0（初始间隙），四角分别施加 u1=1e-3/2e-3/3e-3/4e-3 以区分不同投影方式下的权重分配。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0.jsonc",
+          "implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0.vtk",
+          "implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0_disp.csv",
+          "implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n18_warp_l_gap0/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n18_warp_l_gap",
+      "description": "W2 N18 翘曲四边形：主面四角 z 偏移 ±0.2（翘曲量），从节点底面位于 z=0.05（初始间隙），四角分别施加 u1=1e-3/2e-3/3e-3/4e-3 以区分不同投影方式下的权重分配。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap.jsonc",
+          "implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap.vtk",
+          "implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap_disp.csv",
+          "implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n18_warp_l_gap/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n18_warp_l_gap/n18_warp_l_gap_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n19_tri_a",
+      "description": "W2 N19 三角形内部：主单元 C3D4，界面三角形 A(0,0)、B(1,0)、C(0,1)，从节点 P(0.25,0.25) 位于内部；仅 A 施加 u1=1e-3、其余两点 u1=0，由 P 的 u1 读出重心坐标（手算 A 0.5 / B 0.25 / C 0.25）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a.jsonc",
+          "implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a.vtk",
+          "implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a_disp.csv",
+          "implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n19_tri_a/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n19_tri_a/n19_tri_a_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n19_tri_b",
+      "description": "W2 N19 三角形内部：主单元 C3D4，界面三角形 A(0,0)、B(1,0)、C(0,1)，从节点 P(0.25,0.25) 位于内部；仅 B 施加 u1=1e-3、其余两点 u1=0，由 P 的 u1 读出重心坐标（手算 A 0.5 / B 0.25 / C 0.25）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b.jsonc",
+          "implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b.vtk",
+          "implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b_disp.csv",
+          "implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n19_tri_b/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n19_tri_b/n19_tri_b_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n19_tri_c",
+      "description": "W2 N19 三角形内部：主单元 C3D4，界面三角形 A(0,0)、B(1,0)、C(0,1)，从节点 P(0.25,0.25) 位于内部；仅 C 施加 u1=1e-3、其余两点 u1=0，由 P 的 u1 读出重心坐标（手算 A 0.5 / B 0.25 / C 0.25）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c.jsonc",
+          "implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c.vtk",
+          "implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c_disp.csv",
+          "implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n19_tri_c/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n19_tri_c/n19_tri_c_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n20_bend_m2to1",
+      "description": "W3 非匹配弯曲（参考 s20）：2:1 不匹配网格，顶面 u3=2e-3·x 线性位移场，放大界面非均匀变形。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1.jsonc",
+          "implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1.vtk",
+          "implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1_disp.csv",
+          "implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n20_bend_m2to1/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n20_bend_m2to1/n20_bend_m2to1_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n21_torsion_m2to1",
+      "description": "W3 非匹配扭转（参考 s24）：主侧 4×4×4，从侧 8×8×8，顶面 u1=-2e-3·y、u2=2e-3·x。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1.jsonc",
+          "implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1.vtk",
+          "implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1_disp.csv",
+          "implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n21_torsion_m2to1/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n21_torsion_m2to1/n21_torsion_m2to1_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n22_pressure_m2to1",
+      "description": "W3 均布压力（参考 s25）：2:1 不匹配网格，从体顶面一致节点力 p=1000（-z），检查面载传递。NovaFEA 暂不支持 *DLOAD，以一致节点力等价施加。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1.jsonc",
+          "implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1.vtk",
+          "implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1_disp.csv",
+          "implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n22_pressure_m2to1/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n22_pressure_m2to1/n22_pressure_m2to1_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n23_matratio10_tension",
+      "description": "W3 材料刚度比 10（参考 s27）：从侧 E=2.1e6、主侧 E=2.1e7，2:1 不匹配拉伸。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension.jsonc",
+          "implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension.vtk",
+          "implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n23_matratio10_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n24_matratio1000_tension",
+      "description": "W3 材料刚度比 1000（参考 s28）：从侧 E=2.1e4、主侧 E=2.1e7，2:1 不匹配拉伸。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension.jsonc",
+          "implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension.vtk",
+          "implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n24_matratio1000_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n24_matratio1000_tension/n24_matratio1000_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
       "name": "node2seg_tie_n25_nonzero_bc_tension",
       "description": "W3 主侧非零位移边界：底面 u1=2e-4、u2=1e-4 预定位移 + 顶面 u3=1e-3，检查消元时主侧指定位移直接参与插值及右端修正。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
       "tags": [
@@ -1497,6 +4505,2262 @@
           {
             "baseline": "./implicit/tie/node2seg/suite/n26_slave_node_force/n26_slave_node_force_abaqus_elements.csv",
             "actual": "./implicit/tie/node2seg/suite/n26_slave_node_force/n26_slave_node_force_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n27_multi_tie",
+      "description": "W3 两组独立绑定（参考 s31）：同模型两组独立 2:1 双块绑定，A 组拉伸、B 组 x 向剪切，检查两组是否互相干扰。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie.jsonc",
+          "implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie.vtk",
+          "implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie_disp.csv",
+          "implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n27_multi_tie/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n27_multi_tie/n27_multi_tie_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n28_three_blocks",
+      "description": "W3 三块串联绑定：底块 2×2×2、中块与顶块 4×4×2，TIE-1 绑定底块顶面与中块底面节点，TIE-2 绑定中块顶面与顶块底面节点，检查跨界面传力。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks.jsonc",
+          "implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks.vtk",
+          "implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks_disp.csv",
+          "implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n28_three_blocks/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n28_three_blocks/n28_three_blocks_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n28_chain",
+      "description": "W3 三块串联链式消元：中间块取薄层 H=0.05，TIE-2 的主面改为中间块底面（POSITION TOLERANCE=0.5），使中块底面节点既是 TIE-1 的从节点又是 TIE-2 的主节点，检查链式消元展开。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w3"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n28_chain/n28_chain.jsonc",
+          "implicit/tie/node2seg/suite/n28_chain/n28_chain.vtk",
+          "implicit/tie/node2seg/suite/n28_chain/n28_chain_disp.csv",
+          "implicit/tie/node2seg/suite/n28_chain/n28_chain_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n28_chain/n28_chain.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n28_chain/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n28_chain/n28_chain.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n28_chain/n28_chain.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n28_chain/n28_chain"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n28_chain/n28_chain_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n28_chain/n28_chain_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n28_chain/n28_chain_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n28_chain/n28_chain_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n40_gap_adjust_tension",
+      "description": "W4 正间隙 + ADJUST=YES（参考 s40）：法向间隙 0.05，POSITION TOLERANCE=0.5，从节点重定位后拉伸。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension.jsonc",
+          "implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension.vtk",
+          "implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n40_gap_adjust_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n40_gap_adjust_tension/n40_gap_adjust_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n41_gap_noadjust_tension",
+      "description": "W4 正间隙 + ADJUST=NO（参考 s41）：法向间隙 0.05，POSITION TOLERANCE=0.5，不移动从节点，检查含间隙约束的施加。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension.jsonc",
+          "implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension.vtk",
+          "implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n41_gap_noadjust_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n41_gap_noadjust_tension/n41_gap_noadjust_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n42_penetration_adjust_tension",
+      "description": "W4 初始穿透 + ADJUST=YES：穿透量 0.05（与 n40 相同绝对距离），POSITION TOLERANCE=0.5，从节点重定位后拉伸，检查方向影响。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension.jsonc",
+          "implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension.vtk",
+          "implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n42_penetration_adjust_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n42_penetration_adjust_tension/n42_penetration_adjust_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n43_penetration_noadjust_tension",
+      "description": "W4 初始穿透 + ADJUST=NO：穿透量 0.05（与 n41 相同绝对距离），POSITION TOLERANCE=0.5，不移动从节点，检查方向影响。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension.jsonc",
+          "implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension.vtk",
+          "implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n44_perturb_slave_tension",
+      "description": "W4 仅扰动从侧网格：主侧 1.2×1.2（6×6×2）规则网格，从侧 1.0×1.0（4×4×2）界面内部节点面内扰动 ±4% 单元尺寸（确定性），分离从点位置变化的影响。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension.jsonc",
+          "implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension.vtk",
+          "implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n44_perturb_slave_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n44_perturb_slave_tension/n44_perturb_slave_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n45_perturb_master_tension",
+      "description": "W4 仅扰动主侧网格：主侧 1.2×1.2（6×6×2）界面内部节点面内扰动 ±4% 单元尺寸（确定性），从侧 1.0×1.0（4×4×2）规则网格，分离主面畸变的影响。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension.jsonc",
+          "implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension.vtk",
+          "implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n45_perturb_master_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n46_tilt_tension",
+      "description": "W4 倾斜界面：模型、载荷与边界同步绕 y 轴旋转 20°（支座全约束为零位移，载荷为顶面一致节点力并按同一旋转矩阵变换），2:1 不匹配网格；比较在同一旋转坐标系下进行。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension.jsonc",
+          "implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension.vtk",
+          "implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n46_tilt_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n46_tilt_tension/n46_tilt_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n47_slave_outside_master",
+      "description": "W4 从面部分超出主面：主侧 1.0×1.0（2×2×2），从侧 1.0×1.0（4×4×2）整体平移 (0.25,0)，使从节点同时出现面内（x=-0.25/0/0.25）、边界（x=0.5）与面外（x=0.75）三种位置，观察边缘处理；先记录 Abaqus 实际绑定的节点与警告。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master.jsonc",
+          "implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master.vtk",
+          "implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master_disp.csv",
+          "implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n47_slave_outside_master/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n47_slave_outside_master/n47_slave_outside_master_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n48_tol_below",
+      "description": "W4 绑定容差边界（距离略小于容差）：从块绕 y 轴倾斜 10°，POSITION TOLERANCE=0.1，x=0 列参考节点距离 0.0999（略小于容差），部分从节点超出容差。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below.jsonc",
+          "implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below.vtk",
+          "implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below_disp.csv",
+          "implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n48_tol_below/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n48_tol_below/n48_tol_below_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n48_tol_equal",
+      "description": "W4 绑定容差边界（距离等于容差）：从块绕 y 轴倾斜 10°，POSITION TOLERANCE=0.1，x=0 列参考节点距离在数值上等于容差 0.1，是否绑定取决于浮点舍入，属边界情形；部分从节点超出容差。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal.jsonc",
+          "implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal.vtk",
+          "implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal_disp.csv",
+          "implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n48_tol_equal/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n48_tol_equal/n48_tol_equal_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n48_tol_above",
+      "description": "W4 绑定容差边界（距离略大于容差）：从块绕 y 轴倾斜 10°，POSITION TOLERANCE=0.1，x=0 列参考节点距离 0.1001（略大于容差），部分从节点超出容差。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above.jsonc",
+          "implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above.vtk",
+          "implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above_disp.csv",
+          "implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n48_tol_above/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n48_tol_above/n48_tol_above_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n48_tol_default",
+      "description": "W4 绑定容差边界（默认容差）：同 n48_tol_equal 模型但不显式指定 POSITION TOLERANCE，检查默认容差下的绑定集合。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default.jsonc",
+          "implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default.vtk",
+          "implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default_disp.csv",
+          "implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n48_tol_default/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n48_tol_default/n48_tol_default_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n49_multi_candidate",
+      "description": "W4 多个候选主面：两块互不相邻的 2×2×2 主块（x∈[-1,-0.2] 与 [0.2,1]）顶面同高，从块跨在其间；x=0 列从节点到两块主面等距，两块主面分别施加 u1=1e-3 与 2e-3 以便从响应辨认所选主面，POSITION TOLERANCE=0.5。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate.jsonc",
+          "implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate.vtk",
+          "implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate_disp.csv",
+          "implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n49_multi_candidate/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n49_multi_candidate/n49_multi_candidate_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n49_multi_candidate_swapped",
+      "description": "W4 多个候选主面（交换输入顺序）：同 n49_multi_candidate 模型，主面面片输入顺序反转，检查等距候选主面的选择是否随输入顺序改变。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped.jsonc",
+          "implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped.vtk",
+          "implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped_disp.csv",
+          "implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n49_multi_candidate_swapped/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n49_multi_candidate_swapped/n49_multi_candidate_swapped_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n50_tet4_match_tension",
+      "description": "W5 tet4–tet4 匹配网格拉伸（参考 s46）：两侧相同 4×4×2 C3D4 网格、相同三角剖分（剖分 A），检查三角形主面的匹配绑定。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w5"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension.jsonc",
+          "implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension.vtk",
+          "implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n50_tet4_match_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n50_tet4_match_tension/n50_tet4_match_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n51_tet4_m2to1_tension",
+      "description": "W5 tet4–tet4 不匹配网格 2:1 拉伸（参考 s48）：主侧 2×2×2（剖分 A），从侧 4×4×4（剖分 B），两侧尺寸与三角剖分均不同。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w5"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension.jsonc",
+          "implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension.vtk",
+          "implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n51_tet4_m2to1_tension/n51_tet4_m2to1_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n52_tet4_m2to1_swap_tension",
+      "description": "W5 tet4–tet4 不匹配网格 2:1 主从互换拉伸（参考 s49）：主侧 4×4×4（剖分 A）细、从侧 2×2×2（剖分 B）粗。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w5"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension.jsonc",
+          "implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension.vtk",
+          "implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n52_tet4_m2to1_swap_tension/n52_tet4_m2to1_swap_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n53_tet4slave_hex8master_tension",
+      "description": "W5 tet4 从侧 + hex8 主侧拉伸（参考 s50）：主侧 C3D8R 2×2×2，从侧 C3D4 4×4×4（剖分 B），检查四边形主面与三角形从侧节点的耦合。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w5"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension.jsonc",
+          "implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension.vtk",
+          "implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n53_tet4slave_hex8master_tension/n53_tet4slave_hex8master_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n54_tet4slave_hex8master_match_tension",
+      "description": "W5 tet4 从侧 + hex8 主侧匹配网格拉伸：两侧同为 4×4×2，主侧 C3D8R、从侧 C3D4（剖分 B）。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w5"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension.jsonc",
+          "implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension.vtk",
+          "implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n54_tet4slave_hex8master_match_tension/n54_tet4slave_hex8master_match_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n55_hex8slave_tet4master_tension",
+      "description": "W5 hex8 从侧 + tet4 主侧拉伸（参考 s51，n53 反向配置）：主侧 C3D4 2×2×2（剖分 A），从侧 C3D8R 4×4×4，检查三角形主面的插值。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w5"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension.jsonc",
+          "implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension.vtk",
+          "implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n55_hex8slave_tet4master_tension/n55_hex8slave_tet4master_tension_elements.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "node2seg_tie_n56_hex8slave_tet4master_match_tension",
+      "description": "W5 hex8 从侧 + tet4 主侧匹配网格拉伸：两侧同为 4×4×2，主侧 C3D4（剖分 A）、从侧 C3D8R。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "tags": [
+        "node2seg",
+        "tie",
+        "implicit",
+        "linear-static",
+        "validation",
+        "suite",
+        "w5"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension.jsonc",
+          "implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension.vtk",
+          "implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension_disp.csv",
+          "implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension.inp",
+              "--extractor-dir",
+              "{extractor_dir}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension.jsonc",
+              "--output",
+              "implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension.vtk",
+              "--output-csv",
+              "implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ],
+              "output_matches": "(?s)\\A(?!.*Newton stagnated).*\\Z"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension_abaqus_disp.csv",
+            "actual": "./implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension_abaqus_elements.csv",
+            "actual": "./implicit/tie/node2seg/suite/n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension_elements.csv",
             "type": "csv",
             "rtol": 0.02,
             "atol": 0.01
