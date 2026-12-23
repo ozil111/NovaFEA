@@ -8,6 +8,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "element/ElementFailure.h"
 #include "element/GeometryStressSource.h"
 
 // -------------------------------------------------------------------
@@ -19,7 +20,7 @@
 //   UEL amatrx = ke = K_stress(FD) + K_geometry(FD) + K_hg
 //                （均值场切线按应力导数与几何导数两条路径分别差分后相加）
 //   UEL SVARS  = C3D8LGState（trial 由调用方在增量收敛后提交）
-//   UEL pnewdt = geom_ok == false 时由调用方执行 cutback
+//   UEL pnewdt = eval_ok == false 时由调用方执行 cutback
 // -------------------------------------------------------------------
 
 namespace c3d8r_lg {
@@ -33,7 +34,8 @@ namespace c3d8r_lg {
 using GeometryStressSource = element::GeometryStressSource;
 
 struct C3D8LGElementResult {
-    bool geom_ok = false;        // false -> 调用方触发 cutback（对应 UEL pnewdt=0.25）
+    element::ElementFailure evaluation_failure;  // 单元求值失败（几何/运动学/凝聚等）
+    bool eval_ok = false;  // false -> 调用方按 evaluation_failure 处置（可缩步或终止）
     bool tangent_valid = false;  // need_tangent 且成功计算时为 true
     bool mean_split_valid = false;  // 均值场两条导数路径分项已填充
     double ke[24 * 24] = {};     // row-major 切线刚度 K_t
@@ -55,7 +57,7 @@ struct C3D8LGElementResult {
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
  * @param geometry_stress 几何切线使用的应力来源（见 GeometryStressSource）；
  *                        由分析流程按增量内线性求解计数选择
- * @return 结果结构体；geom_ok=false 时其余输出无意义
+ * @return 结果结构体；eval_ok=false 时其余输出无意义
  */
 C3D8LGElementResult compute_c3d8r_lg_element(
     const double* coords0,

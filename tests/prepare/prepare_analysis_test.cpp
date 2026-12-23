@@ -291,7 +291,7 @@ TEST(PrepareAnalysis, C3D8IRejectsFullIntegrationHistoryBeforeWriteback) {
     };
     const auto initial = assemble();
     ASSERT_TRUE(initial.ok) << initial.first_error;
-    ASSERT_TRUE(initial.geom_ok);
+    ASSERT_TRUE(initial.eval_ok);
     ASSERT_NE(manager.begin_trial().incompatible_history(1), nullptr);
     ASSERT_TRUE(manager.accept_trial().ok);
     ASSERT_TRUE(assemble().ok);
@@ -338,16 +338,27 @@ TEST(PrepareAnalysis, RejectsAnalysisWithoutRequiredCapability) {
     auto& data = fixture.data;
     auto& registry = data.registry;
     add_topology_binding(data, registry.view<Component::MaterialID>().front(), {1});
-    add_cube(data, 1, 4, 0.0, "C3D10", add_section(data, 4));
-    const auto element = registry.view<Component::ElementUid>().front();
-    registry.get<Component::ElementType>(element).type_id = 310;
-    auto& nodes = registry.get<Component::Connectivity>(element).nodes;
-    for (int i = 0; i < 2; ++i) {
-        auto node = registry.create();
-        registry.emplace<Component::Position>(node, 0.0, 0.0, 1.0 + i);
-        registry.emplace<Component::NodeUid>(node, 108 + i);
+    const entt::entity property = add_section(data, 4);
+    // Valid unit C3D10: 4 corners + 6 edge midpoints (reference geometry check).
+    const double corners[4][3] = {{0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    const double mids[6][3] = {{0.5, 0, 0}, {0.5, 0.5, 0}, {0, 0.5, 0},
+                               {0, 0, 0.5}, {0.5, 0, 0.5}, {0, 0.5, 0.5}};
+    std::vector<entt::entity> nodes;
+    auto add_node = [&](const double (&p)[3], int uid) {
+        const entt::entity node = registry.create();
+        registry.emplace<Component::Position>(node, p[0], p[1], p[2]);
+        registry.emplace<Component::NodeUid>(node, uid);
         nodes.push_back(node);
-    }
+    };
+    for (int i = 0; i < 4; ++i) add_node(corners[i], 101 + i);
+    for (int i = 0; i < 6; ++i) add_node(mids[i], 105 + i);
+    const entt::entity element = registry.create();
+    registry.emplace<Component::ElementUid>(element, 1);
+    registry.emplace<Component::ElementType>(element, 310);
+    registry.emplace<Component::Connectivity>(element).nodes = nodes;
+    registry.emplace<Component::PropertyRef>(element, property);
+    registry.emplace<Component::ElementFormulation>(
+        element, Component::ElementFormulation{"C3D10", 4, "test fixture"});
     using Kind = formulation::AnalysisKind;
     ASSERT_TRUE(prepare::prepare(data, Kind::LinearStatic).ok);
     // C3D10 首版大变形内核提供残差与切线: 非线性静力不再被拒绝。
@@ -358,6 +369,176 @@ TEST(PrepareAnalysis, RejectsAnalysisWithoutRequiredCapability) {
     ASSERT_FALSE(modal.ok);
     ASSERT_FALSE(modal.errors.empty());
     EXPECT_NE(modal.errors.front().find("lumped-mass"), std::string::npos);
+}
+
+// ---------------------------------------------------------------------------
+// 防翻转统一检查: prepare 参考几何检查 (与 Tie ADJUST / 求解器试算同一采样集)
+// ---------------------------------------------------------------------------
+TEST(PrepareAnalysis, RejectsCornerInvertedReferenceHex) {
+    for (const char* name : {"C3D8", "C3D8R", "C3D8I"}) {
+        SCOPED_TRACE(name);
+        Fixture fixture;
+        add_material(fixture.data);
+        const int npts = std::string(name) == "C3D8R" ? 1 : 8;
+        fixture.property = add_section(fixture.data, npts);
+        fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
+        add_topology_binding(fixture.data, fixture.material, {1});
+        add_cube(fixture.data, 1, npts, 0.0, name, fixture.property);
+        auto& registry = fixture.data.registry;
+        const entt::entity element = registry.view<Component::ElementUid>().front();
+        auto& conn = registry.get<Component::Connectivity>(element).nodes;
+        // Unit cube [-0.5,0.5]^3: node 7 (1,1,1) in [0,1]^3 moves to z=-0.7.
+        registry.get<Component::Position>(conn[6]).z = -0.7;
+
+        const prepare::Result result =
+            prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic);
+        EXPECT_FALSE(result.ok);
+        EXPECT_EQ(prepare::plan(registry), nullptr);
+        ASSERT_FALSE(result.errors.empty());
+        const std::string& error = result.errors.front();
+        EXPECT_NE(error.find("element 1"), std::string::npos) << error;
+        EXPECT_NE(error.find(name), std::string::npos) << error;
+        EXPECT_NE(error.find("corner 3"), std::string::npos) << error;
+        EXPECT_NE(error.find("inverted element"), std::string::npos) << error;
+        EXPECT_NE(error.find("detJ"), std::string::npos) << error;
+    }
+}
+
+TEST(PrepareAnalysis, RejectsReversedAndZeroVolumeReferenceGeometry) {
+    {
+        Fixture fixture;
+        add_material(fixture.data);
+        fixture.property = add_section(fixture.data, 1);
+        fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
+        add_topology_binding(fixture.data, fixture.material, {1});
+        add_cube(fixture.data, 1, 1, 0.0, "C3D8R", fixture.property);
+        auto& registry = fixture.data.registry;
+        const entt::entity element = registry.view<Component::ElementUid>().front();
+        auto& nodes = registry.get<Component::Connectivity>(element).nodes;
+        std::swap(nodes[1], nodes[3]);
+        const auto result =
+            prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic);
+        EXPECT_FALSE(result.ok);
+        ASSERT_FALSE(result.errors.empty());
+        EXPECT_NE(result.errors.front().find("inverted element"), std::string::npos)
+            << result.errors.front();
+    }
+    {
+        Fixture fixture;
+        add_material(fixture.data);
+        fixture.property = add_section(fixture.data, 1);
+        fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
+        add_topology_binding(fixture.data, fixture.material, {1});
+        add_cube(fixture.data, 1, 1, 0.0, "C3D8R", fixture.property);
+        auto& registry = fixture.data.registry;
+        const entt::entity element = registry.view<Component::ElementUid>().front();
+        auto& nodes = registry.get<Component::Connectivity>(element).nodes;
+        for (int a = 4; a < 8; ++a) registry.get<Component::Position>(nodes[a]).z = -0.5;
+        const auto result =
+            prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic);
+        EXPECT_FALSE(result.ok);
+        ASSERT_FALSE(result.errors.empty());
+        EXPECT_NE(result.errors.front().find("degenerate element"), std::string::npos)
+            << result.errors.front();
+    }
+}
+
+TEST(PrepareAnalysis, AcceptsUnitScaledReferenceGeometry) {
+    for (double scale : {1.0e-5, 1.0e3}) {
+        Fixture fixture;
+        add_material(fixture.data);
+        fixture.property = add_section(fixture.data, 1);
+        fixture.material = fixture.data.registry.view<Component::MaterialID>().front();
+        add_topology_binding(fixture.data, fixture.material, {1});
+        add_cube(fixture.data, 1, 1, 0.0, "C3D8R", fixture.property);
+        auto& registry = fixture.data.registry;
+        for (auto [node, pos] : registry.view<Component::Position>().each()) {
+            pos.x *= scale;
+            pos.y *= scale;
+            pos.z *= scale;
+        }
+        const prepare::Result result =
+            prepare::prepare(fixture.data, formulation::AnalysisKind::LinearStatic);
+        EXPECT_TRUE(result.ok) << scale << ": "
+                               << (result.errors.empty() ? "" : result.errors.front());
+    }
+}
+
+TEST(PrepareAnalysis, RejectsQuadraticMidsideOnlyDistortion) {
+    // C3D10: valid unit tet, then move only midside node 5 past corner 1.
+    {
+        Fixture fixture;
+        add_material(fixture.data);
+        auto& registry = fixture.data.registry;
+        auto& data = fixture.data;
+        fixture.property = add_section(data, 4);
+        fixture.material = registry.view<Component::MaterialID>().front();
+        add_topology_binding(data, fixture.material, {1});
+        const double base[10][3] = {
+            {0, 0, 0}, {1, 0, 0}, {0, 1, 0}, {0, 0, 1},
+            {0.5, 0, 0}, {0.5, 0.5, 0}, {0, 0.5, 0},
+            {0, 0, 0.5}, {0.5, 0, 0.5}, {0, 0.5, 0.5}};
+        std::vector<entt::entity> nodes;
+        for (int i = 0; i < 10; ++i) {
+            const entt::entity node = registry.create();
+            registry.emplace<Component::Position>(node, base[i][0], base[i][1], base[i][2]);
+            registry.emplace<Component::NodeUid>(node, 101 + i);
+            nodes.push_back(node);
+        }
+        const entt::entity element = registry.create();
+        registry.emplace<Component::ElementUid>(element, 1);
+        registry.emplace<Component::ElementType>(element, 310);
+        registry.emplace<Component::Connectivity>(element).nodes = nodes;
+        registry.emplace<Component::PropertyRef>(element, fixture.property);
+        registry.emplace<Component::ElementFormulation>(
+            element, Component::ElementFormulation{"C3D10", 4, "test fixture"});
+        ASSERT_TRUE(prepare::prepare(data, formulation::AnalysisKind::LinearStatic).ok);
+        registry.get<Component::Position>(nodes[4]).x = -2.0;
+        const auto result =
+            prepare::prepare(data, formulation::AnalysisKind::LinearStatic);
+        EXPECT_FALSE(result.ok);
+        ASSERT_FALSE(result.errors.empty());
+        EXPECT_NE(result.errors.front().find("invalid reference geometry"),
+                  std::string::npos) << result.errors.front();
+    }
+    // C3D20: valid unit hex, then move only midside node 9 past corner 1.
+    {
+        Fixture fixture;
+        add_material(fixture.data);
+        auto& registry = fixture.data.registry;
+        auto& data = fixture.data;
+        fixture.property = add_section(data, 27);
+        fixture.material = registry.view<Component::MaterialID>().front();
+        add_topology_binding(data, fixture.material, {1});
+        const double base[20][3] = {
+            {0, 0, 0}, {1, 0, 0}, {1, 1, 0}, {0, 1, 0},
+            {0, 0, 1}, {1, 0, 1}, {1, 1, 1}, {0, 1, 1},
+            {0.5, 0, 0}, {1, 0.5, 0}, {0.5, 1, 0}, {0, 0.5, 0},
+            {0.5, 0, 1}, {1, 0.5, 1}, {0.5, 1, 1}, {0, 0.5, 1},
+            {0, 0, 0.5}, {1, 0, 0.5}, {1, 1, 0.5}, {0, 1, 0.5}};
+        std::vector<entt::entity> nodes;
+        for (int i = 0; i < 20; ++i) {
+            const entt::entity node = registry.create();
+            registry.emplace<Component::Position>(node, base[i][0], base[i][1], base[i][2]);
+            registry.emplace<Component::NodeUid>(node, 201 + i);
+            nodes.push_back(node);
+        }
+        const entt::entity element = registry.create();
+        registry.emplace<Component::ElementUid>(element, 1);
+        registry.emplace<Component::ElementType>(element, 320);
+        registry.emplace<Component::Connectivity>(element).nodes = nodes;
+        registry.emplace<Component::PropertyRef>(element, fixture.property);
+        registry.emplace<Component::ElementFormulation>(
+            element, Component::ElementFormulation{"C3D20", 27, "test fixture"});
+        ASSERT_TRUE(prepare::prepare(data, formulation::AnalysisKind::LinearStatic).ok);
+        registry.get<Component::Position>(nodes[8]).x = -2.0;
+        const auto result =
+            prepare::prepare(data, formulation::AnalysisKind::LinearStatic);
+        EXPECT_FALSE(result.ok);
+        ASSERT_FALSE(result.errors.empty());
+        EXPECT_NE(result.errors.front().find("invalid reference geometry"),
+                  std::string::npos) << result.errors.front();
+    }
 }
 
 // 重新准备分析时, 上一份离散问题的派生数据与求解状态都必须失效

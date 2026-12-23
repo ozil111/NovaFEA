@@ -97,7 +97,7 @@ Vec6 evaluate_le(const Vec24& x0, const Vec24& x1) {
     const Component::C3D8LGState initial;
     const auto result = c3d8r_lg::compute_c3d8r_lg_element(
         x0.data(), displacement.data(), zero.data(), initial, 210000.0, 0.3, 0, false);
-    EXPECT_TRUE(result.geom_ok);
+    EXPECT_TRUE(result.eval_ok);
     Vec6 le;
     for (int component = 0; component < 6; ++component)
         le(component) = result.trial.le_strain[component];
@@ -190,7 +190,7 @@ TEST(C3D8RLargeDeformation, T05MeanGeometryMatchesAbaqusLbricd) {
         const auto result = c3d8r_lg::compute_c3d8r_lg_element(
             element.coordinates.data(), element.trial_displacement.data(),
             accepted_displacement.data(), initial, 21000000.0, 0.3, 1, true);
-        ASSERT_TRUE(result.geom_ok);
+        ASSERT_TRUE(result.eval_ok);
         ASSERT_TRUE(result.tangent_valid);
         ASSERT_TRUE(result.mean_split_valid);
 
@@ -213,7 +213,7 @@ TEST(C3D8RLargeDeformation, T05MeanStressMatchesAbaqusAbtdb) {
         const auto result = c3d8r_lg::compute_c3d8r_lg_element(
             element.coordinates.data(), element.trial_displacement.data(),
             accepted_displacement.data(), initial, 21000000.0, 0.3, 1, true);
-        ASSERT_TRUE(result.geom_ok);
+        ASSERT_TRUE(result.eval_ok);
         ASSERT_TRUE(result.tangent_valid);
         ASSERT_TRUE(result.mean_split_valid);
 

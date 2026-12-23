@@ -7,7 +7,10 @@
  * Author: Xiaotong Wang (or NovaFEA Team)
  */
 #include "C3D8IStiffnessMatrix.h"
+#include "../ElementFailure.h"
+#include "../hex8/Hex8Geometry.h"
 #include "../../../data_center/components/mesh_components.h"
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -37,45 +40,13 @@
 
 namespace {
 
-// 节点参数坐标（与 C3D8 / C3D8R 核一致）
-constexpr double kXiNode[8]   = {-1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0, -1.0};
-constexpr double kEtaNode[8]  = {-1.0, -1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0};
-constexpr double kZetaNode[8] = {-1.0, -1.0, -1.0, -1.0,  1.0,  1.0,  1.0,  1.0};
-
-// 2×2×2 高斯点（权重恒为 1，积分号含于 detJ）
-constexpr double kGauss = 0.57735026918962576451;  // 1/√3
-constexpr double kGpXi[8]   = {-kGauss,  kGauss, -kGauss,  kGauss,
-                               -kGauss,  kGauss, -kGauss,  kGauss};
-constexpr double kGpEta[8]  = {-kGauss, -kGauss,  kGauss,  kGauss,
-                               -kGauss, -kGauss,  kGauss,  kGauss};
-constexpr double kGpZeta[8] = {-kGauss, -kGauss, -kGauss, -kGauss,
-                                kGauss,  kGauss,  kGauss,  kGauss};
-
-// detJ 奇异性判定与 C3D8 核一致：非有限 / 非正 / 相对 Hadamard 上界过小
-constexpr double kMinRelDetJ = 1.0e-12;
+using namespace element::hex8;
 
 using Mat24  = Eigen::Matrix<double, 24, 24>;
 using Mat24x13 = Eigen::Matrix<double, 24, 13>;
 using Mat13  = Eigen::Matrix<double, 13, 13>;
 using Mat6x24 = Eigen::Matrix<double, 6, 24>;
 using Mat6x13 = Eigen::Matrix<double, 6, 13>;
-
-// -------------------------------------------------------------------
-// 形函数导数 ∂N_A/∂ξ, ∂N_A/∂η, ∂N_A/∂ζ（8 个节点）
-// -------------------------------------------------------------------
-void shape_derivatives(
-    double xi, double eta, double zeta,
-    double (&dNdxi)[8], double (&dNdeta)[8], double (&dNdzeta)[8]
-) {
-    for (int A = 0; A < 8; ++A) {
-        const double xi_A   = kXiNode[A];
-        const double eta_A  = kEtaNode[A];
-        const double zeta_A = kZetaNode[A];
-        dNdxi[A]   = 0.125 * xi_A   * (1.0 + eta  * eta_A)  * (1.0 + zeta * zeta_A);
-        dNdeta[A]  = 0.125 * eta_A  * (1.0 + xi   * xi_A)   * (1.0 + zeta * zeta_A);
-        dNdzeta[A] = 0.125 * zeta_A * (1.0 + xi   * xi_A)   * (1.0 + eta  * eta_A);
-    }
-}
 
 // -------------------------------------------------------------------
 // 单元中心 Jacobian t = ∂x/∂ξ|ξ=0（用于不相容模式梯度）
@@ -101,10 +72,7 @@ bool center_jacobian(
         t(2, 2) += coords(A, 2) * dNdzeta[A];
     }
     det_t = t.determinant();
-    if (!std::isfinite(det_t) || det_t <= 0.0) return false;
-    const double hadamard = t.col(0).norm() * t.col(1).norm() * t.col(2).norm();
-    if (det_t < kMinRelDetJ * hadamard) return false;
-    return true;
+    return element::geometry_check::check_jacobian(t).ok;
 }
 
 // -------------------------------------------------------------------
@@ -134,9 +102,7 @@ bool gradients_at_point(
     }
 
     detJ = J.determinant();
-    if (!std::isfinite(detJ) || detJ <= 0.0) return false;
-    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
-    if (detJ < kMinRelDetJ * hadamard) return false;
+    if (!element::geometry_check::check_jacobian(J).ok) return false;
 
     const Eigen::Matrix3d JinvT = J.inverse().transpose();
     for (int A = 0; A < 8; ++A) {
@@ -250,6 +216,19 @@ struct GeometryCache {
 };
 
 bool build_geometry(const Eigen::Matrix<double, 8, 3>& coords, int eid, GeometryCache& geo) {
+    {
+        std::array<double, 24> raw{};
+        for (int a = 0; a < 8; ++a)
+            for (int c = 0; c < 3; ++c) raw[static_cast<size_t>(3 * a + c)] = coords(a, c);
+        const auto check = element::geometry_check::check_element(
+            element::hex8::geometry_spec(), raw.data());
+        if (!check.ok) {
+            const auto failure = element::make_geometry_failure(check, element::Configuration::Reference);
+            throw std::runtime_error(
+                "C3D8I element " + std::to_string(eid) + ": invalid geometry: " +
+                element::describe_failure(failure));
+        }
+    }
     Eigen::Matrix3d t = Eigen::Matrix3d::Zero();
     if (!center_jacobian(coords, t, geo.det_t)) {
         throw_invalid_geometry(eid, -1, geo.det_t);

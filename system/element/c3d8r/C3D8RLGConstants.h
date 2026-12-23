@@ -40,11 +40,4 @@ inline constexpr std::array<std::array<double, 8>, 4> kHVectors{{
     {{-1.0,  1.0, -1.0,  1.0,  1.0, -1.0,  1.0, -1.0}},
 }};
 
-// 节点参数坐标 XiI(8,3)：XiI(A, j) = kXiI[j][A]
-inline constexpr std::array<std::array<double, 8>, 3> kXiI{{
-    {{-1.0, 1.0,  1.0, -1.0, -1.0, 1.0,  1.0, -1.0}},
-    {{-1.0, -1.0, 1.0,  1.0, -1.0, -1.0, 1.0,  1.0}},
-    {{-1.0, -1.0, -1.0, -1.0, 1.0,  1.0,  1.0,  1.0}},
-}};
-
 }  // namespace c3d8r_lg

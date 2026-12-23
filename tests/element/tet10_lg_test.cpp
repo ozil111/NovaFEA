@@ -12,7 +12,7 @@ constexpr double zero[30] = {};
 
 TEST(Tet10LG, StressFreeTangent) {
     const auto r = tet10_lg::compute_tet10_lg_element(x, zero, zero, {}, 21e6, .3, true);
-    ASSERT_TRUE(r.geom_ok && r.tangent_valid);
+    ASSERT_TRUE(r.eval_ok && r.tangent_valid);
     // N8 = 4(1-x-y-z)z. Integral of grad(N8)^2 by axis = (4,4,4)/15.
     const double mu = 21e6 / 2.6;
     const double lambda = 1.5 * mu;
@@ -31,7 +31,7 @@ TEST(Tet10LG, FirstUpdatedTangent) {
         0.0011224770734252411, 0.0004575682780486829, -0.00024769730901210053,
         0.0006816045592278211, 7.304396684927627e-05, 0.0002829149358858591};
     const auto r = tet10_lg::compute_tet10_lg_element(x, u, zero, {}, 21e6, .3, true);
-    ASSERT_TRUE(r.geom_ok && r.tangent_valid);
+    ASSERT_TRUE(r.eval_ok && r.tangent_valid);
     EXPECT_NEAR(r.ke[30*23+23], 11790355.323290981, 5e-8);
     EXPECT_NEAR(r.ke[30*23+21], 2659916.1352100414, 5e-8);
     for (int i=0; i<30; ++i)
@@ -73,8 +73,8 @@ TEST(Tet10LG, GeometryStressSourceSwitchesOnlyGeometricTangent) {
     const auto rotated = tet10_lg::compute_tet10_lg_element(
         x, u_trial, u_n, committed_state(1.0), 21e6, .3, true,
         tet10_lg::GeometryStressSource::RotatedCommittedStress);
-    ASSERT_TRUE(trial.geom_ok && trial.tangent_valid);
-    ASSERT_TRUE(rotated.geom_ok && rotated.tangent_valid);
+    ASSERT_TRUE(trial.eval_ok && trial.tangent_valid);
+    ASSERT_TRUE(rotated.eval_ok && rotated.tangent_valid);
 
     // 内力与 trial 状态始终取完整试算应力, 与几何切线的应力来源无关。
     for (int i = 0; i < 30; ++i) {
@@ -103,8 +103,8 @@ TEST(Tet10LG, GeometryStressSourceSwitchesOnlyGeometricTangent) {
     const auto rotated2 = tet10_lg::compute_tet10_lg_element(
         x, u_trial, u_n, committed_state(2.0), 21e6, .3, true,
         tet10_lg::GeometryStressSource::RotatedCommittedStress);
-    ASSERT_TRUE(trial2.geom_ok && trial2.tangent_valid);
-    ASSERT_TRUE(rotated2.geom_ok && rotated2.tangent_valid);
+    ASSERT_TRUE(trial2.eval_ok && trial2.tangent_valid);
+    ASSERT_TRUE(rotated2.eval_ok && rotated2.tangent_valid);
     for (int i = 0; i < 30 * 30; ++i) {
         EXPECT_NEAR(trial.ke[i] - rotated.ke[i],
                     trial2.ke[i] - rotated2.ke[i], 1.0e-9 * max_abs) << i;
@@ -128,9 +128,9 @@ TEST(Tet10LG, GeometryStressSourcesCoincideWithoutElasticIncrement) {
         tet10_lg::GeometryStressSource::RotatedCommittedStress);
     const auto defaulted = tet10_lg::compute_tet10_lg_element(
         x, u_n, u_n, committed_state(1.0), 21e6, .3, true);
-    ASSERT_TRUE(trial.geom_ok && trial.tangent_valid);
-    ASSERT_TRUE(rotated.geom_ok && rotated.tangent_valid);
-    ASSERT_TRUE(defaulted.geom_ok && defaulted.tangent_valid);
+    ASSERT_TRUE(trial.eval_ok && trial.tangent_valid);
+    ASSERT_TRUE(rotated.eval_ok && rotated.tangent_valid);
+    ASSERT_TRUE(defaulted.eval_ok && defaulted.tangent_valid);
     for (int i = 0; i < 30 * 30; ++i) {
         EXPECT_NEAR(trial.ke[i], rotated.ke[i], 1.0e-9 * std::abs(trial.ke[i])) << i;
         EXPECT_DOUBLE_EQ(trial.ke[i], defaulted.ke[i]) << i;

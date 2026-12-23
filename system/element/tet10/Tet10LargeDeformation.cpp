@@ -13,7 +13,7 @@
  *   - 4 个高斯点（第 k 点 = 第 k 个体积坐标取 b，权重 w = 1/24），每点独立
  *     初始/中点/终点构形梯度与 HW 应力历史；
  *   - 任一构形任一 IP detJ 非有限/非正或相对 Hadamard 上界近奇异
- *     -> geom_ok=false -> 调用方 cutback；
+ *     -> eval_ok=false -> 调用方 cutback；
  *   - sigma_trial^ip = dR^ip sigma_n^ip dR^ipᵀ + C : de^ip；
  *   - f_Aa = Σ_ip w·detJ_end^ip·sigma_aj^ip·∂N_A/∂x_j|_end；
  *   - 切线：终点构形材料刚度与几何刚度；几何项的应力由
@@ -22,6 +22,8 @@
  */
 
 #include "Tet10LargeDeformation.h"
+
+#include "Tet10Geometry.h"
 
 #include "element/large_deformation/HughesWinget.h"
 #include "element/large_deformation/SpatialOperator.h"
@@ -41,49 +43,7 @@ using Vec6 = Eigen::Matrix<double, 6, 1>;
 using Mat6 = Eigen::Matrix<double, 6, 6>;
 namespace ld = element::large_deformation;
 
-// 高斯点坐标与权重（与 Tet10StiffnessMatrix.cpp 同一张表）。
-constexpr double kGaussA = 0.13819660112501050798;  // (5-√5)/20
-constexpr double kGaussB = 0.58541019662496845446;  // (5+√5)/20
-constexpr double kGaussWeight = 1.0 / 24.0;
-
-// (L1,L2,L3,L4)：第 k 个积分点 = 第 k 个体积坐标取 b。
-constexpr double kGaussL[4][4] = {
-    {kGaussB, kGaussA, kGaussA, kGaussA},
-    {kGaussA, kGaussB, kGaussA, kGaussA},
-    {kGaussA, kGaussA, kGaussB, kGaussA},
-    {kGaussA, kGaussA, kGaussA, kGaussB},
-};
-
-// 边中点节点（局部编号 5..10，0 基为 4..9）对应的 (L_p, L_q)。
-constexpr int kMidEdge[6][2] = {
-    {0, 1},  // 5  = mid(1,2)
-    {1, 2},  // 6  = mid(2,3)
-    {0, 2},  // 7  = mid(1,3)
-    {0, 3},  // 8  = mid(1,4)
-    {1, 3},  // 9  = mid(2,4)
-    {2, 3},  // 10 = mid(3,4)
-};
-
-// detJ 相对奇异性准则（与小应变 Tet10 核同一几何相对准则）。
-constexpr double kMinRelDetJ = 1.0e-12;
-
-// 形函数导数 ∂N_A/∂L_i（A = 0..9 节点，i = 0..3 对应 L1..L4）。
-void shape_derivatives_L(const double (&L)[4], double (&dNdL)[10][4]) {
-    for (int A = 0; A < 10; ++A) {
-        for (int i = 0; i < 4; ++i) {
-            dNdL[A][i] = 0.0;
-        }
-    }
-    for (int i = 0; i < 4; ++i) {
-        dNdL[i][i] = 4.0 * L[i] - 1.0;  // 角点 N_i = L_i(2L_i-1)
-    }
-    for (int e = 0; e < 6; ++e) {
-        const int p = kMidEdge[e][0];
-        const int q = kMidEdge[e][1];
-        dNdL[4 + e][p] = 4.0 * L[q];  // N_e = 4 L_p L_q
-        dNdL[4 + e][q] = 4.0 * L[p];
-    }
-}
+using namespace element::tet10;
 
 // 任一构形 x (node-major 30 double) 在积分点处的物理梯度与 detJ。
 // (ξ,η,ζ) = (L2,L3,L4)，链式法则：∂N/∂ξ = -∂N/∂L1 + ∂N/∂L2 等。
@@ -110,12 +70,8 @@ bool config_gradients(const double* x, const double (&L)[4],
     }
 
     detJ = J.determinant();
-    if (!std::isfinite(detJ) || detJ <= 0.0) {
+    if (!element::geometry_check::check_jacobian(J).ok) {
         return false;
-    }
-    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
-    if (detJ < kMinRelDetJ * hadamard) {
-        return false;  // 近奇异 Jacobian（相对意义下）
     }
 
     const Matrix3d JinvT = J.inverse().transpose();
@@ -267,14 +223,36 @@ Tet10LGElementResult compute_tet10_lg_element(
 {
     Tet10LGElementResult result;
 
+    // --- 0) 统一几何采样: reference / trial midpoint / trial endpoint ---
+    double x_n[30], x_mid[30], x_end[30];
+    for (int i = 0; i < 30; ++i) {
+        const double x_n_i = coords0[i] + u_n[i];
+        x_n[i] = x_n_i;
+        x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
+        x_end[i] = coords0[i] + u_trial[i];
+    }
+    if (!element::check_geometry_configuration(element::tet10::geometry_spec(), coords0,
+        element::Configuration::Reference,
+        &result.evaluation_failure) ||
+        !element::check_geometry_configuration(element::tet10::geometry_spec(), x_mid,
+        element::Configuration::TrialMidpoint,
+        &result.evaluation_failure) ||
+        !element::check_geometry_configuration(element::tet10::geometry_spec(), x_end,
+        element::Configuration::TrialEndpoint,
+        &result.evaluation_failure)) {
+        return result;
+    }
+
     // --- 1) 初始构形几何校验 + 参考物理梯度（LE 输出用）---
     // 准则同小应变 Tet10 核：任一 IP detJ0 非有限/非正或相对奇异
-    // -> geom_ok=false（cutback 至步长下限后显式失败，报告单元号）。
+    // -> eval_ok=false（cutback 至步长下限后显式失败，报告单元号）。
     double g0[4][10][3];  // g0[ip][A][i] = ∂N_A/∂X_i at Gauss point ip
     for (int ip = 0; ip < 4; ++ip) {
         double det0 = 0.0;
         double g[10][3];
         if (!config_gradients(coords0, kGaussL[ip], g, det0)) {
+            result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::Reference, "C3D10 reference integration-point Jacobian is invalid");
             return result;  // 退化/无效初始单元
         }
         for (int A = 0; A < 10; ++A) {
@@ -303,16 +281,16 @@ Tet10LGElementResult compute_tet10_lg_element(
     }
 
     // --- 3) 4 点 HW 中点增量 + 当前构形内力 ---
-    double x_mid[30], x_end[30];
-    for (int i = 0; i < 30; ++i) {
-        const double x_n_i = coords0[i] + u_n[i];
-        x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
-        x_end[i] = coords0[i] + u_trial[i];
-    }
     ConfigGeom geom_mid, geom_end;
-    if (!build_config_geom(x_mid, geom_mid) ||
-        !build_config_geom(x_end, geom_end)) {
-        return result;  // 中点/终点构形翻转或退化 -> cutback
+    if (!build_config_geom(x_mid, geom_mid)) {
+        result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::TrialMidpoint, "C3D10 trial-midpoint integration-point Jacobian is invalid");
+        return result;  // 中点构形翻转或退化 -> cutback
+    }
+    if (!build_config_geom(x_end, geom_end)) {
+        result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::TrialEndpoint, "C3D10 trial-endpoint integration-point Jacobian is invalid");
+        return result;  // 终点构形翻转或退化 -> cutback
     }
     const Tet10LGCore core =
         tet10_lg_core(u_n, s_n, u_trial, E, nu, geom_mid, geom_end);
@@ -355,7 +333,11 @@ Tet10LGElementResult compute_tet10_lg_element(
             }
         }
         ke.triangularView<Eigen::StrictlyUpper>() = ke.transpose();
-        if (!ke.allFinite()) return result;
+        if (!ke.allFinite()) {
+            result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialEndpoint, "C3D10 tangent contains non-finite entries");
+            return result;
+        }
         result.tangent_valid = true;
     }
 
@@ -383,7 +365,7 @@ Tet10LGElementResult compute_tet10_lg_element(
     result.trial.evol = core.evol;
     result.trial.initialized = true;
 
-    result.geom_ok = true;
+    result.eval_ok = true;
     return result;
 }
 

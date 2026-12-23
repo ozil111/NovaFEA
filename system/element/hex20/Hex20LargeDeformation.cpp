@@ -13,7 +13,7 @@
  *   - 27 个高斯点（3×3×3，ζ 外层、η 中层、ξ 内层），每点独立
  *     初始/中点/终点构形梯度与 HW 应力历史；
  *   - 任一构形任一 IP detJ 非有限/非正或相对 Hadamard 上界近奇异
- *     -> geom_ok=false -> 调用方 cutback；
+ *     -> eval_ok=false -> 调用方 cutback；
  *   - sigma_trial^ip = dR^ip sigma_n^ip dR^ipᵀ + C : de^ip；
  *   - f_Aa = Σ_ip w·detJ_end^ip·sigma_aj^ip·∂N_A/∂x_j|_end；
  *   - 切线：终点构形材料刚度与几何刚度；几何项的应力由
@@ -22,6 +22,8 @@
  */
 
 #include "Hex20LargeDeformation.h"
+
+#include "Hex20Geometry.h"
 
 #include "element/large_deformation/HughesWinget.h"
 #include "element/large_deformation/SpatialOperator.h"
@@ -44,64 +46,7 @@ namespace ld = element::large_deformation;
 constexpr int kNumIp = 27;
 constexpr int kNumNode = 20;
 
-// 节点参数坐标（0 基，Abaqus 1..20 顺序；与 Hex20StiffnessMatrix.cpp 同一张表）。
-constexpr double kNodeXi[20] = {
-    -1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0, -1.0,   // 角点 1..8
-     0.0,  1.0,  0.0, -1.0,  0.0,  1.0,  0.0, -1.0,   // 边中点 9..16
-    -1.0,  1.0,  1.0, -1.0,                           // 边中点 17..20
-};
-constexpr double kNodeEta[20] = {
-    -1.0, -1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0,   // 角点 1..8
-    -1.0,  0.0,  1.0,  0.0, -1.0,  0.0,  1.0,  0.0,   // 边中点 9..16
-    -1.0, -1.0,  1.0,  1.0,                           // 边中点 17..20
-};
-constexpr double kNodeZeta[20] = {
-    -1.0, -1.0, -1.0, -1.0,  1.0,  1.0,  1.0,  1.0,   // 角点 1..8
-    -1.0, -1.0, -1.0, -1.0,  1.0,  1.0,  1.0,  1.0,   // 边中点 9..16
-     0.0,  0.0,  0.0,  0.0,                           // 边中点 17..20
-};
-
-// 3 点高斯（每方向）：点 ±√(3/5)、0，权重 5/9、8/9、5/9
-// （与 Hex20StiffnessMatrix.cpp 同一张表）。
-constexpr double kGaussP = 0.77459666924148337704;  // √(3/5)
-constexpr double kGaussPt[3] = {-kGaussP, 0.0, kGaussP};
-constexpr double kGaussWt[3] = {5.0 / 9.0, 8.0 / 9.0, 5.0 / 9.0};
-
-// detJ 相对奇异性准则（与小应变 Hex20 核同一几何相对准则）。
-constexpr double kMinRelDetJ = 1.0e-12;
-
-// 形函数导数 ∂N/∂ξ, ∂N/∂η, ∂N/∂ζ（20 个节点；同小应变核）。
-void shape_derivatives(
-    double xi, double eta, double zeta,
-    double (&dNdxi)[kNumNode], double (&dNdeta)[kNumNode], double (&dNdzeta)[kNumNode]
-) {
-    for (int A = 0; A < kNumNode; ++A) {
-        const double a = kNodeXi[A];
-        const double b = kNodeEta[A];
-        const double c = kNodeZeta[A];
-        if (a != 0.0 && b != 0.0 && c != 0.0) {
-            const double u1 = 1.0 + xi * a;
-            const double u2 = 1.0 + eta * b;
-            const double u3 = 1.0 + zeta * c;
-            const double L = xi * a + eta * b + zeta * c - 2.0;
-            dNdxi[A]   = 0.125 * a * u2 * u3 * (L + u1);
-            dNdeta[A]  = 0.125 * b * u1 * u3 * (L + u2);
-            dNdzeta[A] = 0.125 * c * u1 * u2 * (L + u3);
-        } else if (a == 0.0) {
-            dNdxi[A]   = 0.25 * (-2.0 * xi) * (1.0 + eta * b) * (1.0 + zeta * c);
-            dNdeta[A]  = 0.25 * (1.0 - xi * xi) * b * (1.0 + zeta * c);
-            dNdzeta[A] = 0.25 * (1.0 - xi * xi) * (1.0 + eta * b) * c;
-        } else if (b == 0.0) {
-            dNdxi[A]   = 0.25 * a * (1.0 - eta * eta) * (1.0 + zeta * c);
-            dNdeta[A]  = 0.25 * (1.0 + xi * a) * (-2.0 * eta) * (1.0 + zeta * c);
-            dNdzeta[A] = 0.25 * (1.0 + xi * a) * (1.0 - eta * eta) * c;
-        } else {
-            dNdxi[A]   = 0.25 * a * (1.0 + eta * b) * (1.0 - zeta * zeta);
-            dNdeta[A]  = 0.25 * (1.0 + xi * a) * b * (1.0 - zeta * zeta);
-            dNdzeta[A] = 0.25 * (1.0 + xi * a) * (1.0 + eta * b) * (-2.0 * zeta);
-        }
-    }
-}
+using namespace element::hex20;
 
 // 任一构形 x (node-major 60 double) 在参数坐标处的物理梯度与 detJ。
 // detJ 非有限/非正或相对 Hadamard 上界近奇异时返回 false。
@@ -120,12 +65,8 @@ bool config_gradients(const double* x, double xi, double eta, double zeta,
     }
 
     detJ = J.determinant();
-    if (!std::isfinite(detJ) || detJ <= 0.0) {
+    if (!element::geometry_check::check_jacobian(J).ok) {
         return false;
-    }
-    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
-    if (detJ < kMinRelDetJ * hadamard) {
-        return false;  // 近奇异 Jacobian（相对意义下）
     }
 
     const Matrix3d JinvT = J.inverse().transpose();
@@ -285,9 +226,29 @@ Hex20LGElementResult compute_hex20_lg_element(
 {
     Hex20LGElementResult result;
 
+    // --- 0) 统一几何采样: reference / trial midpoint / trial endpoint ---
+    double x_n[3 * kNumNode], x_mid[3 * kNumNode], x_end[3 * kNumNode];
+    for (int i = 0; i < 3 * kNumNode; ++i) {
+        const double x_n_i = coords0[i] + u_n[i];
+        x_n[i] = x_n_i;
+        x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
+        x_end[i] = coords0[i] + u_trial[i];
+    }
+    if (!element::check_geometry_configuration(element::hex20::geometry_spec(), coords0,
+        element::Configuration::Reference,
+        &result.evaluation_failure) ||
+        !element::check_geometry_configuration(element::hex20::geometry_spec(), x_mid,
+        element::Configuration::TrialMidpoint,
+        &result.evaluation_failure) ||
+        !element::check_geometry_configuration(element::hex20::geometry_spec(), x_end,
+        element::Configuration::TrialEndpoint,
+        &result.evaluation_failure)) {
+        return result;
+    }
+
     // --- 1) 初始构形几何校验 + 参考物理梯度（LE 输出用）---
     // 准则同小应变 Hex20 核：任一 IP detJ0 非有限/非正或相对奇异
-    // -> geom_ok=false（cutback 至步长下限后显式失败，报告单元号）。
+    // -> eval_ok=false（cutback 至步长下限后显式失败，报告单元号）。
     double g0[kNumIp][kNumNode][3];  // g0[ip][A][i] = ∂N_A/∂X_i at Gauss point ip
     for (int ip = 0; ip < kNumIp; ++ip) {
         const int ix = ip % 3;
@@ -297,6 +258,8 @@ Hex20LGElementResult compute_hex20_lg_element(
         double g[kNumNode][3];
         if (!config_gradients(coords0, kGaussPt[ix], kGaussPt[iy], kGaussPt[iz],
                               g, det0)) {
+            result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::Reference, "C3D20 reference integration-point Jacobian is invalid");
             return result;  // 退化/无效初始单元
         }
         for (int A = 0; A < kNumNode; ++A) {
@@ -325,16 +288,16 @@ Hex20LGElementResult compute_hex20_lg_element(
     }
 
     // --- 3) 27 点 HW 中点增量 + 当前构形内力 ---
-    double x_mid[3 * kNumNode], x_end[3 * kNumNode];
-    for (int i = 0; i < 3 * kNumNode; ++i) {
-        const double x_n_i = coords0[i] + u_n[i];
-        x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
-        x_end[i] = coords0[i] + u_trial[i];
-    }
     ConfigGeom geom_mid, geom_end;
-    if (!build_config_geom(x_mid, geom_mid) ||
-        !build_config_geom(x_end, geom_end)) {
-        return result;  // 中点/终点构形翻转或退化 -> cutback
+    if (!build_config_geom(x_mid, geom_mid)) {
+        result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::TrialMidpoint, "C3D20 trial-midpoint integration-point Jacobian is invalid");
+        return result;  // 中点构形翻转或退化 -> cutback
+    }
+    if (!build_config_geom(x_end, geom_end)) {
+        result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::TrialEndpoint, "C3D20 trial-endpoint integration-point Jacobian is invalid");
+        return result;  // 终点构形翻转或退化 -> cutback
     }
     const Hex20LGCore core =
         hex20_lg_core(u_n, s_n, u_trial, E, nu, geom_mid, geom_end);
@@ -377,7 +340,11 @@ Hex20LGElementResult compute_hex20_lg_element(
             }
         }
         ke.triangularView<Eigen::StrictlyUpper>() = ke.transpose();
-        if (!ke.allFinite()) return result;
+        if (!ke.allFinite()) {
+            result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialEndpoint, "C3D20 tangent contains non-finite entries");
+            return result;
+        }
         result.tangent_valid = true;
     }
 
@@ -405,7 +372,7 @@ Hex20LGElementResult compute_hex20_lg_element(
     result.trial.evol = core.evol;
     result.trial.initialized = true;
 
-    result.geom_ok = true;
+    result.eval_ok = true;
     return result;
 }
 

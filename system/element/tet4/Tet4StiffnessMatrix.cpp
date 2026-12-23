@@ -8,6 +8,8 @@
  */
 
 #include "Tet4StiffnessMatrix.h"
+#include "../ElementFailure.h"
+#include "Tet4Geometry.h"
 #include "components/mesh_components.h"
 #include <spdlog/spdlog.h>
 #include <cmath>
@@ -39,6 +41,17 @@ void compute_tet4_stiffness_matrix(
         coords[base + 0] = p.x;
         coords[base + 1] = p.y;
         coords[base + 2] = p.z;
+    }
+
+    {
+        const auto check = element::geometry_check::check_element(
+            element::tet4::geometry_spec(), coords);
+        if (!check.ok) {
+            const auto failure = element::make_geometry_failure(check, element::Configuration::Reference);
+            throw std::runtime_error(
+                "Tet4 stiffness: invalid geometry: " +
+                element::describe_failure(failure));
+        }
     }
 
     double Ke_raw[12 * 12];

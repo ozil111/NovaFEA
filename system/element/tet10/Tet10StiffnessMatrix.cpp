@@ -8,8 +8,11 @@
  */
 
 #include "Tet10StiffnessMatrix.h"
+#include "../ElementFailure.h"
+#include "Tet10Geometry.h"
 #include "components/mesh_components.h"
 #include <spdlog/spdlog.h>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -35,56 +38,7 @@
 
 namespace {
 
-// 高斯点坐标与权重
-constexpr double kGaussA = 0.13819660112501050798;  // (5-√5)/20
-constexpr double kGaussB = 0.58541019662496845446;  // (5+√5)/20
-constexpr double kGaussWeight = 1.0 / 24.0;
-
-// (L1,L2,L3,L4)：第 k 个积分点 = 第 k 个体积坐标取 b。
-// 与 Abaqus 输出积分点顺序的对应关系待对拍确认（red 阶段不要求 pass）。
-constexpr double kGaussL[4][4] = {
-    {kGaussB, kGaussA, kGaussA, kGaussA},
-    {kGaussA, kGaussB, kGaussA, kGaussA},
-    {kGaussA, kGaussA, kGaussB, kGaussA},
-    {kGaussA, kGaussA, kGaussA, kGaussB},
-};
-
-// 边中点节点（局部编号 5..10，0 基为 4..9）对应的 (L_p, L_q)
-constexpr int kMidEdge[6][2] = {
-    {0, 1},  // 5  = mid(1,2) -> 4 L1 L2
-    {1, 2},  // 6  = mid(2,3) -> 4 L2 L3
-    {0, 2},  // 7  = mid(1,3) -> 4 L1 L3
-    {0, 3},  // 8  = mid(1,4) -> 4 L1 L4
-    {1, 3},  // 9  = mid(2,4) -> 4 L2 L4
-    {2, 3},  // 10 = mid(3,4) -> 4 L3 L4
-};
-
-// detJ 奇异性判定（与 C3D8 核同一几何相对准则）：
-//   - 非有限 / 非正 detJ：负连接顺序 detJ < 0，节点重合 detJ ≡ 0；
-//   - 相对奇异性：detJ < kMinRelDetJ · ‖J₀‖·‖J₁‖·‖J₂‖（Hadamard 上界），
-//     无量纲、对坐标单位换算不变。
-constexpr double kMinRelDetJ = 1.0e-12;
-
-// -------------------------------------------------------------------
-// 形函数导数 ∂N_A/∂L_i（A = 0..9 节点，i = 0..3 对应 L1..L4）
-// 角点:  N_i = L_i(2L_i-1)，∂N_i/∂L_i = 4L_i - 1
-// 边中点: N_e = 4 L_p L_q，∂N_e/∂L_p = 4L_q，∂N_e/∂L_q = 4L_p
-// -------------------------------------------------------------------
-void shape_derivatives_L(const double (&L)[4], double (&dNdL)[10][4]) {
-    for (int A = 0; A < 10; ++A)
-        for (int i = 0; i < 4; ++i)
-            dNdL[A][i] = 0.0;
-
-    for (int i = 0; i < 4; ++i) {
-        dNdL[i][i] = 4.0 * L[i] - 1.0;  // 角点
-    }
-    for (int e = 0; e < 6; ++e) {
-        const int p = kMidEdge[e][0];
-        const int q = kMidEdge[e][1];
-        dNdL[4 + e][p] = 4.0 * L[q];
-        dNdL[4 + e][q] = 4.0 * L[p];
-    }
-}
+using namespace element::tet10;
 
 // -------------------------------------------------------------------
 // 单个积分点处的物理梯度与 Jacobian 行列式
@@ -123,14 +77,8 @@ bool gradients_at_point(
     }
 
     detJ = J.determinant();
-    if (!std::isfinite(detJ) || detJ <= 0.0) {
-        return false;  // 非有限 / 非正 Jacobian，由调用者报错
-    }
-    // 相对奇异性兜底数值噪声：detJ 相对 Hadamard 上界过小。
-    // 注：hadamard = 0 时必有 detJ = 0，已被上面的非正检查拦截。
-    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
-    if (detJ < kMinRelDetJ * hadamard) {
-        return false;  // 近奇异 Jacobian（相对意义下），由调用者报错
+    if (!element::geometry_check::check_jacobian(J).ok) {
+        return false;  // 非有限 / 非正 / 相对奇异 Jacobian，由调用者报错
     }
 
     // 物理梯度 g = J^{-T} q（q 为参数梯度）
@@ -225,6 +173,19 @@ void compute_tet10_stiffness_matrix(
     if (!gather_reference_coords(registry, connectivity, coords)) {
         throw std::runtime_error("C3D10 element " + std::to_string(eid) +
                                  ": node missing Position component");
+    }
+    {
+        std::array<double, 30> raw{};
+        for (int a = 0; a < 10; ++a)
+            for (int c = 0; c < 3; ++c) raw[static_cast<size_t>(3 * a + c)] = coords(a, c);
+        const auto check = element::geometry_check::check_element(
+            element::tet10::geometry_spec(), raw.data());
+        if (!check.ok) {
+            const auto failure = element::make_geometry_failure(check, element::Configuration::Reference);
+            throw std::runtime_error(
+                "C3D10 element " + std::to_string(eid) + ": invalid geometry: " +
+                element::describe_failure(failure));
+        }
     }
 
     // 3. 4 点高斯积分：Ke = Σ w·detJ·Bᵀ·D·B

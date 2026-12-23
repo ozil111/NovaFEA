@@ -8,6 +8,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "element/ElementFailure.h"
 
 // -------------------------------------------------------------------
 // **Tet4 (C3D4) 大变形 (NLGEOM) 单元内核 — Hughes-Winget 中点增量**
@@ -29,14 +30,15 @@
 //     工程剪, evol = 当前体积), x0/alpha_eas/hg_force_q 对 tet4 无意义,
 //     置零
 //
-// 接口约定与 c3d8r_lg::compute_c3d8r_lg_element 对齐 (geom_ok=false ->
+// 接口约定与 c3d8r_lg::compute_c3d8r_lg_element 对齐 (eval_ok=false ->
 // 调用方 cutback; trial 由调用方在增量收敛后提交)。
 // -------------------------------------------------------------------
 
 namespace tet4_lg {
 
 struct Tet4LGElementResult {
-    bool geom_ok = false;        // false -> 调用方触发 cutback (同 UEL pnewdt=0.25)
+    element::ElementFailure evaluation_failure;  // 单元求值失败（几何/运动学/凝聚等）
+    bool eval_ok = false;  // false -> 调用方按 evaluation_failure 处置（可缩步或终止）
     bool tangent_valid = false;  // need_tangent 且成功计算时为 true
     double ke[12 * 12] = {};     // row-major 切线刚度 K_t
     double f_int[12] = {};       // 内力（正号，对应 UEL rhs 的相反数）
@@ -51,7 +53,7 @@ struct Tet4LGElementResult {
  * @param state_n  增量起点的收敛状态（sigma_n 取自 state_n.stress）
  * @param E, nu    线弹性材料参数
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
- * @return 结果结构体；geom_ok=false 时其余输出无意义
+ * @return 结果结构体；eval_ok=false 时其余输出无意义
  */
 Tet4LGElementResult compute_tet4_lg_element(
     const double* coords0,

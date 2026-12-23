@@ -32,6 +32,10 @@
  *          are listed separately so preparation can reject them with the input
  *          name instead of silently substituting a neighbouring formula.
  */
+namespace element::geometry_check {
+struct GeometrySpec;
+}
+
 namespace formulation {
 
 /// Analysis kinds that consume element capabilities.
@@ -85,7 +89,21 @@ struct Definition {
     MassKernel mass;
     ForceKernel internal_force;
     NonlinearKernel nonlinear;
+    /// 该公式使用的几何映射声明访问器 (采样点与形函数), 供统一几何检查消费。
+    /// 存函数指针以保持 kDefinitions 为常量表达式; 具体声明由单元模块拥有。
+    const element::geometry_check::GeometrySpec& (*geometry)() = nullptr;
 };
+
+/**
+ * @brief 按公式对象查找几何声明
+ * @details 唯一来源是 Definition::geometry; 消费者应直接使用已选定的
+ *          Definition, 不按拓扑重新选择公式。底层 ElementGeometryCheck
+ *          算子本身不引用任何具体单元。
+ */
+inline const element::geometry_check::GeometrySpec* geometry_spec(
+    const Definition& definition) {
+    return definition.geometry != nullptr ? &definition.geometry() : nullptr;
+}
 
 /// All formulations that have at least one kernel.
 const Definition* all(std::size_t* count);

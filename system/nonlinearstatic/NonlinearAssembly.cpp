@@ -26,6 +26,7 @@
 #include "element/tet4/Tet4LargeDeformation.h"
 #include "element/tet10/Tet10LargeDeformation.h"
 #include "element/hex20/Hex20LargeDeformation.h"
+#include "element/ElementFailure.h"
 #include "element/FormulationRegistry.h"
 #include "prepare/PrepareAnalysis.h"
 #include "state/StateManager.h"
@@ -97,7 +98,9 @@ private:
  */
 struct ElementCompute {
     bool valid = false;              // 该单元成功完成计算 (可装配/写 trial)
-    bool geom_ok = true;             // 单元几何有效 (false -> cutback)
+    bool eval_ok = true;             // 单元求值有效 (false -> 按 evaluation_failure 处置)
+    element::ElementFailure evaluation_failure;
+    const char* formulation_name = nullptr;
     bool elem_ok = true;             // 类型/材料/连接等检查通过
     std::string error;               // elem_ok=false 时的失败原因
     entt::entity entity{};
@@ -222,6 +225,8 @@ AssembleResult assemble_nonlinear(
                                 definition->name + "'): no nonlinear residual/tangent kernel";
                     continue;
                 }
+                out.entity = entity;
+                out.formulation_name = definition->name;
                 const bool is_tet4 =
                     (kernel == formulation::NonlinearKernel::Tet4LinearElastic);
                 const bool is_tet10 =
@@ -314,8 +319,9 @@ AssembleResult assemble_nonlinear(
                     const auto tet_result = tet4_lg::compute_tet4_lg_element(
                         coords0.data(), u_e.data(), u_n_e.data(), state_n,
                         params.E, params.nu, need_tangent);
-                    if (!tet_result.geom_ok) {
-                        out.geom_ok = false;
+                    if (!tet_result.eval_ok) {
+                        out.eval_ok = false;
+                        out.evaluation_failure = tet_result.evaluation_failure;
                         continue;
                     }
                     std::copy(tet_result.f_int, tet_result.f_int + 12,
@@ -355,8 +361,9 @@ AssembleResult assemble_nonlinear(
                         coords0.data(), u_e.data(), u_n_e.data(), tet10_state_n,
                         params.E, params.nu, need_tangent,
                         kernel_geometry_stress);
-                    if (!tet10_result.geom_ok) {
-                        out.geom_ok = false;
+                    if (!tet10_result.eval_ok) {
+                        out.eval_ok = false;
+                        out.evaluation_failure = tet10_result.evaluation_failure;
                         continue;
                     }
                     std::copy(tet10_result.f_int, tet10_result.f_int + 30,
@@ -397,8 +404,9 @@ AssembleResult assemble_nonlinear(
                         coords0.data(), u_e.data(), u_n_e.data(), hex20_state_n,
                         params.E, params.nu, need_tangent,
                         kernel_geometry_stress);
-                    if (!hex20_result.geom_ok) {
-                        out.geom_ok = false;
+                    if (!hex20_result.eval_ok) {
+                        out.eval_ok = false;
+                        out.evaluation_failure = hex20_result.evaluation_failure;
                         continue;
                     }
                     std::copy(hex20_result.f_int, hex20_result.f_int + 60,
@@ -436,8 +444,9 @@ AssembleResult assemble_nonlinear(
                     const auto hyper_result = c3d8r_hyper53::compute_c3d8r_hyper53_element(
                         coords0.data(), u_e.data(), u_n_e.data(), state_n,
                         mat, /*invert_method=*/1, need_tangent);
-                    if (!hyper_result.geom_ok) {
-                        out.geom_ok = false;
+                    if (!hyper_result.eval_ok) {
+                        out.eval_ok = false;
+                        out.evaluation_failure = hyper_result.evaluation_failure;
                         continue;
                     }
                     std::copy(hyper_result.f_int, hyper_result.f_int + 24,
@@ -478,8 +487,9 @@ AssembleResult assemble_nonlinear(
                     const auto flg_result = c3d8_lg::compute_c3d8_lg_element(
                         coords0.data(), u_e.data(), u_n_e.data(), full_state_n,
                         E_mat, nu_mat, need_tangent, kernel_geometry_stress);
-                    if (!flg_result.geom_ok) {
-                        out.geom_ok = false;
+                    if (!flg_result.eval_ok) {
+                        out.eval_ok = false;
+                        out.evaluation_failure = flg_result.evaluation_failure;
                         continue;
                     }
                     std::copy(flg_result.f_int, flg_result.f_int + 24,
@@ -518,8 +528,9 @@ AssembleResult assemble_nonlinear(
                     const auto ilg_result = c3d8i_lg::compute_c3d8i_lg_element(
                         coords0.data(), u_e.data(), u_n_e.data(), incomp_state_n,
                         E_mat, nu_mat, need_tangent, kernel_geometry_stress);
-                    if (!ilg_result.geom_ok) {
-                        out.geom_ok = false;
+                    if (!ilg_result.eval_ok) {
+                        out.eval_ok = false;
+                        out.evaluation_failure = ilg_result.evaluation_failure;
                         continue;
                     }
                     std::copy(ilg_result.f_int, ilg_result.f_int + 24,
@@ -551,8 +562,9 @@ AssembleResult assemble_nonlinear(
                     E_mat, nu_mat, /*invert_method=*/1, need_tangent,
                     kernel_geometry_stress);
 
-                if (!lg_result.geom_ok) {
-                    out.geom_ok = false;
+                if (!lg_result.eval_ok) {
+                    out.eval_ok = false;
+                    out.evaluation_failure = lg_result.evaluation_failure;
                     continue;
                 }
 
@@ -585,29 +597,47 @@ AssembleResult assemble_nonlinear(
     // 失败统计与首错 (按单元序扫描, "首个失败"语义与串行版本一致)
     size_t skipped_count = 0;
     int first_elem_fail = -1;
-    int first_geom_fail = -1;
-    int geom_fail_count = 0;
+    int first_fail_fatal = -1;
+    int first_fail_retryable = -1;
+    int fail_count = 0;
+    bool fail_fatal = false;
     for (int idx = 0; idx < n_elem; ++idx) {
         const ElementCompute& r = results[static_cast<size_t>(idx)];
         if (!r.elem_ok) {
             ++skipped_count;
             if (first_elem_fail < 0) first_elem_fail = idx;
-        } else if (!r.geom_ok) {
-            ++geom_fail_count;
-            if (first_geom_fail < 0) first_geom_fail = idx;
+        } else if (!r.eval_ok) {
+            ++fail_count;
+            if (r.evaluation_failure.fatal()) {
+                fail_fatal = true;
+                if (first_fail_fatal < 0) first_fail_fatal = idx;
+            } else if (first_fail_retryable < 0) {
+                first_fail_retryable = idx;
+            }
         }
     }
     if (first_elem_fail >= 0) {
         result.ok = false;
         result.first_error = results[static_cast<size_t>(first_elem_fail)].error;
     }
-    if (first_geom_fail >= 0) {
-        result.geom_ok = false;
-        result.geom_fail_count = geom_fail_count;
+    if (fail_count > 0) {
+        result.eval_ok = false;
+        result.fail_count = fail_count;
+        result.fail_fatal = fail_fatal;
+        // 优先报告首个 fatal 失败；否则报告首个可缩步失败。
+        const int report_idx = first_fail_fatal >= 0 ? first_fail_fatal
+                                                     : first_fail_retryable;
         const auto uid_view = registry.view<Component::ElementUid>();
-        result.geom_fail_uid = uid_view.get<Component::ElementUid>(
-            results[static_cast<size_t>(first_geom_fail)].entity).value;
-        return result;  // 触发 cutback (与串行版本一致, 不做装配)
+        const ElementCompute& sample = results[static_cast<size_t>(report_idx)];
+        result.fail_uid = uid_view.get<Component::ElementUid>(sample.entity).value;
+        result.fail_kind = sample.evaluation_failure.kind;
+        const std::string formulation =
+            sample.formulation_name != nullptr ? sample.formulation_name : "unknown";
+        result.fail_detail =
+            "element " + std::to_string(result.fail_uid) +
+            " (formulation '" + formulation + "'): " +
+            element::describe_failure(sample.evaluation_failure);
+        return result;  // 触发 cutback/fatal (与串行版本一致, 不做装配)
     }
     if (skipped_count > 0) {
         spdlog::warn("NonlinearStatic: skipped {} of {} elements. First failure: {}",

@@ -243,15 +243,19 @@ NewtonAttemptResult run_newton_attempt(
             failure = NewtonStatus::kFatal;
             return false;
         }
-        if (!asm_result.geom_ok) {
-            // 注意: 此处只报告几何失败事实, 步长折减或 DIRECT 终止由
+        if (!asm_result.eval_ok) {
+            // 注意: 此处只报告单元求值失败事实, 步长折减或 DIRECT 终止由
             // runner 的增量控制语义决定, 避免误导性 "cutting back" 文案
-            spdlog::warn("NonlinearStatic: element geometry failure "
-                         "(inverted element).");
-            spdlog::warn("  geom diag: {} element(s) failed, first uid = {}, "
-                         "|u_trial|max = {:.3e}, increment t = {:.4e}",
-                         asm_result.geom_fail_count, asm_result.geom_fail_uid,
+            spdlog::warn("NonlinearStatic: element evaluation failure ({}).",
+                         element::element_failure_kind_text(asm_result.fail_kind));
+            spdlog::warn("  eval diag: {} element(s) failed, sample uid = {}, "
+                         "fatal = {}, |u_trial|max = {:.3e}, increment t = {:.4e}",
+                         asm_result.fail_count, asm_result.fail_uid,
+                         asm_result.fail_fatal ? "true" : "false",
                          u_trial.cwiseAbs().maxCoeff(), t_new);
+            if (!asm_result.fail_detail.empty()) {
+                spdlog::warn("  eval sample: {}", asm_result.fail_detail);
+            }
             spdlog::warn("  force diag: |F_ext|max = {:.3e}, |F_int|max = {:.3e}",
                          s.F_ext.cwiseAbs().maxCoeff(), s.F_int.cwiseAbs().maxCoeff());
             // 定位最大位移节点 (区分整体机构 vs 局部病态)
@@ -284,7 +288,8 @@ NewtonAttemptResult run_newton_attempt(
                                  nu, x0.x, x0.y, x0.z, ux, uy, uz);
                 }
             }
-            failure = NewtonStatus::kCutback;
+            failure = asm_result.fail_fatal ? NewtonStatus::kFatal
+                                            : NewtonStatus::kCutback;
             return false;
         }
 

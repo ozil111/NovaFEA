@@ -9,6 +9,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "element/ElementFailure.h"
 #include "element/GeometryStressSource.h"
 
 // -------------------------------------------------------------------
@@ -70,7 +71,7 @@
 //
 // 几何护栏: 起点/中点/终点构形任一 IP detJ 非有限/非正或相对 Hadamard
 // 上界近奇异, 或增量起点构形中心 Jacobian 退化, 或累计 F̄ 的行列式
-// 非有限/非正 -> geom_ok=false -> 调用方 cutback (对应 UEL pnewdt 语义)。
+// 非有限/非正 -> eval_ok=false -> 调用方 cutback (对应 UEL pnewdt 语义)。
 //
 // 首版限制 (实现取舍, 不是隐含语义):
 //   1. 体积模态 β 按小应变核的加性方式进入应变增量与 ΔF̃ (未采用
@@ -98,7 +99,8 @@ namespace c3d8i_lg {
 using GeometryStressSource = element::GeometryStressSource;
 
 struct C3D8ILGElementResult {
-    bool geom_ok = false;        // false -> 调用方触发 cutback (同 UEL pnewdt)
+    element::ElementFailure evaluation_failure;  // 单元求值失败（几何/运动学/凝聚等）
+    bool eval_ok = false;  // false -> 调用方按 evaluation_failure 处置（可缩步或终止）
     bool tangent_valid = false;  // need_tangent 且成功计算时为 true
     double ke[24 * 24] = {};     // row-major 切线刚度 K_t
     double f_int[24] = {};       // 内力（正号，对应 UEL rhs 的相反数）
@@ -116,7 +118,7 @@ struct C3D8ILGElementResult {
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
  * @param geometry_stress 几何切线使用的应力来源（见 GeometryStressSource）；
  *                        由分析流程按增量内线性求解计数选择
- * @return 结果结构体；geom_ok=false 时其余输出无意义
+ * @return 结果结构体；eval_ok=false 时其余输出无意义
  */
 C3D8ILGElementResult compute_c3d8i_lg_element(
     const double* coords0,

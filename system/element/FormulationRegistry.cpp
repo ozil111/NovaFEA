@@ -10,6 +10,11 @@
 
 #include "components/mesh_components.h"
 #include "components/property_components.h"
+#include "c3d6/C3D6Geometry.h"
+#include "hex20/Hex20Geometry.h"
+#include "hex8/Hex8Geometry.h"
+#include "tet10/Tet10Geometry.h"
+#include "tet4/Tet4Geometry.h"
 
 #include <algorithm>
 #include <cctype>
@@ -34,7 +39,7 @@ constexpr Definition kDefinitions[] = {
      kLinearStiffness | kResidual | kTangent | kLumpedMass,
      kLinearElastic,
      StiffnessKernel::C3D8, MassKernel::Hex8, ForceKernel::None,
-     NonlinearKernel::C3D8Full},
+     NonlinearKernel::C3D8Full, &element::hex8::geometry_spec},
 
     // C3D8I: 8-node brick with incompatible modes (13 internal dofs).
     // Large deformation uses the c3d8i_lg kernel: 8 Gauss points with
@@ -47,14 +52,14 @@ constexpr Definition kDefinitions[] = {
      kLinearStiffness | kResidual | kTangent | kLumpedMass,
      kLinearElastic,
      StiffnessKernel::C3D8I, MassKernel::Hex8, ForceKernel::None,
-     NonlinearKernel::C3D8ILinearElastic},
+     NonlinearKernel::C3D8ILinearElastic, &element::hex8::geometry_spec},
 
     // C3D8R: single-point EAS hex8 (B-bar + enhanced strain).
     {"C3D8R", "C3D8R", 308, 8, 1,
      kLinearStiffness | kResidual | kTangent | kLumpedMass | kInternalForce,
      kLinearElastic | kHyperelastic,
      StiffnessKernel::C3D8R, MassKernel::Hex8, ForceKernel::C3D8R,
-     NonlinearKernel::C3D8RLinearElastic},
+     NonlinearKernel::C3D8RLinearElastic, &element::hex8::geometry_spec},
 
     // C3D4: linear tetrahedron (small strain; NLGEOM uses the Hughes-Winget
     // midpoint-increment Cauchy kernel, not total-Lagrange SVK).
@@ -62,7 +67,7 @@ constexpr Definition kDefinitions[] = {
      kLinearStiffness | kResidual | kTangent | kLumpedMass | kInternalForce,
      kLinearElastic,
      StiffnessKernel::Tet4, MassKernel::Tet4, ForceKernel::Tet4,
-     NonlinearKernel::Tet4LinearElastic},
+     NonlinearKernel::Tet4LinearElastic, &element::tet4::geometry_spec},
 
     // C3D10: 二次四面体。小应变刚度之外，大变形内核 c3d10_lg 提供
     // 4 高斯点 Hughes-Winget 中点增量的残差与解析空间切线 (逐 IP 历史,
@@ -72,7 +77,7 @@ constexpr Definition kDefinitions[] = {
      kLinearStiffness | kResidual | kTangent,
      kLinearElastic,
      StiffnessKernel::Tet10, MassKernel::None, ForceKernel::None,
-     NonlinearKernel::Tet10LinearElastic},
+     NonlinearKernel::Tet10LinearElastic, &element::tet10::geometry_spec},
 
     // C3D20: 二次六面体。小应变刚度之外，大变形内核 hex20_lg 提供
     // 27 高斯点 Hughes-Winget 中点增量的残差与解析空间切线 (逐 IP 历史,
@@ -82,7 +87,7 @@ constexpr Definition kDefinitions[] = {
      kLinearStiffness | kResidual | kTangent,
      kLinearElastic,
      StiffnessKernel::Hex20, MassKernel::None, ForceKernel::None,
-     NonlinearKernel::Hex20LinearElastic},
+     NonlinearKernel::Hex20LinearElastic, &element::hex20::geometry_spec},
 
     // C3D6: 6 节点楔形（penta）。Abaqus 积分规则：三角形重心 × 轴向
     // t=±1/√3 两点；集中质量用行和 ρ∫N_i dV。只有小应变刚度与质量核，
@@ -91,7 +96,7 @@ constexpr Definition kDefinitions[] = {
      kLinearStiffness | kLumpedMass,
      kLinearElastic,
      StiffnessKernel::C3D6, MassKernel::Wedge6, ForceKernel::None,
-     NonlinearKernel::None},
+     NonlinearKernel::None, &element::wedge6::geometry_spec},
 };
 
 constexpr std::size_t kDefinitionCount =
@@ -115,6 +120,13 @@ static_assert([] {
     }
     return true;
 }(), "Every advertised formulation capability must have a kernel");
+
+static_assert([] {
+    for (const auto& d : kDefinitions) {
+        if (d.geometry == nullptr) return false;
+    }
+    return true;
+}(), "Every formulation must declare its geometry mapping");
 
 // Abaqus spellings that are recognised as solid element requests but have no
 // kernel in this build. Rejecting them by name prevents the silent

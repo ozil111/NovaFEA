@@ -69,7 +69,7 @@ TEST(C3D8RLargeDeformation, T05SecondIncrementFirstNewtonCorrectionMatchesAbaqus
         registry, history.accepted(), &first_trial, history.accepted().u, accepted_u,
         /*need_tangent=*/false, /*write_trial=*/true, internal_force, nullptr);
     ASSERT_TRUE(assembly.ok) << assembly.first_error;
-    ASSERT_TRUE(assembly.geom_ok);
+    ASSERT_TRUE(assembly.eval_ok);
     ASSERT_EQ(first_trial.elements.size(), 8u);
     first_trial.u = accepted_u;
     first_trial.time = accepted_time;

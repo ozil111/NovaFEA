@@ -8,6 +8,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "element/ElementFailure.h"
 #include "element/GeometryStressSource.h"
 
 // -------------------------------------------------------------------
@@ -31,7 +32,7 @@
 //     应变 LE = 0.5 log(FFᵀ) 且剪分量为工程剪、当前体积 EVOL)。
 //
 // 几何护栏: 初始/中点/终点构形任一 IP detJ 非有限/非正, 或相对 Hadamard
-// 上界近奇异 -> geom_ok=false -> 调用方 cutback (对应 UEL pnewdt 语义)。
+// 上界近奇异 -> eval_ok=false -> 调用方 cutback (对应 UEL pnewdt 语义)。
 //
 // 首版限制 (实现取舍, 不是隐含语义):
 //   1. 材料为小应变各向同性线弹性 D(E, ν) 的客观增量 (hypoelastic);
@@ -50,7 +51,8 @@ namespace hex20_lg {
 using GeometryStressSource = element::GeometryStressSource;
 
 struct Hex20LGElementResult {
-    bool geom_ok = false;        // false -> 调用方触发 cutback (同 UEL pnewdt)
+    element::ElementFailure evaluation_failure;  // 单元求值失败（几何/运动学/凝聚等）
+    bool eval_ok = false;  // false -> 调用方按 evaluation_failure 处置（可缩步或终止）
     bool tangent_valid = false;  // need_tangent 且成功计算时为 true
     double ke[60 * 60] = {};     // row-major 切线刚度 K_t
     double f_int[60] = {};       // 内力（正号，对应 UEL rhs 的相反数）
@@ -67,7 +69,7 @@ struct Hex20LGElementResult {
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
  * @param geometry_stress 几何切线使用的应力来源（见 GeometryStressSource）；
  *                        由分析流程按增量内线性求解计数选择
- * @return 结果结构体；geom_ok=false 时其余输出无意义
+ * @return 结果结构体；eval_ok=false 时其余输出无意义
  */
 Hex20LGElementResult compute_hex20_lg_element(
     const double* coords0,

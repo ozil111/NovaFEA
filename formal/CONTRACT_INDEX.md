@@ -10,7 +10,7 @@
 | 能力或内核（P6） | `requires`、`kernelBound`、`kernelsBoundB` 与 C++ `kDefinitions` | `registration_checks_kernels` 检查实例，`registered_prepare_sound` 复用 `prepare_sound` | 编译静态断言、`FormulationRegistry.CapabilitiesDecideAnalysisSupport` |
 | 准备条件（P1、P6） | 分别维护 `Core/Support.lean` 的规格和 `Semantics/Prepare.lean` 的判定及拒绝原因 | `prepare_sound`、`prepare_complete`，覆盖支持与拒绝两侧 | `PrepareAnalysis.*`、实际输入加 `--explain` |
 | 材料、单元或接触历史（P2、P3） | `Core/Fields.lean`、`Core/Dependency.lean`、`Core/Checkpoint.lean`，确定权威层、稳定键和可重建性 | 用 `omission_impossible` 找编码碰撞，恢复用 `checkedRestore_spec`、`restart_future_eq` | `StateManager.*`、`PrepareAnalysis.C3D8IRejectsFullIntegrationHistoryBeforeWriteback`、数值回归 |
-| 试算、接受、失败（P4、P5） | `Core/Operator.lean`、`Semantics/Evaluate.lean`、`Semantics/Step.lean` | `local_failure_propagates`、`reevaluation_after_cutback_depends_only_on_accepted`、`prepared_commit_no_staged` | `NonlinearAcceptance.*`、`AlmEvaluation.*`、`MortarAlmState.*` |
+| 试算、接受、失败（P4、P5） | `Core/Operator.lean`、`Semantics/Evaluate.lean`、`Semantics/Step.lean`、`Theorems/FailureSemantics.lean` | `local_failure_propagates`、`reevaluation_after_cutback_depends_only_on_accepted`、`prepared_commit_no_staged`、`fatal_element_failure_never_retried`、`selectFailureList_fatal_of_exists` | `NonlinearAcceptance.*`、`AlmEvaluation.*`、`MortarAlmState.*`、`NonlinearGeometryGuard.*` |
 | 编号、缓存、重启（P2、P3） | `Core/Derived.lean` 的 `Stamp`、`Semantics/Scope.lean`、`SaveKeys`、`RestoreKeys` | `stale_scope_unreadable_after_invalidate`、`restart_reindexed_future`，验证换代和方程重排 | `RepeatSolve.*`、`TiePreprocessor.*`，文件重启另需实测 |
 | 约束、装配、刚度变换（P4、P7） | `Theorems/Mechanics.lean` 的消元映射、矩阵与质量变换 | 复核 `tie_equilibrium_iff`、`tie_modal_iff`、`penalty_energy`，换序须满足 `independent_ops_commute` 的独立性 | `TiePreprocessor.*` 及静力、模态回归 |
 
@@ -24,7 +24,7 @@
 | 准备 | 先提供刚度与质量，后补残差、切线和非线性内核。保持原双块模型计划 | general 被接受、家族缺失被拒。换代后拒读旧从属槽 | `c3d8i_extension_keeps_twoBlock`、`general_contact_prepared`、`reject_old_slave` |
 | 算子 | `NonlinearAssembly.cpp` 按绑定分派，在读取载荷前校验历史类型 | `ImplicitContact.cpp` 优先读有效暂存乘子，下一轮看见首轮增广结果 | `elementOp_contract`、`contactOp_contract`、`mismatch_rejected` |
 | 状态 | full 换为 incompatible，保存逐点应力和累计 F̄。缺条目允许初始化 | 生效值 9，暂存 10，达标后提交 11，增量只增加一次 | `stress_only_loses_gradient`、`promoted_once` |
-| 失败 | 错型终止且不写回，几何失败走缩步 | 二轮求值失败丢弃候选，生效值仍为 9 | `geometry_failure_still_atomic`、`failed_retry_is_atomic` |
+| 失败 | 错型终止且不写回，几何/运动学/凝聚失败按构形处置（试算可缩步，参考/已接受终止） | 二轮求值失败丢弃候选，生效值仍为 9 | `geometry_failure_still_atomic`、`failed_retry_is_atomic`、`fatal_element_failure_never_retried`、`selectFailureList_fatal_of_exists` |
 | 输出 | 核对已接受载体及实际应变结果。整数载荷没有应变公式 | 观察已接受乘子，排除暂存值。该观察是 Lean 探针，未断言结果文件含此列 | `output_reads_accepted_carrier`、`observe_clearScratch` |
 | 续算 | 更新 `expectedHistory`。同载体内部布局改变时更新 `historyLayout` | 保存稳定接触键、锚点、牵引与生效乘子，恢复后再调用接触算子 | `incompatible_checkpoint_rejected_by_old_keys`、`restoreContact_saveContact`、`restart_reads_promoted` |
 

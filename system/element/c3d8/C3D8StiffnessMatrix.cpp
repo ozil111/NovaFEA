@@ -7,8 +7,11 @@
  * Author: Xiaotong Wang (or NovaFEA Team)
  */
 #include "C3D8StiffnessMatrix.h"
+#include "../ElementFailure.h"
+#include "../hex8/Hex8Geometry.h"
 #include "../../../data_center/components/mesh_components.h"
 #include <spdlog/spdlog.h>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -38,50 +41,7 @@
 
 namespace {
 
-// 节点参数坐标（与 C3D8RStiffnessMatrix.cpp 的 XiI / jacobian_at_point 一致）
-constexpr double kXiNode[8]   = {-1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0, -1.0};
-constexpr double kEtaNode[8]  = {-1.0, -1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0};
-constexpr double kZetaNode[8] = {-1.0, -1.0, -1.0, -1.0,  1.0,  1.0,  1.0,  1.0};
-
-// 2×2×2 高斯点，顺序与 Abaqus 六面体积分点编号一致：
-//   IP1..IP4 为 ζ=- 层、IP5..IP8 为 ζ=+ 层；每层内 ξ 最先翻转、η 其次
-//   （即 ζ 外层、η 中层、ξ 内层循环）。t01 对照验证：与节点编号同型的
-//   顺序会导致 IP3/IP4、IP7/IP8 输出对调。
-constexpr double kGauss = 0.57735026918962576451;  // 1/√3
-constexpr double kGpXi[8]   = {-kGauss,  kGauss, -kGauss,  kGauss,
-                               -kGauss,  kGauss, -kGauss,  kGauss};
-constexpr double kGpEta[8]  = {-kGauss, -kGauss,  kGauss,  kGauss,
-                               -kGauss, -kGauss,  kGauss,  kGauss};
-constexpr double kGpZeta[8] = {-kGauss, -kGauss, -kGauss, -kGauss,
-                                kGauss,  kGauss,  kGauss,  kGauss};
-// 权重恒为 1（参数域 [-1,1]³ 上 2 点高斯求积），积分号含于 detJ
-
-// detJ 奇异性判定（几何相对准则）：
-//   - 非有限 / 非正 detJ：负连接顺序 detJ < 0，节点重合 detJ ≡ 0；
-//   - 相对奇异性：detJ < kMinRelDetJ · ‖J₀‖·‖J₁‖·‖J₂‖（Hadamard 上界）。
-//     列范数乘积与 detJ 同量纲（长度³）且同随整体缩放变化，比值为
-//     无量纲、对坐标单位换算不变：正交六面体（任意尺寸 / 长宽比）比值
-//     为 1，Jacobian 列向量近共线（近退化）时趋于 0。
-//     旧绝对阈值（detJ < 1e-14）会把边长 ~1e-5 的正常小单元误判为退化
-//     ——detJ 具有长度³量纲，仅换算模型单位即可翻转判定结果。
-constexpr double kMinRelDetJ = 1.0e-12;
-
-// -------------------------------------------------------------------
-// 形函数导数 ∂N_A/∂ξ, ∂N_A/∂η, ∂N_A/∂ζ（8 个节点）
-// -------------------------------------------------------------------
-void shape_derivatives(
-    double xi, double eta, double zeta,
-    double (&dNdxi)[8], double (&dNdeta)[8], double (&dNdzeta)[8]
-) {
-    for (int A = 0; A < 8; ++A) {
-        const double xi_A   = kXiNode[A];
-        const double eta_A  = kEtaNode[A];
-        const double zeta_A = kZetaNode[A];
-        dNdxi[A]   = 0.125 * xi_A   * (1.0 + eta  * eta_A)  * (1.0 + zeta * zeta_A);
-        dNdeta[A]  = 0.125 * eta_A  * (1.0 + xi   * xi_A)   * (1.0 + zeta * zeta_A);
-        dNdzeta[A] = 0.125 * zeta_A * (1.0 + xi   * xi_A)   * (1.0 + eta  * eta_A);
-    }
-}
+using namespace element::hex8;
 
 // -------------------------------------------------------------------
 // 单个积分点处的物理梯度与 Jacobian 行列式
@@ -111,14 +71,10 @@ bool gradients_at_point(
     }
 
     detJ = J.determinant();
-    if (!std::isfinite(detJ) || detJ <= 0.0) {
-        return false;  // 非有限 / 非正 Jacobian，由调用者报错
-    }
-    // 相对奇异性兜底数值噪声：detJ 相对 Hadamard 上界（列范数乘积）过小。
-    // 注：hadamard = 0 时必有 detJ = 0，已被上面的非正检查拦截。
-    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
-    if (detJ < kMinRelDetJ * hadamard) {
-        return false;  // 近奇异 Jacobian（相对意义下），由调用者报错
+    const element::geometry_check::PointCheck check =
+        element::geometry_check::check_jacobian(J);
+    if (!check.ok) {
+        return false;  // 非有限 / 非正 / 相对奇异 Jacobian，由调用者报错
     }
 
     // 物理梯度 g = J^{-T} q（q 为参数梯度）
@@ -227,6 +183,19 @@ void compute_c3d8_stiffness_matrix(
     if (!gather_reference_coords(registry, connectivity, coords)) {
         throw std::runtime_error("C3D8 element " + std::to_string(eid) +
                                  ": node missing Position component");
+    }
+    {
+        std::array<double, 24> raw{};
+        for (int a = 0; a < 8; ++a)
+            for (int c = 0; c < 3; ++c) raw[static_cast<size_t>(3 * a + c)] = coords(a, c);
+        const auto check = element::geometry_check::check_element(
+            element::hex8::geometry_spec(), raw.data());
+        if (!check.ok) {
+            const auto failure = element::make_geometry_failure(check, element::Configuration::Reference);
+            throw std::runtime_error(
+                "C3D8 element " + std::to_string(eid) + ": invalid geometry: " +
+                element::describe_failure(failure));
+        }
     }
 
     // 3. 选择性缩减积分（Abaqus C3D8 β̄ 技术）：
