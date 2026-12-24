@@ -1,6 +1,6 @@
 *HEADING
 node2seg tie suite: n18_warp_l_gap0
-** W2 N18 翘曲四边形：主面四角 z 偏移 ±0.2（翘曲量），从节点底面位于 z=0（初始间隙），四角分别施加 u1=1e-3/2e-3/3e-3/4e-3 以区分不同投影方式下的权重分配。
+** W2 N18 翘曲四边形：主面四角 z 偏移 ±0.2（翘曲量），从节点底面位于 z=0（初始间隙），四角分别施加 u1=1e-3/2e-3/3e-3/4e-3 以区分不同投影方式下的权重分配，POSITION TOLERANCE=0.1 使四个从节点全部绑定。
 *NODE
 1,0,0,-1
 2,0,0,0
@@ -33,7 +33,7 @@ _SURF_SURFMASTER_S2,S2
 9,11,13,15
 *SURFACE, TYPE=NODE, NAME=SURFSLAVE
 _SURF_SURFSLAVE
-*TIE, NAME = TIE-1,ADJUST=NO,TYPE=NODE TO SURFACE
+*TIE, NAME = TIE-1,POSITION TOLERANCE = 0.1,ADJUST=NO,TYPE=NODE TO SURFACE
 SURFSLAVE,SURFMASTER
 *NSET, NSET=NFIX
 1,3,5,7

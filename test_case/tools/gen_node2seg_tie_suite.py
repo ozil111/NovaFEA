@@ -750,18 +750,21 @@ def _irregular_case(active):
                   u1=_corner_u1(4, active)))
 
 
-def _warped_case(name, warp, gap):
+def _warped_case(name, warp, gap, tolerance=None):
     corners = ((0.0, 0.0, 0.0), (1.0, 0.0, warp), (1.0, 1.0, 0.0), (0.0, 1.0, -warp))
     slave_xy = ((0.3, 0.3), (0.7, 0.3), (0.7, 0.7), (0.3, 0.7))
+    tol_desc = (f"，POSITION TOLERANCE={fmt(tolerance)} 使四个从节点全部绑定"
+                if tolerance is not None else "")
     return P(name, "w2",
              f"W2 N18 翘曲四边形：主面四角 z 偏移 ±{fmt(warp)}（翘曲量），"
              f"从节点底面位于 z={fmt(gap)}（初始间隙），四角分别施加 "
-             "u1=1e-3/2e-3/3e-3/4e-3 以区分不同投影方式下的权重分配。",
+             f"u1=1e-3/2e-3/3e-3/4e-3 以区分不同投影方式下的权重分配{tol_desc}。",
              dict(master_top=list(corners),
                   master_bottom_z=-PROBE_MASTER_DEPTH,
                   slave_xy=list(slave_xy),
                   slave_z=gap,
-                  u1=[1.0e-3, 2.0e-3, 3.0e-3, 4.0e-3]))
+                  u1=[1.0e-3, 2.0e-3, 3.0e-3, 4.0e-3],
+                  tolerance=tolerance))
 
 
 def _triangle_case(active):
@@ -924,7 +927,7 @@ CASES = [
     # N18 翘曲四边形 × 初始间隙
     _warped_case("n18_warp_s_gap0", 0.05, 0.0),
     _warped_case("n18_warp_s_gap", 0.05, 0.05),
-    _warped_case("n18_warp_l_gap0", 0.20, 0.0),
+    _warped_case("n18_warp_l_gap0", 0.20, 0.0, tolerance=0.1),
     _warped_case("n18_warp_l_gap", 0.20, 0.05),
     # N19 三角形内部（三个角点各一次）
     _triangle_case(0), _triangle_case(1), _triangle_case(2),

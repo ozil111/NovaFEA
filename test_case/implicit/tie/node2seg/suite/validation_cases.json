@@ -3386,7 +3386,7 @@
     },
     {
       "name": "node2seg_tie_n18_warp_l_gap0",
-      "description": "W2 N18 翘曲四边形：主面四角 z 偏移 ±0.2（翘曲量），从节点底面位于 z=0（初始间隙），四角分别施加 u1=1e-3/2e-3/3e-3/4e-3 以区分不同投影方式下的权重分配。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "description": "W2 N18 翘曲四边形：主面四角 z 偏移 ±0.2（翘曲量），从节点底面位于 z=0（初始间隙），四角分别施加 u1=1e-3/2e-3/3e-3/4e-3 以区分不同投影方式下的权重分配，POSITION TOLERANCE=0.1 使四个从节点全部绑定。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
       "tags": [
         "node2seg",
         "tie",
