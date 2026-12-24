@@ -261,6 +261,18 @@ bool ContactPreprocessor::build_tie_node_to_surface(entt::registry& registry) {
                     id_to_entity[static_cast<size_t>(row.masters[i])]);
                 r.weights.push_back(row.weights[i]);
             }
+            // Retained-gap coupling only exists while the initial offset is
+            // kept: with ADJUST the slave node is relocated onto the weighted
+            // main position (zero offset), so the coupling is dropped.
+            if (!tie.adjust) {
+                r.offset_master_nodes.reserve(row.offset_masters.size());
+                r.offset_weights.reserve(row.offset_weights.size());
+                for (size_t i = 0; i < row.offset_masters.size(); ++i) {
+                    r.offset_master_nodes.push_back(
+                        id_to_entity[static_cast<size_t>(row.offset_masters[i])]);
+                    r.offset_weights.push_back(row.offset_weights[i]);
+                }
+            }
             data.rows.push_back(std::move(r));
         }
 
@@ -354,13 +366,28 @@ ContactPreprocessor::build_tie_node_scalar_rows(const entt::registry& registry,
                 if (r.slave < 0) {
                     continue;
                 }
-                // u_s,c = sum_i w_i u_{m_i,c}: merge the same-component
-                // weights per main dof (sorted, no duplicates).
+                // u_s,c = sum_i w_i u_{m_i,c} + sum_j offset(c,d) u_{m_j,d}:
+                // merge the same-component projection weights with the
+                // retained-gap normal-rotation coupling per main dof
+                // (sorted, no duplicates).
                 std::map<int, double> merged;
                 for (size_t i = 0; i < row.master_nodes.size(); ++i) {
                     const int md = dof_map.get_dof_index(row.master_nodes[i], c);
                     if (md >= 0) {
                         merged[md] += row.weights[i];
+                    }
+                }
+                for (size_t i = 0; i < row.offset_master_nodes.size(); ++i) {
+                    for (int d = 0; d < 3; ++d) {
+                        const double w = row.offset_weights[i](c, d);
+                        if (w == 0.0) {
+                            continue;
+                        }
+                        const int md = dof_map.get_dof_index(
+                            row.offset_master_nodes[i], d);
+                        if (md >= 0) {
+                            merged[md] += w;
+                        }
                     }
                 }
                 for (const auto& [md, w] : merged) {

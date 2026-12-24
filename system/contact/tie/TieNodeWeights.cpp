@@ -60,6 +60,44 @@ Vec3 facet_point(const Facet& f, const Vec2& xi) {
     return x;
 }
 
+// Surface frame of one facet at parent coordinates xi: the surface gradients
+// of the facet shape functions (grad[a] . eu = dN_a/dxi, grad[a] . ev =
+// dN_a/deta) and the unit normal n = (eu x ev)/|eu x ev| (same orientation
+// as mortar::facet_plane). Returns false for a degenerate tangent map.
+bool facet_surface_frame(const Facet& f, const Vec2& xi, Vec3 grad[4],
+                         Vec3& normal) {
+    Vec2 dN[4];
+    mortar::facet_shape_grad(f, xi, dN);
+    Vec3 eu = Vec3::Zero();
+    Vec3 ev = Vec3::Zero();
+    for (int a = 0; a < f.nnodes; ++a) {
+        eu += dN[a].x() * f.x[static_cast<size_t>(a)];
+        ev += dN[a].y() * f.x[static_cast<size_t>(a)];
+    }
+    const Vec3 c = eu.cross(ev);
+    const double cl = c.norm();
+    if (!std::isfinite(cl) || !(cl > 0.0)) {
+        return false;
+    }
+    normal = c / cl;
+    const double d00 = eu.dot(eu);
+    const double d01 = eu.dot(ev);
+    const double d11 = ev.dot(ev);
+    const double det = d00 * d11 - d01 * d01;
+    if (!std::isfinite(det) || !(det > 1e-24 * d00 * d11)) {
+        return false;
+    }
+    for (int a = 0; a < 4; ++a) {
+        grad[a].setZero();
+    }
+    for (int a = 0; a < f.nnodes; ++a) {
+        const double ca = (d11 * dN[a].x() - d01 * dN[a].y()) / det;
+        const double cb = (d00 * dN[a].y() - d01 * dN[a].x()) / det;
+        grad[a] = ca * eu + cb * ev;
+    }
+    return true;
+}
+
 // Closest point candidate on one facet: parent coordinates and distance.
 struct Candidate {
     bool valid = false;
@@ -202,9 +240,36 @@ NodeTieWeights assemble_node_tie_weights(
             out.untied.push_back(slave_ids[s]);
             continue;
         }
+        double scale = 1.0;
         if (std::abs(total - 1.0) > 1e-12) {
+            scale = total;
             for (double& w : row.weights) {
                 w /= total;  // renormalize after dropping zero/self entries
+            }
+        }
+        // Retained-gap normal-rotation coupling: an initial signed normal
+        // offset h = (X_s - X_p) . n moves with the main facet normal, adding
+        // the first-order term -h (grad_s N_j (x) n) u_j to u_s.
+        Vec3 grad[4];
+        Vec3 normal = Vec3::Zero();
+        if (facet_surface_frame(f, best.xi, grad, normal)) {
+            const double h = (x - facet_point(f, best.xi)).dot(normal);
+            if (h != 0.0 && std::isfinite(h)) {
+                for (int a = 0; a < f.nnodes; ++a) {
+                    const int master =
+                        master_nodes[best_facet][static_cast<size_t>(a)];
+                    if (master < 0 || master == slave_ids[s]) {
+                        continue;  // self reference would make the row cyclic
+                    }
+                    const Eigen::Matrix3d block =
+                        -(h / scale) * (grad[a] * normal.transpose());
+                    if (!block.allFinite() ||
+                        !(block.cwiseAbs().maxCoeff() > 0.0)) {
+                        continue;
+                    }
+                    row.offset_masters.push_back(master);
+                    row.offset_weights.push_back(block);
+                }
             }
         }
         out.rows.push_back(std::move(row));

@@ -15,14 +15,17 @@
 // participating main nodes are the nodes of the main facet owning p, with the
 // main facet shape functions at p as constraint coefficients:
 //
-//     u_s = sum_i N_i(xi_p) u_i
+//     u_s = sum_i [ N_i(xi_p) I - h grad_s N_i(xi_p) (x) n ] u_i
 //
+// The second term accounts for the initial signed normal offset h =
+// (X_s - X_p) . n rotating with the main facet normal n (Abaqus/Standard
+// "Accounting for an Offset between Tied Surfaces"); it vanishes for h = 0.
 // The rows are consumed by the shared exact elimination
 // (tiemortar::solve_with_tie_elimination / TieEliminationTransform).
 //
 // Scope (first version): linear main facets (T3/Q4) in the reference
 // configuration, planar-facet projection, closest point clamped to the facet
-// boundary. Quadratic facets and retained-gap coupling are not covered.
+// boundary. Quadratic facets are not covered.
 
 #pragma once
 
@@ -38,11 +41,20 @@ using mortar::Facet;
 using mortar::Vec2;
 using mortar::Vec3;
 
-/** One tied secondary node: u_s = sum_i weights[i] u_{masters[i]}. */
+/**
+ * One tied secondary node:
+ *   u_s,c = sum_i N_i u_{m_i,c} + sum_j offset_weights[j](c,d) u_{m_j,d}
+ */
 struct NodeTieRow {
     int slave = -1;               ///< secondary node id (caller id space)
     std::vector<int> masters;     ///< main facet nodes, facet-local order
     std::vector<double> weights;  ///< main shape functions at the closest point
+    /// Retained-gap normal-rotation coupling for an initial signed normal
+    /// offset h != 0: offset_weights[j] = -h * grad_s N_j (x) n. Parallel to
+    /// offset_masters (main facet nodes with a nonzero surface gradient);
+    /// empty when h == 0 or the facet surface frame is degenerate.
+    std::vector<int> offset_masters;
+    std::vector<Eigen::Matrix3d> offset_weights;
     double distance = 0.0;        ///< |X_s - X_p| in the reference configuration
 };
 

@@ -9,6 +9,7 @@
 
 #include <vector>
 #include <entt/entt.hpp>
+#include <Eigen/Dense>
 
 /**
  * @brief Materialized node-to-surface tie data (derived data, in registry.ctx())
@@ -16,16 +17,22 @@
  *          type = NodeToSurface and method = Elimination. Every tied secondary
  *          node carries the main facet nodes closest to it and that facet's
  *          shape functions at the closest point as fixed weights:
- *            u_s = sum_i w_i u_{m_i}
- *          applied by DOF elimination (shared with the surface-to-surface tie).
- *          Weights are frozen in the reference configuration.
+ *            u_s,c = sum_i N_i u_{m_i,c}
+ *                  + sum_j offset_weights[j](c,d) u_{m_j,d}
+ *          The offset term is the retained-gap normal-rotation coupling for an
+ *          initial signed normal offset (ADJUST=NO with nonzero offset; see
+ *          tiemortar::assemble_node_tie_weights). Applied by DOF elimination
+ *          (shared with the surface-to-surface tie). Weights are frozen in the
+ *          reference configuration.
  */
 struct TieNodeData {
-    /** One tied secondary node: u_s,c = sum_i w_i u_{m_i,c}. */
+    /** One tied secondary node (see the struct comment for the constraint). */
     struct Row {
         entt::entity slave_node = entt::null;
         std::vector<entt::entity> master_nodes;  // main facet nodes
         std::vector<double> weights;             // main shape functions, parallel
+        std::vector<entt::entity> offset_master_nodes;  // coupling masters
+        std::vector<Eigen::Matrix3d> offset_weights;     // [c][d], parallel
         double distance = 0.0;                   ///< |X_s - X_p| (reference)
     };
 

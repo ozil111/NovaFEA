@@ -142,3 +142,71 @@ TEST(TieNodeWeights, RejectsInconsistentInput) {
     EXPECT_FALSE(w.error.empty());
     EXPECT_TRUE(w.rows.empty());
 }
+
+namespace {
+
+Eigen::Matrix3d offset_of(const tiemortar::NodeTieRow& row, int master) {
+    for (size_t i = 0; i < row.offset_masters.size(); ++i) {
+        if (row.offset_masters[i] == master) {
+            return row.offset_weights[i];
+        }
+    }
+    return Eigen::Matrix3d::Zero();
+}
+
+}  // namespace
+
+// A slave node on the main surface (zero initial offset) has no normal-
+// rotation coupling: the scalar interpolation is the whole constraint.
+TEST(TieNodeWeights, ZeroOffsetHasNoNormalRotationCoupling) {
+    const auto w = tie_one(unit_square(), {1, 2, 3, 4}, Vec3(0.5, 0.5, 0.0), 9);
+    ASSERT_EQ(w.rows.size(), 1u);
+    EXPECT_TRUE(w.rows[0].offset_masters.empty());
+    EXPECT_TRUE(w.rows[0].offset_weights.empty());
+}
+
+// A slave node at height h above a planar facet gains
+//   offset_j = -h grad_s N_j (x) n
+// (only the column along n is nonzero here; n = +z for this facet ordering).
+TEST(TieNodeWeights, NormalOffsetCouplesMasterNormalDisplacement) {
+    const double h = 0.1;
+    const auto w =
+        tie_one(unit_square(), {1, 2, 3, 4}, Vec3(0.5, 0.5, h), 9);
+    ASSERT_EQ(w.rows.size(), 1u);
+    const auto& row = w.rows[0];
+    ASSERT_EQ(row.offset_masters.size(), 4u);
+
+    // grad_s N = (-0.5,-0.5), (0.5,-0.5), (0.5,0.5), (-0.5,0.5)
+    const double gx[4] = {-0.5, 0.5, 0.5, -0.5};
+    const double gy[4] = {-0.5, -0.5, 0.5, 0.5};
+    for (int a = 0; a < 4; ++a) {
+        const Eigen::Matrix3d block = offset_of(row, a + 1);
+        Eigen::Matrix3d expected = Eigen::Matrix3d::Zero();
+        expected(0, 2) = -h * gx[a];
+        expected(1, 2) = -h * gy[a];
+        EXPECT_TRUE(block.isApprox(expected, 1e-12)) << a + 1;
+    }
+    // Sum of blocks vanishes (the constant part of the normal rotation is a
+    // rigid translation, which the scalar shape functions already carry).
+    Eigen::Matrix3d sum = Eigen::Matrix3d::Zero();
+    for (size_t i = 0; i < row.offset_weights.size(); ++i) {
+        sum += row.offset_weights[i];
+    }
+    EXPECT_TRUE(sum.isZero(1e-12));
+}
+
+// The coupling changes sign with the signed offset (node below the facet).
+TEST(TieNodeWeights, OffsetCouplingFollowsSignedOffset) {
+    const auto above =
+        tie_one(unit_square(), {1, 2, 3, 4}, Vec3(0.5, 0.5, 0.1), 9);
+    const auto below =
+        tie_one(unit_square(), {1, 2, 3, 4}, Vec3(0.5, 0.5, -0.1), 9);
+    ASSERT_EQ(above.rows.size(), 1u);
+    ASSERT_EQ(below.rows.size(), 1u);
+    ASSERT_EQ(above.rows[0].offset_weights.size(),
+              below.rows[0].offset_weights.size());
+    for (size_t i = 0; i < above.rows[0].offset_weights.size(); ++i) {
+        EXPECT_TRUE(above.rows[0].offset_weights[i].isApprox(
+            -below.rows[0].offset_weights[i], 1e-12));
+    }
+}

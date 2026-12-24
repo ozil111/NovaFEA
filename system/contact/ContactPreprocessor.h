@@ -135,13 +135,15 @@ public:
      *          facets are the master eleset's exterior faces (or the exact
      *          master_faces selection). Every secondary node is tied to the
      *          main facet closest to it with that facet's shape functions at
-     *          the closest point (tiemortar::assemble_node_tie_weights);
-     *          nodes beyond the position tolerance are collected in
-     *          untied_nodes (one warning per node). When the tie has
-     *          adjust = true, tied secondary node coordinates are relocated
-     *          to the weighted main position (reference-geometry change), so
-     *          the call must precede every geometry-dependent computation.
-     *          ContactTie entities of the other type/method are skipped here.
+     *          the closest point (tiemortar::assemble_node_tie_weights),
+     *          including the normal-rotation coupling for a retained initial
+     *          normal offset; nodes beyond the position tolerance are
+     *          collected in untied_nodes (one warning per node). When the tie
+     *          has adjust = true, tied secondary node coordinates are
+     *          relocated to the weighted main position (reference-geometry
+     *          change), so the call must precede every geometry-dependent
+     *          computation. ContactTie entities of the other type/method are
+     *          skipped here.
      * @param registry EnTT registry with the parsed model
      * @return true on success; false when a tie definition yields no usable
      *         main faces or no secondary node (caller aborts with a diagnostic).
@@ -154,9 +156,12 @@ public:
      * @details Requires TieNodeCollection in registry.ctx() (build_tie_node_
      *          to_surface). For each row and each component c:
      *            u_s,c = sum_i w_i u_{m_i,c}
-     *          Nodes outside the dof map are skipped; rows with no usable
-     *          main dof are dropped. Returns an empty vector when no
-     *          node-to-surface tie was materialized.
+     *                  + sum_j offset(c,d) u_{m_j,d}
+     *          with the scalar projection weights and the retained-gap
+     *          normal-rotation coupling coefficients merged per master dof
+     *          (sorted, no duplicates). Nodes outside the dof map are skipped;
+     *          rows with no usable main dof are dropped. Returns an empty
+     *          vector when no node-to-surface tie was materialized.
      * @param registry EnTT registry with TieNodeCollection in ctx()
      * @param dof_map node-entity -> global dof mapping
      */
