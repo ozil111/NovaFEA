@@ -154,9 +154,14 @@ bool ContactPreprocessor::build_tie_pairs(entt::registry& registry) {
         for (const TieFace& face : master_faces) {
             max_master_extent = std::max(max_master_extent, tie_face_extent(registry, face));
         }
+        // Default position tolerance follows the Abaqus *TIE defaults:
+        // 5% (node-to-surface) or 10% (surface-to-surface) of the master
+        // typical facet diagonal, approximated by the longest master extent.
+        const double default_tolerance_fraction =
+            tie.type == Component::TieType::NodeToSurface ? 0.05 : 0.10;
         data.position_tolerance = (tie.position_tolerance > 0.0)
                                       ? tie.position_tolerance
-                                      : 0.25 * max_master_extent;
+                                      : default_tolerance_fraction * max_master_extent;
 
         // --- Slave candidates: nodes of slave faces pointing toward master ---
         // Wrap TieFace into ContactSurfaceData::Face so ContactGeometry's

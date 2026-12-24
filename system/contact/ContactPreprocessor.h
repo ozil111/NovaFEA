@@ -58,7 +58,8 @@ public:
      *          projected onto the master surface in the reference
      *          configuration; it is tied when the closest master face with an
      *          in-polygon plane projection lies within position_tolerance
-     *          (0 = solver default: 0.25 x max master face extent). Candidates
+     *          (0 = solver default: 5% of the longest master facet extent for
+     *          node-to-surface, 10% for surface-to-surface). Candidates
      *          beyond tolerance are reported via one warning per node
      *          ("untied slave node") and collected in TiePairData::untied_nodes.
      *          ContactTie entities with method = Elimination are skipped

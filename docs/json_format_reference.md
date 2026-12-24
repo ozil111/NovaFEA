@@ -351,7 +351,7 @@ tie 与 general contact 引用**（解析报错中止）。
     "slave": 1,                // 从面 EleSet ID（给出 slave_nodes 时可省略；建议取网格较密一侧）
     "slave_nodes": [9, 11],    // 节点型从面（可选；Abaqus *SURFACE, TYPE=NODE 导入时写出）
     "master": 2,               // 主面 EleSet ID（必填；同一集合须显式指定双方不同面片）
-    "position_tolerance": 0.15,// 绑定容差（可选；默认 0.25 × 主面最大面尺寸）
+    "position_tolerance": 0.15,// 绑定容差（可选；缺省：点面 5% / 面面 10% × 主面最长面片尺寸）
     "stiffness_scale": 1.0,    // 罚刚度缩放因子（可选，默认 1.0，必须为正数；仅 penalty 方法）
     "method": "penalty",       // 约束施加方法（可选，默认 "penalty"）
                                // "penalty"     = 位置修正罚函数 N2S（原有行为）
@@ -406,7 +406,7 @@ Puso 2004 双 mortar S2S + 自由度消元）：
   输入顺序中的第一个，结果确定。
 - 权重在参考构形冻结，按自由度消元施加（与面面绑定共用同一 `TieRow` 与
   `K' = TᵀKT` 路径）；SPC 优先，链式 tie 由消元展开，环状链报错。
-- 距离超过 `position_tolerance`（缺省 0.25 × 主面最大面尺寸）的从节点逐节点告警并
+- 距离超过 `position_tolerance`（缺省 5% × 主面最长面片尺寸）的从节点逐节点告警并
   保持自由；**若一个从节点都绑不上则报错中止**，避免绑定被静默忽略。
 - `adjust: true` 把已绑从节点移动到加权主面位置（参考几何修正，先于所有几何相关
   计算），并检查关联单元的 Jacobian；`false` 保留原坐标。

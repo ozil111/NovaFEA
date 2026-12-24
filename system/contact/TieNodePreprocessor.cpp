@@ -222,15 +222,16 @@ bool ContactPreprocessor::build_tie_node_to_surface(entt::registry& registry) {
             slave_ids.push_back(intern(node));
         }
 
-        // Position tolerance: explicit value, else the same derived default as
-        // the other tie paths (0.25 x max main face extent).
+        // Position tolerance: explicit value, else the Abaqus default for
+        // node-to-surface ties (5% of the master typical facet diagonal,
+        // approximated here by the longest master facet extent).
         double tolerance = tie.position_tolerance;
         if (tolerance <= 0.0) {
             double max_extent = 0.0;
             for (const TieFace& face : master_faces) {
                 max_extent = std::max(max_extent, tie_face_extent(registry, face));
             }
-            tolerance = 0.25 * max_extent;
+            tolerance = 0.05 * max_extent;
         }
 
         const tiemortar::NodeTieWeights w = tiemortar::assemble_node_tie_weights(

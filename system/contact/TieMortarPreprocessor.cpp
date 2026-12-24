@@ -465,11 +465,11 @@ bool ContactPreprocessor::build_tie_mortar(
             return false;
         }
 
-        // Pair-screen tolerance: the tie position tolerance (default 0.25 x
-        // max master face extent, same resolution as the penalty path) so
-        // parallel interfaces with an initial normal gap are not rejected by
-        // the AABB screen (the pair integration itself projects the master
-        // facet onto the slave plane).
+        // Pair-screen tolerance: the tie position tolerance (default 10% of
+        // the master typical facet diagonal, approximated by the longest
+        // master facet extent) so parallel interfaces with an initial normal
+        // gap are not rejected by the AABB screen (the pair integration
+        // itself projects the master facet onto the slave plane).
         double screen_tol = tie.position_tolerance;
         if (screen_tol <= 0.0) {
             double max_extent = 0.0;
@@ -477,15 +477,15 @@ bool ContactPreprocessor::build_tie_mortar(
                 max_extent = std::max(max_extent,
                                       tie_face_extent(registry, face));
             }
-            screen_tol = 0.25 * max_extent;
+            screen_tol = 0.10 * max_extent;
         }
 
         tiemortar::TieWeights w = tiemortar::assemble_tie_weights(
             iface.slave_facets, iface.slave_nodes, iface.master_facets, iface.master_nodes, 7,
             screen_tol, tie.tie_integration == "equal_weight",
-            // Explicit tolerance only: the derived default (0.25 x max master
-            // face extent) is a pair-screen slack, not a user request to tie
-            // slave nodes that far outside the master coverage.
+            // Explicit tolerance only: the derived default (10% of the
+            // longest master facet extent) is a pair-screen slack, not a user
+            // request to tie slave nodes that far outside the master coverage.
             tie.position_tolerance);
         if (!w.error.empty()) {
             spdlog::error("Tie {}: {}", cid.value, w.error);
