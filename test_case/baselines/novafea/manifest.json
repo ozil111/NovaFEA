@@ -957,14 +957,6 @@
       "sha256": "77fb4e6b8004a49c25e2a1533fcd133d5c3d213aa582b163a7964e6f1e1d68f4",
       "validation_record": "docs/validation/20261106T070433109951Z.json"
     },
-    "baselines/novafea/element_c3d8_ec38sfp2/ec38sfp2_disp.csv": {
-      "sha256": "d1148ee8717760221e0ba4a5e46761a0276db333a3997ed3839a3a665869d1d7",
-      "validation_record": "docs/validation/20261106T070433109951Z.json"
-    },
-    "baselines/novafea/element_c3d8_ec38sfp2/ec38sfp2_elements.csv": {
-      "sha256": "1940246adabe7f6f82177fdfc74a9de04c62fe81b536b79e938f0fcbbd744a22",
-      "validation_record": "docs/validation/20261106T070433109951Z.json"
-    },
     "baselines/novafea/element_tet4_t01_fx_lg/t01_fx_lg_disp.csv": {
       "sha256": "88f6bdcc7ef9f70e6c6ede2f3ae59633e4d7ed56fea71013c8a7aa435d712418",
       "validation_record": "docs/validation/20261106T070433109951Z.json"

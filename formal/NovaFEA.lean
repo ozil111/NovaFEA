@@ -48,3 +48,4 @@ import NovaFEA.Theorems.MechanicsGaps
 import NovaFEA.Theorems.Extension
 import NovaFEA.Theorems.ExtensionHistory
 import NovaFEA.Theorems.ExtensionContact
+import NovaFEA.Theorems.FailureSemantics

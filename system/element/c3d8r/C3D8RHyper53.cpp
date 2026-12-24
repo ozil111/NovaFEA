@@ -21,6 +21,7 @@
 #include "C3D8RHyper53.h"
 
 #include "C3D8RSharedKernels.h"
+#include "element/hex8/Hex8Geometry.h"
 
 #include <Eigen/Dense>
 
@@ -318,7 +319,7 @@ bool check_hex_configurations(const Mat83& x0, const Mat83& x_np1) {
     check_one(x0, det_ref, min_ref);
     check_one(x0, det_dummy, min_dummy);
     check_one(x_np1, det_np1, min_np1);
-    const double ref_tol = std::max(1.0e-12 * std::abs(det_ref), 1.0e-30);
+    const double ref_tol = 1.0e-12 * det_ref;
     return det_ref > ref_tol && min_ref > ref_tol
         && det_dummy > ref_tol && min_dummy > ref_tol
         && det_np1 > ref_tol && min_np1 > ref_tol;
@@ -352,11 +353,35 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
         }
     }
 
-    // CHECK_HEX_CONFIGURATIONS(COORD_X0, COORD_X0, X_NP1)
-    if (!check_hex_configurations(x0, x_np1)) {
-        return result;  // geom_ok=false -> cutback
+    // 统一几何采样 (center + 8 Gauss + 8 corners): reference / trial endpoint.
+    {
+        auto check_config = [&](const Mat83& X, element::Configuration config) {
+            double raw[24];
+            for (int a = 0; a < 8; ++a) {
+                for (int i = 0; i < 3; ++i) raw[3 * a + i] = X(a, i);
+            }
+            return element::check_geometry_configuration(
+                element::hex8::geometry_spec(), raw, config,
+                &result.evaluation_failure);
+        };
+        if (!check_config(x0, element::Configuration::Reference) ||
+            !check_config(x_np1, element::Configuration::TrialEndpoint)) {
+            return result;
+        }
     }
-    result.geom_ok = true;
+
+    // CHECK_HEX_CONFIGURATIONS(COORD_X0, COORD_X0, X_NP1): 保留相对参考体积阈值
+    if (!check_hex_configurations(x0, x_np1)) {
+        const bool ref_ok = check_hex_configurations(x0, x0);
+        result.evaluation_failure = element::make_formula_failure(
+            element::ElementFailureKind::Kinematics,
+            ref_ok ? element::Configuration::TrialEndpoint
+                   : element::Configuration::Reference,
+            "C3D8R hyperelastic relative reference-volume threshold failed "
+            "(center/Gauss detJ <= 1e-12 * |detJ_ref_center|)");
+        return result;
+    }
+    result.eval_ok = true;
 
     // ---- 参考构形 B0、V0、JAC_REF ----
     Mat83 bii_0;
@@ -376,7 +401,11 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
     }
     const double j_bar = det3(f_bar);
     if (j_bar <= 1.0e-10) {
-        result.geom_ok = false;
+        result.eval_ok = false;
+        result.evaluation_failure = element::make_formula_failure(
+            element::ElementFailureKind::Kinematics,
+            element::Configuration::TrialEndpoint,
+            "hyperelastic mean deformation volume ratio j_bar <= 1e-10");
         return result;
     }
 
@@ -387,7 +416,11 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
     const double jv_m1 = current_volume_delta(x0, u_np1_vec, vol_0);
     const double j_vol = vol_curr / vol_0;
     if (j_vol <= 1.0e-10) {
-        result.geom_ok = false;
+        result.eval_ok = false;
+        result.evaluation_failure = element::make_formula_failure(
+            element::ElementFailureKind::Kinematics,
+            element::Configuration::TrialEndpoint,
+            "hyperelastic current volume ratio j_vol <= 1e-10");
         return result;
     }
 

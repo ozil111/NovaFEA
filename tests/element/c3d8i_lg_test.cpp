@@ -38,7 +38,7 @@ constexpr double u_n[24] = {
 
 TEST(C3D8ILG, StressFreeTangentIsSymmetric) {
     const auto r = c3d8i_lg::compute_c3d8i_lg_element(x, zero, zero, {}, 21e6, .3, true);
-    ASSERT_TRUE(r.geom_ok && r.tangent_valid);
+    ASSERT_TRUE(r.eval_ok && r.tangent_valid);
     for (int i = 0; i < 24; ++i) {
         for (int j = 0; j < i; ++j) {
             EXPECT_DOUBLE_EQ(r.ke[24 * i + j], r.ke[24 * j + i]);
@@ -59,8 +59,8 @@ TEST(C3D8ILG, GeometryStressSourceSwitchesOnlyGeometricTangent) {
     const auto rotated = c3d8i_lg::compute_c3d8i_lg_element(
         x, u_trial, u_n, committed_state(1.0), 21e6, .3, true,
         c3d8i_lg::GeometryStressSource::RotatedCommittedStress);
-    ASSERT_TRUE(trial.geom_ok && trial.tangent_valid);
-    ASSERT_TRUE(rotated.geom_ok && rotated.tangent_valid);
+    ASSERT_TRUE(trial.eval_ok && trial.tangent_valid);
+    ASSERT_TRUE(rotated.eval_ok && rotated.tangent_valid);
 
     // 内力与 trial 状态始终取完整试算应力, 与几何切线的应力来源无关。
     for (int i = 0; i < 24; ++i) {
@@ -92,8 +92,8 @@ TEST(C3D8ILG, DefaultGeometryStressSourceIsTrialStress) {
         c3d8i_lg::GeometryStressSource::TrialStress);
     const auto defaulted = c3d8i_lg::compute_c3d8i_lg_element(
         x, u_trial, u_n, committed_state(1.0), 21e6, .3, true);
-    ASSERT_TRUE(trial.geom_ok && trial.tangent_valid);
-    ASSERT_TRUE(defaulted.geom_ok && defaulted.tangent_valid);
+    ASSERT_TRUE(trial.eval_ok && trial.tangent_valid);
+    ASSERT_TRUE(defaulted.eval_ok && defaulted.tangent_valid);
     for (int i = 0; i < 24 * 24; ++i) {
         EXPECT_DOUBLE_EQ(trial.ke[i], defaulted.ke[i]) << i;
     }

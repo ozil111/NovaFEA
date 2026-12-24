@@ -8,6 +8,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "element/ElementFailure.h"
 #include "material/mat102/ReducedPolynomialKernel.h"
 
 // -------------------------------------------------------------------
@@ -22,7 +23,7 @@
 //   UEL amatrx = ke = K_meanfield(解析, 对称化) + K_hg(§5.1 回放内核)
 //   UEL SVARS  = C3D8LGState（trial 由调用方在增量收敛后提交；
 //                svars 49:60 恒零 → hg_force_q 保持零）
-//   UEL pnewdt = geom_ok == false 时由调用方执行 cutback
+//   UEL pnewdt = eval_ok == false 时由调用方执行 cutback
 // 本构：Abaqus 减缩多项式 N=1..3
 //   W = sum_i C_i0*(I1_bar-3)^i + sum_i (1/D_i)*(J-1)^(2i)
 // -------------------------------------------------------------------
@@ -34,7 +35,8 @@ namespace c3d8r_hyper53 {
 using Hyper53Params = mat102_rpoly::Scalars;
 
 struct C3D8Hyper53ElementResult {
-    bool geom_ok = false;        // false -> 调用方触发 cutback（对应 UEL pnewdt=0.25）
+    element::ElementFailure evaluation_failure;  // 单元求值失败（几何/运动学/凝聚等）
+    bool eval_ok = false;  // false -> 调用方按 evaluation_failure 处置（可缩步或终止）
     bool tangent_valid = false;  // need_tangent 且成功计算时为 true
     double ke[24 * 24] = {};     // row-major 切线刚度 K_t
     double f_int[24] = {};       // 内力（正号，对应 UEL rhs 的相反数）
@@ -50,7 +52,7 @@ struct C3D8Hyper53ElementResult {
  * @param mat      减缩多项式超弹参数（对应 UEL props(3:11)）
  * @param invert_method  EAS K_aa 求逆方式：0=全逆，1=对角逆（props(2)）
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
- * @return 结果结构体；geom_ok=false 时其余输出无意义
+ * @return 结果结构体；eval_ok=false 时其余输出无意义
  */
 C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
     const double* coords0,

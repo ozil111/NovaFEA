@@ -7,12 +7,19 @@
  * Author: Xiaotong Wang (or NovaFEA Team)
  */
 #include "C3D8RStiffnessMatrix.h"
+#include "../ElementFailure.h"
+#include "../hex8/Hex8Geometry.h"
 #include "../../../data_center/TopologyData.h"
 #include "../../../data_center/components/mesh_components.h"
 #include "../../../data_center/components/material_components.h"
 #include <spdlog/spdlog.h>
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
+#include <iomanip>
+#include <limits>
+#include <sstream>
 
 // ===================================================================
 // **第一阶段：常量定义 (Constants Module)**
@@ -42,6 +49,13 @@ namespace {
 
     static constexpr double one_over_eight = 1.0 / 8.0;
     static constexpr double WG = 8.0;
+
+    // 公式层数值护栏（无量纲，相对特征长度的三次方）。几何有效性由
+    // element::geometry_check 公共算子判定；这里只防止体积归一化/求逆
+    // 因量级过小或相消而失去意义。
+    constexpr double kFormulaRelVolumeFloor =
+        64.0 * std::numeric_limits<double>::epsilon();
+    constexpr double kFormulaRelDiagFloor = 1.0e-20;
 
     // 是否使用多点雅可比路径（对应 FORTRAN USE_MULTIPOINT_JACOBIAN）
     // 多点路径使用 2×2×2 高斯点处的雅可比矩阵进行物理空间投影，
@@ -104,27 +118,17 @@ static void calc_b_bar_component(
 // FORTRAN: JAC = matmul(transpose(XiI), COORD) * one_over_eight; JAC = transpose(JAC)
 // -------------------------------------------------------------------
 static Eigen::Matrix3d jacobian_center(const Eigen::Matrix<double, 8, 3>& coords) {
-    // FORTRAN: XiI(8,3) at center (0,0,0), column-major reshape
-    // 手动初始化避免 comma initializer 的跨平台不确定性
-    static const double one_over_eight = 1.0 / 8.0;
-    static Eigen::Matrix<double, 8, 3> XiI;
-    static bool XiI_init = false;
-    if (!XiI_init) {
-        // Column 0 (xi derivatives):  [-1, 1, 1,-1,-1, 1, 1,-1]
-        XiI(0,0)=-1; XiI(1,0)= 1; XiI(2,0)= 1; XiI(3,0)=-1;
-        XiI(4,0)=-1; XiI(5,0)= 1; XiI(6,0)= 1; XiI(7,0)=-1;
-        // Column 1 (eta derivatives): [-1,-1, 1, 1,-1,-1, 1, 1]
-        XiI(0,1)=-1; XiI(1,1)=-1; XiI(2,1)= 1; XiI(3,1)= 1;
-        XiI(4,1)=-1; XiI(5,1)=-1; XiI(6,1)= 1; XiI(7,1)= 1;
-        // Column 2 (zeta derivatives):[-1,-1,-1,-1, 1, 1, 1, 1]
-        XiI(0,2)=-1; XiI(1,2)=-1; XiI(2,2)=-1; XiI(3,2)=-1;
-        XiI(4,2)= 1; XiI(5,2)= 1; XiI(6,2)= 1; XiI(7,2)= 1;
-        XiI_init = true;
+    double dxi[8], deta[8], dzeta[8];
+    element::hex8::shape_derivatives(0.0, 0.0, 0.0, dxi, deta, dzeta);
+    Eigen::Matrix3d JAC = Eigen::Matrix3d::Zero();
+    for (int A = 0; A < 8; ++A) {
+        for (int i = 0; i < 3; ++i) {
+            JAC(i, 0) += coords(A, i) * dxi[A];
+            JAC(i, 1) += coords(A, i) * deta[A];
+            JAC(i, 2) += coords(A, i) * dzeta[A];
+        }
     }
-    
-    // FORTRAN: JAC = matmul(transpose(XiI), COORD) * one_over_eight; JAC = transpose(JAC)
-    Eigen::Matrix3d JAC = (XiI.transpose() * coords) * one_over_eight;
-    return JAC.transpose();
+    return JAC;
 }
 
 // -------------------------------------------------------------------
@@ -147,30 +151,19 @@ static void jacobian_at_point(
     Eigen::Matrix3d& JAC,
     double& DETJ
 ) {
-    // Node parametric coordinates (对应 FORTRAN XiI)
-    static const double xi_i[8]  = {-1.0, 1.0, 1.0,-1.0,-1.0, 1.0, 1.0,-1.0};
-    static const double eta_i[8] = {-1.0,-1.0, 1.0, 1.0,-1.0,-1.0, 1.0, 1.0};
-    static const double zeta_i[8]= {-1.0,-1.0,-1.0,-1.0, 1.0, 1.0, 1.0, 1.0};
-
+    double dxi[8], deta[8], dzeta[8];
+    element::hex8::shape_derivatives(xi, eta, zeta, dxi, deta, dzeta);
     JAC.setZero();
     for (int A = 0; A < 8; ++A) {
-        // ∂N_A/∂ξ = (1/8) * ξ_A * (1 + η·η_A) * (1 + ζ·ζ_A)
-        double dNdxi   = one_over_eight * xi_i[A]   * (1.0 + eta  * eta_i[A])  * (1.0 + zeta * zeta_i[A]);
-        // ∂N_A/∂η = (1/8) * η_A * (1 + ξ·ξ_A) * (1 + ζ·ζ_A)
-        double dNdeta  = one_over_eight * eta_i[A]  * (1.0 + xi   * xi_i[A])   * (1.0 + zeta * zeta_i[A]);
-        // ∂N_A/∂ζ = (1/8) * ζ_A * (1 + ξ·ξ_A) * (1 + η·η_A)
-        double dNdzeta = one_over_eight * zeta_i[A] * (1.0 + xi   * xi_i[A])   * (1.0 + eta  * eta_i[A]);
-
-        // JAC(i,j) = Σ_A ∂N_A/∂ξ_j · X_i^A
-        JAC(0, 0) += coords(A, 0) * dNdxi;
-        JAC(0, 1) += coords(A, 0) * dNdeta;
-        JAC(0, 2) += coords(A, 0) * dNdzeta;
-        JAC(1, 0) += coords(A, 1) * dNdxi;
-        JAC(1, 1) += coords(A, 1) * dNdeta;
-        JAC(1, 2) += coords(A, 1) * dNdzeta;
-        JAC(2, 0) += coords(A, 2) * dNdxi;
-        JAC(2, 1) += coords(A, 2) * dNdeta;
-        JAC(2, 2) += coords(A, 2) * dNdzeta;
+        JAC(0, 0) += coords(A, 0) * dxi[A];
+        JAC(0, 1) += coords(A, 0) * deta[A];
+        JAC(0, 2) += coords(A, 0) * dzeta[A];
+        JAC(1, 0) += coords(A, 1) * dxi[A];
+        JAC(1, 1) += coords(A, 1) * deta[A];
+        JAC(1, 2) += coords(A, 1) * dzeta[A];
+        JAC(2, 0) += coords(A, 2) * dxi[A];
+        JAC(2, 1) += coords(A, 2) * deta[A];
+        JAC(2, 2) += coords(A, 2) * dzeta[A];
     }
 
     DETJ = jacobian_determinant(JAC);
@@ -259,8 +252,12 @@ static void polar_decomp_for_j0hinv(
     double j2_norm = j2.norm();
     double j3_norm = j3.norm();
     
-    if (j1_norm < 1.0e-20 || j2_norm < 1.0e-20 || j3_norm < 1.0e-20) {
-        throw std::runtime_error("Jacobian column norm is zero or too small in polar decomposition");
+    if (!std::isfinite(j1_norm) || !std::isfinite(j2_norm) ||
+        !std::isfinite(j3_norm) ||
+        !(j1_norm > 0.0) || !(j2_norm > 0.0) || !(j3_norm > 0.0)) {
+        throw std::runtime_error(
+            "C3D8R stiffness: zero or non-finite Jacobian column norm in "
+            "polar decomposition (element geometry should be validated first)");
     }
     
     // U_diag_inv = diag(1/||j1||, 1/||j2||, 1/||j3||)
@@ -602,8 +599,8 @@ static void compute_hourglass_stiffness(
     // 优化：预先计算逆矩阵的对角线元素，避免全矩阵乘法
     Eigen::Matrix<double, 6, 6> K_aa_inv;
     K_aa_inv.setZero();
-    // 使用 epsilon 避免除零，虽然理论上刚度不应为零
-    constexpr double eps = 1.0e-20;
+    // 使用相对量级阈值避免除零（无量纲，对材料/体积整体缩放不变）
+    const double eps = kFormulaRelDiagFloor * K_aa.cwiseAbs().maxCoeff();
     for (int i = 0; i < 6; ++i) {
         double val = K_aa(i, i);
         if (std::abs(val) > eps) {
@@ -734,6 +731,26 @@ void compute_c3d8r_stiffness_matrix(
         coords(i, 2) = pos.z;
     }
     
+    int eid = -1;
+    if (registry.all_of<Component::ElementUid>(element_entity)) {
+        eid = registry.get<Component::ElementUid>(element_entity).value;
+    }
+    double geom_scale = 0.0;
+    {
+        std::array<double, 24> raw{};
+        for (int a = 0; a < 8; ++a)
+            for (int c = 0; c < 3; ++c) raw[static_cast<size_t>(3 * a + c)] = coords(a, c);
+        const auto check = element::geometry_check::check_element(
+            element::hex8::geometry_spec(), raw.data());
+        if (!check.ok) {
+            const auto failure = element::make_geometry_failure(check, element::Configuration::Reference);
+            throw std::runtime_error(
+                "C3D8R element " + std::to_string(eid) + ": invalid geometry: " +
+                element::describe_failure(failure));
+        }
+        geom_scale = check.scale;
+    }
+
     // 4. 计算 B-bar 矩阵（D 矩阵已由调用者传入，无需查找）
     Eigen::Matrix<double, 8, 3> BiI;
     
@@ -753,19 +770,38 @@ void compute_c3d8r_stiffness_matrix(
     
     // 6. 计算单元体积
     double VOL = calc_vol_bbar(BiI.data() + 0*8, x);  // 使用第一个分量
-    
+    const double scale3 = geom_scale * geom_scale * geom_scale;
+    const double vol_floor = kFormulaRelVolumeFloor * scale3;
+
     // 7. 归一化 B-bar 矩阵（除以体积）
-    if (std::abs(VOL) < 1.0e-20) {
-        throw std::runtime_error("Element volume is zero or too small");
+    // 公式层护栏：物理体积按特征长度三次方归一化后必须为正且高于数值下限
+    if (!std::isfinite(VOL) || !(VOL > vol_floor)) {
+        std::ostringstream os;
+        os << std::setprecision(6)
+           << "C3D8R element " << eid
+           << ": B-bar volume below formula numerical limit"
+           << " [physical_volume=" << VOL
+           << ", normalized_volume=" << (scale3 > 0.0 ? VOL / scale3 : 0.0)
+           << ", scale=" << geom_scale
+           << ", required normalized_volume>" << kFormulaRelVolumeFloor << "]";
+        throw std::runtime_error(os.str());
     }
     BiI /= VOL;
     
     // 8. 计算雅可比矩阵和行列式（单元中心）
     Eigen::Matrix3d JAC = jacobian_center(coords);
     double DETJ = jacobian_determinant(JAC);
-    
-    if (std::abs(DETJ) < 1.0e-20) {
-        throw std::runtime_error("Jacobian determinant is zero or too small");
+    const double detj_floor = kFormulaRelVolumeFloor * scale3;
+    if (!std::isfinite(DETJ) || !(DETJ > detj_floor)) {
+        std::ostringstream os;
+        os << std::setprecision(6)
+           << "C3D8R element " << eid
+           << ": center Jacobian determinant below formula numerical limit"
+           << " [physical_detJ=" << DETJ
+           << ", normalized_detJ=" << (scale3 > 0.0 ? DETJ / scale3 : 0.0)
+           << ", scale=" << geom_scale
+           << ", required normalized_detJ>" << kFormulaRelVolumeFloor << "]";
+        throw std::runtime_error(os.str());
     }
     
     // 9. 构建 B 矩阵 (6x24)
@@ -842,6 +878,18 @@ bool compute_c3d8r_stress_strain(
         coords(i, 2) = pos.z;
     }
 
+    {
+        std::array<double, 24> raw{};
+        for (int a = 0; a < 8; ++a) {
+            for (int c = 0; c < 3; ++c) {
+                raw[static_cast<size_t>(3 * a + c)] = coords(a, c);
+            }
+        }
+        const auto check = element::geometry_check::check_element(
+            element::hex8::geometry_spec(), raw.data());
+        if (!check.ok) return false;
+    }
+
     Eigen::Matrix<double, 8, 3> BiI;
     double x[8], y[8], z[8];
     for (int i = 0; i < 8; ++i) {
@@ -854,7 +902,7 @@ bool compute_c3d8r_stress_strain(
     calc_b_bar_component(x, y, BiI.data() + 2 * 8);
 
     double VOL = calc_vol_bbar(BiI.data() + 0 * 8, x);
-    if (std::abs(VOL) < 1.0e-20)
+    if (!std::isfinite(VOL) || !(VOL > 0.0))
         return false;
     BiI /= VOL;
 

@@ -121,7 +121,7 @@ theorem writeback_preserves_read_carrier :
 
 /-! ## 失败层：新增历史量不引入新的失败出口 -/
 
-/-- 几何失效仍是唯一的单元失败出口，且不写任何历史。
+/-- 单元求值失败仍是统一的单元失败出口，且不写任何历史。
     新增 F̄ 不改变这条语义：cutback 后重新求值从同一已接受状态开始。 -/
 theorem geometry_failure_still_atomic :
     (runOps [elementOp 5 [0] { carrierKernel with geomOk := fun _ _ => false }]

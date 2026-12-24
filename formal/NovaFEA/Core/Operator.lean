@@ -3,7 +3,8 @@
 
   对应 C++：
   - `system/nonlinearstatic/NonlinearAssembly.cpp`：单元算子（阶段1 纯计算、阶段2 写回 `trial->set_element`）、
-    罚 tie 与接触贡献、`geom_ok = false` 触发 cutback、`elem_ok = false` 触发终止；
+    罚 tie 与接触贡献、单元求值失败按构形与类别处置（参考/已接受构形终止，
+    试算构形可缩步）、`elem_ok = false` 触发终止；
   - `system/contact/ImplicitContact.cpp`：接触装配是 (u, 状态) 的纯函数、`alm_augment_if_needed` 只写暂存乘子、
     `commit_contact_state` 才写历史；
   - `system/nonlinearstatic/NonlinearStaticConstraints.cpp` 的 `build_force_vector_at`：载荷算子先清零再累加；
@@ -515,15 +516,63 @@ theorem contribOf_append (es₁ es₂ : List (Equation × Int)) :
 
 /-! ## 算子 -/
 
+/-- 单元求值失败类别（对应 C++ `element::ElementFailureKind`）。 -/
+inductive ElementFailureKind
+  | geometry
+  | kinematics
+  | condensation
+  | material
+  deriving DecidableEq, Repr
+
+/-- 失败处置方式（对应 C++ `element::FailureDisposition`）。 -/
+inductive FailureDisposition
+  | retryable
+  | fatal
+  deriving DecidableEq, Repr
+
+/-- 求值失败发生的构形（对应 C++ `element::Configuration`）。 -/
+inductive Configuration
+  | reference
+  | acceptedStart
+  | trialMidpoint
+  | trialEndpoint
+  deriving DecidableEq, Repr
+
+/-- 构形身份决定处置：参考/已接受构形失效不能靠缩步修复，试算构形可重试。 -/
+def dispositionForConfiguration : Configuration → FailureDisposition
+  | .reference | .acceptedStart => .fatal
+  | .trialMidpoint | .trialEndpoint => .retryable
+
 /-- 算子失败的原因。对应 `AssembleResult` 与各接触接口的失败出口。 -/
 inductive OpFailure
-  /-- 单元几何失效（`geom_ok = false`）：步长折减重试。 -/
-  | geometry
+  /-- 单元求值失败（几何/运动学/凝聚/材料），携带处置方式。 -/
+  | elementFailure (kind : ElementFailureKind) (disposition : FailureDisposition)
   /-- 缺已准备的绑定或内核（`elem_ok = false`）：终止。 -/
   | missingBinding
   /-- 接触对求值失败（`evaluate_contact_pairs` 返回 false）：终止。 -/
   | evaluation
   deriving DecidableEq, Repr
+
+/-- 终止失败：不进入缩步重试。缺绑定/接触求值失败按终止处置。 -/
+def OpFailure.isFatal : OpFailure → Bool
+  | .elementFailure _ .fatal => true
+  | .elementFailure _ .retryable => false
+  | .missingBinding => true
+  | .evaluation => true
+
+/-- 多单元/多失败合并：存在 fatal 时优先 fatal，否则保留先出现的可缩步失败。 -/
+def selectFailure (first second : OpFailure) : OpFailure :=
+  if first.isFatal then first
+  else if second.isFatal then second
+  else first
+
+/-- 折叠一组失败：fatal 优先，否则首个可缩步失败。 -/
+def selectFailureList : List OpFailure → Option OpFailure
+  | [] => none
+  | f :: rest =>
+      match selectFailureList rest with
+      | none => some f
+      | some r => some (selectFailure f r)
 
 /-- 算子的输出。失败时不携带任何贡献与写入。 -/
 inductive OpResult where

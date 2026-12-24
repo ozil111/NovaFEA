@@ -27,9 +27,13 @@ structure ElementKernel where
   force : List Int → Int → Equation → Int
   /-- 候选历史载荷（`trial_state`）。 -/
   history : List Int → Int → Int
+  /-- 求值失败类别（默认几何，兼容只关心几何有效性的内核）。 -/
+  failureKind : ElementFailureKind := .geometry
+  /-- 失败发生构形，决定 fatal/retryable（默认试算终点即可缩步）。 -/
+  failureConfiguration : Configuration := .trialEndpoint
 
 /-- 单元算子：读已接受层的单元历史，写候选层的同一槽位。
-    几何失效时失败且不写任何历史（`assemble_nonlinear` 在 `geom_ok = false` 时直接返回，
+    求值失败时失败且不写任何历史（`assemble_nonlinear` 在 `eval_ok = false` 时直接返回，
     不做装配也不写 trial）。 -/
 def elementOp (uid : Nat) (dofs : List Equation) (k : ElementKernel) : Operator :=
   { id := (.element, uid)
@@ -41,7 +45,8 @@ def elementOp (uid : Nat) (dofs : List Equation) (k : ElementKernel) : Operator 
         .ok (contribOf (dofs.map (fun d => (d, k.force u hist d))))
           [(.element uid, k.history u hist)]
       else
-        .failed .geometry }
+        .failed (.elementFailure k.failureKind
+          (dispositionForConfiguration k.failureConfiguration)) }
 
 theorem elementOp_contract (uid : Nat) (dofs : List Equation) (k : ElementKernel) :
     (elementOp uid dofs k).Contract := by

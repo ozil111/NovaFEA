@@ -55,7 +55,7 @@ std::array<double, 60> linear_field(double ax, double ay, double az, double shea
 
 TEST(Hex20LG, StressFreeTangentIsSymmetric) {
     const auto r = hex20_lg::compute_hex20_lg_element(kCube, kZero, kZero, {}, kE, kNu, true);
-    ASSERT_TRUE(r.geom_ok && r.tangent_valid);
+    ASSERT_TRUE(r.eval_ok && r.tangent_valid);
     for (int i = 0; i < 60; ++i) {
         for (int j = 0; j < i; ++j) {
             EXPECT_DOUBLE_EQ(r.ke[60 * i + j], r.ke[60 * j + i]) << i << "," << j;
@@ -72,7 +72,7 @@ TEST(Hex20LG, UniformUniaxialStrainGivesUniformStress) {
     const double a = 1.0e-3;
     const auto u = linear_field(a, 0.0, 0.0, 0.0);
     const auto r = hex20_lg::compute_hex20_lg_element(kCube, u.data(), kZero, {}, kE, kNu, true);
-    ASSERT_TRUE(r.geom_ok && r.tangent_valid);
+    ASSERT_TRUE(r.eval_ok && r.tangent_valid);
 
     const double de = a / (1.0 + 0.5 * a);
     const double lam = lambda_of(kE, kNu);
@@ -108,8 +108,8 @@ TEST(Hex20LG, GeometryStressSourceSwitchesOnlyGeometricTangent) {
     const auto rotated = hex20_lg::compute_hex20_lg_element(
         kCube, u_trial.data(), u_n.data(), committed_state(1.0), kE, kNu, true,
         hex20_lg::GeometryStressSource::RotatedCommittedStress);
-    ASSERT_TRUE(trial.geom_ok && trial.tangent_valid);
-    ASSERT_TRUE(rotated.geom_ok && rotated.tangent_valid);
+    ASSERT_TRUE(trial.eval_ok && trial.tangent_valid);
+    ASSERT_TRUE(rotated.eval_ok && rotated.tangent_valid);
 
     // 内力与 trial 状态始终取完整试算应力, 与几何切线的应力来源无关。
     for (int i = 0; i < 60; ++i) {
@@ -137,8 +137,8 @@ TEST(Hex20LG, GeometryStressSourceSwitchesOnlyGeometricTangent) {
     const auto rotated2 = hex20_lg::compute_hex20_lg_element(
         kCube, u_trial.data(), u_n.data(), committed_state(2.0), kE, kNu, true,
         hex20_lg::GeometryStressSource::RotatedCommittedStress);
-    ASSERT_TRUE(trial2.geom_ok && trial2.tangent_valid);
-    ASSERT_TRUE(rotated2.geom_ok && rotated2.tangent_valid);
+    ASSERT_TRUE(trial2.eval_ok && trial2.tangent_valid);
+    ASSERT_TRUE(rotated2.eval_ok && rotated2.tangent_valid);
     for (int i = 0; i < 60 * 60; ++i) {
         EXPECT_NEAR(trial.ke[i] - rotated.ke[i],
                     trial2.ke[i] - rotated2.ke[i], 1.0e-9 * max_abs) << i;
@@ -157,9 +157,9 @@ TEST(Hex20LG, GeometryStressSourcesCoincideWithoutElasticIncrement) {
         hex20_lg::GeometryStressSource::RotatedCommittedStress);
     const auto defaulted = hex20_lg::compute_hex20_lg_element(
         kCube, u_n.data(), u_n.data(), committed_state(1.0), kE, kNu, true);
-    ASSERT_TRUE(trial.geom_ok && trial.tangent_valid);
-    ASSERT_TRUE(rotated.geom_ok && rotated.tangent_valid);
-    ASSERT_TRUE(defaulted.geom_ok && defaulted.tangent_valid);
+    ASSERT_TRUE(trial.eval_ok && trial.tangent_valid);
+    ASSERT_TRUE(rotated.eval_ok && rotated.tangent_valid);
+    ASSERT_TRUE(defaulted.eval_ok && defaulted.tangent_valid);
     for (int i = 0; i < 60 * 60; ++i) {
         EXPECT_NEAR(trial.ke[i], rotated.ke[i], 1.0e-9 * std::abs(trial.ke[i])) << i;
         EXPECT_DOUBLE_EQ(trial.ke[i], defaulted.ke[i]) << i;
@@ -176,7 +176,7 @@ TEST(Hex20LG, MirroredReferenceConfigurationIsRejected) {
     }
     const auto r = hex20_lg::compute_hex20_lg_element(
         mirrored.data(), kZero, kZero, {}, kE, kNu, true);
-    EXPECT_FALSE(r.geom_ok);
+    EXPECT_FALSE(r.eval_ok);
     EXPECT_FALSE(r.tangent_valid);
 }
 

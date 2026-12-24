@@ -17,6 +17,7 @@
 
 #include "components/mesh_components.h"
 #include "components/property_components.h"
+#include "element/ElementFailure.h"
 #include "element/FormulationRegistry.h"
 
 namespace {
@@ -170,6 +171,21 @@ TEST(FormulationRegistry, ElementResolutionPrefersExplicitIdentity) {
     ASSERT_NE(definition, nullptr) << why;
     EXPECT_FALSE(legacy);
     EXPECT_STREQ(definition->name, "C3D8");
+}
+
+TEST(FormulationRegistry, EveryDefinitionDeclaresGeometry) {
+    std::size_t count = 0;
+    const formulation::Definition* definitions = formulation::all(&count);
+    ASSERT_NE(definitions, nullptr);
+    ASSERT_GT(count, 0u);
+    for (std::size_t i = 0; i < count; ++i) {
+        const formulation::Definition& definition = definitions[i];
+        const auto* geometry = formulation::geometry_spec(definition);
+        ASSERT_NE(geometry, nullptr) << definition.name;
+        EXPECT_GT(geometry->node_count, 0) << definition.name;
+        EXPECT_EQ(geometry->node_count, definition.nodes) << definition.name;
+        EXPECT_GT(geometry->sample_count, 0) << definition.name;
+    }
 }
 
 TEST(FormulationRegistry, ElementResolutionKeepsIncompatibleModesDistinctFromC3D8) {

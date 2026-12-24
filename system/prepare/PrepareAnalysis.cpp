@@ -29,11 +29,13 @@
 #include "contact/ContactPreprocessor.h"
 #include "contact/TieGapRuntime.h"
 #include "dof/DofNumberingSystem.h"
+#include "element/ElementGeometryCheck.h"
 #include "mesh/TopologySystems.h"
 #include "prepare/SpcConstraints.h"
 #include "state/StateManager.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cctype>
 #include <functional>
@@ -66,6 +68,73 @@ std::string element_source(const entt::registry& registry, entt::entity element)
         if (!formulation.source.empty()) return formulation.source;
     }
     return "input";
+}
+
+// 参考几何在 Tie ADJUST 之后才最终确定。此处消费准备阶段已经选定的
+// Definition::geometry, 用与 Tie ADJUST 和求解器试算相同的采样点与判据
+// 检查全部参与分析的实体单元 (P6/P7); 参考网格非法无法通过缩步修复,
+// 定位后终止准备。
+bool validate_reference_geometry(const entt::registry& registry,
+                                 const SolvePlan& plan, Result& result) {
+    for (const ElementBinding& binding : plan.elements) {
+        const entt::entity element = binding.element;
+        const formulation::Definition* definition = binding.definition;
+        if (definition == nullptr || definition->geometry == nullptr) {
+            const std::string line =
+                "prepare: " + element_label(registry, element) + " (formulation '" +
+                (definition != nullptr ? definition->name : "unknown") +
+                "') has no geometry mapping declaration";
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+            return false;
+        }
+        const element::geometry_check::GeometrySpec& geometry =
+            definition->geometry();
+        const auto& conn = registry.get<Component::Connectivity>(element);
+        const int nnode = static_cast<int>(conn.nodes.size());
+        if (nnode != geometry.node_count ||
+            nnode > element::geometry_check::kMaxGeometryNodes) {
+            const std::string line =
+                "prepare: " + element_label(registry, element) + " (formulation '" +
+                definition->name + "') connectivity has " +
+                std::to_string(nnode) + " nodes but geometry declaration '" +
+                (geometry.name != nullptr ? geometry.name : "unknown") +
+                "' expects " + std::to_string(geometry.node_count) +
+                " (max " + std::to_string(element::geometry_check::kMaxGeometryNodes) + ")";
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+            return false;
+        }
+        std::array<double, 3 * element::geometry_check::kMaxGeometryNodes> coords{};
+        for (int a = 0; a < nnode; ++a) {
+            const entt::entity node = conn.nodes[static_cast<size_t>(a)];
+            if (!registry.all_of<Component::Position>(node)) {
+                const std::string line =
+                    "prepare: " + element_label(registry, element) +
+                    " references a node without Position";
+                spdlog::error("{}", line);
+                result.errors.push_back(line);
+                return false;
+            }
+            const auto& p = registry.get<Component::Position>(node);
+            coords[static_cast<size_t>(3 * a + 0)] = p.x;
+            coords[static_cast<size_t>(3 * a + 1)] = p.y;
+            coords[static_cast<size_t>(3 * a + 2)] = p.z;
+        }
+        const auto check = element::geometry_check::check_element(geometry, coords.data());
+        if (!check.ok) {
+            const std::string line =
+                "prepare: " + element_label(registry, element) + " (formulation '" +
+                definition->name + "', source " +
+                element_source(registry, element) +
+                ") has invalid reference geometry: reference: " +
+                element::geometry_check::describe_check_failure(check);
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+            return false;
+        }
+    }
+    return true;
 }
 
 void report_parse_errors(const model::Diagnostics* diagnostics,
@@ -756,8 +825,24 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
             result.errors.push_back(line);
             return false;
         };
-        if (!materialize("mortar tie preprocessing", ContactPreprocessor::build_tie_mortar(registry)) ||
-            !materialize("tie preprocessing", ContactPreprocessor::build_tie_pairs(registry)) ||
+        const ContactPreprocessor::GeometryBindingResolver tie_geometry_binding =
+            [&plan](entt::entity element)
+                -> const element::geometry_check::GeometrySpec* {
+                const ElementBinding* binding = plan.binding(element);
+                if (binding == nullptr || binding->definition == nullptr) return nullptr;
+                return formulation::geometry_spec(*binding->definition);
+            };
+        if (!materialize("mortar tie preprocessing",
+                         ContactPreprocessor::build_tie_mortar(registry,
+                                                               tie_geometry_binding))) {
+            return result;
+        }
+
+        if (!validate_reference_geometry(registry, plan, result)) {
+            return result;
+        }
+
+        if (!materialize("tie preprocessing", ContactPreprocessor::build_tie_pairs(registry)) ||
             !materialize("contact preprocessing", ContactPreprocessor::build_contact_surfaces(registry)) ||
             !materialize("mortar contact preprocessing", ContactPreprocessor::build_mortar_surfaces(registry))) {
             return result;

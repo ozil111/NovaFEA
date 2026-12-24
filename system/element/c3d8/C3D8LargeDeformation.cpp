@@ -16,7 +16,7 @@
  *     修复）：应变增量正分量做中点构形体积平均修正，内力虚功梯度做
  *     终点构形体积平均修正，LE 输出用 F̄ = F(J̄/J)^(1/3)；
  *   - 中点/终点构形任一 IP detJ 非有限/非正（或相对初始体积退化）
- *     -> geom_ok=false -> 调用方 cutback（LG12 行为护栏）；
+ *     -> eval_ok=false -> 调用方 cutback（LG12 行为护栏）；
  *   - sigma_trial^ip = dR^ip sigma_n^ip dR^ipᵀ + C : dē^ip；
  *   - f_A = Σ_ip J̄·detJ0^ip · (B̄_end^ip)ᵀ · sigma^ip（修正体积权重
  *     J̄ = V_end/V_0，lg09 内力候选 A/B；平均梯度仍按 detJ_end 加权）；
@@ -29,6 +29,8 @@
  */
 
 #include "C3D8LargeDeformation.h"
+
+#include "element/hex8/Hex8Geometry.h"
 
 #include "element/large_deformation/HughesWinget.h"
 #include "element/large_deformation/SpatialOperator.h"
@@ -50,40 +52,7 @@ using Mat6 = Eigen::Matrix<double, 6, 6>;
 using Mat24 = Eigen::Matrix<double, 24, 24>;
 namespace ld = element::large_deformation;
 
-// 节点参数坐标（与 C3D8StiffnessMatrix.cpp 一致，Abaqus 六面体节点编号）
-constexpr double kXiNode[8]   = {-1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0, -1.0};
-constexpr double kEtaNode[8]  = {-1.0, -1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0};
-constexpr double kZetaNode[8] = {-1.0, -1.0, -1.0, -1.0,  1.0,  1.0,  1.0,  1.0};
-
-// 2×2×2 高斯点，顺序与 Abaqus 六面体积分点编号一致（ζ 外层、η 中层、
-// ξ 内层循环；与小应变 C3D8 核同一张表）。权重恒为 1。
-constexpr double kGauss = 0.57735026918962576451;  // 1/√3
-constexpr double kGpXi[8]   = {-kGauss,  kGauss, -kGauss,  kGauss,
-                               -kGauss,  kGauss, -kGauss,  kGauss};
-constexpr double kGpEta[8]  = {-kGauss, -kGauss,  kGauss,  kGauss,
-                               -kGauss, -kGauss,  kGauss,  kGauss};
-constexpr double kGpZeta[8] = {-kGauss, -kGauss, -kGauss, -kGauss,
-                                kGauss,  kGauss,  kGauss,  kGauss};
-
-// detJ 相对奇异性准则（同小应变 C3D8 核 / kMinRelDetJ）
-constexpr double kMinRelDetJ = 1.0e-12;
-
-// -------------------------------------------------------------------
-// 形函数导数 ∂N_A/∂ξ, ∂N_A/∂η, ∂N_A/∂ζ（8 个节点；同小应变核）
-// -------------------------------------------------------------------
-void shape_derivatives(
-    double xi, double eta, double zeta,
-    double (&dNdxi)[8], double (&dNdeta)[8], double (&dNdzeta)[8]
-) {
-    for (int A = 0; A < 8; ++A) {
-        const double xi_A   = kXiNode[A];
-        const double eta_A  = kEtaNode[A];
-        const double zeta_A = kZetaNode[A];
-        dNdxi[A]   = 0.125 * xi_A   * (1.0 + eta  * eta_A)  * (1.0 + zeta * zeta_A);
-        dNdeta[A]  = 0.125 * eta_A  * (1.0 + xi   * xi_A)   * (1.0 + zeta * zeta_A);
-        dNdzeta[A] = 0.125 * zeta_A * (1.0 + xi   * xi_A)   * (1.0 + eta  * eta_A);
-    }
-}
+using namespace element::hex8;
 
 // -------------------------------------------------------------------
 // 任一构形 x (node-major 24 double) 在参数坐标处的 Jacobian 与物理梯度。
@@ -109,12 +78,8 @@ bool config_gradients(const double* x, double xi, double eta, double zeta,
     }
 
     detJ = J.determinant();
-    if (!std::isfinite(detJ) || detJ <= 0.0) {
+    if (!element::geometry_check::check_jacobian(J).ok) {
         return false;
-    }
-    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
-    if (detJ < kMinRelDetJ * hadamard) {
-        return false;  // 近奇异 Jacobian（相对意义下）
     }
 
     const Matrix3d Jinv = J.inverse();
@@ -403,9 +368,28 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
 {
     C3D8FullLGElementResult result;
 
+    // --- 0) 统一几何采样: reference / trial midpoint / trial endpoint ---
+    double x_mid[24], x_end[24];
+    for (int i = 0; i < 24; ++i) {
+        const double x_n_i = coords0[i] + u_n[i];
+        x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
+        x_end[i] = coords0[i] + u_trial[i];
+    }
+    if (!element::check_geometry_configuration(element::hex8::geometry_spec(), coords0,
+        element::Configuration::Reference,
+        &result.evaluation_failure) ||
+        !element::check_geometry_configuration(element::hex8::geometry_spec(), x_mid,
+        element::Configuration::TrialMidpoint,
+        &result.evaluation_failure) ||
+        !element::check_geometry_configuration(element::hex8::geometry_spec(), x_end,
+        element::Configuration::TrialEndpoint,
+        &result.evaluation_failure)) {
+        return result;
+    }
+
     // --- 1) 初始构形几何校验 + 参考物理梯度（LE 输出与 core 共享）---
     // 准则同小应变 C3D8 核：任一 IP detJ0 非有限/非正或相对奇异
-    // -> geom_ok=false（cutback 至步长下限后显式失败，报告单元号）。
+    // -> eval_ok=false（cutback 至步长下限后显式失败，报告单元号）。
     double g0[8][8][3];  // g0[ip][A][i] = ∂N_A/∂X_i at Gauss point ip
     double det0_ip[8];   // 逐 IP 初始构形 detJ0（core 复用）
     double vol0 = 0.0;   // 初始构形单元体积 Σ detJ0（LE 输出与 core 共享）
@@ -414,6 +398,8 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
         double g[8][3];
         if (!config_gradients(coords0, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g, det0)) {
+            result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::Reference, "C3D8 reference integration-point Jacobian is invalid");
             return result;  // 退化/无效初始单元
         }
         det0_ip[ip] = det0;
@@ -445,16 +431,16 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
 
     // --- 3) 8 点 HW 中点增量 + 当前构形内力 ---
     // 中点/终点构形几何一次算好：内力、应力更新与切线共用同一组梯度。
-    double x_mid[24], x_end[24];
-    for (int i = 0; i < 24; ++i) {
-        const double x_n_i = coords0[i] + u_n[i];
-        x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
-        x_end[i] = coords0[i] + u_trial[i];
-    }
     ConfigGeom geom_mid, geom_end;
-    if (!build_config_geom(x_mid, geom_mid) ||
-        !build_config_geom(x_end, geom_end)) {
-        return result;  // 中点/终点构形翻转或退化 -> cutback
+    if (!build_config_geom(x_mid, geom_mid)) {
+        result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::TrialMidpoint, "C3D8 trial midpoint integration-point Jacobian is invalid");
+        return result;  // 中点构形翻转或退化 -> cutback
+    }
+    if (!build_config_geom(x_end, geom_end)) {
+        result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::TrialEndpoint, "C3D8 trial endpoint integration-point Jacobian is invalid");
+        return result;  // 终点构形翻转或退化 -> cutback
     }
     const C3D8LGCore core =
         c3d8_lg_core(u_n, s_n, u_trial, E, nu, g0, det0_ip, vol0,
@@ -515,7 +501,7 @@ C3D8FullLGElementResult compute_c3d8_lg_element(
     result.trial.evol = core.evol;
     result.trial.initialized = true;
 
-    result.geom_ok = true;
+    result.eval_ok = true;
     return result;
 }
 

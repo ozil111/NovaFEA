@@ -8,8 +8,11 @@
  */
 
 #include "Hex20StiffnessMatrix.h"
+#include "../ElementFailure.h"
+#include "Hex20Geometry.h"
 #include "../../../data_center/components/mesh_components.h"
 #include <spdlog/spdlog.h>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <string>
@@ -37,72 +40,7 @@
 
 namespace {
 
-// 节点参数坐标（0 基，Abaqus 1..20 顺序）
-constexpr double kNodeXi[20] = {
-    -1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0, -1.0,   // 角点 1..8
-     0.0,  1.0,  0.0, -1.0,  0.0,  1.0,  0.0, -1.0,   // 边中点 9..16
-    -1.0,  1.0,  1.0, -1.0,                           // 边中点 17..20
-};
-constexpr double kNodeEta[20] = {
-    -1.0, -1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0,   // 角点 1..8
-    -1.0,  0.0,  1.0,  0.0, -1.0,  0.0,  1.0,  0.0,   // 边中点 9..16
-    -1.0, -1.0,  1.0,  1.0,                           // 边中点 17..20
-};
-constexpr double kNodeZeta[20] = {
-    -1.0, -1.0, -1.0, -1.0,  1.0,  1.0,  1.0,  1.0,   // 角点 1..8
-    -1.0, -1.0, -1.0, -1.0,  1.0,  1.0,  1.0,  1.0,   // 边中点 9..16
-     0.0,  0.0,  0.0,  0.0,                           // 边中点 17..20
-};
-
-// 3 点高斯（每方向）：点 ±√(3/5)、0，权重 5/9、8/9、5/9
-constexpr double kGaussP = 0.77459666924148337704;  // √(3/5)
-constexpr double kGaussPt[3]  = {-kGaussP, 0.0, kGaussP};
-constexpr double kGaussWt[3]  = {5.0 / 9.0, 8.0 / 9.0, 5.0 / 9.0};
-
-// detJ 奇异性判定（与 C3D8 / C3D10 核同一几何相对准则）：
-//   - 非有限 / 非正 detJ：负连接顺序 detJ < 0，节点重合 detJ ≡ 0；
-//   - 相对奇异性：detJ < kMinRelDetJ · ‖J₀‖·‖J₁‖·‖J₂‖（Hadamard 上界），
-//     无量纲、对坐标单位换算不变。
-constexpr double kMinRelDetJ = 1.0e-12;
-
-// -------------------------------------------------------------------
-// 形函数导数 ∂N/∂ξ, ∂N/∂η, ∂N/∂ζ（20 个节点）
-// 角点: N = 1/8·u1·u2·u3·L（u1,u2,u3,L 均为参数坐标的函数）
-//   ∂N/∂ξ = 1/8·a·u2·u3·(L+u1)，其余方向轮换
-// 边中点: 自由坐标方向 ∂N/∂s_j = 1/4·(-2s_j)·(1+s_k k₀)(1+s_l l₀)，
-//   固定坐标方向 ∂N/∂s_k = 1/4·k₀·(1-s_j²)(1+s_l l₀)
-// -------------------------------------------------------------------
-void shape_derivatives(
-    double xi, double eta, double zeta,
-    double (&dNdxi)[20], double (&dNdeta)[20], double (&dNdzeta)[20]
-) {
-    for (int A = 0; A < 20; ++A) {
-        const double a = kNodeXi[A];
-        const double b = kNodeEta[A];
-        const double c = kNodeZeta[A];
-        if (a != 0.0 && b != 0.0 && c != 0.0) {
-            const double u1 = 1.0 + xi * a;
-            const double u2 = 1.0 + eta * b;
-            const double u3 = 1.0 + zeta * c;
-            const double L = xi * a + eta * b + zeta * c - 2.0;
-            dNdxi[A]   = 0.125 * a * u2 * u3 * (L + u1);
-            dNdeta[A]  = 0.125 * b * u1 * u3 * (L + u2);
-            dNdzeta[A] = 0.125 * c * u1 * u2 * (L + u3);
-        } else if (a == 0.0) {
-            dNdxi[A]   = 0.25 * (-2.0 * xi) * (1.0 + eta * b) * (1.0 + zeta * c);
-            dNdeta[A]  = 0.25 * (1.0 - xi * xi) * b * (1.0 + zeta * c);
-            dNdzeta[A] = 0.25 * (1.0 - xi * xi) * (1.0 + eta * b) * c;
-        } else if (b == 0.0) {
-            dNdxi[A]   = 0.25 * a * (1.0 - eta * eta) * (1.0 + zeta * c);
-            dNdeta[A]  = 0.25 * (1.0 + xi * a) * (-2.0 * eta) * (1.0 + zeta * c);
-            dNdzeta[A] = 0.25 * (1.0 + xi * a) * (1.0 - eta * eta) * c;
-        } else {
-            dNdxi[A]   = 0.25 * a * (1.0 + eta * b) * (1.0 - zeta * zeta);
-            dNdeta[A]  = 0.25 * (1.0 + xi * a) * b * (1.0 - zeta * zeta);
-            dNdzeta[A] = 0.25 * (1.0 + xi * a) * (1.0 + eta * b) * (-2.0 * zeta);
-        }
-    }
-}
+using namespace element::hex20;
 
 // -------------------------------------------------------------------
 // 单个积分点处的物理梯度与 Jacobian 行列式
@@ -132,14 +70,8 @@ bool gradients_at_point(
     }
 
     detJ = J.determinant();
-    if (!std::isfinite(detJ) || detJ <= 0.0) {
-        return false;  // 非有限 / 非正 Jacobian，由调用者报错
-    }
-    // 相对奇异性兜底数值噪声：detJ 相对 Hadamard 上界（列范数乘积）过小。
-    // 注：hadamard = 0 时必有 detJ = 0，已被上面的非正检查拦截。
-    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
-    if (detJ < kMinRelDetJ * hadamard) {
-        return false;  // 近奇异 Jacobian（相对意义下），由调用者报错
+    if (!element::geometry_check::check_jacobian(J).ok) {
+        return false;  // 非有限 / 非正 / 相对奇异 Jacobian，由调用者报错
     }
 
     // 物理梯度 g = J^{-T} q（q 为参数梯度）
@@ -234,6 +166,19 @@ void compute_hex20_stiffness_matrix(
     if (!gather_reference_coords(registry, connectivity, coords)) {
         throw std::runtime_error("C3D20 element " + std::to_string(eid) +
                                  ": node missing Position component");
+    }
+    {
+        std::array<double, 60> raw{};
+        for (int a = 0; a < 20; ++a)
+            for (int c = 0; c < 3; ++c) raw[static_cast<size_t>(3 * a + c)] = coords(a, c);
+        const auto check = element::geometry_check::check_element(
+            element::hex20::geometry_spec(), raw.data());
+        if (!check.ok) {
+            const auto failure = element::make_geometry_failure(check, element::Configuration::Reference);
+            throw std::runtime_error(
+                "C3D20 element " + std::to_string(eid) + ": invalid geometry: " +
+                element::describe_failure(failure));
+        }
     }
 
     // 3. 3×3×3 高斯积分（ζ 外层、η 中层、ξ 内层循环）：Ke = Σ w·detJ·Bᵀ·D·B

@@ -19,6 +19,8 @@
 
 #include "C3D8ILargeDeformation.h"
 
+#include "element/hex8/Hex8Geometry.h"
+
 #include "element/large_deformation/HughesWinget.h"
 #include "element/large_deformation/SpatialOperator.h"
 #include "element/large_deformation/SpatialTangent.h"
@@ -48,23 +50,7 @@ using Mat24x13 = Eigen::Matrix<double, 24, 13>;
 using Mat13x24 = Eigen::Matrix<double, 13, 24>;
 namespace ld = element::large_deformation;
 
-// 节点参数坐标（与 C3D8I / C3D8 核一致，Abaqus 六面体节点编号）
-constexpr double kXiNode[8]   = {-1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0, -1.0};
-constexpr double kEtaNode[8]  = {-1.0, -1.0,  1.0,  1.0, -1.0, -1.0,  1.0,  1.0};
-constexpr double kZetaNode[8] = {-1.0, -1.0, -1.0, -1.0,  1.0,  1.0,  1.0,  1.0};
-
-// 2×2×2 高斯点，顺序与 Abaqus 六面体积分点编号一致（ζ 外层、η 中层、
-// ξ 内层），与小应变 C3D8I 核同一张表。权重恒为 1。
-constexpr double kGauss = 0.57735026918962576451;  // 1/√3
-constexpr double kGpXi[8]   = {-kGauss,  kGauss, -kGauss,  kGauss,
-                               -kGauss,  kGauss, -kGauss,  kGauss};
-constexpr double kGpEta[8]  = {-kGauss, -kGauss,  kGauss,  kGauss,
-                               -kGauss, -kGauss,  kGauss,  kGauss};
-constexpr double kGpZeta[8] = {-kGauss, -kGauss, -kGauss, -kGauss,
-                                kGauss,  kGauss,  kGauss,  kGauss};
-
-// detJ 相对奇异性准则（同小应变 C3D8I 核 / kMinRelDetJ）
-constexpr double kMinRelDetJ = 1.0e-12;
+using namespace element::hex8;
 
 // 内部自由度凝聚的不动点迭代上限与收敛准则（相对 max|Δq| 的变化量）。
 // 中点梯度 L、增强应变矩阵 C 与旋转 dR 都依赖 Δq，需迭代到自洽；
@@ -73,34 +59,11 @@ constexpr int kMaxCondenseIter = 60;
 constexpr double kCondenseTol = 1.0e-12;
 
 // 凝聚平衡残量 Σ_ip detJ_n·Tqᵀ·σ_trial 的相对容差（相对各 IP 投影项绝对值
-// 之和的最大分量）。不动点变化量判据只保证迭代映射自洽，并不蕴含平衡方程
-// 成立（分解/装配与平衡方程不一致时尤其如此），故收敛后须在最终 Δq 处另行
-// 校核；残量超限按 cutback 处理。
+// 之和的最大分量）。
 constexpr double kCondenseResTol = 1.0e-8;
 
-// 残量判据的舍入噪声地板系数。ΔF = (I + H/2)(I - H/2)^{-1} 与 f_p - I 都由
-// O(1) 矩阵运算得到，应变带约 eps 的**绝对**噪声，投影残差随之带
-// eps·Σ_ip w·|Tq|ᵀ·(|D| + |σ_rot|) 量级的地板；极小增量下残差相对量级可达
-// 1e-3，纯相对判据会把可解算例误判为 cutback。系数取 1e2 以覆盖 8 个 IP 与
-// 13 个模态之间的抵消放大。
+// 残量判据的舍入噪声地板系数。
 constexpr double kCondenseResNoise = 1.0e2;
-
-// -------------------------------------------------------------------
-// 形函数导数 ∂N_A/∂ξ, ∂N_A/∂η, ∂N_A/∂ζ（8 个节点；同小应变核）
-// -------------------------------------------------------------------
-void shape_derivatives(
-    double xi, double eta, double zeta,
-    double (&dNdxi)[8], double (&dNdeta)[8], double (&dNdzeta)[8]
-) {
-    for (int A = 0; A < 8; ++A) {
-        const double xi_A   = kXiNode[A];
-        const double eta_A  = kEtaNode[A];
-        const double zeta_A = kZetaNode[A];
-        dNdxi[A]   = 0.125 * xi_A   * (1.0 + eta  * eta_A)  * (1.0 + zeta * zeta_A);
-        dNdeta[A]  = 0.125 * eta_A  * (1.0 + xi   * xi_A)   * (1.0 + zeta * zeta_A);
-        dNdzeta[A] = 0.125 * zeta_A * (1.0 + xi   * xi_A)   * (1.0 + eta  * eta_A);
-    }
-}
 
 // -------------------------------------------------------------------
 // 任一构形 x (node-major 24 double) 在参数坐标处的 Jacobian 与物理梯度。
@@ -126,12 +89,8 @@ bool config_gradients(const double* x, double xi, double eta, double zeta,
     }
 
     detJ = J.determinant();
-    if (!std::isfinite(detJ) || detJ <= 0.0) {
+    if (!element::geometry_check::check_jacobian(J).ok) {
         return false;
-    }
-    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
-    if (detJ < kMinRelDetJ * hadamard) {
-        return false;  // 近奇异 Jacobian（相对意义下）
     }
 
     const Matrix3d Jinv = J.inverse();
@@ -167,10 +126,7 @@ bool center_jacobian(const double* x, Matrix3d& t, double& det_t) {
         t(2, 2) += x[3 * A + 2] * dNdzeta[A];
     }
     det_t = t.determinant();
-    if (!std::isfinite(det_t) || det_t <= 0.0) return false;
-    const double hadamard = t.col(0).norm() * t.col(1).norm() * t.col(2).norm();
-    if (det_t < kMinRelDetJ * hadamard) return false;
-    return true;
+    return element::geometry_check::check_jacobian(t).ok;
 }
 
 // -------------------------------------------------------------------
@@ -292,6 +248,7 @@ Mat6 c3d8i_dmat(double e, double nu) {
 // HW 核心计算结果（解析切线复用；LE 仅 trial 输出需要，不在核心内计算）。
 struct C3D8ILGCore {
     bool ok = false;
+    element::ElementFailure evaluation_failure;
     std::array<Matrix3d, 8> sigma{};  // trial Cauchy 应力（逐 IP）
     std::array<Matrix3d, 8> sigma_rot{};  // 旋转后的收敛应力 dR σₙ dRᵀ（逐 IP）
     std::array<Matrix3d, 8> dFbar{}; // 增量变形梯度 ΔF̄ = ΔF + ΔF̃（逐 IP）
@@ -330,6 +287,8 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     Matrix3d t_n = Matrix3d::Zero();
     double det_t_n = 0.0;
     if (!center_jacobian(x_n, t_n, det_t_n)) {
+        core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::AcceptedStart, "C3D8I increment-start center Jacobian is invalid");
         return core;  // 增量起点构形中心 Jacobian 退化 -> cutback
     }
     const Matrix3d t_n_inv = t_n.inverse();
@@ -342,15 +301,21 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         double g_n_tmp[8][3];
         if (!config_gradients(x_n, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g_n_tmp, det_n_ip[ip])) {
+            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::AcceptedStart, "C3D8I accepted-start integration-point Jacobian is invalid");
             return core;  // 增量起点构形翻转或退化 -> cutback
         }
         double det_mid = 0.0;
         if (!config_gradients(x_mid, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g_mid[ip], det_mid)) {
+            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::TrialMidpoint, "C3D8I trial-midpoint integration-point Jacobian is invalid");
             return core;  // 中点构形翻转或退化 -> cutback
         }
         if (!config_gradients(x_end, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g_end[ip], det_end_ip[ip])) {
+            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::TrialEndpoint, "C3D8I trial-endpoint integration-point Jacobian is invalid");
             return core;  // 终点构形翻转或退化 -> cutback
         }
     }
@@ -380,6 +345,8 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         const Matrix3d amat = Matrix3d::Identity() - h_half;
         const double det_amat = amat.determinant();
         if (!std::isfinite(det_amat) || det_amat <= 0.0) {
+            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialMidpoint, "C3D8I enhanced-mode kinematics (I - H/2) is singular");
             return core;  // I - H/2 = (I + G/2)^{-1} 退化 -> cutback
         }
         dF_compat[ip] = (Matrix3d::Identity() + h_half) * amat.inverse();
@@ -522,6 +489,8 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         double res_noise = 0.0;
         if (!assemble_condensation(dq, Kqq, rhs, res_eq, res_scale,
                                    res_noise, /*need_residual=*/false)) {
+            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialEndpoint, "C3D8I enhanced-mode kinematics is degenerate");
             return core;  // 增强模式运动学退化 -> cutback
         }
 
@@ -529,10 +498,14 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         // 静默求解另一个方程组, 使不动点收敛到并非平衡解的 Δq。
         const Eigen::FullPivLU<Mat13> lu(Kqq);
         if (!lu.isInvertible()) {
+            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Condensation,
+                element::Configuration::TrialEndpoint, "C3D8I incompatible-mode condensation stiffness is singular");
             return core;  // 不相容模式刚度奇异 -> cutback
         }
         const Vec13 dq_new = lu.solve(rhs);
         if (!dq_new.allFinite()) {
+            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Condensation,
+                element::Configuration::TrialEndpoint, "C3D8I incompatible-mode condensation produced non-finite increment");
             return core;
         }
         const double change = (dq_new - dq).cwiseAbs().maxCoeff();
@@ -544,6 +517,8 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         }
     }
     if (!converged) {
+        core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Condensation,
+                element::Configuration::TrialEndpoint, "C3D8I incompatible-mode condensation did not converge");
         return core;  // 内部自由度凝聚未收敛 -> cutback
     }
 
@@ -558,6 +533,8 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         double res_noise = 0.0;
         if (!assemble_condensation(dq, Kqq, rhs, res_eq, res_scale,
                                    res_noise, /*need_residual=*/true)) {
+            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialEndpoint, "C3D8I enhanced-mode kinematics is degenerate");
             return core;
         }
         const double res_allow =
@@ -565,6 +542,8 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
             + kCondenseResNoise * std::numeric_limits<double>::epsilon()
                   * res_noise;
         if (!(res_eq.cwiseAbs().maxCoeff() <= res_allow)) {
+            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Condensation,
+                element::Configuration::TrialEndpoint, "C3D8I incompatible-mode condensation residual exceeds tolerance");
             return core;  // 凝聚平衡残量未满足 -> cutback
         }
     }
@@ -597,10 +576,14 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         const Matrix3d mid = 0.5 * (Matrix3d::Identity() + f_p);
         const double det_mid = mid.determinant();
         if (!std::isfinite(det_mid) || det_mid <= 0.0) {
+            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialEndpoint, "C3D8I enhanced-mode midpoint tensor is degenerate");
             return core;
         }
         const double det_fp = f_p.determinant();
         if (!std::isfinite(det_fp) || det_fp <= 0.0) {
+            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialEndpoint, "C3D8I enhanced-mode endpoint tensor F_p is degenerate");
             return core;  // 增量末端 F_p 退化 -> cutback
         }
         const Matrix3d inv_mid = mid.inverse();
@@ -768,14 +751,39 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
 {
     C3D8ILGElementResult result;
 
+    // --- 0) 统一几何采样: reference / accepted start / trial midpoint / endpoint ---
+    double x_n[24], x_mid[24], x_end[24];
+    for (int i = 0; i < 24; ++i) {
+        const double x_n_i = coords0[i] + u_n[i];
+        x_n[i] = x_n_i;
+        x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
+        x_end[i] = coords0[i] + u_trial[i];
+    }
+    if (!element::check_geometry_configuration(element::hex8::geometry_spec(), coords0,
+        element::Configuration::Reference,
+        &result.evaluation_failure) ||
+        !element::check_geometry_configuration(element::hex8::geometry_spec(), x_n,
+        element::Configuration::AcceptedStart,
+        &result.evaluation_failure) ||
+        !element::check_geometry_configuration(element::hex8::geometry_spec(), x_mid,
+        element::Configuration::TrialMidpoint,
+        &result.evaluation_failure) ||
+        !element::check_geometry_configuration(element::hex8::geometry_spec(), x_end,
+        element::Configuration::TrialEndpoint,
+        &result.evaluation_failure)) {
+        return result;
+    }
+
     // --- 1) 初始构形几何校验 ---
     // 准则同小应变 C3D8I 核：任一 IP detJ0 非有限/非正或相对奇异
-    // -> geom_ok=false（cutback 至步长下限后显式失败，报告单元号）。
+    // -> eval_ok=false（cutback 至步长下限后显式失败，报告单元号）。
     for (int ip = 0; ip < 8; ++ip) {
         double det0 = 0.0;
         double g[8][3];
         if (!config_gradients(coords0, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
                               g, det0)) {
+            result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::Reference, "C3D8I reference integration-point Jacobian is invalid");
             return result;  // 退化/无效初始单元
         }
     }
@@ -810,6 +818,7 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
     const C3D8ILGCore core =
         c3d8i_lg_core(coords0, u_n, s_n, u_trial, E, nu);
     if (!core.ok) {
+        result.evaluation_failure = core.evaluation_failure;
         return result;  // 中点/终点构形翻转或凝聚失败 -> cutback
     }
     for (int i = 0; i < 24; ++i) {
@@ -821,6 +830,8 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
     if (need_tangent) {
         Mat24 ke = Mat24::Zero();
         if (!c3d8i_lg_analytic_tangent(core, E, nu, geometry_stress, ke)) {
+            result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Condensation,
+                element::Configuration::TrialEndpoint, "C3D8I analytic tangent condensation failed");
             return result;  // 切线退化/奇异 -> cutback, 不产出不一致切线
         }
         // 对称化（装配端 LDLT 只读下三角会静默对称化）
@@ -856,6 +867,8 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
             core.dFbar[static_cast<size_t>(ip)] * fbar_n[static_cast<size_t>(ip)];
         const double det_fbar = fbar.determinant();
         if (!std::isfinite(det_fbar) || det_fbar <= 0.0) {
+            result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialEndpoint, "C3D8I accumulated enhanced deformation gradient is degenerate or inverted");
             return result;  // 累计变形梯度翻转或退化 -> cutback
         }
         for (int r = 0; r < 3; ++r) {
@@ -871,7 +884,7 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
     result.trial.evol = core.evol;
     result.trial.initialized = true;
 
-    result.geom_ok = true;
+    result.eval_ok = true;
     return result;
 }
 

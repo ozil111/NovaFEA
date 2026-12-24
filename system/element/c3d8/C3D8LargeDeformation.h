@@ -9,6 +9,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "element/ElementFailure.h"
 #include "element/GeometryStressSource.h"
 
 // -------------------------------------------------------------------
@@ -21,7 +22,7 @@
 // 算法约定对齐 tet4_lg（docs/validation/tet4-lg-algorithm-diff-20261106.md）
 // 与 c3d8r_lg 的 Hughes-Winget 路径，扩展到逐积分点：
 //   - 每点三构形 Jacobian：J0（初始）、J_mid、J_end；任一点
-//     detJ 非有限/非正（或相对初始体积退化）→ geom_ok=false，
+//     detJ 非有限/非正（或相对初始体积退化）→ eval_ok=false，
 //     调用方触发 cutback（对应 UEL pnewdt 语义，覆盖 LG12 行为护栏）；
 //   - 每点 HW 增量运动学：H = grad_mid(u_trial - u_n)，
 //     de = sym(H)（Voigt 工程剪），W = skew(H)，
@@ -43,7 +44,7 @@
 //     evol = Σ w·detJ_end）。
 //
 // 接口约定与 c3d8r_lg::compute_c3d8r_lg_element / tet4_lg 对齐
-// (geom_ok=false -> 调用方 cutback; trial 由调用方在增量收敛后提交)。
+// (eval_ok=false -> 调用方 cutback; trial 由调用方在增量收敛后提交)。
 // -------------------------------------------------------------------
 
 namespace c3d8_lg {
@@ -58,7 +59,8 @@ namespace c3d8_lg {
 using GeometryStressSource = element::GeometryStressSource;
 
 struct C3D8FullLGElementResult {
-    bool geom_ok = false;        // false -> 调用方触发 cutback (同 UEL pnewdt)
+    element::ElementFailure evaluation_failure;  // 单元求值失败（几何/运动学/凝聚等）
+    bool eval_ok = false;  // false -> 调用方按 evaluation_failure 处置（可缩步或终止）
     bool tangent_valid = false;  // need_tangent 且成功计算时为 true
     double ke[24 * 24] = {};     // row-major 切线刚度 K_t
     double f_int[24] = {};       // 内力（正号，对应 UEL rhs 的相反数）
@@ -75,7 +77,7 @@ struct C3D8FullLGElementResult {
  * @param need_tangent   是否计算切线（Newton 残差阶段可为 false）
  * @param geometry_stress 几何切线使用的应力来源（见 GeometryStressSource）；
  *                        由分析流程按增量内线性求解计数选择
- * @return 结果结构体；geom_ok=false 时其余输出无意义
+ * @return 结果结构体；eval_ok=false 时其余输出无意义
  */
 C3D8FullLGElementResult compute_c3d8_lg_element(
     const double* coords0,

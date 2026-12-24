@@ -20,6 +20,8 @@
 #include "C3D8RLargeDeformation.h"
 
 #include "C3D8RLGConstants.h"
+#include "element/ElementGeometryCheck.h"
+#include "element/hex8/Hex8Geometry.h"
 
 #include "element/large_deformation/HughesWinget.h"
 #include "element/large_deformation/SpatialOperator.h"
@@ -59,7 +61,9 @@ double det3(const Matrix3d& J) {
 // 即 JINV(i,j) = cofactor(j,i)/det —— 数值上等于标准逆矩阵。
 void jacobian_inverse(const Matrix3d& J, double& detj, Matrix3d& Jinv) {
     detj = det3(J);
-    if (std::abs(detj) < 1.0e-20) {
+    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
+    if (!std::isfinite(detj) || !std::isfinite(hadamard) ||
+        !(std::abs(detj) > element::geometry_check::kMinRelDet * hadamard)) {
         Jinv.setZero();
         return;
     }
@@ -75,37 +79,32 @@ void jacobian_inverse(const Matrix3d& J, double& detj, Matrix3d& Jinv) {
     Jinv(2, 2) = (J(0, 0) * J(1, 1) - J(0, 1) * J(1, 0)) / d;
 }
 
-// Fortran JACOBIAN_CENTER: J = (XiI^T * X / 8)^T,  J(i,j) = dX_i/dxi_j
+// Fortran JACOBIAN_CENTER: J(i,j) = dX_i/dxi_j (shared hex8 shape derivatives)
 Matrix3d jacobian_center(const Mat83& coords) {
+    double dxi[8], deta[8], dzeta[8];
+    element::hex8::shape_derivatives(0.0, 0.0, 0.0, dxi, deta, dzeta);
     Matrix3d t = Matrix3d::Zero();
-    for (int j = 0; j < 3; ++j) {
+    for (int a = 0; a < 8; ++a) {
         for (int i = 0; i < 3; ++i) {
-            double s = 0.0;
-            for (int a = 0; a < 8; ++a) {
-                s += kXiI[j][a] * coords(a, i);
-            }
-            t(i, j) = s;
+            t(i, 0) += coords(a, i) * dxi[a];
+            t(i, 1) += coords(a, i) * deta[a];
+            t(i, 2) += coords(a, i) * dzeta[a];
         }
     }
-    return t * kOneOverEight;
+    return t;
 }
 
 // Fortran JACOBIAN_AT_POINT
 void jacobian_at_point(double xi, double eta, double zeta,
                        const Mat83& X, Matrix3d& JAC, double& detj) {
-    double dNdxi[8][3];
+    double dxi[8], deta[8], dzeta[8];
+    element::hex8::shape_derivatives(xi, eta, zeta, dxi, deta, dzeta);
+    JAC.setZero();
     for (int a = 0; a < 8; ++a) {
-        dNdxi[a][0] = kOneOverEight * kXiI[0][a] * (1.0 + eta * kXiI[1][a]) * (1.0 + zeta * kXiI[2][a]);
-        dNdxi[a][1] = kOneOverEight * kXiI[1][a] * (1.0 + xi * kXiI[0][a]) * (1.0 + zeta * kXiI[2][a]);
-        dNdxi[a][2] = kOneOverEight * kXiI[2][a] * (1.0 + xi * kXiI[0][a]) * (1.0 + eta * kXiI[1][a]);
-    }
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            double s = 0.0;
-            for (int a = 0; a < 8; ++a) {
-                s += dNdxi[a][j] * X(a, i);
-            }
-            JAC(i, j) = s;
+        for (int i = 0; i < 3; ++i) {
+            JAC(i, 0) += dxi[a] * X(a, i);
+            JAC(i, 1) += deta[a] * X(a, i);
+            JAC(i, 2) += dzeta[a] * X(a, i);
         }
     }
     detj = det3(JAC);
@@ -220,17 +219,21 @@ void calc_dmat(Mat66& D, double E, double nu) {
 // Fortran POLAR_DECOMP_FOR_J0HINV (USE_DIAGONAL_J0_INV=TRUE -> R=I)
 // 注意: U_diag_inv(i,i) = 1/||J0_T 第 i 行|| = 1/||JAC_REF 第 i 列||
 void polar_decomp_for_j0hinv(const Matrix3d& J0T, Matrix3d& R, Matrix3d& U_diag_inv) {
-    constexpr double kSmall = 1.0e-20;
-    double jn[3];
+    constexpr double kSmallRel = 1.0e-20;
+    double s2[3];
     for (int i = 0; i < 3; ++i) {
-        jn[i] = std::sqrt(J0T(i, 0) * J0T(i, 0)
-                        + J0T(i, 1) * J0T(i, 1)
-                        + J0T(i, 2) * J0T(i, 2) + kSmall);
+        s2[i] = J0T(i, 0) * J0T(i, 0) + J0T(i, 1) * J0T(i, 1)
+              + J0T(i, 2) * J0T(i, 2);
     }
+    const double smax2 = std::max({s2[0], s2[1], s2[2]});
+    const double floor2 = kSmallRel * smax2;
     U_diag_inv.setZero();
-    U_diag_inv(0, 0) = 1.0 / jn[0];
-    U_diag_inv(1, 1) = 1.0 / jn[1];
-    U_diag_inv(2, 2) = 1.0 / jn[2];
+    if (smax2 > 0.0) {
+        for (int i = 0; i < 3; ++i) {
+            const double jn = std::sqrt(std::max(s2[i], floor2));
+            U_diag_inv(i, i) = 1.0 / jn;
+        }
+    }
     R.setIdentity();
 }
 
@@ -374,6 +377,7 @@ void calc_k_matrices(const Mat66& c_tilde, double vol, double geom_k_scale,
 void invert_6x6_full(const Mat66& A, Mat66& Ainv) {
     Mat66 work = A;
     Ainv.setIdentity();
+    const double tol = 1.0e-20 * A.cwiseAbs().maxCoeff();
     for (int k = 0; k < 6; ++k) {
         double pivot = std::abs(work(k, k));
         int p = k;
@@ -383,7 +387,7 @@ void invert_6x6_full(const Mat66& A, Mat66& Ainv) {
                 p = i;
             }
         }
-        if (pivot < 1.0e-20) {
+        if (!std::isfinite(pivot) || !(pivot > tol)) {
             Ainv.setZero();
             return;
         }
@@ -406,8 +410,10 @@ void invert_6x6_full(const Mat66& A, Mat66& Ainv) {
 // Fortran INVERT_6X6_DIAGONAL
 void invert_6x6_diagonal(const Mat66& A, Mat66& Ainv) {
     Ainv.setZero();
+    const double tol = 1.0e-20 * A.diagonal().cwiseAbs().maxCoeff();
     for (int i = 0; i < 6; ++i) {
-        if (std::abs(A(i, i)) < 1.0e-20) {
+        const double v = std::abs(A(i, i));
+        if (!std::isfinite(v) || !(v > tol)) {
             Ainv.setZero();
             return;
         }
@@ -807,11 +813,15 @@ void compute_puso51_recursive_stab(const Mat83& x_start, const Vec24& du_inc,
 
     Mat83 x_end;
     double dndxi[8][3];
+    double dxi_0[8], deta_0[8], dzeta_0[8];
+    element::hex8::shape_derivatives(0.0, 0.0, 0.0, dxi_0, deta_0, dzeta_0);
     for (int a = 0; a < 8; ++a) {
         for (int i = 0; i < 3; ++i) {
             x_end(a, i) = x_start(a, i) + du_inc(3 * a + i);
-            dndxi[a][i] = kOneOverEight * kXiI[i][a];
         }
+        dndxi[a][0] = dxi_0[a];
+        dndxi[a][1] = deta_0[a];
+        dndxi[a][2] = dzeta_0[a];
     }
     Mat83 bii_start;
     double vol_start;
@@ -1117,13 +1127,13 @@ void compute_volume_hessian(const Mat83& X, Mat2424& hessian) {
         for (int jg = 0; jg < 2; ++jg) {
             for (int kg = 0; kg < 2; ++kg) {
                 Mat83 dn;
+                double dxi[8], deta[8], dzeta[8];
+                element::hex8::shape_derivatives(pts[ig], pts[jg], pts[kg],
+                                                 dxi, deta, dzeta);
                 for (int a = 0; a < 8; ++a) {
-                    dn(a, 0) = kOneOverEight * kXiI[0][a]
-                        * (1.0 + pts[jg] * kXiI[1][a]) * (1.0 + pts[kg] * kXiI[2][a]);
-                    dn(a, 1) = kOneOverEight * kXiI[1][a]
-                        * (1.0 + pts[ig] * kXiI[0][a]) * (1.0 + pts[kg] * kXiI[2][a]);
-                    dn(a, 2) = kOneOverEight * kXiI[2][a]
-                        * (1.0 + pts[ig] * kXiI[0][a]) * (1.0 + pts[jg] * kXiI[1][a]);
+                    dn(a, 0) = dxi[a];
+                    dn(a, 1) = deta[a];
+                    dn(a, 2) = dzeta[a];
                 }
                 // J(i,j) = sum_a X(a,i) * dN_a/dxi_j
                 const Matrix3d jac = X.transpose() * dn;
@@ -1307,7 +1317,26 @@ C3D8LGElementResult compute_c3d8r_lg_element(
         }
     }
 
-    // CHECK_HEX_CONFIGURATIONS: 中心 + 2x2x2 高斯点 detJ 全部为正
+    // 统一几何采样 (center + 8 Gauss + 8 corners): reference / midpoint / endpoint.
+    {
+        auto check_config = [&](const Mat83& X, element::Configuration config) {
+            double raw[24];
+            for (int a = 0; a < 8; ++a) {
+                for (int i = 0; i < 3; ++i) raw[3 * a + i] = X(a, i);
+            }
+            return element::check_geometry_configuration(
+                element::hex8::geometry_spec(), raw, config,
+                &result.evaluation_failure);
+        };
+        if (!check_config(x0, element::Configuration::Reference) ||
+            !check_config(x_mid, element::Configuration::TrialMidpoint) ||
+            !check_config(x_np1, element::Configuration::TrialEndpoint)) {
+            return result;
+        }
+    }
+
+    // CHECK_HEX_CONFIGURATIONS: 保留 C3D8R 相对参考构形的体积阈值
+    // (中心 + 2x2x2 高斯点 detJ > 1e-12 * |det_ref_center|).
     {
         auto check_one = [](const Mat83& X, double& det_center, double& min_det) {
             Matrix3d jac;
@@ -1329,14 +1358,23 @@ C3D8LGElementResult compute_c3d8r_lg_element(
         check_one(x0, det_ref, min_ref);
         check_one(x_mid, det_mid, min_mid);
         check_one(x_np1, det_np1, min_np1);
-        const double ref_tol = std::max(1.0e-12 * std::abs(det_ref), 1.0e-30);
-        result.geom_ok = det_ref > ref_tol && min_ref > ref_tol
-            && det_mid > ref_tol && min_mid > ref_tol
-            && det_np1 > ref_tol && min_np1 > ref_tol;
-        if (!result.geom_ok) {
+        const double ref_tol = 1.0e-12 * det_ref;
+        const bool ref_ok = det_ref > ref_tol && min_ref > ref_tol;
+        const bool mid_ok = det_mid > ref_tol && min_mid > ref_tol;
+        const bool end_ok = det_np1 > ref_tol && min_np1 > ref_tol;
+        if (!ref_ok || !mid_ok || !end_ok) {
+            const element::Configuration config =
+                !ref_ok ? element::Configuration::Reference
+                : !mid_ok ? element::Configuration::TrialMidpoint
+                          : element::Configuration::TrialEndpoint;
+            result.evaluation_failure = element::make_formula_failure(
+                element::ElementFailureKind::Kinematics, config,
+                "C3D8R relative reference-volume threshold failed "
+                "(center/Gauss detJ <= 1e-12 * |detJ_ref_center|)");
             return result;
         }
     }
+    result.eval_ok = true;
 
     // ---- Phase B: 参考构形 B-bar 与材料矩阵 ----
     Mat83 bii_0;

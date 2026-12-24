@@ -7,8 +7,11 @@
  * Author: Xiaotong Wang (or NovaFEA Team)
  */
 #include "C3D6StiffnessMatrix.h"
+#include "../ElementFailure.h"
+#include "C3D6Geometry.h"
 #include "../../../data_center/components/mesh_components.h"
 #include <spdlog/spdlog.h>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <stdexcept>
@@ -28,40 +31,7 @@ namespace {
 constexpr int kNodes = 6;
 constexpr int kDofs = 18;
 
-// 轴向两点 Gauss：t = ±1/√3，权重 1
-constexpr double kGauss = 0.57735026918962576451;  // 1/√3
-// 三角形重心 (r,s) = (1/3, 1/3)；参数三角形面积 1/2 × 轴向 Gauss 权重 1
-constexpr double kCentroid = 1.0 / 3.0;
-constexpr double kWeight = 0.5;
-
-// detJ 奇异性判定（几何相对准则，与 C3D8 核一致）：
-//   detJ < kMinRelDetJ · ‖J₀‖·‖J₁‖·‖J₂‖（Hadamard 上界）视为近奇异。
-constexpr double kMinRelDetJ = 1.0e-12;
-
-// -------------------------------------------------------------------
-// 形函数与参数导数 ∂N_A/∂r, ∂N_A/∂s, ∂N_A/∂t（6 个节点）
-// -------------------------------------------------------------------
-void shape_functions_and_derivatives(
-    double r, double s, double t,
-    double (&N)[kNodes],
-    double (&dNdr)[kNodes], double (&dNds)[kNodes], double (&dNdt)[kNodes]
-) {
-    const double L[3]     = {1.0 - r - s, r, s};
-    const double dLdr[3]  = {-1.0, 1.0, 0.0};
-    const double dLds[3]  = {-1.0, 0.0, 1.0};
-    for (int i = 0; i < 3; ++i) {
-        // 底面节点 1..3：L_i (1-t)/2
-        N[i]      = L[i] * (1.0 - t) / 2.0;
-        dNdr[i]   = dLdr[i] * (1.0 - t) / 2.0;
-        dNds[i]   = dLds[i] * (1.0 - t) / 2.0;
-        dNdt[i]   = -L[i] / 2.0;
-        // 顶面节点 4..6：L_i (1+t)/2
-        N[3 + i]     = L[i] * (1.0 + t) / 2.0;
-        dNdr[3 + i]  = dLdr[i] * (1.0 + t) / 2.0;
-        dNds[3 + i]  = dLds[i] * (1.0 + t) / 2.0;
-        dNdt[3 + i]  = L[i] / 2.0;
-    }
-}
+using namespace element::wedge6;
 
 // -------------------------------------------------------------------
 // 单个积分点处的物理梯度与 Jacobian 行列式
@@ -90,12 +60,8 @@ bool gradients_at_point(
     }
 
     detJ = J.determinant();
-    if (!std::isfinite(detJ) || detJ <= 0.0) {
-        return false;  // 非有限 / 非正 Jacobian，由调用者报错
-    }
-    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
-    if (detJ < kMinRelDetJ * hadamard) {
-        return false;  // 近奇异 Jacobian（相对意义下），由调用者报错
+    if (!element::geometry_check::check_jacobian(J).ok) {
+        return false;  // 非有限 / 非正 / 相对奇异 Jacobian，由调用者报错
     }
 
     // 物理梯度 g = J^{-T} q（q 为参数梯度）
@@ -188,6 +154,19 @@ void compute_c3d6_stiffness_matrix(
     if (!gather_reference_coords(registry, connectivity, coords)) {
         throw std::runtime_error("C3D6 element " + std::to_string(eid) +
                                  ": node missing Position component");
+    }
+    {
+        std::array<double, 18> raw{};
+        for (int a = 0; a < 6; ++a)
+            for (int c = 0; c < 3; ++c) raw[static_cast<size_t>(3 * a + c)] = coords(a, c);
+        const auto check = element::geometry_check::check_element(
+            element::wedge6::geometry_spec(), raw.data());
+        if (!check.ok) {
+            const auto failure = element::make_geometry_failure(check, element::Configuration::Reference);
+            throw std::runtime_error(
+                "C3D6 element " + std::to_string(eid) + ": invalid geometry: " +
+                element::describe_failure(failure));
+        }
     }
 
     // 3. 两个积分点：三角形重心 × t = ∓1/√3（IP1 对应 t<0，IP2 对应 t>0，

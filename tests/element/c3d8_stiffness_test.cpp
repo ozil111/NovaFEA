@@ -28,6 +28,7 @@
 
 #include "components/mesh_components.h"
 #include "element/c3d8/C3D8StiffnessMatrix.h"
+#include "element/c3d8r/C3D8RStiffnessMatrix.h"
 
 namespace {
 
@@ -223,4 +224,38 @@ TEST(C3D8StiffnessGeometry, NegativeJacobianIsRejected) {
     EXPECT_THROW(
         compute_c3d8_stiffness_matrix(registry, element, isotropic_D(kE, kNu), Ke),
         std::runtime_error);
+}
+
+// -------------------------------------------------------------------
+// C3D8R: 公式护栏改为相对特征长度后，边长 1e-7 的微小单元仍被接受
+// （物理体积 1e-21、中心 detJ 1.25e-22，旧绝对阈值 1e-20 会误拒）
+// -------------------------------------------------------------------
+TEST(C3D8RStiffnessGeometry, TinyUndistortedCubeIsAcceptedByRelativeFormulaGuard) {
+    double small_coords[8][3];
+    cube_coords(1.0e-7, small_coords);
+    double unit_coords[8][3];
+    cube_coords(1.0, unit_coords);
+
+    entt::registry small_registry;
+    const entt::entity small_element = make_hex(small_registry, small_coords);
+    entt::registry unit_registry;
+    const entt::entity unit_element = make_hex(unit_registry, unit_coords);
+
+    Eigen::Matrix<double, 24, 24, Eigen::RowMajor> k_small;
+    Eigen::Matrix<double, 24, 24, Eigen::RowMajor> k_unit;
+    const auto D = isotropic_D(kE, kNu);
+    ASSERT_NO_THROW(compute_c3d8r_stiffness_matrix(
+        small_registry, small_element, D, k_small.data()));
+    ASSERT_NO_THROW(compute_c3d8r_stiffness_matrix(
+        unit_registry, unit_element, D, k_unit.data()));
+    EXPECT_TRUE(k_small.allFinite());
+    EXPECT_LE((k_small - 1.0e-7 * k_unit).cwiseAbs().maxCoeff(),
+              1.0e-9 * max_abs(k_small));
+
+    Eigen::Vector<double, 6> stress_small;
+    Eigen::Vector<double, 6> strain_small;
+    double evol_small = 0.0;
+    EXPECT_TRUE(compute_c3d8r_stress_strain(
+        small_registry, small_element, D, stress_small, strain_small, &evol_small));
+    EXPECT_NEAR(evol_small, 8.0 * std::pow(0.5e-7, 3), 1.0e-15 * evol_small);
 }

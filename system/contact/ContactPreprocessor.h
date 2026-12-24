@@ -7,6 +7,7 @@
  */
 #pragma once
 
+#include <functional>
 #include <vector>
 #include <entt/entt.hpp>
 
@@ -21,9 +22,17 @@
 
 struct DataContext;
 struct DofMap;
+namespace element::geometry_check {
+struct GeometrySpec;
+}
 
 class ContactPreprocessor {
 public:
+    /// Resolve the geometry declaration selected for an element. Prepare passes
+    /// the SolvePlan's formulation binding; direct callers may omit it and get
+    /// the same Definition::geometry selection through FormulationRegistry.
+    using GeometryBindingResolver =
+        std::function<const element::geometry_check::GeometrySpec*(entt::entity)>;
     /**
      * @brief Materialize all Contact definition entities into ContactSurfaceData
      * @details Requires (and lazily builds) TopologyData and the contiguous-body
@@ -80,16 +89,21 @@ public:
      *          Position), so this must run before any geometry-dependent
      *          computation. Untied nodes are never moved.
      *          Candidate coordinates must keep every incident solid's
-     *          Jacobian positive (hex center, Gauss points and corners, or
-     *          tet Jacobian). Invalid moves return false before writing
+     *          Jacobian positive according to the geometry declaration selected
+     *          by `geometry_binding` (or the element's formulation Definition
+     *          when omitted). Invalid moves return false before writing
      *          coordinates for that tie; alpha<1/shift is not implemented.
      *          ContactTie entities with mortar_elimination = false are
      *          skipped here (handled by build_tie_pairs).
      * @param registry EnTT registry with the parsed model
+     * @param geometry_binding geometry declaration selected by prepare (empty:
+     *        resolve from the element's formulation Definition)
      * @return true on success; false when a tie definition yields no usable
      *         faces (caller aborts with a diagnostic).
      */
-    static bool build_tie_mortar(entt::registry& registry);
+    static bool build_tie_mortar(
+        entt::registry& registry,
+        const GeometryBindingResolver& geometry_binding = {});
 
     /**
      * @brief Expand the materialized mortar tie rows into scalar

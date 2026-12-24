@@ -65,7 +65,7 @@ TEST(C3D8LargeDeformation, Lg09SecondIncrementPredictorK253U2MatchesAbaqus) {
         /*need_tangent=*/true, /*write_trial=*/false, internal_force, &tangent,
         element::GeometryStressSource::RotatedCommittedStress);
     ASSERT_TRUE(assembly.ok) << assembly.first_error;
-    ASSERT_TRUE(assembly.geom_ok);
+    ASSERT_TRUE(assembly.eval_ok);
     const auto kff = nonlinearstatic::reduce_to_free(
         tangent, constraints.old_to_free, constraints.nfree);
 

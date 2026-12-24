@@ -69,6 +69,7 @@ lake build
 | `NovaFEA/Theorems/Extension.lean` | 07 阶段扩展 A：同拓扑新公式 C3D8I 的逐层演练（回放 `547a075`、`a105300`） |
 | `NovaFEA/Theorems/ExtensionContact.lean` | 07 阶段一般接触 ALM 乘子的增广、失败与续算（回放 `8d743cb`） |
 | `NovaFEA/Theorems/ExtensionHistory.lean` | 07 阶段扩展 B：单元历史（累计 F̄）的逐层演练（回放 `b496cb7`） |
+| `NovaFEA/Theorems/FailureSemantics.lean` | 单元求值失败契约：几何/运动学/凝聚/材料分类、构形到 fatal/retryable 的映射、fatal 优先与失败不提交候选 |
 | `CONTRACT_INDEX.md` | 契约索引：从「我要改什么」到「查哪个定义、证明什么、跑哪些测试」 |
 
 ## 模型与 C++ 的对应

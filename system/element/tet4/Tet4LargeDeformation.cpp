@@ -23,6 +23,8 @@
 
 #include "Tet4LargeDeformation.h"
 
+#include "Tet4Geometry.h"
+
 #include <Eigen/Dense>
 #include <Eigen/Eigenvalues>
 
@@ -49,7 +51,7 @@ double tet4_gradients(const double* x, double grad[4][3]) {
         }
     }
     const double det = t.determinant();
-    if (!std::isfinite(det) || std::abs(det) < 1.0e-20) {
+    if (!std::isfinite(det) || det == 0.0) {
         return det;
     }
     const Matrix3d t_inv = t.inverse();
@@ -87,6 +89,7 @@ Mat6 tet4_dmat(double e, double nu) {
 // HW 核心计算结果 (FD 切线复用)。
 struct Tet4LGCore {
     bool ok = false;
+    element::ElementFailure evaluation_failure;
     Matrix3d sigma = Matrix3d::Zero();  // trial Cauchy 应力
     double v_end = 0.0;                 // 当前构形体积
     double f_int[12] = {};              // 当前构形内力
@@ -110,12 +113,23 @@ Tet4LGCore tet4_lg_core(const double* coords0, const double* u_n,
     const double det0 = tet4_gradients(coords0, g0);
     const double det_mid = tet4_gradients(x_mid, g_mid);
     const double det_end = tet4_gradients(x_end, g_end);
-    // 翻转检查: det F = det T / det T0, 中点与终点构形均须有效。
+    // 翻转检查: det F = det T / det T0 (保留符号), 中点与终点构形均须有效。
     const double jac_mid = det_mid / det0;
     const double jac_end = det_end / det0;
-    if (!std::isfinite(det0) || std::abs(det0) < 1.0e-20
-        || !(jac_mid > 1.0e-12) || !std::isfinite(jac_mid)
-        || !(jac_end > 1.0e-12) || !std::isfinite(jac_end)) {
+    // Tet4 内核的 T 以 (X_i - X_4) 为行，det(T) < 0 对应正有向体积。
+    if (!std::isfinite(det0) || !(det0 < 0.0)) {
+        core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::Reference, "Tet4 reference oriented volume is invalid");
+        return core;
+    }
+    if (!(jac_mid > 1.0e-12) || !std::isfinite(jac_mid)) {
+        core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialMidpoint, "Tet4 trial midpoint volume ratio det(F) <= 1e-12");
+        return core;  // 退化/当前构形翻转 -> cutback
+    }
+    if (!(jac_end > 1.0e-12) || !std::isfinite(jac_end)) {
+        core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialEndpoint, "Tet4 trial endpoint volume ratio det(F) <= 1e-12");
         return core;  // 退化/当前构形翻转 -> cutback
     }
 
@@ -182,6 +196,25 @@ Tet4LGElementResult compute_tet4_lg_element(
 {
     Tet4LGElementResult result;
 
+    // --- 0) 统一几何采样: reference / trial midpoint / trial endpoint ---
+    double x_n[12], x_mid[12], x_end[12];
+    for (int i = 0; i < 12; ++i) {
+        x_n[i] = coords0[i] + u_n[i];
+        x_mid[i] = x_n[i] + 0.5 * (u_trial[i] - u_n[i]);
+        x_end[i] = coords0[i] + u_trial[i];
+    }
+    if (!element::check_geometry_configuration(element::tet4::geometry_spec(), coords0,
+        element::Configuration::Reference,
+        &result.evaluation_failure) ||
+        !element::check_geometry_configuration(element::tet4::geometry_spec(), x_mid,
+        element::Configuration::TrialMidpoint,
+        &result.evaluation_failure) ||
+        !element::check_geometry_configuration(element::tet4::geometry_spec(), x_end,
+        element::Configuration::TrialEndpoint,
+        &result.evaluation_failure)) {
+        return result;
+    }
+
     // --- 1) 初始构形几何: 形函数梯度 (LE 输出用) ---
     Eigen::Matrix3d T;
     for (int i = 0; i < 3; ++i) {
@@ -190,8 +223,10 @@ Tet4LGElementResult compute_tet4_lg_element(
         }
     }
     const double det_t = T.determinant();
-    const double v0 = std::abs(det_t) / 6.0;
-    if (!(v0 > 1.0e-20) || !std::isfinite(v0) || std::abs(det_t) < 1.0e-20) {
+    const double v0 = -det_t / 6.0;
+    if (!(det_t < 0.0) || !std::isfinite(det_t)) {
+        result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
+                element::Configuration::Reference, "Tet4 reference oriented volume is invalid");
         return result;  // 退化/无效初始单元
     }
     const Eigen::Matrix3d t_inv = T.inverse();
@@ -222,6 +257,7 @@ Tet4LGElementResult compute_tet4_lg_element(
     // --- 3) HW 中点增量 + 当前构形内力 ---
     const Tet4LGCore core = tet4_lg_core(coords0, u_n, s_n, u_trial, E, nu);
     if (!core.ok) {
+        result.evaluation_failure = core.evaluation_failure;
         return result;  // 中点/终点构形翻转 (detJ 失效) -> cutback
     }
     for (int i = 0; i < 12; ++i) {
@@ -255,6 +291,8 @@ Tet4LGElementResult compute_tet4_lg_element(
         const double h_floor = 1.0e4 * std::numeric_limits<double>::epsilon() * x_mag;
         const double h_step = std::max(1.0e-5 * l_max, h_floor);
         if (!std::isfinite(l_max) || !(h_step > 0.0) || !std::isfinite(h_step)) {
+            result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialEndpoint, "Tet4 tangent perturbation scale is invalid");
             return result;  // 无有效局部尺度 -> cutback, 不产出无意义切线
         }
         Mat12 ke = Mat12::Zero();
@@ -268,6 +306,8 @@ Tet4LGElementResult compute_tet4_lg_element(
             const Tet4LGCore rp = tet4_lg_core(coords0, u_n, s_n, u_plus, E, nu);
             const Tet4LGCore rm = tet4_lg_core(coords0, u_n, s_n, u_minus, E, nu);
             if (!rp.ok || !rm.ok) {
+                result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
+                element::Configuration::TrialEndpoint, "Tet4 tangent FD perturbation configuration is degenerate");
                 return result;  // 扰动构形失效 -> cutback, 不产出不一致切线
             }
             for (int i = 0; i < 12; ++i) {
@@ -328,7 +368,7 @@ Tet4LGElementResult compute_tet4_lg_element(
     result.trial.evol = core.v_end;
     result.trial.initialized = true;
 
-    result.geom_ok = true;
+    result.eval_ok = true;
     return result;
 }
 
