@@ -15,17 +15,22 @@
 // participating main nodes are the nodes of the main facet owning p, with the
 // main facet shape functions at p as constraint coefficients:
 //
-//     u_s = sum_i [ N_i(xi_p) I - h grad_s N_i(xi_p) (x) n ] u_i
+//     u_s = sum_i [ N_i(xi_p) I - h grad_s N_i(xi_c) (x) n ] u_i
 //
 // The second term accounts for the initial signed normal offset h =
 // (X_s - X_p) . n rotating with the main facet normal n (Abaqus/Standard
 // "Accounting for an Offset between Tied Surfaces"); it vanishes for h = 0.
+// xi_p is the plane-projection parent coordinate (extrapolated when the
+// projection falls outside the facet), while xi_c is the closest point used
+// for distance/tolerance and for the normal-rotation gradient; both coincide
+// when the projection lies inside the facet.
 // The rows are consumed by the shared exact elimination
 // (tiemortar::solve_with_tie_elimination / TieEliminationTransform).
 //
 // Scope (first version): linear main facets (T3/Q4) in the reference
 // configuration, planar-facet projection, closest point clamped to the facet
-// boundary. Quadratic facets are not covered.
+// boundary for the search, shape functions extrapolated beyond the boundary.
+// Quadratic facets are not covered.
 
 #pragma once
 
@@ -68,10 +73,13 @@ struct NodeTieWeights {
  * @brief Assemble the node-to-surface tie weights
  * @details For each secondary node the main facet with the smallest distance
  *          is selected (ties keep the first facet in input order, so the
- *          result is deterministic); within a facet the closest point is the
- *          plane projection when it lies inside the facet, otherwise the
- *          closest point on the facet boundary edges. The weights are the
- *          main facet shape functions at that point (they sum to one).
+ *          result is deterministic); within a facet the closest point used
+ *          for the distance is the plane projection when it lies inside the
+ *          facet, otherwise the closest point on the facet boundary edges.
+ *          The displacement weights are the main facet shape functions at the
+ *          plane-projection parent coordinates (extrapolated when outside the
+ *          facet, they still sum to one); the normal-rotation coupling keeps
+ *          the surface gradient at the closest point.
  * @param master_facets  main surface facets (reference configuration)
  * @param master_nodes   facet-local main node ids, -1 padded beyond nnodes
  * @param slave_positions / slave_ids  parallel secondary node arrays

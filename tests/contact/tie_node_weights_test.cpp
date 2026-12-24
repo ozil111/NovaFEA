@@ -82,12 +82,16 @@ TEST(TieNodeWeights, OffCenterPointUsesBilinearWeights) {
     EXPECT_NEAR(total, 1.0, 1e-12);
 }
 
-TEST(TieNodeWeights, PointOutsideTheFacetClampsToTheBoundary) {
-    // Projection falls outside the square: the closest point lies on edge BC.
+TEST(TieNodeWeights, PointOutsideTheFacetExtrapolatesShapeFunctions) {
+    // Projection falls outside the square: the closest point lies on edge BC
+    // (distance 0.5), while the plane-projection parent coordinate is
+    // (2, 0), so the weights extrapolate linearly: -0.25/0.75/0.75/-0.25.
     const auto w = tie_one(unit_square(), {1, 2, 3, 4}, Vec3(1.5, 0.5, 0.0), 9);
     ASSERT_EQ(w.rows.size(), 1u);
-    EXPECT_NEAR(weight_of(w.rows[0], 2), 0.5, 1e-12);
-    EXPECT_NEAR(weight_of(w.rows[0], 3), 0.5, 1e-12);
+    EXPECT_NEAR(weight_of(w.rows[0], 1), -0.25, 1e-12);
+    EXPECT_NEAR(weight_of(w.rows[0], 2), 0.75, 1e-12);
+    EXPECT_NEAR(weight_of(w.rows[0], 3), 0.75, 1e-12);
+    EXPECT_NEAR(weight_of(w.rows[0], 4), -0.25, 1e-12);
     EXPECT_NEAR(w.rows[0].distance, 0.5, 1e-12);
 }
 
@@ -193,6 +197,34 @@ TEST(TieNodeWeights, NormalOffsetCouplesMasterNormalDisplacement) {
         sum += row.offset_weights[i];
     }
     EXPECT_TRUE(sum.isZero(1e-12));
+}
+
+// Outside the facet the displacement weights extrapolate from the plane
+// projection (2, 2), but the normal-rotation coupling keeps the gradient at
+// the closest boundary point (1, 1).
+TEST(TieNodeWeights, OutsideFacetKeepsBoundaryGradientForOffsetCoupling) {
+    const double h = 0.1;
+    const auto w =
+        tie_one(unit_square(), {1, 2, 3, 4}, Vec3(1.5, 1.5, h), 9);
+    ASSERT_EQ(w.rows.size(), 1u);
+    const auto& row = w.rows[0];
+    EXPECT_NEAR(weight_of(row, 1), 0.25, 1e-12);
+    EXPECT_NEAR(weight_of(row, 2), -0.75, 1e-12);
+    EXPECT_NEAR(weight_of(row, 3), 2.25, 1e-12);
+    EXPECT_NEAR(weight_of(row, 4), -0.75, 1e-12);
+    ASSERT_EQ(row.offset_masters.size(), 3u);
+
+    // Surface gradient at the corner (1, 1); node 1 has zero gradient:
+    // gx = (0, 0, 1, -1), gy = (0, -1, 1, 0).
+    const double gx[4] = {0.0, 0.0, 1.0, -1.0};
+    const double gy[4] = {0.0, -1.0, 1.0, 0.0};
+    for (int a = 0; a < 4; ++a) {
+        const Eigen::Matrix3d block = offset_of(row, a + 1);
+        Eigen::Matrix3d expected = Eigen::Matrix3d::Zero();
+        expected(0, 2) = -h * gx[a];
+        expected(1, 2) = -h * gy[a];
+        EXPECT_TRUE(block.isApprox(expected, 1e-12)) << a + 1;
+    }
 }
 
 // The coupling changes sign with the signed offset (node below the facet).

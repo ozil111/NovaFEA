@@ -102,22 +102,35 @@ bool facet_surface_frame(const Facet& f, const Vec2& xi, Vec3 grad[4],
 struct Candidate {
     bool valid = false;
     double distance = std::numeric_limits<double>::infinity();
+    /// Closest point (inside the facet, or clamped to its boundary). Drives
+    /// distance, tolerance and the normal-rotation surface gradient.
     Vec2 xi = Vec2::Zero();
+    /// Plane-projection parent coordinates for the displacement shape
+    /// functions; may lie outside the facet domain (extrapolation). Falls
+    /// back to xi when the facet plane or inverse map is unavailable.
+    Vec2 xi_interp = Vec2::Zero();
 };
+
+// Parent coordinates of the orthogonal projection onto the facet plane,
+// without restricting the result to the facet domain.
+bool plane_projection_xi(const Facet& f, const Vec3& x, Vec2& xi) {
+    Vec3 x0, n;
+    if (!mortar::facet_plane(f, x0, n)) {
+        return false;  // degenerate facet
+    }
+    const Vec3 q = x - (x - x0).dot(n) * n;
+    return mortar::facet_inverse(f, q, xi) && xi.allFinite();
+}
 
 Candidate interior_candidate(const Facet& f, const Vec3& x) {
     Candidate c;
-    Vec3 x0, n;
-    if (!mortar::facet_plane(f, x0, n)) {
-        return c;  // degenerate facet
-    }
-    const Vec3 q = x - (x - x0).dot(n) * n;
     Vec2 xi;
-    if (!mortar::facet_inverse(f, q, xi) || !inside_domain(f, xi)) {
+    if (!plane_projection_xi(f, x, xi) || !inside_domain(f, xi)) {
         return c;
     }
     c.valid = true;
     c.xi = xi;
+    c.xi_interp = xi;
     c.distance = (x - facet_point(f, xi)).norm();
     return c;
 }
@@ -147,6 +160,11 @@ Candidate boundary_candidate(const Facet& f, const Vec3& x) {
             best.distance = d;
             best.xi = (1.0 - t) * corner_xi(a, f.nnodes) + t * corner_xi(b, f.nnodes);
         }
+    }
+    if (best.valid) {
+        Vec2 xi_proj;
+        best.xi_interp =
+            plane_projection_xi(f, x, xi_proj) ? xi_proj : best.xi;
     }
     return best;
 }
@@ -213,8 +231,11 @@ NodeTieWeights assemble_node_tie_weights(
         }
 
         const Facet& f = master_facets[best_facet];
+        // Displacement interpolation uses the plane-projection parent
+        // coordinates (extrapolated when the projection lies outside the
+        // facet); the normal-rotation term below stays at the boundary point.
         double N[4];
-        mortar::facet_shape(f, best.xi, N);
+        mortar::facet_shape(f, best.xi_interp, N);
 
         NodeTieRow row;
         row.slave = slave_ids[s];
