@@ -4702,7 +4702,7 @@
     },
     {
       "name": "node2seg_tie_n28_chain",
-      "description": "W3 三块串联链式消元：中间块取薄层 H=0.05，TIE-2 的主面改为中间块底面（POSITION TOLERANCE=0.5），使中块底面节点既是 TIE-1 的从节点又是 TIE-2 的主节点，检查链式消元展开。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "description": "W3 三块串联链式消元：中间块取薄层 H=0.05，TIE-2 的主面改为中间块底面（POSITION TOLERANCE=0.5），使中块底面节点既是 TIE-1 的从节点又是 TIE-2 的主节点，检查链式消元展开；顶块取 3×3 网格、Lx=Ly=0.75，使 TIE-2 从节点投影落在主面面片中心（唯一候选面片），避免等距离面片歧义。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
       "tags": [
         "node2seg",
         "tie",
