@@ -137,31 +137,65 @@ bool TieEliminationTransform::init(int ndof, const std::vector<TieRow>& rows,
             q_to_dof_.push_back(d);
         }
     }
-    return true;
-}
 
-std::vector<std::pair<int, double>> TieEliminationTransform::t_columns(int a) const {
-    std::vector<std::pair<int, double>> cols;
-    auto it = slave_row_.find(a);
-    if (it != slave_row_.end()) {
-        for (const auto& [m, w] : it->second->masters) {
-            const int qm = dof_to_q_[static_cast<size_t>(m)];
-            if (qm >= 0) {
-                cols.emplace_back(qm, w);
-            }
-        }
-    } else if (!is_prescribed_[static_cast<size_t>(a)]) {
-        cols.emplace_back(dof_to_q_[static_cast<size_t>(a)], 1.0);
+    // Cache the sparse T columns once so assembly does not hash-lookup and
+    // allocate per stiffness entry.
+    std::vector<char> is_slave(static_cast<size_t>(ndof), 0);
+    for (const auto& [s, r] : slave_row_) {
+        is_slave[static_cast<size_t>(s)] = 1;
     }
-    return cols;
+    t_offset_.assign(static_cast<size_t>(ndof) + 1, 0);
+    t_entries_.clear();
+    t_entries_.reserve(static_cast<size_t>(ndof));
+    for (int a = 0; a < ndof; ++a) {
+        t_offset_[static_cast<size_t>(a)] =
+            static_cast<int>(t_entries_.size());
+        if (is_slave[static_cast<size_t>(a)]) {
+            for (const auto& [m, w] : slave_row_.at(a)->masters) {
+                const int qm = dof_to_q_[static_cast<size_t>(m)];
+                if (qm >= 0) {
+                    t_entries_.emplace_back(qm, w);
+                }
+            }
+        } else if (!is_prescribed_[static_cast<size_t>(a)]) {
+            t_entries_.emplace_back(dof_to_q_[static_cast<size_t>(a)], 1.0);
+        }
+    }
+    t_offset_[static_cast<size_t>(ndof)] =
+        static_cast<int>(t_entries_.size());
+
+    // Reverse the compressed T columns into per-retained-row source lists
+    // (a ascending) for row-wise T^T K T assembly.
+    const int nret = static_cast<int>(q_to_dof_.size());
+    src_offset_.assign(static_cast<size_t>(nret) + 1, 0);
+    for (const auto& entry : t_entries_) {
+        ++src_offset_[static_cast<size_t>(entry.first) + 1];
+    }
+    for (int q = 0; q < nret; ++q) {
+        src_offset_[static_cast<size_t>(q) + 1] +=
+            src_offset_[static_cast<size_t>(q)];
+    }
+    src_entries_.resize(t_entries_.size());
+    std::vector<int> cursor(src_offset_.begin(), src_offset_.end() - 1);
+    for (int a = 0; a < ndof; ++a) {
+        for (int k = t_offset_[static_cast<size_t>(a)];
+             k < t_offset_[static_cast<size_t>(a) + 1]; ++k) {
+            const auto& entry = t_entries_[static_cast<size_t>(k)];
+            src_entries_[static_cast<size_t>(cursor[entry.first]++)] =
+                {a, entry.second};
+        }
+    }
+    return true;
 }
 
 Eigen::VectorXd TieEliminationTransform::apply_residual(
     const Eigen::VectorXd& R) const {
     Eigen::VectorXd rhs = Eigen::VectorXd::Zero(nretained());
     for (int a = 0; a < ndof_; ++a) {
-        for (const auto& [qi, w] : t_columns(a)) {
-            rhs[qi] += w * R[a];
+        for (int k = t_offset_[static_cast<size_t>(a)];
+             k < t_offset_[static_cast<size_t>(a) + 1]; ++k) {
+            rhs[t_entries_[static_cast<size_t>(k)].first] +=
+                t_entries_[static_cast<size_t>(k)].second * R[a];
         }
     }
     return rhs;
@@ -170,23 +204,72 @@ Eigen::VectorXd TieEliminationTransform::apply_residual(
 Eigen::SparseMatrix<double, Eigen::RowMajor> TieEliminationTransform::apply_tangent(
     const Eigen::SparseMatrix<double, Eigen::RowMajor>& K) const {
     const int nfree = nretained();
-    // K' = T^T K T from triplets (setFromTriplets sums duplicates).
-    std::vector<Eigen::Triplet<double>> triplets;
-    triplets.reserve(static_cast<size_t>(K.nonZeros()));
-    for (int a = 0; a < K.outerSize(); ++a) {
-        for (Eigen::SparseMatrix<double, Eigen::RowMajor>::InnerIterator it(K, a);
-             it; ++it) {
-            const int b = static_cast<int>(it.col());
-            const double v = it.value();
-            for (const auto& [qi, wa] : t_columns(a)) {
-                for (const auto& [qj, wb] : t_columns(b)) {
-                    triplets.emplace_back(qi, qj, wa * v * wb);
+    // K' = T^T K T assembled one output row at a time. A dense per-row
+    // accumulator (sized nfree) collects duplicates in the same order the
+    // previous triplet path summed them, without materializing the expanded
+    // triplet stream or transposing/sorting it.
+    std::vector<double> acc(static_cast<size_t>(nfree), 0.0);
+    std::vector<int> mark(static_cast<size_t>(nfree), -1);
+    std::vector<int> touched;
+    touched.reserve(256);
+
+    std::vector<int> out_outer(static_cast<size_t>(nfree) + 1, 0);
+    std::vector<int> out_inner;
+    std::vector<double> out_values;
+    out_inner.reserve(static_cast<size_t>(K.nonZeros()));
+    out_values.reserve(static_cast<size_t>(K.nonZeros()));
+
+    const auto* k_outer = K.outerIndexPtr();
+    const auto* k_inner = K.innerIndexPtr();
+    const auto* k_value = K.valuePtr();
+
+    for (int qi = 0; qi < nfree; ++qi) {
+        touched.clear();
+        for (int ks = src_offset_[static_cast<size_t>(qi)];
+             ks < src_offset_[static_cast<size_t>(qi) + 1]; ++ks) {
+            const int a = src_entries_[static_cast<size_t>(ks)].first;
+            const double wa = src_entries_[static_cast<size_t>(ks)].second;
+            for (int kk = static_cast<int>(k_outer[a]);
+                 kk < static_cast<int>(k_outer[a + 1]); ++kk) {
+                const int b = static_cast<int>(k_inner[kk]);
+                const double wav = wa * k_value[kk];
+                for (int kb = t_offset_[static_cast<size_t>(b)];
+                     kb < t_offset_[static_cast<size_t>(b) + 1]; ++kb) {
+                    const auto& eb = t_entries_[static_cast<size_t>(kb)];
+                    const int qj = eb.first;
+                    const double w = wav * eb.second;
+                    if (mark[static_cast<size_t>(qj)] != qi) {
+                        mark[static_cast<size_t>(qj)] = qi;
+                        acc[static_cast<size_t>(qj)] = w;
+                        touched.push_back(qj);
+                    } else {
+                        acc[static_cast<size_t>(qj)] += w;
+                    }
                 }
             }
         }
+        std::sort(touched.begin(), touched.end());
+        out_outer[static_cast<size_t>(qi)] =
+            static_cast<int>(out_inner.size());
+        for (int qj : touched) {
+            out_inner.push_back(qj);
+            out_values.push_back(acc[static_cast<size_t>(qj)]);
+        }
     }
+    out_outer[static_cast<size_t>(nfree)] =
+        static_cast<int>(out_inner.size());
+
     Eigen::SparseMatrix<double, Eigen::RowMajor> Kt(nfree, nfree);
-    Kt.setFromTriplets(triplets.begin(), triplets.end());
+    Kt.reserve(static_cast<Eigen::Index>(out_inner.size()));
+    for (int qi = 0; qi < nfree; ++qi) {
+        Kt.startVec(qi);
+        for (int p = out_outer[static_cast<size_t>(qi)];
+             p < out_outer[static_cast<size_t>(qi) + 1]; ++p) {
+            Kt.insertBackByOuterInner(qi, out_inner[static_cast<size_t>(p)]) =
+                out_values[static_cast<size_t>(p)];
+        }
+    }
+    Kt.finalize();
     return Kt;
 }
 

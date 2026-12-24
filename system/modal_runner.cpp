@@ -32,6 +32,9 @@
 #include <Eigen/SparseLU>
 #include <iostream>  // Eigen/MetisSupport uses std::cerr without including it
 #include <Eigen/MetisSupport>
+#if defined(NOVA_PARDISO)
+#include <Eigen/PardisoSupport>
+#endif
 
 #include <array>
 #include <algorithm>
@@ -71,6 +74,22 @@ static AssemblySystem::SparseMatrix build_diagonal_mass(
     return M;
 }
 
+// Dense multi-RHS solve: each RHS column decouples in the triangular solves,
+// so the columns are distributed across OpenMP threads. The factorization is
+// read-only during solve.
+template <typename Factor>
+static Eigen::MatrixXd solve_parallel(const Factor& factor,
+                                      const Eigen::MatrixXd& B) {
+    Eigen::MatrixXd X(B.rows(), B.cols());
+    const int cols = static_cast<int>(B.cols());
+#pragma omp parallel for schedule(dynamic, 1) if (cols > 1)
+    for (int j = 0; j < cols; ++j) {
+        const Eigen::VectorXd rhs = B.col(j);
+        X.col(j) = factor.solve(rhs);
+    }
+    return X;
+}
+
 // Subspace iteration core (Bathe): Z = K^-1 M X, M-orthonormalize,
 // Rayleigh-Ritz on the p x p projection. `k_solve` solves K B = rhs for a
 // dense multi-RHS block. Returns the ascending lowest num_modes eigenvalues.
@@ -82,7 +101,7 @@ static bool subspace_iteration(
     Eigen::VectorXd& eigenvalues_out)
 {
     const int n = static_cast<int>(K.rows());
-    const int p = std::min(n, num_modes + 3);  // buffer for faster convergence
+    const int p = std::min(n, num_modes + 12);  // buffer for faster convergence
 
     std::mt19937 rng(42u);
     std::normal_distribution<double> dist(0.0, 1.0);
@@ -98,18 +117,21 @@ static bool subspace_iteration(
     Eigen::VectorXd lam = Eigen::VectorXd::Zero(p);
     bool converged = false;
     double last_delta = std::numeric_limits<double>::infinity();
+    int last_iter = 0;
 
     for (int iter = 1; iter <= max_iter; ++iter) {
-        // Z = K^-1 (M X): inverse iteration emphasizes the lowest modes.
-        Eigen::MatrixXd Z = k_solve(M * X);
+        last_iter = iter;
+        // Z0 = K^-1 (M X): inverse iteration emphasizes the lowest modes.
+        Eigen::MatrixXd R = M * X;
+        Eigen::MatrixXd Z0 = k_solve(R);
         // Numerical guard: purge non-finite columns.
-        if (!Z.allFinite()) {
+        if (!Z0.allFinite()) {
             spdlog::error("Modal: subspace iteration diverged at step {}.", iter);
             return false;
         }
 
-        // M-orthonormalize via Cholesky of C = Z^T M Z.
-        Eigen::MatrixXd C = Z.transpose() * (M * Z);
+        // M-orthonormalize via Cholesky of C = Z0^T M Z0.
+        Eigen::MatrixXd C = Z0.transpose() * (M * Z0);
         Eigen::LLT<Eigen::MatrixXd> llt(C);
         if (llt.info() != Eigen::Success) {
             spdlog::error("Modal: mass projection lost positive definiteness "
@@ -118,10 +140,12 @@ static bool subspace_iteration(
         }
         Eigen::MatrixXd LiT =
             llt.matrixL().transpose().solve(Eigen::MatrixXd::Identity(p, p));
-        Z = Z * LiT;  // now Z^T M Z = I
+        Eigen::MatrixXd Z = Z0 * LiT;  // now Z^T M Z = I
 
-        // Rayleigh-Ritz on the p x p projection.
-        Eigen::MatrixXd Kp = Z.transpose() * (K * Z);
+        // Rayleigh-Ritz on the p x p projection. K Z0 equals the solve RHS R
+        // (K K^-1 M X = M X), so Z^T K Z = LiT^T (Z0^T R) LiT without forming
+        // the sparse product K * Z.
+        Eigen::MatrixXd Kp = LiT.transpose() * (Z0.transpose() * R) * LiT;
         Eigen::SelfAdjointEigenSolver<Eigen::MatrixXd> es(Kp);
         if (es.info() != Eigen::Success) {
             spdlog::error("Modal: Rayleigh-Ritz eigensolve failed at step {}.", iter);
@@ -153,14 +177,18 @@ static bool subspace_iteration(
         return false;
     }
 
+    spdlog::info("Modal: subspace iteration converged in step {} "
+                 "(last relative change {:.3e}).",
+                 last_iter, last_delta);
     eigenvalues_out = lam.head(num_modes);
     return true;
 }
 
 // Generalized symmetric eigenproblem K phi = lambda M phi for the lowest
-// num_modes eigenvalues. Factorizes K once (LDLT with METIS ordering; AMD /
-// SparseLU fallbacks, same policy family as tie elimination and
-// linearstatic_runner) and runs subspace iteration with it.
+// num_modes eigenvalues. Factorizes K once (MKL PardisoLLT when available,
+// then PardisoLDLT; SimplicialLDLT with METIS ordering and AMD / SparseLU
+// fallbacks, same policy family as tie elimination and linearstatic_runner)
+// and runs subspace iteration with it.
 static bool generalized_subspace_eigen(
     const AssemblySystem::SparseMatrix& K,
     const AssemblySystem::SparseMatrix& M,
@@ -183,13 +211,58 @@ static bool generalized_subspace_eigen(
         num_modes = n;
     }
 
+#if defined(NOVA_PARDISO)
+    {
+        Eigen::PardisoLLT<AssemblySystem::SparseMatrix> pardiso;
+        // The reduced K is symmetric positive definite after SPC/tie
+        // elimination. Skip Pardiso iterative refinement: each subspace RHS is
+        // only projected (Rayleigh-Ritz), and refinement multiplied the solve
+        // cost several-fold without changing the extracted modes beyond
+        // round-off.
+        pardiso.pardisoParameterArray()[7] = 0;
+        pardiso.analyzePattern(K);
+        if (pardiso.info() == Eigen::Success) {
+            pardiso.factorize(K);
+            if (pardiso.info() == Eigen::Success) {
+                return subspace_iteration(
+                    [&pardiso](const Eigen::MatrixXd& B) {
+                        return Eigen::MatrixXd(pardiso.solve(B));
+                    },
+                    K, M, num_modes, eigenvalues_out);
+            }
+        }
+        spdlog::warn("Modal: PardisoLLT failed (info={}); "
+                     "falling back to PardisoLDLT/SimplicialLDLT.",
+                     static_cast<int>(pardiso.info()));
+    }
+    {
+        Eigen::PardisoLDLT<AssemblySystem::SparseMatrix> pardiso;
+        pardiso.analyzePattern(K);
+        if (pardiso.info() == Eigen::Success) {
+            pardiso.factorize(K);
+            if (pardiso.info() == Eigen::Success) {
+                return subspace_iteration(
+                    [&pardiso](const Eigen::MatrixXd& B) {
+                        return Eigen::MatrixXd(pardiso.solve(B));
+                    },
+                    K, M, num_modes, eigenvalues_out);
+            }
+        }
+        spdlog::warn("Modal: PardisoLDLT failed (info={}); "
+                     "falling back to SimplicialLDLT.",
+                     static_cast<int>(pardiso.info()));
+    }
+#endif
+
     Eigen::SimplicialLDLT<AssemblySystem::SparseMatrix, Eigen::Lower,
                           Eigen::MetisOrdering<int>>
         ldlt;
     ldlt.compute(K);
     if (ldlt.info() == Eigen::Success) {
         return subspace_iteration(
-            [&ldlt](const Eigen::MatrixXd& B) { return ldlt.solve(B); },
+            [&ldlt](const Eigen::MatrixXd& B) {
+                return solve_parallel(ldlt, B);
+            },
             K, M, num_modes, eigenvalues_out);
     }
 
@@ -197,7 +270,9 @@ static bool generalized_subspace_eigen(
     ldlt_amd.compute(K);
     if (ldlt_amd.info() == Eigen::Success) {
         return subspace_iteration(
-            [&ldlt_amd](const Eigen::MatrixXd& B) { return ldlt_amd.solve(B); },
+            [&ldlt_amd](const Eigen::MatrixXd& B) {
+                return solve_parallel(ldlt_amd, B);
+            },
             K, M, num_modes, eigenvalues_out);
     }
 

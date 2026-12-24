@@ -577,17 +577,21 @@ public:
     void enforce_rows(Eigen::VectorXd& u) const;
 
 private:
-    /// T columns of global dof a in the retained numbering:
-    ///   non-slave retained a -> {(q(a), 1)}; prescribed -> {} (empty);
-    ///   slave s              -> {(q(m), w)} for each retained master m.
-    std::vector<std::pair<int, double>> t_columns(int a) const;
-
     int ndof_ = 0;
     std::vector<char> is_prescribed_;
     std::vector<TieRow> kept_rows_;                 ///< owning copy (SPC-dropped rows removed)
     std::unordered_map<int, const TieRow*> slave_row_;  ///< dof -> kept_rows_ entry
     std::vector<int> dof_to_q_;
     std::vector<int> q_to_dof_;
+    /// Compressed T columns of each global dof a in the retained numbering:
+    ///   non-slave retained a -> {(q(a), 1)}; prescribed -> {} (empty);
+    ///   slave s              -> {(q(m), w)} for each retained master m.
+    std::vector<int> t_offset_;                     ///< ndof_ + 1 offsets into t_entries_
+    std::vector<std::pair<int, double>> t_entries_;
+    /// Reverse view of T: for each retained dof q, the (global dof a, weight)
+    /// pairs whose T column contributes to q, sorted by a ascending.
+    std::vector<int> src_offset_;                   ///< nretained + 1 into src_entries_
+    std::vector<std::pair<int, double>> src_entries_;
 };
 
 /**
