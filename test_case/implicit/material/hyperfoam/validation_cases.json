@@ -1,0 +1,2698 @@
+{
+  "test_cases": [
+    {
+      "name": "hyperfoam_v1_tet4_comp10_free",
+      "description": "V1 Tet4 自由单轴压缩 10%（u1=-0.1），μ=1, α=2, ν=0.2；Y/Z 横向自由，检验 Newton 横向耦合、主伸长与 J；解析/ Abaqus/NovaFEA 三方对照。",
+      "tags": [
+        "hyperfoam",
+        "tet4",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v1",
+        "compression"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v1_tet4_comp30_free",
+      "description": "V1 Tet4 自由单轴压缩 30%（u1=-0.3），μ=1, α=2, ν=0.2；Y/Z 横向自由，检验 Newton 横向耦合、主伸长与 J；解析/ Abaqus/NovaFEA 三方对照。",
+      "tags": [
+        "hyperfoam",
+        "tet4",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v1",
+        "compression"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v1_tet4_comp50_free",
+      "description": "V1 Tet4 自由单轴压缩 50%（u1=-0.5），μ=1, α=2, ν=0.2；Y/Z 横向自由，检验 Newton 横向耦合、主伸长与 J；解析/ Abaqus/NovaFEA 三方对照。",
+      "tags": [
+        "hyperfoam",
+        "tet4",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v1",
+        "compression"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v1_tet4_comp50_locked",
+      "description": "V1 Tet4 锁定横向单轴压缩 50%（u1=-0.5 且 Y/Z 横向位移为 0），μ=1, α=2, ν=0.2；解析 J=0.5、EVOL=J/6、侧向产生压应力；与 comp50_free 成对运行，抓误锁横向与应力度量错误。",
+      "tags": [
+        "hyperfoam",
+        "tet4",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v1",
+        "compression",
+        "locked"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v1_tet4_tens30_free",
+      "description": "V1 Tet4 自由单轴拉伸至 1.3（u1=+0.3），μ=1, α=2, ν=0.2；横向自由收缩，解析/ Abaqus/NovaFEA 三方对照。",
+      "tags": [
+        "hyperfoam",
+        "tet4",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v1",
+        "tension"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v2_tet4_triax_080",
+      "description": "V2 Tet4 等三轴压缩 F=0.8I，μ=1, α=2, ν=0.2；全位移指定（u=(F-I)X），按 S/LE/EVOL 校核（U 不作判据）。",
+      "tags": [
+        "hyperfoam",
+        "tet4",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v2",
+        "affine",
+        "triaxial"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v2_tet4_shear_050",
+      "description": "V2 Tet4 简单剪切 γ=0.5（F=I+0.5 e1⊗e2），μ=1, α=2, ν=0.2；全位移指定，按 S/LE/EVOL 校核剪切伴随法向应力。",
+      "tags": [
+        "hyperfoam",
+        "tet4",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v2",
+        "affine",
+        "shear"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v2_tet4_comp_shear",
+      "description": "V2 Tet4 压缩叠加剪切 F=[[0.8,0.3,0],[0,1,0],[0,0,1]]，μ=1, α=2, ν=0.2；全位移指定，按 S/LE/EVOL 校核。",
+      "tags": [
+        "hyperfoam",
+        "tet4",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v2",
+        "affine",
+        "compression",
+        "shear"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v2_tet4_n2_free_comp50",
+      "description": "V2 Tet4 N=2 自由压缩 50%（μ1=1, α1=2；μ2=0.5, α2=4；ν1=ν2=0.2）；横向由求解器解出（不能套单一 ν 公式），G0=1.5，按 S/LE/EVOL 对照。",
+      "tags": [
+        "hyperfoam",
+        "tet4",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v2",
+        "compression",
+        "free-lateral",
+        "order2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.00030000000000000003
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v2_tet4_nu035_free_comp50",
+      "description": "V2 Tet4 不同泊松比 ν=0.35 自由压缩 50%（N=1, μ=1, α=2）；横向平衡单独求解，按 S/LE/EVOL 对照。",
+      "tags": [
+        "hyperfoam",
+        "tet4",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v2",
+        "compression",
+        "free-lateral",
+        "nu035"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v2_tet4_alpha4_free_comp50",
+      "description": "V2 Tet4 非二次指数 α=4 自由压缩 50%（N=1, μ=1, ν=0.2）；横向平衡单独求解，按 S/LE/EVOL 对照。",
+      "tags": [
+        "hyperfoam",
+        "tet4",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v2",
+        "compression",
+        "free-lateral",
+        "alpha4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v3_c3d8r_affine_triax_080",
+      "description": "V3 C3D8R 规则立方体仿射等三轴压缩 F=0.8I，μ=1, α=2, ν=0.2；全位移指定，按 S/LE/EVOL 与 Tet4 V2 及 Abaqus 对照（仿射通过仅说明均匀响应）。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v3",
+        "affine",
+        "triaxial"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v3_c3d8r_affine_shear_050",
+      "description": "V3 C3D8R 规则立方体仿射简单剪切 γ=0.5，μ=1, α=2, ν=0.2；全位移指定，按 S/LE/EVOL 与 Tet4 V2 及 Abaqus 对照。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v3",
+        "affine",
+        "shear"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v3_c3d8r_affine_comp_shear",
+      "description": "V3 C3D8R 规则立方体仿射压缩叠加剪切 F=[[0.8,0.3,0],[0,1,0],[0,0,1]]，μ=1, α=2, ν=0.2；全位移指定，按 S/LE/EVOL 对照。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v3",
+        "affine",
+        "compression",
+        "shear"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v3_c3d8r_comp50_free",
+      "description": "V3 C3D8R 规则立方体自由压缩 50%（对称面法向约束，x=1 面 u1=-0.5，横向自由），μ=1, α=2, ν=0.2；同 F 应与 Tet4 V1 comp50_free 的 S、EVOL/V0 一致；反力按初始面积由单元测试/后续 RF 核对。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v3",
+        "compression",
+        "free-lateral"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v3_c3d8r_comp50_locked",
+      "description": "V3 C3D8R 规则立方体锁定横向压缩 50%（y/z 面也锁法向位移），μ=1, α=2, ν=0.2；解析 J=0.5，与 free 变体成对检查侧向压应力。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v3",
+        "compression",
+        "locked"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v3_c3d8r_tens30_free",
+      "description": "V3 C3D8R 规则立方体自由拉伸至 1.3（x=1 面 u1=+0.3），μ=1, α=2, ν=0.2；横向自由收缩，按 S/LE/EVOL 对照。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v3",
+        "tension",
+        "free-lateral"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v3_c3d8r_n2_free_comp50",
+      "description": "V3 C3D8R N=2 自由压缩 50%（μ1=1, α1=2；μ2=0.5, α2=4；ν1=ν2=0.2）；横向求解，按 S/LE/EVOL 对照。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v3",
+        "compression",
+        "free-lateral",
+        "order2"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.00030000000000000003
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v3_c3d8r_nu035_free_comp50",
+      "description": "V3 C3D8R 不同泊松比 ν=0.35 自由压缩 50%（N=1, μ=1, α=2）；横向求解，按 S/LE/EVOL 对照。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v3",
+        "compression",
+        "free-lateral",
+        "nu035"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v3_c3d8r_alpha4_free_comp50",
+      "description": "V3 C3D8R 非二次指数 α=4 自由压缩 50%（N=1, μ=1, ν=0.2）；横向求解，按 S/LE/EVOL 对照。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v3",
+        "compression",
+        "free-lateral",
+        "alpha4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v4_c3d8r_warp_comp50",
+      "description": "V4 C3D8R 单节点翘曲单元（节点 7 移至 (1.15,1,1)）自由压缩 50%，μ=1, α=2, ν=0.2；非仿射参考构形下按 S/LE/EVOL 对照。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v4",
+        "compression",
+        "distorted"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v4_c3d8r_warp_shear050",
+      "description": "V4 C3D8R 同一翘曲单元上施加仿射简单剪切 γ=0.5，μ=1, α=2, ν=0.2；全位移指定，按 S/LE/EVOL 检查翘曲下的非均匀变形。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "single-element",
+        "validation",
+        "v4",
+        "shear",
+        "distorted"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 1e-08
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 7,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_elements.csv",
+            "type": "csv",
+            "start_line": 8,
+            "end_line": 13,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_elements.csv",
+            "type": "csv",
+            "start_line": 14,
+            "end_line": 14,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    },
+    {
+      "name": "hyperfoam_v4_c3d8r_cantilever_d40",
+      "description": "V4 C3D8R 8 单元悬臂梁大挠度弯曲：z=8 端全固支，z=0 端 U2=4.0（L 的 50%），μ=1, α=2, ν=0.2，增强沙漏控制；比较全部自由节点位移与 S/LE/EVOL。单单元预压沙漏模态内力斜率需单元测试或 RF 输出接通后补充。",
+      "tags": [
+        "hyperfoam",
+        "c3d8r",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "cantilever",
+        "distorted",
+        "validation",
+        "v4"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40.jsonc",
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40.vtk",
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_disp.csv",
+          "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40.jsonc",
+              "--output",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40.vtk",
+              "--output-csv",
+              "implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40"
+            ],
+            "timeout": 900,
+            "expected": {
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_abaqus_disp.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_disp.csv",
+            "type": "csv",
+            "rtol": 0.02,
+            "atol": 0.0001
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_elements.csv",
+            "type": "csv",
+            "start_line": 2,
+            "end_line": 49,
+            "rtol": 0.02,
+            "atol": 0.0002
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_elements.csv",
+            "type": "csv",
+            "start_line": 50,
+            "end_line": 97,
+            "rtol": 0.02,
+            "atol": 1e-06
+          },
+          {
+            "baseline": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_abaqus_elements.csv",
+            "actual": "./implicit/material/hyperfoam/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_elements.csv",
+            "type": "csv",
+            "start_line": 98,
+            "end_line": 105,
+            "rtol": 0.02,
+            "atol": 1e-05
+          }
+        ]
+      }
+    }
+  ]
+}

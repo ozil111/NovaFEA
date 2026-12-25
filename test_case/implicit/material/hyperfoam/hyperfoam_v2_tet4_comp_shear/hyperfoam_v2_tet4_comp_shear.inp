@@ -1,0 +1,40 @@
+*HEADING
+hyperfoam validation: hyperfoam_v2_tet4_comp_shear
+** V2 Tet4 完全指定仿射 F：全部 12 个自由度由 u=(F-I)X 指定，
+** 位移不构成判据，按 S/LE/EVOL 与 Abaqus 比较。
+*NODE
+1, 0, 0, 0
+2, 1, 0, 0
+3, 0, 1, 0
+4, 0, 0, 1
+*ELEMENT, TYPE=C3D4
+1, 1, 2, 3, 4
+*ELSET, ELSET=EALL
+1
+*MATERIAL, NAME=MAT-1
+*HYPERFOAM, N=1
+1, 2, 0.2
+*SOLID SECTION, ELSET=EALL, MATERIAL=MAT-1
+,
+*AMPLITUDE, NAME=AMP-1
+0.0, 0.0, 1.0, 1.0
+*STEP, NAME=Step-1, NLGEOM=YES
+*STATIC
+0.1, 1.0, 1.0e-05, 1.0
+*BOUNDARY, AMPLITUDE=AMP-1
+1, 1, 1, 0
+1, 2, 2, 0
+1, 3, 3, 0
+2, 1, 1, 0.8
+2, 2, 2, 0
+2, 3, 3, 0
+3, 1, 1, 0.3
+3, 2, 2, 1
+3, 3, 3, 0
+4, 1, 1, 0
+4, 2, 2, 0
+4, 3, 3, 1
+*OUTPUT, FIELD, VARIABLE=ALL
+*OUTPUT, HISTORY, VARIABLE=ALL
+*RESTART, WRITE, FREQUENCY=0
+*END STEP

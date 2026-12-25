@@ -108,6 +108,14 @@
       "import": "implicit/element/c3d8r/hyperelastic/validation_cases.json"
     },
     {
+      "tags": [
+        "nlgeom",
+        "implicit",
+        "hyperfoam"
+      ],
+      "import": "implicit/material/hyperfoam/validation_cases.json"
+    },
+    {
       "tags": ["tet4", "element"],
       "import": "implicit/element/tet4/validation_cases.json"
     },
