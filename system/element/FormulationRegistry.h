@@ -59,7 +59,8 @@ enum Capability : std::uint32_t {
 /// Material families a formulation can consume.
 enum MaterialBit : unsigned {
     kLinearElastic = 1u << 0,
-    kHyperelastic  = 1u << 1,
+    kHyperelastic  = 1u << 1,  ///< ReducedPolynomial
+    kHyperfoam     = 1u << 2,  ///< Hyperfoam direct coefficients
 };
 
 /// Concrete kernel bound to a formulation capability (consumers switch on it).
@@ -72,7 +73,8 @@ enum class NonlinearKernel {
     C3D8RHyperelastic,    ///< C3D8R large deformation, ReducedPolynomial
     C3D8Full,             ///< C3D8 full integration, per-IP history
     C3D8ILinearElastic,   ///< C3D8I large deformation, per-IP history
-    Tet4LinearElastic,    ///< C3D4 total-Lagrange SVK
+    Tet4LinearElastic,    ///< C3D4 Hughes-Winget incremental Cauchy
+    Tet4Hyperfoam,        ///< C3D4 total-Lagrange Hyperfoam
     Tet10LinearElastic,   ///< C3D10 large deformation, 4 Gauss points, per-IP history
     Hex20LinearElastic,   ///< C3D20 large deformation, 27 Gauss points, per-IP history
 };
@@ -158,10 +160,11 @@ std::string capabilities_text(std::uint32_t capabilities);
  * @param kind requested analysis
  * @param has_linear_elastic material entity has LinearElasticParams
  * @param has_hyperelastic  material entity has ReducedPolynomialParams
+ * @param has_hyperfoam     material entity has HyperfoamParams
  * @param why failure reason (receives a human-readable explanation)
  */
 bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elastic,
-           bool has_hyperelastic, std::string* why);
+           bool has_hyperelastic, bool has_hyperfoam, std::string* why);
 
 /**
  * @brief Resolve the formulation identity of an element entity
@@ -176,12 +179,14 @@ const Definition* resolve_element(const entt::registry& registry, entt::entity e
 
 /**
  * @brief Nonlinear kernel bound to a formulation for the bound material
- * @details C3D8R has two nonlinear kernels (linear-elastic and hyperelastic);
- *          every other formulation has one or none. Preparation guarantees the
- *          material is supported before this is consulted, so a mismatch here
- *          is a defensive error.
+ * @details C3D8R has two nonlinear kernels (linear-elastic and hyperelastic)
+ *          and C3D4 has two (linear-elastic and hyperfoam); every other
+ *          formulation has one or none. Preparation guarantees the material is
+ *          supported before this is consulted, so a mismatch here is a
+ *          defensive error.
  */
-NonlinearKernel nonlinear_kernel_for(const Definition& definition, bool hyperelastic);
+NonlinearKernel nonlinear_kernel_for(const Definition& definition, bool hyperelastic,
+                                     bool hyperfoam);
 
 /**
  * @brief 该非线性内核是否实现几何切线应力来源选择

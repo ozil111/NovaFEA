@@ -64,7 +64,8 @@ def elementAccepted (reg : Registry) (a : Analysis) (e : ElementDecl) : Bool :=
   | none => false
   | some (d, pts, _) =>
       meshOk e d pts && capabilitiesOk d a && materialOk d a e.material &&
-      !(a == .nonlinearStatic && nonlinearKernelFor d e.material.hyperelastic == .none)
+      !(a == .nonlinearStatic &&
+        nonlinearKernelFor d e.material.hyperelastic e.material.hyperfoam == .none)
 
 /-- 单元被拒绝时报告的第一条原因。
     对应 C++ 中依次 `continue` 的四个分支；`subject` 是输入标签 `ElementUid`。 -/

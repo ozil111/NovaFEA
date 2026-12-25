@@ -61,11 +61,12 @@ constexpr Definition kDefinitions[] = {
      StiffnessKernel::C3D8R, MassKernel::Hex8, ForceKernel::C3D8R,
      NonlinearKernel::C3D8RLinearElastic, &element::hex8::geometry_spec},
 
-    // C3D4: linear tetrahedron (small strain; NLGEOM uses the Hughes-Winget
-    // midpoint-increment Cauchy kernel, not total-Lagrange SVK).
+    // C3D4: linear tetrahedron (small strain; NLGEOM linear elastic uses the
+    // Hughes-Winget midpoint-increment kernel, or a total-Lagrange Hyperfoam
+    // kernel when a Hyperfoam material is bound).
     {"C3D4", "C3D4", 304, 4, 1,
      kLinearStiffness | kResidual | kTangent | kLumpedMass | kInternalForce,
-     kLinearElastic,
+     kLinearElastic | kHyperfoam,
      StiffnessKernel::Tet4, MassKernel::Tet4, ForceKernel::Tet4,
      NonlinearKernel::Tet4LinearElastic, &element::tet4::geometry_spec},
 
@@ -332,7 +333,7 @@ std::string capabilities_text(std::uint32_t capabilities) {
 }
 
 bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elastic,
-           bool has_hyperelastic, std::string* why) {
+           bool has_hyperelastic, bool has_hyperfoam, std::string* why) {
     const std::uint32_t missing =
         required_capabilities(kind) & ~definition.capabilities;
     if (missing != kNone) {
@@ -344,17 +345,24 @@ bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elas
         return false;
     }
 
-    const unsigned have =
-        (has_linear_elastic ? kLinearElastic : 0u) |
-        (has_hyperelastic ? kHyperelastic : 0u);
-    if (has_linear_elastic && has_hyperelastic) {
-        if (why) *why = "ambiguous material: both linear elastic and hyperelastic laws";
+    const int law_count = static_cast<int>(has_linear_elastic) +
+                          static_cast<int>(has_hyperelastic) +
+                          static_cast<int>(has_hyperfoam);
+    if (law_count > 1) {
+        if (why) {
+            *why = "ambiguous material: more than one constitutive law is present "
+                   "(LinearElasticParams / ReducedPolynomialParams / HyperfoamParams)";
+        }
         return false;
     }
+    const unsigned have =
+        (has_linear_elastic ? kLinearElastic : 0u) |
+        (has_hyperelastic ? kHyperelastic : 0u) |
+        (has_hyperfoam ? kHyperfoam : 0u);
     if (have == 0u) {
         if (why) {
-            *why = std::string("bound material has neither LinearElasticParams nor "
-                               "ReducedPolynomialParams; formulation '") +
+            *why = std::string("bound material has none of LinearElasticParams, "
+                               "ReducedPolynomialParams or HyperfoamParams; formulation '") +
                    definition.name + "' cannot provide " + analysis_name(kind);
         }
         return false;
@@ -368,7 +376,7 @@ bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elas
         if (why) {
             *why = std::string(analysis_name(kind)) +
                    " requires a linear elastic material (LinearElasticParams); "
-                   "the bound material only provides a hyperelastic model";
+                   "the bound material only provides a hyperelastic or hyperfoam model";
         }
         return false;
     }
@@ -378,6 +386,14 @@ bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elas
         if (why) {
             *why = std::string("formulation '") + definition.name +
                    "' does not implement a hyperelastic (ReducedPolynomial) material";
+        }
+        return false;
+    }
+    if (has_hyperfoam &&
+        (definition.materials & kHyperfoam) == 0u) {
+        if (why) {
+            *why = std::string("formulation '") + definition.name +
+                   "' does not implement a hyperfoam material";
         }
         return false;
     }
@@ -429,9 +445,13 @@ const Definition* resolve_element(const entt::registry& registry, entt::entity e
     return nullptr;
 }
 
-NonlinearKernel nonlinear_kernel_for(const Definition& definition, bool hyperelastic) {
+NonlinearKernel nonlinear_kernel_for(const Definition& definition, bool hyperelastic,
+                                     bool hyperfoam) {
     if (definition.nonlinear == NonlinearKernel::C3D8RLinearElastic && hyperelastic) {
         return NonlinearKernel::C3D8RHyperelastic;
+    }
+    if (definition.nonlinear == NonlinearKernel::Tet4LinearElastic && hyperfoam) {
+        return NonlinearKernel::Tet4Hyperfoam;
     }
     return definition.nonlinear;
 }
@@ -450,6 +470,7 @@ bool supports_geometry_stress_source(NonlinearKernel kernel) {
         case NonlinearKernel::None:
         case NonlinearKernel::C3D8RHyperelastic:
         case NonlinearKernel::Tet4LinearElastic:
+        case NonlinearKernel::Tet4Hyperfoam:
             return false;
     }
     return false;

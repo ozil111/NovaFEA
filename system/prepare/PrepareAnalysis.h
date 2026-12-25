@@ -39,11 +39,21 @@ struct DataContext;
  */
 namespace prepare {
 
+/// Explicit constitutive law bound to an element (P1/P6).
+enum class MaterialLaw {
+    None,
+    LinearElastic,
+    ReducedPolynomial,
+    Hyperfoam,
+};
+
 /// Material bound to an element, resolved during preparation.
 struct MaterialBinding {
     entt::entity material = entt::null;
     bool linear_elastic = false;
     bool hyperelastic = false;
+    bool hyperfoam = false;
+    MaterialLaw law = MaterialLaw::None;
 };
 
 struct ElementBinding {

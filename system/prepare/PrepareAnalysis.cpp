@@ -32,6 +32,7 @@
 #include "dof/DofNumberingSystem.h"
 #include "element/ElementGeometryCheck.h"
 #include "mesh/TopologySystems.h"
+#include "material/hyperfoam/HyperfoamKernel.h"
 #include "prepare/SpcConstraints.h"
 #include "state/StateManager.h"
 
@@ -490,6 +491,7 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         // Element -> material binding (built from Part / MaterialBinding).
         bool has_linear = false;
         bool has_hyper = false;
+        bool has_hyperfoam = false;
         entt::entity material_entity = entt::null;
         if (registry.all_of<Component::ElementUid>(element)) {
             const int uid = registry.get<Component::ElementUid>(element).value;
@@ -501,19 +503,56 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
                     has_linear = registry.all_of<Component::LinearElasticParams>(material_entity);
                     has_hyper =
                         registry.all_of<Component::ReducedPolynomialParams>(material_entity);
+                    has_hyperfoam =
+                        registry.all_of<Component::HyperfoamParams>(material_entity);
                 }
+            }
+        }
+        std::string material_label = "unbound";
+        if (material_entity != entt::null && registry.valid(material_entity)) {
+            if (registry.all_of<Component::MaterialName>(material_entity)) {
+                material_label = "'" +
+                    registry.get<Component::MaterialName>(material_entity).value + "'";
+            } else if (registry.all_of<Component::MaterialID>(material_entity)) {
+                material_label = "mid " +
+                    std::to_string(registry.get<Component::MaterialID>(material_entity).value);
+            } else {
+                material_label = "material entity " +
+                    std::to_string(static_cast<std::uint32_t>(material_entity));
+            }
+        }
+
+        if (has_hyperfoam) {
+            std::string hyperfoam_why;
+            if (!hyperfoam_mat::validate(
+                    registry.get<Component::HyperfoamParams>(material_entity).terms,
+                    &hyperfoam_why)) {
+                ++reported;
+                if (reported <= kMaxReportedIssues) {
+                    const std::string line =
+                        "prepare: " + element_label(registry, element) + " (" +
+                        element_source(registry, element) + ", formulation '" +
+                        definition->name + "') and material " + material_label +
+                        " cannot be solved by " +
+                        formulation::analysis_name(analysis) +
+                        ": invalid hyperfoam material: " + hyperfoam_why;
+                    spdlog::error("{}", line);
+                    result.errors.push_back(line);
+                }
+                continue;
             }
         }
 
         std::string capability_why;
         if (!formulation::check(*definition, analysis, has_linear, has_hyper,
-                                &capability_why)) {
+                                has_hyperfoam, &capability_why)) {
             ++reported;
             if (reported <= kMaxReportedIssues) {
                 const std::string line =
                     "prepare: " + element_label(registry, element) + " (" +
                     element_source(registry, element) + ", formulation '" +
-                    definition->name + "') cannot be solved by " +
+                    definition->name + "') and material " + material_label +
+                    " cannot be solved by " +
                     formulation::analysis_name(analysis) + ": " + capability_why;
                 spdlog::error("{}", line);
                 result.errors.push_back(line);
@@ -536,8 +575,13 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         binding.material.material = material_entity;
         binding.material.linear_elastic = has_linear;
         binding.material.hyperelastic = has_hyper;
+        binding.material.hyperfoam = has_hyperfoam;
+        binding.material.law = has_linear ? MaterialLaw::LinearElastic
+                               : has_hyper ? MaterialLaw::ReducedPolynomial
+                               : has_hyperfoam ? MaterialLaw::Hyperfoam
+                                               : MaterialLaw::None;
         binding.nonlinear_kernel =
-            formulation::nonlinear_kernel_for(*definition, has_hyper);
+            formulation::nonlinear_kernel_for(*definition, has_hyper, has_hyperfoam);
         binding.stiffness_kernel = definition->stiffness;
         binding.mass_kernel = definition->mass;
         binding.force_kernel = definition->internal_force;
@@ -927,9 +971,11 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         // 本构绑定: 每个单元的准备结果已记录材料实体与内核, 这里按材料家族汇总。
         std::map<std::string, std::size_t> families;
         for (const auto& binding : plan.elements) {
-            const char* family = binding.material.hyperelastic ? "hyperelastic"
-                                 : binding.material.linear_elastic ? "linear elastic"
-                                                                   : "unbound";
+            const char* family =
+                binding.material.law == MaterialLaw::Hyperfoam ? "hyperfoam"
+                : binding.material.law == MaterialLaw::ReducedPolynomial ? "hyperelastic"
+                : binding.material.law == MaterialLaw::LinearElastic ? "linear elastic"
+                                                                     : "unbound";
             families[family] += 1;
         }
         for (const auto& [family, count] : families) {

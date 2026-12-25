@@ -9,6 +9,7 @@
   - [1. Material（材料）](#1-material材料)
     - [1.1 线弹性材料 (typeid: 1)](#11-线弹性材料-typeid-1)
     - [1.2 减缩多项式超弹材料 (typeid: 102)](#12-减缩多项式超弹材料-typeid-102)
+    - [1.3 Hyperfoam 材料 (typeid: 104)](#13-hyperfoam-材料-typeid-104)
     - [未来扩展](#未来扩展)
   - [2. Property（属性 / 截面）](#2-property属性--截面)
     - [2.1 固体单元属性 (typeid: 1)](#21-固体单元属性-typeid-1)
@@ -130,6 +131,32 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 - 单元内核为 Puso (2000) §5.3 总位移超弹格式（真体积均值场 + 状态公式沙漏模量 +
   §5.1 稳定化总位移回放），移植自（已移除的）vuel 子模块 `src/uel_implicit_puso53*.for`
 - Ogden (103) / Polynomial (101) 等其他超弹形式尚未接入 JSON 解析
+
+#### 1.3 Hyperfoam 材料 (typeid: 104)
+
+Hyperfoam 直接系数材料（对应 Abaqus `*HYPERFOAM, N=1/2`，等温、隐式静力 NLGEOM）：
+
+```jsonc
+{
+    "mid": 1,                  // Material ID（必填）
+    "typeid": 104,             // 类型：104 = Hyperfoam
+    "rho": 0.0,                // 密度（可选）
+    "mu": [1.0, 0.5],          // 有序 mu_i（长度 N ∈ {1,2}，必填）
+    "alpha": [2.0, 4.0],       // 有序 alpha_i（与 mu 等长，必填）
+    "nu": [0.1, 0.35]          // 有序 nu_i（与 mu 等长；缺省全部按 0 处理）
+}
+```
+
+应变能势与名义应力（`beta_i = nu_i / (1 - 2 nu_i)`，`J = det F`）：
+
+\[ W = \sum_i \frac{2\mu_i}{\alpha_i^2}\left[\sum_{a=1}^3(\lambda_a^{\alpha_i}-1)+\frac{J^{-\alpha_i\beta_i}-1}{\beta_i}\right] \]
+
+\[ \tau = \sum_i \frac{2\mu_i}{\alpha_i}\left[b^{\alpha_i/2}-J^{-\alpha_i\beta_i}I\right],\quad \sigma=\tau/J \]
+
+**说明**：
+- `mu` / `alpha` 必须等长且长度 N ∈ {1,2}；`nu` 省略时按 0，给出时必须与 N 等长
+- 首版仅在 C3D4（Tet4）+ 隐式非线性静力下可用；C3D8R 等其他单元组合在准备阶段拒绝
+- 旧 `typeid` 1/102 含义不变；Abaqus 导入导出保留每项独立的 `mu/alpha/nu` 顺序
 
 #### 未来扩展
 

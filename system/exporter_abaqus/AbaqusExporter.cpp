@@ -486,7 +486,24 @@ bool AbaqusExporter::save(const std::string& filepath, DataContext& data_context
             std::string mat_name = "Material-" + std::to_string(mid);
             out << "*MATERIAL, NAME=" << mat_name << "\n";
 
-            if (registry.all_of<Component::ReducedPolynomialParams>(e)) {
+            if (registry.all_of<Component::HyperfoamParams>(e)) {
+                const auto& p = registry.get<Component::HyperfoamParams>(e);
+                out << "*DENSITY\n";
+                out << std::setprecision(16) << p.rho << ",0.0\n";
+                const size_t n = p.terms.size();
+                out << "*HYPERFOAM";
+                if (n != 1) out << ", N=" << n;
+                out << "\n";
+                for (size_t i = 0; i < n; ++i) {
+                    out << std::setprecision(16) << p.terms[i].mu << ","
+                        << std::setprecision(16) << p.terms[i].alpha << ",";
+                }
+                for (size_t i = 0; i < n; ++i) {
+                    out << std::setprecision(16) << p.terms[i].nu;
+                    if (i + 1 < n) out << ",";
+                }
+                out << "\n";
+            } else if (registry.all_of<Component::ReducedPolynomialParams>(e)) {
                 const auto& p = registry.get<Component::ReducedPolynomialParams>(e);
                 out << "*DENSITY\n";
                 out << std::setprecision(16) << p.rho << ",0.0\n";

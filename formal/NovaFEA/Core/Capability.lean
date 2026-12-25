@@ -74,6 +74,7 @@ inductive NonlinearKernel
   | c3d8Full
   | c3d8iLinearElastic
   | tet4LinearElastic
+  | tet4Hyperfoam
   | tet10LinearElastic
   | hex20LinearElastic
   deriving DecidableEq, Repr
@@ -88,10 +89,12 @@ inductive Name
   deriving DecidableEq, Repr
 
 /-- 材料家族。对应 `formulation::MaterialBit`：
-    准备阶段按材料实体上是否存在 `LinearElasticParams` / `ReducedPolynomialParams` 判定。 -/
+    准备阶段按材料实体上是否存在 `LinearElasticParams` /
+    `ReducedPolynomialParams` / `HyperfoamParams` 判定。两种超弹势分开建模。 -/
 structure MaterialFamilies where
   linearElastic : Bool
   hyperelastic : Bool
+  hyperfoam : Bool
   deriving DecidableEq, Repr
 
 /-- 一个公式定义。对应 `formulation::Definition`。 -/
@@ -171,13 +174,19 @@ def requiresLinearMaterial : Analysis → Bool
     对应 `formulation::check` 的材料部分（`FormulationRegistry.cpp:306-345`）。
     密度不声明本构，两套本构同时存在时拒绝。 -/
 def materialOk (d : Definition) (a : Analysis) (m : MaterialFamilies) : Bool :=
-  if m.linearElastic then !m.hyperelastic && d.materials.linearElastic
-  else m.hyperelastic && !requiresLinearMaterial a && d.materials.hyperelastic
+  if m.linearElastic then
+    !m.hyperelastic && !m.hyperfoam && d.materials.linearElastic
+  else if m.hyperelastic then
+    !m.hyperfoam && !requiresLinearMaterial a && d.materials.hyperelastic
+  else
+    m.hyperfoam && !requiresLinearMaterial a && d.materials.hyperfoam
 
 /-- 为已绑定的材料选择非线性内核。
-    对应 `formulation::nonlinear_kernel_for`（`FormulationRegistry.cpp:387-392`）。 -/
-def nonlinearKernelFor (d : Definition) (hyperelastic : Bool) : NonlinearKernel :=
+    对应 `formulation::nonlinear_kernel_for`（`FormulationRegistry.cpp`）。
+    C3D8R 绑定 ReducedPolynomial，C3D4 绑定 Hyperfoam；其余沿用公式默认内核。 -/
+def nonlinearKernelFor (d : Definition) (hyperelastic hyperfoam : Bool) : NonlinearKernel :=
   if d.nonlinear == .c3d8rLinearElastic && hyperelastic then .c3d8rHyperelastic
+  else if d.nonlinear == .tet4LinearElastic && hyperfoam then .tet4Hyperfoam
   else d.nonlinear
 
 /-- 该非线性内核是否实现几何切线应力来源选择。
@@ -240,42 +249,42 @@ def baseRegistry : Registry :=
   [ { name := .c3d8, topology := 308, nodes := 8, canonicalPoints := 8,
       provides := { linearStiffness := true, residual := true, tangent := true,
                     lumpedMass := true, internalForce := false },
-      materials := { linearElastic := true, hyperelastic := false },
+      materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
       stiffness := .c3d8, mass := .hex8, internalForce := .none, nonlinear := .c3d8Full },
     { name := .c3d8i, topology := 308, nodes := 8, canonicalPoints := 8,
       provides := { linearStiffness := true, residual := true, tangent := true,
                     lumpedMass := true, internalForce := false },
-      materials := { linearElastic := true, hyperelastic := false },
+      materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
       stiffness := .c3d8i, mass := .hex8, internalForce := .none,
       nonlinear := .c3d8iLinearElastic },
     { name := .c3d8r, topology := 308, nodes := 8, canonicalPoints := 1,
       provides := { linearStiffness := true, residual := true, tangent := true,
                     lumpedMass := true, internalForce := true },
-      materials := { linearElastic := true, hyperelastic := true },
+      materials := { linearElastic := true, hyperelastic := true, hyperfoam := false },
       stiffness := .c3d8r, mass := .hex8, internalForce := .c3d8r,
       nonlinear := .c3d8rLinearElastic },
     { name := .c3d4, topology := 304, nodes := 4, canonicalPoints := 1,
       provides := { linearStiffness := true, residual := true, tangent := true,
                     lumpedMass := true, internalForce := true },
-      materials := { linearElastic := true, hyperelastic := false },
+      materials := { linearElastic := true, hyperelastic := false, hyperfoam := true },
       stiffness := .tet4, mass := .tet4, internalForce := .tet4,
       nonlinear := .tet4LinearElastic },
     { name := .c3d10, topology := 310, nodes := 10, canonicalPoints := 4,
       provides := { linearStiffness := true, residual := true, tangent := true,
                     lumpedMass := false, internalForce := false },
-      materials := { linearElastic := true, hyperelastic := false },
+      materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
       stiffness := .tet10, mass := .none, internalForce := .none,
       nonlinear := .tet10LinearElastic },
     { name := .c3d20, topology := 320, nodes := 20, canonicalPoints := 27,
       provides := { linearStiffness := true, residual := true, tangent := true,
                     lumpedMass := false, internalForce := false },
-      materials := { linearElastic := true, hyperelastic := false },
+      materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
       stiffness := .hex20, mass := .none, internalForce := .none,
       nonlinear := .hex20LinearElastic },
     { name := .c3d6, topology := 306, nodes := 6, canonicalPoints := 2,
       provides := { linearStiffness := true, residual := false, tangent := false,
                     lumpedMass := true, internalForce := false },
-      materials := { linearElastic := true, hyperelastic := false },
+      materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
       stiffness := .c3d6, mass := .wedge6, internalForce := .none, nonlinear := .none } ]
 
 /-! ## 注册表自身的性质 -/

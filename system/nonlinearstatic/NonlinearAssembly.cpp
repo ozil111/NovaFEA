@@ -24,6 +24,8 @@
 #include "element/c3d8r/C3D8RLargeDeformation.h"
 #include "element/c3d8r/C3D8RHyper53.h"
 #include "element/tet4/Tet4LargeDeformation.h"
+#include "element/tet4/Tet4Hyperfoam.h"
+#include "material/hyperfoam/HyperfoamKernel.h"
 #include "element/tet10/Tet10LargeDeformation.h"
 #include "element/hex20/Hex20LargeDeformation.h"
 #include "element/ElementFailure.h"
@@ -201,22 +203,37 @@ AssembleResult assemble_nonlinear(
                 const int eid = registry.get<Component::ElementUid>(entity).value;
                 out.uid = eid;
                 const entt::entity mat_entity = bound->material.material;
-                const bool is_hyper = bound->material.hyperelastic;
+                const prepare::MaterialLaw law = bound->material.law;
                 const formulation::NonlinearKernel kernel = bound->nonlinear_kernel;
-                if (mat_entity == entt::null ||
-                    (!is_hyper &&
-                     !registry.all_of<Component::LinearElasticParams>(mat_entity))) {
+                const bool law_present =
+                    mat_entity != entt::null &&
+                    ((law == prepare::MaterialLaw::LinearElastic &&
+                      registry.all_of<Component::LinearElasticParams>(mat_entity)) ||
+                     (law == prepare::MaterialLaw::ReducedPolynomial &&
+                      registry.all_of<Component::ReducedPolynomialParams>(mat_entity)) ||
+                     (law == prepare::MaterialLaw::Hyperfoam &&
+                      registry.all_of<Component::HyperfoamParams>(mat_entity)));
+                if (!law_present) {
                     out.elem_ok = false;
                     out.error = "Element " + std::to_string(eid) +
-                                " has no LinearElasticParams/ReducedPolynomialParams material";
+                                " has no material component matching the bound constitutive law";
                     continue;
                 }
 
-                if (is_hyper && kernel != formulation::NonlinearKernel::C3D8RHyperelastic) {
+                if (law == prepare::MaterialLaw::ReducedPolynomial &&
+                    kernel != formulation::NonlinearKernel::C3D8RHyperelastic) {
                     out.elem_ok = false;
                     out.error = "Element " + std::to_string(eid) + " (formulation '" +
                                 definition->name +
                                 "'): a hyperelastic material requires the C3D8R formulation";
+                    continue;
+                }
+                if (law == prepare::MaterialLaw::Hyperfoam &&
+                    kernel != formulation::NonlinearKernel::Tet4Hyperfoam) {
+                    out.elem_ok = false;
+                    out.error = "Element " + std::to_string(eid) + " (formulation '" +
+                                definition->name +
+                                "'): a hyperfoam material requires the C3D4 formulation";
                     continue;
                 }
                 if (kernel == formulation::NonlinearKernel::None) {
@@ -309,6 +326,41 @@ AssembleResult assemble_nonlinear(
                 Component::C3D8LGState state_n;
                 if (reduced_history != nullptr) {
                     state_n = *reduced_history;
+                }
+
+                if (kernel == formulation::NonlinearKernel::Tet4Hyperfoam) {
+                    // Tet4 Hyperfoam: total-Lagrange material point + FD tangent.
+                    out.entity = entity;
+                    const auto& params =
+                        registry.get<Component::HyperfoamParams>(mat_entity);
+                    const auto hf_result = tet4_hyperfoam::compute_tet4_hyperfoam_element(
+                        coords0.data(), u_e.data(), params, need_tangent);
+                    if (!hf_result.eval_ok) {
+                        out.eval_ok = false;
+                        out.evaluation_failure = hf_result.evaluation_failure;
+                        continue;
+                    }
+                    std::copy(hf_result.f_int, hf_result.f_int + 12,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.trial_state = hf_result.trial;
+                    if (want_K) {
+                        for (int i = 0; i < 12; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 12; ++j) {
+                                const double v = hf_result.ke[i * 12 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
                 }
 
                 if (is_tet4) {

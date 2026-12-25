@@ -16,13 +16,14 @@ open NovaFEA.Core NovaFEA.Semantics
 
 /-! ## 算例构造 -/
 
-def linearMaterial : MaterialFamilies := { linearElastic := true, hyperelastic := false }
-def hyperMaterial : MaterialFamilies := { linearElastic := false, hyperelastic := true }
+def linearMaterial : MaterialFamilies := { linearElastic := true, hyperelastic := false, hyperfoam := false }
+def hyperMaterial : MaterialFamilies := { linearElastic := false, hyperelastic := true, hyperfoam := false }
 /-- 材料实体同时带 `LinearElasticParams` 与 `ReducedPolynomialParams`。
     修订前的 Abaqus 输入里 `*DENSITY` 会创建 `LinearElasticParams`（`AbaqusParser.cpp:635`），
     因此“`*DENSITY` + `*HYPERELASTIC`”的材料在准备阶段就是这种情形。 -/
-def dualMaterial : MaterialFamilies := { linearElastic := true, hyperelastic := true }
-def noMaterial : MaterialFamilies := { linearElastic := false, hyperelastic := false }
+def dualMaterial : MaterialFamilies := { linearElastic := true, hyperelastic := true, hyperfoam := false }
+def noMaterial : MaterialFamilies := { linearElastic := false, hyperelastic := false, hyperfoam := false }
+def hyperfoamMaterial : MaterialFamilies := { linearElastic := false, hyperelastic := false, hyperfoam := true }
 
 def elem (eid uid : Nat) (identity : Identity) (material : MaterialFamilies) : ElementDecl :=
   let topology := match identity with
@@ -41,6 +42,7 @@ def model (elements : List ElementDecl) : Model :=
     pressures := [], baseAccelerations := 0, analysis := noAnalysis, output := noOutput }
 
 def c3d8rElem : ElementDecl := elem 1 1 (.declared .c3d8r 1) linearMaterial
+def c3d4HyperfoamElem : ElementDecl := elem 1 1 (.declared .c3d4 1) hyperfoamMaterial
 
 def planOf (m : Model) (a : Analysis) (env : Env) : DiscreteProblem :=
   buildPlan baseRegistry m a env
@@ -294,6 +296,37 @@ theorem hyperelastic_only_material_rejected_on_c3d8 :
       .nonlinearStatic (readyEnv 24)) = false := by
   decide
 
+/-- Hyperfoam 只允许在 C3D4 + 非线性静力下使用。 -/
+theorem hyperfoam_material_accepted_on_c3d4 :
+    accepted (prepare baseRegistry (model [c3d4HyperfoamElem])
+      .nonlinearStatic (readyEnv 12)) = true := by
+  decide
+
+/-- C3D8R 不实现 Hyperfoam，不能把 ReducedPolynomial 的内核当成通用超弹内核。 -/
+theorem hyperfoam_material_rejected_on_c3d8r :
+    accepted (prepare baseRegistry
+      (model [elem 1 1 (.declared .c3d8r 1) hyperfoamMaterial]) .nonlinearStatic
+      (readyEnv 24)) = false := by
+  decide
+
+/-- C3D4 不实现 ReducedPolynomial，防止“C3D4 意外放行 Reduced Polynomial”。 -/
+theorem reduced_polynomial_material_rejected_on_c3d4 :
+    accepted (prepare baseRegistry
+      (model [elem 1 1 (.declared .c3d4 1) hyperMaterial]) .nonlinearStatic
+      (readyEnv 12)) = false := by
+  decide
+
+/-- 线性静力不接受 Hyperfoam。 -/
+theorem hyperfoam_material_rejected_on_c3d4_linear_static :
+    accepted (prepare baseRegistry (model [c3d4HyperfoamElem]) .linearStatic
+      (readyEnv 12)) = false := by
+  decide
+
+/-- Hyperfoam 绑定到独立的 tet4Hyperfoam 内核。 -/
+theorem hyperfoam_material_binds_tet4_hyperfoam_kernel :
+    (bindElement baseRegistry c3d4HyperfoamElem).nonlinearKernel = .tet4Hyperfoam := by
+  decide
+
 /-- 旧检查只在没有线弹性时检查超弹，导致同一材料随公式选择不同本构。 -/
 def oldMaterialCheck (d : Definition) (m : MaterialFamilies) : Bool :=
   (m.linearElastic || m.hyperelastic) &&
@@ -398,7 +431,7 @@ def unrelatedFormula : Definition :=
   { name := .other 7, topology := 999, nodes := 4, canonicalPoints := 1,
     provides := { linearStiffness := true, residual := false, tangent := false,
                   lumpedMass := false, internalForce := false },
-    materials := { linearElastic := true, hyperelastic := false },
+    materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
     stiffness := .tet4, mass := .none, internalForce := .none, nonlinear := .none }
 
 /-- 新增与现有模型无关的公式不改变双块算例的准备结果（`prepare_ignores_unrelated_formulation` 的实例）。 -/
@@ -427,7 +460,7 @@ def duplicateC3D8R : Definition :=
   { name := .c3d8r, topology := 308, nodes := 8, canonicalPoints := 1,
     provides := { linearStiffness := false, residual := false, tangent := false,
                   lumpedMass := false, internalForce := false },
-    materials := { linearElastic := true, hyperelastic := false },
+    materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
     stiffness := .none, mass := .none, internalForce := .none, nonlinear := .none }
 
 /-- 重名冲突：同一个模型的结果取决于注册顺序，`find` 返回第一个匹配项，

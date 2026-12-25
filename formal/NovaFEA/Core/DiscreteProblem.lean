@@ -131,7 +131,7 @@ def unboundDefinition : Definition :=
   { name := .other 0, topology := 0, nodes := 0, canonicalPoints := 0,
     provides := { linearStiffness := false, residual := false, tangent := false,
                   lumpedMass := false, internalForce := false },
-    materials := { linearElastic := false, hyperelastic := false },
+    materials := { linearElastic := false, hyperelastic := false, hyperfoam := false },
     stiffness := .none, mass := .none, internalForce := .none, nonlinear := .none }
 
 /-- 一个单元声明产生的绑定。准备阶段逐项检查通过后，这些绑定进入离散问题；
@@ -140,12 +140,13 @@ def bindElement (reg : Registry) (e : ElementDecl) : ElementBinding :=
   match resolveElement reg e with
   | some (d, pts, legacy) =>
       { eid := e.eid, uid := e.uid, definition := d, points := pts,
-        derivedLegacy := legacy, source := e.source, material := e.material,
-        nonlinearKernel := nonlinearKernelFor d e.material.hyperelastic,
+        derivedLegacy := legacy, source := e.source,         material := e.material,
+        nonlinearKernel := nonlinearKernelFor d e.material.hyperelastic e.material.hyperfoam,
         stiffnessKernel := d.stiffness, massKernel := d.mass,
         forceKernel := d.internalForce,
         geometryStressSource :=
-          supportsGeometryStressSource (nonlinearKernelFor d e.material.hyperelastic) }
+          supportsGeometryStressSource
+            (nonlinearKernelFor d e.material.hyperelastic e.material.hyperfoam) }
   | none =>
       { eid := e.eid, uid := e.uid, definition := unboundDefinition, points := e.points,
         derivedLegacy := e.isLegacy, source := e.source, material := e.material,
@@ -277,11 +278,14 @@ def SpcSupportedExplicit (s : SpcDecl) : Bool :=
 
 /-! ## 离散问题合法的规格 -/
 
-/-- 一个材料只能选择一个本构家族。密度独立于本构。 -/
+/-- 一个材料只能选择一个本构家族（线弹 / ReducedPolynomial / Hyperfoam）。密度独立于本构。 -/
 def MaterialSupported (d : Definition) (a : Analysis) (m : MaterialFamilies) : Prop :=
-  (m.linearElastic = true ∧ m.hyperelastic = false ∧ d.materials.linearElastic = true) ∨
-  (m.linearElastic = false ∧ m.hyperelastic = true ∧ a = .nonlinearStatic ∧
-    d.materials.hyperelastic = true)
+  (m.linearElastic = true ∧ m.hyperelastic = false ∧ m.hyperfoam = false ∧
+    d.materials.linearElastic = true) ∨
+  (m.linearElastic = false ∧ m.hyperelastic = true ∧ m.hyperfoam = false ∧
+    a = .nonlinearStatic ∧ d.materials.hyperelastic = true) ∨
+  (m.linearElastic = false ∧ m.hyperelastic = false ∧ m.hyperfoam = true ∧
+    a = .nonlinearStatic ∧ d.materials.hyperfoam = true)
 
 /-- 绑定是否为某项能力提供了内核。 -/
 def bindingKernelBound (b : ElementBinding) (c : Capability) : Bool :=
@@ -301,6 +305,7 @@ def ElementBindingWellFormed (a : Analysis) (b : ElementBinding) : Prop :=
   MaterialSupported b.definition a b.material ∧
   (a = .nonlinearStatic → b.nonlinearKernel ≠ .none) ∧
   b.nonlinearKernel = nonlinearKernelFor b.definition b.material.hyperelastic
+    b.material.hyperfoam
 
 /-- 声明的收敛判据是否合法（`PrepareAnalysis.cpp:201-229`）。 -/
 def ConvergenceValid (c : ConvergenceControl) : Prop :=
