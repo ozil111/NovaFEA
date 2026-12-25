@@ -246,6 +246,14 @@
     },
     {
       "tags": [
+        "tie",
+        "suite",
+        "node2seg"
+      ],
+      "import": "implicit/tie/node2seg/suite/test_cases.json"
+    },
+    {
+      "tags": [
         "contact",
         "mortar",
         "implicit"
