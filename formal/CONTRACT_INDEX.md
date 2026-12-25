@@ -6,6 +6,7 @@
 
 | 我要改什么 | 复核哪些定义 | 证明或复用哪些性质 | C++ 检查 |
 | --- | --- | --- | --- |
+| Tet4 的 UL/TL 内力（P1、P7） | `Core/Tet4.lean` 的边矩阵、梯度、F、体积、内力 | `Theorems/Tet4.lean` 的 `tl_eq_ul`，正例 `Shear.valid`，反例 `Shear.wrong_transpose` | `Tet4ElementOperators.cpp`、`Tet4TL.cpp`、`Tet4UL.cpp` 与 `Tet4OperatorRegression.UlAndTlInternalForcesAgreeForSameStress` |
 | 同拓扑新公式（P1、P6） | `Core/Capability.lean` 的 `Name`、`Definition`、`baseRegistry`、`deriveLegacy` | 名称唯一、显式选择。未引用新名称的模型用 `prepare_ignores_unrelated_formulation` | `FormulationRegistry.*`、新旧公式同拓扑算例 |
 | 能力或内核（P6） | `requires`、`kernelBound`、`kernelsBoundB` 与 C++ `kDefinitions` | `registration_checks_kernels` 检查实例，`registered_prepare_sound` 复用 `prepare_sound` | 编译静态断言、`FormulationRegistry.CapabilitiesDecideAnalysisSupport` |
 | 准备条件（P1、P6） | 分别维护 `Core/Support.lean` 的规格和 `Semantics/Prepare.lean` 的判定及拒绝原因 | `prepare_sound`、`prepare_complete`，覆盖支持与拒绝两侧 | `PrepareAnalysis.*`、实际输入加 `--explain` |
