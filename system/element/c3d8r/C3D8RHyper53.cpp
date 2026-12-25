@@ -22,10 +22,13 @@
 
 #include "C3D8RSharedKernels.h"
 #include "element/hex8/Hex8Geometry.h"
+#include "material/hyperfoam/HyperfoamKernel.h"
 
 #include <Eigen/Dense>
 
 #include <cmath>
+#include <limits>
+#include <vector>
 
 namespace c3d8r_hyper53 {
 namespace {
@@ -325,6 +328,44 @@ bool check_hex_configurations(const Mat83& x0, const Mat83& x_np1) {
         && det_np1 > ref_tol && min_np1 > ref_tol;
 }
 
+// 一阶 Piola 应力切线 c(k,n,i,j) = dP(i,j)/dF(k,n)，对总 F 做中心差分。
+bool hyperfoam_first_piola_tangent(
+    const Matrix3d& F, const std::vector<Component::HyperfoamTerm>& terms,
+    double c[3][3][3][3], hyperfoam_mat::Result* failure) {
+    double scale = 1.0;
+    for (int r = 0; r < 3; ++r) {
+        for (int col = 0; col < 3; ++col) {
+            scale = std::max(scale, std::abs(F(r, col)));
+        }
+    }
+    const double h = std::cbrt(std::numeric_limits<double>::epsilon()) * scale;
+    for (int k = 0; k < 3; ++k) {
+        for (int n = 0; n < 3; ++n) {
+            Matrix3d fp = F;
+            Matrix3d fm = F;
+            fp(k, n) += h;
+            fm(k, n) -= h;
+            const hyperfoam_mat::Result rp = hyperfoam_mat::evaluate(fp, terms);
+            if (!rp.ok) {
+                if (failure != nullptr) *failure = rp;
+                return false;
+            }
+            const hyperfoam_mat::Result rm = hyperfoam_mat::evaluate(fm, terms);
+            if (!rm.ok) {
+                if (failure != nullptr) *failure = rm;
+                return false;
+            }
+            const Matrix3d dp = (rp.P - rm.P) / (2.0 * h);
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 0; j < 3; ++j) {
+                    c[k][n][i][j] = dp(i, j);
+                }
+            }
+        }
+    }
+    return true;
+}
+
 }  // namespace
 
 // ===================================================================
@@ -557,6 +598,209 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
     trial.evol = vol_curr;
     trial.initialized = true;
 
+    return result;
+}
+
+// ===================================================================
+// Hyperfoam 首版接入: 总拉格朗日单点均值场 + Puso §5.1 稳定化
+// ===================================================================
+
+C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
+    const double* coords0, const double* u_trial, const double* u_n,
+    const Component::C3D8LGState& state_n,
+    const Component::HyperfoamParams& params, int invert_method,
+    bool need_tangent) {
+    (void)u_n;  // 总 F 超弹：不消费增量起点位移/应力历史
+
+    C3D8Hyper53ElementResult result;
+
+    Mat83 x0, x_np1;
+    Vec24 u_np1_vec;
+    for (int a = 0; a < 8; ++a) {
+        for (int i = 0; i < 3; ++i) {
+            const int idof = 3 * a + i;
+            x0(a, i) = coords0[idof];
+            u_np1_vec(idof) = u_trial[idof];
+            x_np1(a, i) = x0(a, i) + u_trial[idof];
+        }
+    }
+
+    {
+        auto check_config = [&](const Mat83& X, element::Configuration config) {
+            double raw[24];
+            for (int a = 0; a < 8; ++a) {
+                for (int i = 0; i < 3; ++i) raw[3 * a + i] = X(a, i);
+            }
+            return element::check_geometry_configuration(
+                element::hex8::geometry_spec(), raw, config,
+                &result.evaluation_failure);
+        };
+        if (!check_config(x0, element::Configuration::Reference) ||
+            !check_config(x_np1, element::Configuration::TrialEndpoint)) {
+            return result;
+        }
+    }
+
+    if (!check_hex_configurations(x0, x_np1)) {
+        const bool ref_ok = check_hex_configurations(x0, x0);
+        result.evaluation_failure = element::make_formula_failure(
+            element::ElementFailureKind::Kinematics,
+            ref_ok ? element::Configuration::TrialEndpoint
+                   : element::Configuration::Reference,
+            "C3D8R hyperfoam relative reference-volume threshold failed "
+            "(center/Gauss detJ <= 1e-12 * |detJ_ref_center|)");
+        return result;
+    }
+
+    Mat83 bii_0;
+    double vol_0 = 0.0;
+    calc_bbar_matrix(x0, bii_0, vol_0);
+    if (!(std::isfinite(vol_0) && vol_0 > 0.0)) {
+        result.evaluation_failure = element::make_formula_failure(
+            element::ElementFailureKind::Kinematics,
+            element::Configuration::Reference,
+            "C3D8R hyperfoam reference volume is not finite and positive");
+        return result;
+    }
+    const Matrix3d jac_ref = jacobian_center(x0);
+
+    // 参考构形 B-bar 均值梯度 F_bar = I + u.B0
+    Matrix3d f_bar = Matrix3d::Identity();
+    for (int a = 0; a < 8; ++a) {
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                f_bar(i, j) += u_np1_vec(3 * a + i) * bii_0(a, j);
+            }
+        }
+    }
+    const double j_bar = det3(f_bar);
+    if (!(std::isfinite(j_bar) && j_bar > 1.0e-10)) {
+        result.evaluation_failure = element::make_formula_failure(
+            element::ElementFailureKind::Kinematics,
+            element::Configuration::TrialEndpoint,
+            "hyperfoam mean deformation volume ratio j_bar <= 1e-10");
+        return result;
+    }
+
+    const hyperfoam_mat::Result mat =
+        hyperfoam_mat::evaluate(f_bar, params.terms);
+    if (!mat.ok) {
+        result.evaluation_failure = element::make_formula_failure(
+            element::ElementFailureKind::Material,
+            element::Configuration::TrialEndpoint,
+            mat.reason != nullptr ? mat.reason
+                                  : "hyperfoam material evaluation failed");
+        return result;
+    }
+
+    // 均值场内力 f_A = V0 * P * B0_A
+    Vec24 f_mf = Vec24::Zero();
+    for (int a = 0; a < 8; ++a) {
+        for (int i = 0; i < 3; ++i) {
+            double sum = 0.0;
+            for (int j = 0; j < 3; ++j) {
+                sum += mat.P(i, j) * bii_0(a, j);
+            }
+            f_mf(3 * a + i) = vol_0 * sum;
+        }
+    }
+
+    // 沙漏稳定化：初版沿用 Puso §5.1 零历史递推，模量取 Hyperfoam 初始
+    // 切线等效线弹性 (E0, nu0)。
+    double g0 = 0.0;
+    double k0 = 0.0;
+    if (!hyperfoam_mat::initial_moduli(params.terms, &g0, &k0) ||
+        !(std::isfinite(g0) && g0 > 0.0 && std::isfinite(k0) && k0 > 0.0)) {
+        result.evaluation_failure = element::make_formula_failure(
+            element::ElementFailureKind::Material,
+            element::Configuration::Reference,
+            "hyperfoam initial moduli are not finite and positive");
+        return result;
+    }
+    const double e0 = 9.0 * k0 * g0 / (3.0 * k0 + g0);
+    const double nu0 = (3.0 * k0 - 2.0 * g0) / (2.0 * (3.0 * k0 + g0));
+    Mat66 dmat_recursive;
+    calc_dmat(dmat_recursive, e0, nu0);
+
+    const Eigen::Matrix<double, 3, 4> f_old_hg =
+        Eigen::Matrix<double, 3, 4>::Zero();
+    Eigen::Matrix<double, 3, 4> f_new_hg;
+    Vec6 dalpha;
+    Eigen::Matrix<double, 3, 4> vtilde_i;
+    Vec24 f_stab;
+    Mat2424 k_hg;
+    double detj_stab_start = 0.0;
+    compute_puso51_recursive_stab(x0, u_np1_vec, dmat_recursive, f_old_hg,
+                                  invert_method, f_new_hg, dalpha, vtilde_i,
+                                  f_stab, k_hg, detj_stab_start);
+
+    const Vec24 f_int = f_mf + f_stab;
+    for (int i = 0; i < 24; ++i) result.f_int[i] = f_int(i);
+
+    if (need_tangent) {
+        double c[3][3][3][3] = {};
+        hyperfoam_mat::Result tangent_failure;
+        if (!hyperfoam_first_piola_tangent(f_bar, params.terms, c,
+                                           &tangent_failure)) {
+            result.evaluation_failure = element::make_formula_failure(
+                element::ElementFailureKind::Material,
+                element::Configuration::TrialEndpoint,
+                tangent_failure.reason != nullptr
+                    ? tangent_failure.reason
+                    : "hyperfoam tangent evaluation failed");
+            return result;
+        }
+        Mat2424 k_mf = Mat2424::Zero();
+        for (int a = 0; a < 8; ++a) {
+            for (int i = 0; i < 3; ++i) {
+                for (int b = 0; b < 8; ++b) {
+                    for (int k = 0; k < 3; ++k) {
+                        double sum = 0.0;
+                        for (int j = 0; j < 3; ++j) {
+                            for (int n = 0; n < 3; ++n) {
+                                sum += c[k][n][i][j] * bii_0(a, j)
+                                     * bii_0(b, n);
+                            }
+                        }
+                        k_mf(3 * a + i, 3 * b + k) = vol_0 * sum;
+                    }
+                }
+            }
+        }
+        const Mat2424 k_t = k_mf + k_hg;
+        for (int i = 0; i < 24; ++i) {
+            for (int j = 0; j < 24; ++j) {
+                result.ke[i * 24 + j] = k_t(i, j);
+            }
+        }
+        result.tangent_valid = true;
+    }
+
+    // 输出: Cauchy 应力, 空间对数应变 (工程剪), EVOL = J*V0
+    Vec6 le_spatial;
+    compute_spatial_log_strain(jac_ref, f_bar * jac_ref, le_spatial);
+
+    Component::C3D8LGState& trial = result.trial;
+    trial.stress[0] = mat.sigma(0, 0);
+    trial.stress[1] = mat.sigma(1, 1);
+    trial.stress[2] = mat.sigma(2, 2);
+    trial.stress[3] = mat.sigma(0, 1);
+    trial.stress[4] = mat.sigma(1, 2);
+    trial.stress[5] = mat.sigma(0, 2);
+    for (int i = 0; i < 6; ++i) {
+        trial.alpha_eas[i] = dalpha(i);
+        trial.le_strain[i] = le_spatial(i);
+    }
+    if (!state_n.initialized) {
+        for (int i = 0; i < 24; ++i) trial.x0[i] = coords0[i];
+    } else {
+        for (int i = 0; i < 24; ++i) trial.x0[i] = state_n.x0[i];
+    }
+    trial.stab_energy = 0.5 * u_np1_vec.dot(f_stab);
+    trial.evol = j_bar * vol_0;
+    trial.initialized = true;
+
+    result.eval_ok = true;
     return result;
 }
 

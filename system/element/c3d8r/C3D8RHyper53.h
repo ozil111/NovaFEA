@@ -8,6 +8,7 @@
 #pragma once
 
 #include "components/element_state_components.h"
+#include "components/material_components.h"
 #include "element/ElementFailure.h"
 #include "material/mat102/ReducedPolynomialKernel.h"
 
@@ -60,6 +61,21 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
     const double* u_n,
     const Component::C3D8LGState& state_n,
     const Hyper53Params& mat,
+    int invert_method,
+    bool need_tangent);
+
+/**
+ * @brief 计算 C3D8R 单元的 Hyperfoam 大变形 (NLGEOM) 内力、切线与 trial 状态
+ * @details 首版接入：总拉格朗日单点均值场（参考构形 B-bar 均值梯度），
+ *          本构由 hyperfoam_mat 按总变形梯度 F_bar 求值；沙漏稳定化沿用
+ *          Puso §5.1 递推内核，模量取 Hyperfoam 初始模量等效线弹值。
+ */
+C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
+    const double* coords0,
+    const double* u_trial,
+    const double* u_n,
+    const Component::C3D8LGState& state_n,
+    const Component::HyperfoamParams& params,
     int invert_method,
     bool need_tangent);
 

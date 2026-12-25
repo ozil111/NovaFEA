@@ -456,6 +456,43 @@ AssembleResult assemble_nonlinear(
                     continue;
                 }
 
+                if (kernel == formulation::NonlinearKernel::C3D8RHyperfoam) {
+                    // Hyperfoam 首版接入：总拉格朗日单点均值场 + 稳定化
+                    out.entity = entity;
+                    const auto& hf =
+                        registry.get<Component::HyperfoamParams>(mat_entity);
+                    const auto hf_result =
+                        c3d8r_hyper53::compute_c3d8r_hyperfoam_element(
+                            coords0.data(), u_e.data(), u_n_e.data(), state_n,
+                            hf, /*invert_method=*/1, need_tangent);
+                    if (!hf_result.eval_ok) {
+                        out.eval_ok = false;
+                        out.evaluation_failure = hf_result.evaluation_failure;
+                        continue;
+                    }
+                    std::copy(hf_result.f_int, hf_result.f_int + 24,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.trial_state = hf_result.trial;
+                    if (want_K) {
+                        for (int i = 0; i < 24; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 24; ++j) {
+                                const double v = hf_result.ke[i * 24 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
+                }
+
                 if (kernel == formulation::NonlinearKernel::C3D8RHyperelastic) {
                     // 超弹 (Reduced Polynomial N=1..3) 内核分支
                     // 参数标量化由独立材料内核 mat102_rpoly 负责

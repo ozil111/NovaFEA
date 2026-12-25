@@ -215,26 +215,29 @@ TEST(HyperfoamPrepare, BindsTet4HyperfoamAndRejectsOtherCombinations) {
     }
 }
 
-TEST(HyperfoamPrepare, RejectsC3D8RHyperfoamAndInvalidParameters) {
+TEST(HyperfoamPrepare, BindsC3D8RHyperfoamAndRejectsInvalidParameters) {
     const std::string hex_deck =
         "*NODE\n1,0,0,0\n2,1,0,0\n3,1,1,0\n4,0,1,0\n5,0,0,1\n6,1,0,1\n"
         "7,1,1,1\n8,0,1,1\n*ELEMENT, TYPE=C3D8R\n1,1,2,3,4,5,6,7,8\n"
         "*ELSET, ELSET=EALL\n1\n*MATERIAL, NAME=MAT-1\n"
         "*HYPERFOAM, N=1\n1, 2, 0.2\n*SOLID SECTION, ELSET=EALL, MATERIAL=MAT-1\n,\n"
         "*STEP, NAME=Step-1, NLGEOM=YES\n*STATIC\n0.1,1.0,1.0e-5,1.0\n*END STEP\n";
-    const fs::path hex = write_text("hyperfoam_c3d8r_reject.inp", hex_deck);
+    const fs::path hex = write_text("hyperfoam_c3d8r_bind.inp", hex_deck);
     DataContext hex_ctx;
     ASSERT_TRUE(AbaqusParser::parse(hex.string(), hex_ctx));
     const prepare::Result hex_result =
         prepare::prepare(hex_ctx, formulation::AnalysisKind::NonlinearStatic);
-    EXPECT_FALSE(hex_result.ok);
-    ASSERT_FALSE(hex_result.errors.empty());
-    EXPECT_NE(hex_result.errors.front().find("hyperfoam"), std::string::npos)
-        << hex_result.errors.front();
-    EXPECT_NE(hex_result.errors.front().find("C3D8R"), std::string::npos)
-        << hex_result.errors.front();
-    EXPECT_NE(hex_result.errors.front().find("MAT-1"), std::string::npos)
-        << hex_result.errors.front();
+    ASSERT_TRUE(hex_result.ok)
+        << (hex_result.errors.empty() ? "" : hex_result.errors.front());
+    const prepare::SolvePlan* hex_plan = prepare::plan(hex_ctx.registry);
+    ASSERT_NE(hex_plan, nullptr);
+    const entt::entity hex_elem =
+        hex_ctx.registry.view<Component::ElementUid>().front();
+    const prepare::ElementBinding* hex_binding = hex_plan->binding(hex_elem);
+    ASSERT_NE(hex_binding, nullptr);
+    EXPECT_EQ(hex_binding->nonlinear_kernel,
+              formulation::NonlinearKernel::C3D8RHyperfoam);
+    EXPECT_EQ(hex_binding->material.law, prepare::MaterialLaw::Hyperfoam);
 
     const fs::path bad_nu = write_text(
         "hyperfoam_bad_nu.inp",

@@ -321,11 +321,17 @@ theorem hyperfoam_material_accepted_on_c3d4 :
       .nonlinearStatic (readyEnv 12)) = true := by
   decide
 
-/-- C3D8R 不实现 Hyperfoam，不能把 ReducedPolynomial 的内核当成通用超弹内核。 -/
-theorem hyperfoam_material_rejected_on_c3d8r :
+/-- C3D8R 首版接入 Hyperfoam：非线性静力准备接受并绑定独立 C3D8RHyperfoam 内核。 -/
+theorem hyperfoam_material_accepted_on_c3d8r :
     accepted (prepare baseRegistry
       (model [elem 1 1 (.declared .c3d8r 1) hyperfoamMaterial]) .nonlinearStatic
-      (readyEnv 24)) = false := by
+      (readyEnv 24)) = true := by
+  decide
+
+theorem hyperfoam_material_binds_c3d8r_hyperfoam_kernel :
+    (bindElement baseRegistry
+      (elem 1 1 (.declared .c3d8r 1) hyperfoamMaterial)).nonlinearKernel =
+      .c3d8rHyperfoam := by
   decide
 
 /-- C3D4 不实现 ReducedPolynomial，防止“C3D4 意外放行 Reduced Polynomial”。 -/

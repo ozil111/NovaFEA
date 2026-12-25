@@ -74,6 +74,7 @@ inductive NonlinearKernel
   | none
   | c3d8rLinearElastic
   | c3d8rHyperelastic
+  | c3d8rHyperfoam
   | c3d8Full
   | c3d8iLinearElastic
   | tet4UL
@@ -232,6 +233,8 @@ def selectNonlinearKernel (d : Definition) (m : MaterialFamilies)
     | .auto =>
         if d.nonlinear == .c3d8rLinearElastic && m.hyperelastic then
           some (.auto, .c3d8rHyperelastic)
+        else if d.nonlinear == .c3d8rLinearElastic && m.hyperfoam then
+          some (.auto, .c3d8rHyperfoam)
         else some (.auto, d.nonlinear)
     | _ => none
   else
@@ -332,7 +335,7 @@ def baseRegistry : Registry :=
     { name := .c3d8r, topology := 308, nodes := 8, canonicalPoints := 1,
       provides := { linearStiffness := true, residual := true, tangent := true,
                     lumpedMass := true, internalForce := true },
-      materials := { linearElastic := true, hyperelastic := true, hyperfoam := false },
+      materials := { linearElastic := true, hyperelastic := true, hyperfoam := true },
       stiffness := .c3d8r, mass := .hex8, internalForce := .c3d8r,
       nonlinear := .c3d8rLinearElastic },
     { name := .c3d4, topology := 304, nodes := 4, canonicalPoints := 1,

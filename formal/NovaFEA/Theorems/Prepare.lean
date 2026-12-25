@@ -137,9 +137,13 @@ theorem selectedKernel_ne_none (d : Definition) (m : MaterialFamilies)
         · simp at hEq
           rw [← hEq.2]
           decide
-        · simp at hEq
-          rw [← hEq.2]
-          exact hd
+        · split at hEq
+          · simp at hEq
+            rw [← hEq.2]
+            decide
+          · simp at hEq
+            rw [← hEq.2]
+            exact hd
       | ul => simp at hEq
       | tl => simp at hEq
     · cases req with
@@ -1099,16 +1103,28 @@ private theorem baseRegistry_hyperfoam_selection {d : Definition}
     (hm : m.hyperfoam = true) (hml : m.linearElastic = false)
     (hmh : m.hyperelastic = false)
     (hsel : (selectNonlinearKernel d m req).isSome = true) :
-    selectedKernel d m req = .tet4TL := by
+    (d.name = .c3d4 ∧ selectedKernel d m req = .tet4TL) ∨
+    (d.name = .c3d8r ∧ selectedKernel d m req = .c3d8rHyperfoam) := by
   simp only [baseRegistry, List.mem_cons, List.not_mem_nil, or_false] at hmem
   rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · simp at hdmat
   · simp at hdmat
-  · simp at hdmat
   · cases req with
     | auto =>
-      simp [selectedKernel, selectNonlinearKernel, hasKinematicSupport,
-            MaterialFamilies.isEmptyMask, MaterialFamilies.supports, hm, hml, hmh]
+      exact Or.inr ⟨rfl, by
+        simp [selectedKernel, selectNonlinearKernel, hasKinematicSupport,
+              MaterialFamilies.isEmptyMask, emptyMaterialFamilies, hm, hmh]⟩
+    | ul =>
+      simp [selectNonlinearKernel, hasKinematicSupport,
+            MaterialFamilies.isEmptyMask, emptyMaterialFamilies] at hsel
+    | tl =>
+      simp [selectNonlinearKernel, hasKinematicSupport,
+            MaterialFamilies.isEmptyMask, emptyMaterialFamilies] at hsel
+  · cases req with
+    | auto =>
+      exact Or.inl ⟨rfl, by
+        simp [selectedKernel, selectNonlinearKernel, hasKinematicSupport,
+              MaterialFamilies.isEmptyMask, MaterialFamilies.supports, hm, hml, hmh]⟩
     | ul =>
       simp [selectNonlinearKernel, hasKinematicSupport,
             MaterialFamilies.isEmptyMask, MaterialFamilies.supports,
@@ -1147,7 +1163,8 @@ theorem prepared_hyperfoam_kernel {m : Model} {a : Analysis} {env : Env}
     {p : DiscreteProblem} (h : prepare baseRegistry m a env = .ok p)
     (e : ElementDecl) (he : e ∈ m.elements) (hf : e.material.hyperfoam = true) :
     a = .nonlinearStatic ∧
-    (bindElement baseRegistry e).nonlinearKernel = .tet4TL := by
+    ((bindElement baseRegistry e).nonlinearKernel = .tet4TL ∨
+     (bindElement baseRegistry e).nonlinearKernel = .c3d8rHyperfoam) := by
   have ok := ((prepare_ok_iff baseRegistry m a env p).mp h).2.1.2.2.1 e he
   unfold ElementSupported at ok
   rw [← resolve_according_to_declaration] at ok
@@ -1161,8 +1178,11 @@ theorem prepared_hyperfoam_kernel {m : Model} {a : Analysis} {env : Env}
     · simp [hf] at no
     · simp [hf] at no
     · rw [bindElement_nonlinearKernel hr]
-      exact ⟨ha, baseRegistry_hyperfoam_selection (resolveElement_mem hr) supported
-        hf hml hmh hsel⟩
+      have hk := baseRegistry_hyperfoam_selection (resolveElement_mem hr) supported
+        hf hml hmh hsel
+      rcases hk with ⟨_, hk⟩ | ⟨_, hk⟩
+      · exact ⟨ha, Or.inl hk⟩
+      · exact ⟨ha, Or.inr hk⟩
 
 /-! ## 新增公式不改变已有模型的确定选择 -/
 

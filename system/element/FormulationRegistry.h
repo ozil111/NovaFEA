@@ -80,6 +80,7 @@ enum class NonlinearKernel {
     None,
     C3D8RLinearElastic,   ///< C3D8R large deformation, MAT_MODEL=0
     C3D8RHyperelastic,    ///< C3D8R large deformation, ReducedPolynomial
+    C3D8RHyperfoam,       ///< C3D8R large deformation, Hyperfoam
     C3D8Full,             ///< C3D8 full integration, per-IP history
     C3D8ILinearElastic,   ///< C3D8I large deformation, per-IP history
     Tet4UL,               ///< C3D4 updated-Lagrange operator

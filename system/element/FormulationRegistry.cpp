@@ -57,7 +57,7 @@ constexpr Definition kDefinitions[] = {
     // C3D8R: single-point EAS hex8 (B-bar + enhanced strain).
     {"C3D8R", "C3D8R", 308, 8, 1,
      kLinearStiffness | kResidual | kTangent | kLumpedMass | kInternalForce,
-     kLinearElastic | kHyperelastic,
+     kLinearElastic | kHyperelastic | kHyperfoam,
      StiffnessKernel::C3D8R, MassKernel::Hex8, ForceKernel::C3D8R,
      NonlinearKernel::C3D8RLinearElastic, &element::hex8::geometry_spec},
 
@@ -503,6 +503,10 @@ NonlinearKernel nonlinear_kernel_for(const Definition& definition,
             has_hyperelastic) {
             return NonlinearKernel::C3D8RHyperelastic;
         }
+        if (definition.nonlinear == NonlinearKernel::C3D8RLinearElastic &&
+            has_hyperfoam) {
+            return NonlinearKernel::C3D8RHyperfoam;
+        }
         return definition.nonlinear;
     }
 
@@ -575,6 +579,7 @@ bool supports_geometry_stress_source(NonlinearKernel kernel) {
             return true;
         case NonlinearKernel::None:
         case NonlinearKernel::C3D8RHyperelastic:
+        case NonlinearKernel::C3D8RHyperfoam:
         case NonlinearKernel::Tet4UL:
         case NonlinearKernel::Tet4TL:
             return false;
