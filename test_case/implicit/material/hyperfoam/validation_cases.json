@@ -2463,7 +2463,7 @@
     },
     {
       "name": "hyperfoam_v4_c3d8r_warp_shear050",
-      "description": "V4 C3D8R 同一翘曲单元上施加仿射简单剪切 γ=0.5，μ=1, α=2, ν=0.2；全位移指定，按 S/LE/EVOL 检查翘曲下的非均匀变形。",
+      "description": "V4 C3D8R 同一翘曲单元上施加仿射简单剪切 γ=0.5，μ=1, α=2, ν=0.2；全位移指定，按 S/LE/EVOL 检查翘曲参考构形下的均匀变形。",
       "tags": [
         "hyperfoam",
         "c3d8r",

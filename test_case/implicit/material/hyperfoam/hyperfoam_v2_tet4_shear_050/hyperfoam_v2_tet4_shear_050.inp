@@ -25,15 +25,15 @@ hyperfoam validation: hyperfoam_v2_tet4_shear_050
 1, 1, 1, 0
 1, 2, 2, 0
 1, 3, 3, 0
-2, 1, 1, 1
+2, 1, 1, 0
 2, 2, 2, 0
 2, 3, 3, 0
 3, 1, 1, 0.5
-3, 2, 2, 1
+3, 2, 2, 0
 3, 3, 3, 0
 4, 1, 1, 0
 4, 2, 2, 0
-4, 3, 3, 1
+4, 3, 3, 0
 *OUTPUT, FIELD, VARIABLE=ALL
 *OUTPUT, HISTORY, VARIABLE=ALL
 *RESTART, WRITE, FREQUENCY=0

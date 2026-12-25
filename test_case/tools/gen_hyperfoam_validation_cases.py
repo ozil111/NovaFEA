@@ -113,8 +113,9 @@ def tet4_free_inp(desc, disp, locked, params):
     return "\n".join(lines) + "\n"
 
 
-def matvec(F, X):
-    return tuple(sum(F[i][j] * X[j] for j in range(3)) for i in range(3))
+def affine_displacement(F, X):
+    # *BOUNDARY prescribes displacement u = F X - X, not current coordinates.
+    return tuple(sum(F[i][j] * X[j] for j in range(3)) - X[i] for i in range(3))
 
 
 def tet4_affine_inp(desc, F, params):
@@ -143,7 +144,7 @@ def tet4_affine_inp(desc, F, params):
         "*BOUNDARY, AMPLITUDE=AMP-1",
     ]
     for i, X in enumerate(nodes):
-        u = matvec(F, X)
+        u = affine_displacement(F, X)
         for d in range(3):
             lines.append(f"{i + 1}, {d + 1}, {d + 1}, {fmt(u[d])}")
     lines += [
@@ -245,7 +246,7 @@ def c3d8r_affine_inp(desc, F, params, warped=False):
         "*BOUNDARY, AMPLITUDE=AMP-1",
     ]
     for i, X in enumerate(nodes):
-        u = matvec(F, X)
+        u = affine_displacement(F, X)
         for d in range(3):
             lines.append(f"{i + 1}, {d + 1}, {d + 1}, {fmt(u[d])}")
     lines += [
@@ -527,7 +528,7 @@ def build_cases():
     name = "hyperfoam_v4_c3d8r_warp_shear050"
     desc = (
         "V4 C3D8R 同一翘曲单元上施加仿射简单剪切 γ=0.5，μ=1, α=2, ν=0.2；"
-        "全位移指定，按 S/LE/EVOL 检查翘曲下的非均匀变形。"
+        "全位移指定，按 S/LE/EVOL 检查翘曲参考构形下的均匀变形。"
     )
     F = [[1.0, 0.5, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]]
     add(name, desc, c_tags + ["v4", "shear", "distorted"], c3d8r_affine_inp(name, F, BASE, warped=True), BASE)
