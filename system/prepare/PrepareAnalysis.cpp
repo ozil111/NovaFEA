@@ -866,7 +866,8 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         }
 
         if (!materialize("node-to-surface tie preprocessing",
-                         ContactPreprocessor::build_tie_node_to_surface(registry))) {
+                         ContactPreprocessor::build_tie_node_to_surface(
+                             registry, tie_geometry_binding))) {
             return result;
         }
 

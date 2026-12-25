@@ -17,6 +17,9 @@
 #include "TopologyData.h"
 #include "components/contact_components.h"
 #include "components/mesh_components.h"
+#include "element/ElementFailure.h"
+#include "element/ElementGeometryCheck.h"
+#include "element/FormulationRegistry.h"
 #include "mesh/TopologySystems.h"
 #include <spdlog/spdlog.h>
 #include <Eigen/Dense>
@@ -28,60 +31,9 @@
 
 using namespace contact_preprocess;
 
-namespace {
-
-// ADJUST validity check of one solid element after a candidate coordinate
-// move: same policy as the surface-to-surface relocation (positive Jacobian
-// at the center, the Gauss points and the corners of a hex; the constant
-// Jacobian of a tet). Relative, normalized coordinates keep the sign check
-// independent of units and of the model's distance from the origin.
-bool valid_element_geometry(std::vector<Eigen::Vector3d> x) {
-    if (x.size() != 4 && x.size() != 8) {
-        return false;
-    }
-    const Eigen::Vector3d origin = x.front();
-    double scale = 0.0;
-    for (auto& p : x) {
-        p -= origin;
-        if (!p.allFinite()) return false;
-        scale = std::max(scale, p.norm());
-    }
-    if (!(scale > 0.0) || !std::isfinite(scale)) return false;
-    for (auto& p : x) p /= scale;
-    auto positive = [](const Eigen::Matrix3d& jac) {
-        const double det = jac.determinant();
-        return std::isfinite(det) && det > 0.0;
-    };
-    if (x.size() == 4) {
-        Eigen::Matrix3d jac;
-        for (int j = 0; j < 3; ++j) jac.col(j) = x[j + 1] - x[0];
-        return positive(jac);
-    }
-    constexpr int signs[8][3] = {
-        {-1,-1,-1}, {1,-1,-1}, {1,1,-1}, {-1,1,-1},
-        {-1,-1,1}, {1,-1,1}, {1,1,1}, {-1,1,1}};
-    auto check_at = [&](double r, double s, double t) {
-        Eigen::Matrix3d jac = Eigen::Matrix3d::Zero();
-        for (size_t a = 0; a < 8; ++a) {
-            const auto& q = signs[a];
-            jac.col(0) += x[a] * (q[0] * (1 + q[1]*s) * (1 + q[2]*t) / 8.0);
-            jac.col(1) += x[a] * (q[1] * (1 + q[0]*r) * (1 + q[2]*t) / 8.0);
-            jac.col(2) += x[a] * (q[2] * (1 + q[0]*r) * (1 + q[1]*s) / 8.0);
-        }
-        return positive(jac);
-    };
-    if (!check_at(0, 0, 0)) return false;
-    const double g = 1.0 / std::sqrt(3.0);
-    for (const auto& q : signs) {
-        if (!check_at(q[0]*g, q[1]*g, q[2]*g) ||
-            !check_at(q[0], q[1], q[2])) return false;
-    }
-    return true;
-}
-
-} // namespace
-
-bool ContactPreprocessor::build_tie_node_to_surface(entt::registry& registry) {
+bool ContactPreprocessor::build_tie_node_to_surface(
+    entt::registry& registry,
+    const GeometryBindingResolver& geometry_binding) {
     auto tie_view = registry.view<Component::ContactID, Component::ContactTie>();
     bool any_node_tie = false;
     for (auto [entity, cid, tie] : tie_view.each()) {
@@ -94,6 +46,9 @@ bool ContactPreprocessor::build_tie_node_to_surface(entt::registry& registry) {
     if (!any_node_tie) {
         return true;
     }
+
+    const GeometryBindingResolver geometry_for_element =
+        tie_geometry_binding_resolver(registry, geometry_binding);
 
     // --- Ensure TopologyData exists (lazy, same policy as the runners) ---
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
@@ -311,12 +266,28 @@ bool ContactPreprocessor::build_tie_node_to_surface(entt::registry& registry) {
                     candidate.push_back(it != proposed.end() ? it->second
                                                             : node_pos(registry, node));
                 }
-                if (!valid_element_geometry(std::move(candidate))) {
+                element::geometry_check::GeometryCheckResult check;
+                if (!valid_tie_element_geometry(element, geometry_for_element,
+                                                candidate, &check)) {
                     const auto* uid = registry.try_get<Component::ElementUid>(element);
-                    spdlog::error("Tie {}: ADJUST rejected: element {} would have "
-                                  "invalid reference geometry (non-positive/"
-                                  "non-finite Jacobian or unsupported topology).",
-                                  cid.value, uid ? uid->value : -1);
+                    std::string formulation = "unknown";
+                    if (const auto* declared =
+                            registry.try_get<Component::ElementFormulation>(element)) {
+                        if (!declared->name.empty()) formulation = declared->name;
+                    } else if (const auto* definition =
+                                   formulation::resolve_element(
+                                       registry, element, nullptr, nullptr)) {
+                        if (definition->name != nullptr) {
+                            formulation = definition->name;
+                        }
+                    }
+                    element::ElementFailure failure =
+                        element::make_geometry_failure(
+                            check, element::Configuration::Reference);
+                    spdlog::error("Tie {}: ADJUST rejected: element {} (formulation '{}') "
+                                  "would have invalid reference geometry: {}.",
+                                  cid.value, uid ? uid->value : -1, formulation,
+                                  element::describe_failure(failure));
                     return false;
                 }
             }

@@ -143,13 +143,22 @@ public:
      *          has adjust = true, tied secondary node coordinates are
      *          relocated to the weighted main position (reference-geometry
      *          change), so the call must precede every geometry-dependent
-     *          computation. ContactTie entities of the other type/method are
-     *          skipped here.
+     *          computation. Candidate coordinates must keep every incident
+     *          solid's Jacobian positive according to the geometry declaration
+     *          selected by `geometry_binding` (or the element's formulation
+     *          Definition when omitted), using the same checks as prepare and
+     *          solver trials. Invalid moves return false before writing
+     *          coordinates for that tie. ContactTie entities of the other
+     *          type/method are skipped here.
      * @param registry EnTT registry with the parsed model
+     * @param geometry_binding geometry declaration selected by prepare (empty:
+     *        resolve from the element's formulation Definition)
      * @return true on success; false when a tie definition yields no usable
      *         main faces or no secondary node (caller aborts with a diagnostic).
      */
-    static bool build_tie_node_to_surface(entt::registry& registry);
+    static bool build_tie_node_to_surface(
+        entt::registry& registry,
+        const GeometryBindingResolver& geometry_binding = {});
 
     /**
      * @brief Expand the materialized node-to-surface tie rows into scalar

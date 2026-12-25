@@ -8,6 +8,7 @@
 #include "contact/ContactPreprocessGeometry.h"
 
 #include "components/mesh_components.h"
+#include "element/FormulationRegistry.h"
 #include "mesh/TopologySystems.h"
 #include <algorithm>
 #include <unordered_map>
@@ -219,6 +220,43 @@ double tie_face_extent(entt::registry& registry, const TieFace& face) {
         }
     }
     return extent;
+}
+
+ContactPreprocessor::GeometryBindingResolver tie_geometry_binding_resolver(
+    entt::registry& registry,
+    const ContactPreprocessor::GeometryBindingResolver& geometry_binding) {
+    if (geometry_binding) {
+        return geometry_binding;
+    }
+    return [&registry](entt::entity element)
+        -> const element::geometry_check::GeometrySpec* {
+        const formulation::Definition* definition =
+            formulation::resolve_element(registry, element, nullptr, nullptr);
+        return definition != nullptr ? formulation::geometry_spec(*definition)
+                                     : nullptr;
+    };
+}
+
+bool valid_tie_element_geometry(
+    entt::entity element,
+    const ContactPreprocessor::GeometryBindingResolver& geometry_for_element,
+    const std::vector<Eigen::Vector3d>& candidate,
+    element::geometry_check::GeometryCheckResult* result) {
+    using namespace element::geometry_check;
+    const GeometrySpec* spec =
+        geometry_for_element ? geometry_for_element(element) : nullptr;
+    if (spec == nullptr) {
+        if (result) {
+            *result = GeometryCheckResult{};
+            result->ok = false;
+            result->kind = FailureKind::Unsupported;
+            result->point_label = "missing geometry binding";
+        }
+        return false;
+    }
+    const GeometryCheckResult check = check_element(*spec, candidate);
+    if (result) *result = check;
+    return check.ok;
 }
 
 }  // namespace contact_preprocess

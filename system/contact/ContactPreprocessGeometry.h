@@ -19,6 +19,8 @@
 
 #include "ContactSurfaceData.h"  // ContactSurfaceData::Face
 #include "TopologyData.h"        // FaceKey
+#include "contact/ContactPreprocessor.h"
+#include "element/ElementGeometryCheck.h"
 
 namespace contact_preprocess {
 
@@ -64,5 +66,22 @@ Eigen::Vector3d face_outward_normal(entt::registry& registry,
 
 // Largest pairwise node distance of a face (reference configuration).
 double tie_face_extent(entt::registry& registry, const TieFace& face);
+
+// Per-element geometry declaration resolver for tie ADJUST validation: use
+// the prepare-selected binding when provided, otherwise resolve from the
+// element's registered formulation Definition.
+ContactPreprocessor::GeometryBindingResolver tie_geometry_binding_resolver(
+    entt::registry& registry,
+    const ContactPreprocessor::GeometryBindingResolver& geometry_binding);
+
+// Check candidate reference geometry before committing an ADJUST move. The
+// sample set and Jacobian criteria are shared with prepare and solver trials
+// (element/ElementGeometryCheck): declared samples (center/Gauss/corners),
+// normalized coordinates, signed detJ and the relative singular bound.
+bool valid_tie_element_geometry(
+    entt::entity element,
+    const ContactPreprocessor::GeometryBindingResolver& geometry_for_element,
+    const std::vector<Eigen::Vector3d>& candidate,
+    element::geometry_check::GeometryCheckResult* result = nullptr);
 
 }  // namespace contact_preprocess

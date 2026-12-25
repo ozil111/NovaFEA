@@ -33,31 +33,6 @@ using namespace contact_preprocess;
 
 namespace {
 
-// Check candidate reference geometry before committing an ADJUST move. The
-// sample set and Jacobian criteria are shared with prepare and solver trials
-// (element/ElementGeometryCheck): center/Gauss/corners, normalized coordinates,
-// signed detJ and the relative Hadamard singularity bound.
-bool valid_tie_element_geometry(entt::entity element,
-                                const ContactPreprocessor::GeometryBindingResolver&
-                                    geometry_for_element,
-                                const std::vector<Eigen::Vector3d>& candidate,
-                                element::geometry_check::GeometryCheckResult* result) {
-    using namespace element::geometry_check;
-    const GeometrySpec* spec = geometry_for_element ? geometry_for_element(element) : nullptr;
-    if (spec == nullptr) {
-        if (result) {
-            *result = GeometryCheckResult{};
-            result->ok = false;
-            result->kind = FailureKind::Unsupported;
-            result->point_label = "missing geometry binding";
-        }
-        return false;
-    }
-    const GeometryCheckResult check = check_element(*spec, candidate);
-    if (result) *result = check;
-    return check.ok;
-}
-
 // ---------------------------------------------------------------------------
 // Phases of build_tie_mortar, so the main flow reads:
 //   filter interface faces -> intern algorithm facets -> assemble tie weights
@@ -413,17 +388,7 @@ bool ContactPreprocessor::build_tie_mortar(
     }
 
     const GeometryBindingResolver geometry_for_element =
-        geometry_binding
-            ? geometry_binding
-            : GeometryBindingResolver(
-                  [&registry](entt::entity element)
-                      -> const element::geometry_check::GeometrySpec* {
-                      const formulation::Definition* definition =
-                          formulation::resolve_element(registry, element, nullptr, nullptr);
-                      return definition != nullptr
-                                 ? formulation::geometry_spec(*definition)
-                                 : nullptr;
-                  });
+        tie_geometry_binding_resolver(registry, geometry_binding);
 
     // --- Ensure TopologyData exists (lazy, same policy as the runners) ---
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
