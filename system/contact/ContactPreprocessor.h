@@ -18,6 +18,7 @@
 #include "ContactSurfaceData.h"
 #include "TiePairData.h"
 #include "TieMortarData.h"
+#include "TieNodeData.h"
 #include "MortarSurfaceData.h"
 
 struct DataContext;
@@ -57,11 +58,12 @@ public:
      *          projected onto the master surface in the reference
      *          configuration; it is tied when the closest master face with an
      *          in-polygon plane projection lies within position_tolerance
-     *          (0 = solver default: 0.25 x max master face extent). Candidates
+     *          (0 = solver default: 5% of the longest master facet extent for
+     *          node-to-surface, 10% for surface-to-surface). Candidates
      *          beyond tolerance are reported via one warning per node
      *          ("untied slave node") and collected in TiePairData::untied_nodes.
-     *          ContactTie entities with mortar_elimination = true are skipped
-     *          here (handled by build_tie_mortar).
+     *          ContactTie entities with method = Elimination are skipped
+     *          here (handled by build_tie_mortar / build_tie_node_to_surface).
      * @param registry EnTT registry with the parsed model
      * @return true on success; false when a tie definition yields no usable
      *         master faces or no slave-side material, so the caller can abort
@@ -72,7 +74,8 @@ public:
     /**
      * @brief Materialize the mortar-method ContactTie entities into
      *        TieMortarData (dual mortar S2S weights, Puso 2004)
-     * @details For each ContactTie with mortar_elimination = true: extract
+     * @details For each ContactTie with type = SurfaceToSurface and
+     *          method = Elimination: extract
      *          the exterior faces of the slave/master elesets, keep slave
      *          faces whose outward normal points toward the opposite body
      *          on both sides (unless explicit element/face selections exist),
@@ -93,8 +96,9 @@ public:
      *          by `geometry_binding` (or the element's formulation Definition
      *          when omitted). Invalid moves return false before writing
      *          coordinates for that tie; alpha<1/shift is not implemented.
-     *          ContactTie entities with mortar_elimination = false are
-     *          skipped here (handled by build_tie_pairs).
+     *          ContactTie entities with method = Penalty are skipped
+     *          here (handled by build_tie_pairs); node-to-surface ties are
+     *          handled by build_tie_node_to_surface.
      * @param registry EnTT registry with the parsed model
      * @param geometry_binding geometry declaration selected by prepare (empty:
      *        resolve from the element's formulation Definition)
@@ -120,6 +124,58 @@ public:
      * @param dof_map node-entity -> global dof mapping
      */
     static std::vector<tiemortar::TieRow> build_tie_mortar_scalar_rows(
+        const entt::registry& registry, const DofMap& dof_map);
+
+    /**
+     * @brief Materialize the node-to-surface ContactTie entities into
+     *        TieNodeData (projection shape-function weights)
+     * @details For each ContactTie with type = NodeToSurface and
+     *          method = Elimination: the secondary nodes are the explicit
+     *          node-based surface (slave_nodes) or, when that is empty, the
+     *          nodes of the secondary eleset's interface faces; the main
+     *          facets are the master eleset's exterior faces (or the exact
+     *          master_faces selection). Every secondary node is tied to the
+     *          main facet closest to it with that facet's shape functions at
+     *          the closest point (tiemortar::assemble_node_tie_weights),
+     *          including the normal-rotation coupling for a retained initial
+     *          normal offset; nodes beyond the position tolerance are
+     *          collected in untied_nodes (one warning per node). When the tie
+     *          has adjust = true, tied secondary node coordinates are
+     *          relocated to the weighted main position (reference-geometry
+     *          change), so the call must precede every geometry-dependent
+     *          computation. Candidate coordinates must keep every incident
+     *          solid's Jacobian positive according to the geometry declaration
+     *          selected by `geometry_binding` (or the element's formulation
+     *          Definition when omitted), using the same checks as prepare and
+     *          solver trials. Invalid moves return false before writing
+     *          coordinates for that tie. ContactTie entities of the other
+     *          type/method are skipped here.
+     * @param registry EnTT registry with the parsed model
+     * @param geometry_binding geometry declaration selected by prepare (empty:
+     *        resolve from the element's formulation Definition)
+     * @return true on success; false when a tie definition yields no usable
+     *         main faces or no secondary node (caller aborts with a diagnostic).
+     */
+    static bool build_tie_node_to_surface(
+        entt::registry& registry,
+        const GeometryBindingResolver& geometry_binding = {});
+
+    /**
+     * @brief Expand the materialized node-to-surface tie rows into scalar
+     *        tiemortar::TieRow constraint rows in the caller's dof numbering
+     * @details Requires TieNodeCollection in registry.ctx() (build_tie_node_
+     *          to_surface). For each row and each component c:
+     *            u_s,c = sum_i w_i u_{m_i,c}
+     *                  + sum_j offset(c,d) u_{m_j,d}
+     *          with the scalar projection weights and the retained-gap
+     *          normal-rotation coupling coefficients merged per master dof
+     *          (sorted, no duplicates). Nodes outside the dof map are skipped;
+     *          rows with no usable main dof are dropped. Returns an empty
+     *          vector when no node-to-surface tie was materialized.
+     * @param registry EnTT registry with TieNodeCollection in ctx()
+     * @param dof_map node-entity -> global dof mapping
+     */
+    static std::vector<tiemortar::TieRow> build_tie_node_scalar_rows(
         const entt::registry& registry, const DofMap& dof_map);
 
     /**

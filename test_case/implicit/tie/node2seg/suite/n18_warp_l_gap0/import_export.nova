@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0.inp
+info
+save implicit/tie/node2seg/suite/n18_warp_l_gap0/n18_warp_l_gap0.jsonc

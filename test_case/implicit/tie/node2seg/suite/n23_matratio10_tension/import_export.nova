@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension.inp
+info
+save implicit/tie/node2seg/suite/n23_matratio10_tension/n23_matratio10_tension.jsonc

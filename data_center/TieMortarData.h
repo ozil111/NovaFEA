@@ -33,7 +33,7 @@ struct TieGapSample {
  * @brief Materialized dual mortar S2S tie data (Puso 2004, derived data,
  *        stored in registry.ctx())
  * @details Built once by ContactPreprocessor from the ContactTie entities
- *          with mortar_elimination = true. Constraint weights are fixed in
+ *          with type = SurfaceToSurface and method = Elimination. Constraint weights are fixed in
  *          the ORIGINAL reference configuration (flat interface, complete
  *          slave-side coverage — see TieMortar.h): each tied slave node
  *          satisfies u_A = sum W_AB u_B with variable-length master rows,

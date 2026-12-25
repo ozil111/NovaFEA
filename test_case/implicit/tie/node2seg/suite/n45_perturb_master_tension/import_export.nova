@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension.inp
+info
+save implicit/tie/node2seg/suite/n45_perturb_master_tension/n45_perturb_master_tension.jsonc

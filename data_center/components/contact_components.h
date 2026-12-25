@@ -62,42 +62,68 @@ namespace Component {
     };
 
     /**
+     * @brief Tie constraint type: which side provides the constraint rows
+     * @details Kept separate from TieMethod on purpose: the type says which
+     *  discrete constraint is built (surface-to-surface dual mortar weights
+     *  or node-to-surface projection weights), the method says how it is
+     *  imposed (penalty or exact DOF elimination).
+     */
+    enum class TieType { SurfaceToSurface, NodeToSurface };
+
+    /**
+     * @brief How a tie constraint is imposed on the discrete problem
+     */
+    enum class TieMethod { Penalty, Elimination };
+
+    /**
      * @brief Attached to Contact entity, stores the tie (bonded) definition
      * @details Corresponds to the "contact" object in JSON (type "tie").
      *  - slave_eleset / master_eleset: explicitly named slave and master
      *    surfaces (JSON "slave" / "master", referencing EleSet entities).
+     *    slave_eleset may be null for a node-based secondary surface, which
+     *    then names its nodes in slave_nodes.
      *  - position_tolerance: max distance from a slave node to the master
      *    surface for the node to be tied; 0 means the solver default
      *    (a fraction of the master element characteristic length).
      *  - stiffness_scale: user scale factor on the implicit penalty
      *    stiffness k = stiffness_scale * E_ref * h_char (stiffness-based;
      *    the explicit path keeps its mass-based definition).
-     *  - mortar_elimination: constraint application method (JSON "method",
-     *    Abaqus *TIE TYPE). false (default, "penalty"): legacy position-
-     *    adjusted penalty N2S. true ("mortar", Abaqus TYPE=SURFACE TO
-     *    SURFACE): dual mortar S2S weights (Puso 2004) with DOF elimination,
-     *    currently supported by the linear static path only.
+     *  - type: constraint type (JSON "tie_type", Abaqus *TIE TYPE).
+     *    SurfaceToSurface (default) uses dual mortar S2S weights (Puso 2004);
+     *    NodeToSurface ties each secondary node to the master facet closest
+     *    to it with that facet's shape functions.
+     *  - method: constraint application (JSON "method"). Penalty (default,
+     *    "penalty"): legacy position-adjusted penalty N2S on element-based
+     *    surfaces. Elimination ("elimination", legacy alias "mortar"):
+     *    exact DOF elimination of the secondary degrees of freedom, reused
+     *    by both tie types.
      *  - adjust: Abaqus *TIE ADJUST. true (the Abaqus default): before any
      *    geometry-dependent computation, tied slave nodes are relocated to
-     *    the mortar-weighted master position X'_A = sum_B W_AB X_B (Puso
-     *    2004 Eq. 26, alpha = 1; reference-geometry change, not a solved
-     *    displacement). Consumed by the mortar path only; the penalty N2S
-     *    path keeps its position-adjusted constraint with initial_offset.
+     *    the weighted master position X'_A = sum_B W_AB X_B (reference-
+     *    geometry change, not a solved displacement). Consumed by the
+     *    elimination paths only; the penalty N2S path keeps its position-
+     *    adjusted constraint with initial_offset.
      *  - slave_faces / master_faces: optional exact (element, Abaqus face id)
      *    selections; when present these override exterior-face inference.
+     *  - slave_nodes: explicit secondary node list of a node-based surface
+     *    (Abaqus *SURFACE, TYPE=NODE; JSON "slave_nodes"). Only meaningful
+     *    for NodeToSurface ties.
      */
     struct ContactTie {
         entt::entity slave_eleset = entt::null;
         entt::entity master_eleset = entt::null;
         double position_tolerance = 0.0;
         double stiffness_scale = 1.0;
-        bool mortar_elimination = false;
+        TieType type = TieType::SurfaceToSurface;
+        TieMethod method = TieMethod::Penalty;
         std::string tie_integration = "overlap";
         bool adjust = true;
         // Optional exact surfaces: (element entity, Abaqus S1..S6 face id).
         // Empty means infer the interface from the eleset's exterior faces.
         std::vector<std::pair<entt::entity, int>> slave_faces;
         std::vector<std::pair<entt::entity, int>> master_faces;
+        // Node-based secondary surface (Abaqus *SURFACE, TYPE=NODE).
+        std::vector<entt::entity> slave_nodes;
     };
 
     /**

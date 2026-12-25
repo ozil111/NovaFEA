@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension.inp
+info
+save implicit/tie/node2seg/suite/n43_penetration_noadjust_tension/n43_penetration_noadjust_tension.jsonc

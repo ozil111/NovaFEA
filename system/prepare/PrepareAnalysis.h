@@ -159,6 +159,7 @@ struct SolvePlan {
     SpcInfo spc_binding;  ///< 需要 DofMap; 各 runner 只决定如何施加数值
     std::vector<NodalLoadBinding> nodal_load_bindings;
     std::vector<tiemortar::TieRow> tie_mortar_rows;
+    std::vector<tiemortar::TieRow> tie_node_rows;  ///< node-to-surface tie rows
     tiegap::Data tie_gap;
 
     /// 非线性静力的分析控制 (仅 NonlinearStatic 绑定; 其余分析保持默认且不被消费)。

@@ -354,7 +354,11 @@ analysis::Outcome run_modal_solver(DataContext& data_context) {
     {
         auto tie_view = registry.view<Component::ContactTie>();
         for (auto e : tie_view) {
-            if (registry.get<Component::ContactTie>(e).mortar_elimination) {
+            const auto& tie = registry.get<Component::ContactTie>(e);
+            // Node-to-surface elimination is rejected at preparation for this
+            // analysis, so only the surface-to-surface rows can appear here.
+            if (tie.method == Component::TieMethod::Elimination &&
+                tie.type == Component::TieType::SurfaceToSurface) {
                 has_mortar_tie = true;
                 break;
             }

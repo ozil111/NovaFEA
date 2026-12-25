@@ -16,6 +16,7 @@
 #include "ContactSurfaceData.h"
 #include "MortarSurfaceData.h"
 #include "TieMortarData.h"
+#include "TieNodeData.h"
 #include "TiePairData.h"
 #include "DofMap.h"
 #include "components/analysis_component.h"
@@ -338,6 +339,7 @@ void discard_preparation(entt::registry& registry) {
     drop_ctx<MortarSurfaceCollection>(registry);
     drop_ctx<TiePairCollection>(registry);
     drop_ctx<TieMortarCollection>(registry);
+    drop_ctx<TieNodeCollection>(registry);
     drop_ctx<ContactHistory>(registry);
     drop_ctx<ContactDiagnostics>(registry);
     // Restore before erasing the backup. Cleanup also runs on exceptions.
@@ -611,13 +613,38 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
                 reject_contact(entity, "general", "nonlinear static, explicit");
             }
         } else if (registry.all_of<Component::ContactTie>(entity)) {
-            if (plan.support.tie) {
-                const auto& tie = registry.get<Component::ContactTie>(entity);
-                plan.tie.entries.push_back(contact_label(entity) +
-                                           (tie.mortar_elimination ? ": tie (mortar)"
-                                                                    : ": tie (penalty)"));
-            } else {
+            const auto& tie = registry.get<Component::ContactTie>(entity);
+            const bool node_to_surface =
+                tie.type == Component::TieType::NodeToSurface;
+            const bool elimination =
+                tie.method == Component::TieMethod::Elimination;
+            if (!plan.support.tie) {
                 reject_contact(entity, "tie", "linear static, nonlinear static, modal");
+            } else if (node_to_surface && elimination &&
+                       analysis != formulation::AnalysisKind::LinearStatic) {
+                // 首版点面绑定只复用线性静力的消元求解路径; 其余分析拒绝,
+                // 而不是让绑定被静默忽略。
+                const std::string line =
+                    "prepare: " + contact_label(entity) +
+                    " is declared as a node-to-surface tie with exact "
+                    "elimination, which " + formulation::analysis_name(analysis) +
+                    " cannot apply (implemented: linear static)";
+                spdlog::error("{}", line);
+                result.errors.push_back(line);
+            } else if (node_to_surface && !elimination) {
+                const std::string line =
+                    "prepare: " + contact_label(entity) +
+                    " is declared as a node-to-surface tie with the penalty "
+                    "method, which is not implemented (implemented: exact "
+                    "elimination)";
+                spdlog::error("{}", line);
+                result.errors.push_back(line);
+            } else {
+                plan.tie.entries.push_back(
+                    contact_label(entity) +
+                    (node_to_surface ? ": tie (node to surface, elimination)"
+                                     : elimination ? ": tie (mortar)"
+                                                   : ": tie (penalty)"));
             }
         } else if (registry.all_of<Component::ContactMortar>(entity)) {
             if (plan.support.mortar_contact) {
@@ -838,6 +865,12 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
             return result;
         }
 
+        if (!materialize("node-to-surface tie preprocessing",
+                         ContactPreprocessor::build_tie_node_to_surface(
+                             registry, tie_geometry_binding))) {
+            return result;
+        }
+
         if (!validate_reference_geometry(registry, plan, result)) {
             return result;
         }
@@ -854,6 +887,9 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         // Mortar tie 的 dof 空间约束行与保留间隙行 (NLGEOM)。
         plan.tie_mortar_rows =
             ContactPreprocessor::build_tie_mortar_scalar_rows(registry, dof_map);
+        // 点面绑定的 dof 空间约束行 (与面面绑定共用同一消元)。
+        plan.tie_node_rows =
+            ContactPreprocessor::build_tie_node_scalar_rows(registry, dof_map);
         std::vector<int> prescribed_dofs;
         for (int d = 0; d < ndof; ++d) {
             if (d < static_cast<int>(plan.spc_binding.is_constrained.size()) &&
@@ -923,6 +959,7 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
             std::to_string(plan.spc_binding.is_constrained.size()) + "; " +
             std::to_string(plan.nodal_load_bindings.size()) + " nodal load binding(s); " +
             std::to_string(plan.tie_mortar_rows.size()) + " mortar tie row(s); " +
+            std::to_string(plan.tie_node_rows.size()) + " node-to-surface tie row(s); " +
             std::to_string(plan.tie_gap.rows.size()) + " retained-gap tie row(s)";
         spdlog::info("{}", line);
         plan.summary.push_back(line);

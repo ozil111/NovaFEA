@@ -33,31 +33,6 @@ using namespace contact_preprocess;
 
 namespace {
 
-// Check candidate reference geometry before committing an ADJUST move. The
-// sample set and Jacobian criteria are shared with prepare and solver trials
-// (element/ElementGeometryCheck): center/Gauss/corners, normalized coordinates,
-// signed detJ and the relative Hadamard singularity bound.
-bool valid_tie_element_geometry(entt::entity element,
-                                const ContactPreprocessor::GeometryBindingResolver&
-                                    geometry_for_element,
-                                const std::vector<Eigen::Vector3d>& candidate,
-                                element::geometry_check::GeometryCheckResult* result) {
-    using namespace element::geometry_check;
-    const GeometrySpec* spec = geometry_for_element ? geometry_for_element(element) : nullptr;
-    if (spec == nullptr) {
-        if (result) {
-            *result = GeometryCheckResult{};
-            result->ok = false;
-            result->kind = FailureKind::Unsupported;
-            result->point_label = "missing geometry binding";
-        }
-        return false;
-    }
-    const GeometryCheckResult check = check_element(*spec, candidate);
-    if (result) *result = check;
-    return check.ok;
-}
-
 // ---------------------------------------------------------------------------
 // Phases of build_tie_mortar, so the main flow reads:
 //   filter interface faces -> intern algorithm facets -> assemble tie weights
@@ -395,9 +370,15 @@ bool ContactPreprocessor::build_tie_mortar(
     entt::registry& registry,
     const GeometryBindingResolver& geometry_binding) {
     auto tie_view = registry.view<Component::ContactID, Component::ContactTie>();
+    // Surface-to-surface ties with exact elimination; the node-to-surface and
+    // penalty ties are handled by their own preprocessors.
+    const auto is_mortar_tie = [](const Component::ContactTie& tie) {
+        return tie.type == Component::TieType::SurfaceToSurface &&
+               tie.method == Component::TieMethod::Elimination;
+    };
     bool any_mortar = false;
     for (auto [entity, cid, tie] : tie_view.each()) {
-        if (tie.mortar_elimination) {
+        if (is_mortar_tie(tie)) {
             any_mortar = true;
             break;
         }
@@ -407,17 +388,7 @@ bool ContactPreprocessor::build_tie_mortar(
     }
 
     const GeometryBindingResolver geometry_for_element =
-        geometry_binding
-            ? geometry_binding
-            : GeometryBindingResolver(
-                  [&registry](entt::entity element)
-                      -> const element::geometry_check::GeometrySpec* {
-                      const formulation::Definition* definition =
-                          formulation::resolve_element(registry, element, nullptr, nullptr);
-                      return definition != nullptr
-                                 ? formulation::geometry_spec(*definition)
-                                 : nullptr;
-                  });
+        tie_geometry_binding_resolver(registry, geometry_binding);
 
     // --- Ensure TopologyData exists (lazy, same policy as the runners) ---
     if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
@@ -429,8 +400,8 @@ bool ContactPreprocessor::build_tie_mortar(
     auto collection = std::make_unique<TieMortarCollection>();
 
     for (auto [entity, cid, tie] : tie_view.each()) {
-        if (!tie.mortar_elimination) {
-            continue;  // penalty N2S: handled by build_tie_pairs
+        if (!is_mortar_tie(tie)) {
+            continue;  // penalty tie: build_tie_pairs; N2S: build_tie_node_to_surface
         }
         TieMortarData data;
         data.ctid = cid.value;
@@ -459,11 +430,11 @@ bool ContactPreprocessor::build_tie_mortar(
             return false;
         }
 
-        // Pair-screen tolerance: the tie position tolerance (default 0.25 x
-        // max master face extent, same resolution as the penalty path) so
-        // parallel interfaces with an initial normal gap are not rejected by
-        // the AABB screen (the pair integration itself projects the master
-        // facet onto the slave plane).
+        // Pair-screen tolerance: the tie position tolerance (default 10% of
+        // the master typical facet diagonal, approximated by the longest
+        // master facet extent) so parallel interfaces with an initial normal
+        // gap are not rejected by the AABB screen (the pair integration
+        // itself projects the master facet onto the slave plane).
         double screen_tol = tie.position_tolerance;
         if (screen_tol <= 0.0) {
             double max_extent = 0.0;
@@ -471,15 +442,15 @@ bool ContactPreprocessor::build_tie_mortar(
                 max_extent = std::max(max_extent,
                                       tie_face_extent(registry, face));
             }
-            screen_tol = 0.25 * max_extent;
+            screen_tol = 0.10 * max_extent;
         }
 
         tiemortar::TieWeights w = tiemortar::assemble_tie_weights(
             iface.slave_facets, iface.slave_nodes, iface.master_facets, iface.master_nodes, 7,
             screen_tol, tie.tie_integration == "equal_weight",
-            // Explicit tolerance only: the derived default (0.25 x max master
-            // face extent) is a pair-screen slack, not a user request to tie
-            // slave nodes that far outside the master coverage.
+            // Explicit tolerance only: the derived default (10% of the
+            // longest master facet extent) is a pair-screen slack, not a user
+            // request to tie slave nodes that far outside the master coverage.
             tie.position_tolerance);
         if (!w.error.empty()) {
             spdlog::error("Tie {}: {}", cid.value, w.error);

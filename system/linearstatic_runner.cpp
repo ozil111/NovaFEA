@@ -103,15 +103,17 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
         return analysis::Outcome::failure("LinearStatic: zero DOFs.");
     }
 
-    // 2.5) Mortar tie (dual mortar S2S, Puso 2004): the constraint weights and
-    //   any ADJUST reference-geometry relocation were materialized during
-    //   preparation, before every geometry-dependent step below.
-    bool has_mortar_tie = false;
+    // 2.5) Tie (bonded) constraints applied by exact DOF elimination: the
+    //   surface-to-surface (dual mortar) and node-to-surface rows were
+    //   materialized during preparation, before every geometry-dependent
+    //   step below.
+    bool has_elimination_tie = false;
     {
         auto tie_view = registry.view<Component::ContactTie>();
         for (auto e : tie_view) {
-            if (registry.get<Component::ContactTie>(e).mortar_elimination) {
-                has_mortar_tie = true;
+            if (registry.get<Component::ContactTie>(e).method ==
+                Component::TieMethod::Elimination) {
+                has_elimination_tie = true;
                 break;
             }
         }
@@ -153,7 +155,8 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
     //     constraint is homogeneous in u, so the linear path needs tangent
     //     blocks only. SPC-reduced DOFs keep their priority: the existing
     //     reduction moves tied-to-SPC column contributions to the RHS.
-    //   - "mortar" (dual mortar S2S, Puso 2004): no penalty stiffness; the
+    //   - "elimination" (surface-to-surface dual mortar, Puso 2004, and
+    //     node-to-surface projection weights): no penalty stiffness; the
     //     fixed constraint rows are applied below by DOF elimination
     //     (u = T q + u0, K' = T^T K T), replacing the plain SPC reduction.
     //     (Materialized above in step 2.5, before geometry-dependent work.)
@@ -180,13 +183,16 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
 
     // Full solution, initialized to the declared prescribed values.
     Eigen::VectorXd u = Eigen::VectorXd::Map(cons.value.data(), ndof);
-    if (has_mortar_tie) {
-        // Dual mortar S2S tie: fixed constraint rows u_s = sum W u_m applied
-        // by elimination (tiemortar::solve_with_tie_elimination also handles
-        // the SPC reduction and the SPC-priority-over-tie rule internally).
-        // The collection (and any ADJUST relocation) was materialized during
-        // preparation, before geometry-dependent computations.
-        const std::vector<tiemortar::TieRow>& rows = plan->tie_mortar_rows;
+    if (has_elimination_tie) {
+        // Fixed constraint rows u_s = sum W u_m applied by elimination
+        // (tiemortar::solve_with_tie_elimination also handles the SPC
+        // reduction and the SPC-priority-over-tie rule internally). The
+        // surface-to-surface and node-to-surface rows share one transform.
+        // The collections (and any ADJUST relocation) were materialized
+        // during preparation, before geometry-dependent computations.
+        std::vector<tiemortar::TieRow> rows = plan->tie_mortar_rows;
+        rows.insert(rows.end(), plan->tie_node_rows.begin(),
+                    plan->tie_node_rows.end());
         std::vector<int> prescribed_dofs;
         Eigen::VectorXd prescribed_vals;
         for (int d = 0; d < ndof; ++d) {
@@ -196,15 +202,17 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
                 prescribed_vals[prescribed_dofs.size() - 1] = cons.value[d];
             }
         }
-        spdlog::info("LinearStatic: applying {} mortar tie constraint row(s) "
-                     "by DOF elimination.", rows.size());
+        spdlog::info("LinearStatic: applying {} tie constraint row(s) "
+                     "({} surface-to-surface, {} node-to-surface) by DOF "
+                     "elimination.", rows.size(),
+                     plan->tie_mortar_rows.size(), plan->tie_node_rows.size());
         if (!tiemortar::solve_with_tie_elimination(K, F, rows,
                                                    prescribed_dofs,
                                                    prescribed_vals, u)) {
-            spdlog::error("LinearStatic: mortar tie elimination solve failed "
+            spdlog::error("LinearStatic: tie elimination solve failed "
                           "(invalid tie rows or singular system).");
             return analysis::Outcome::failure(
-                "LinearStatic: mortar tie elimination solve failed (invalid tie rows "
+                "LinearStatic: tie elimination solve failed (invalid tie rows "
                 "or singular system).");
         }
     } else {

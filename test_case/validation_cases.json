@@ -154,6 +154,10 @@
     {
       "tags":["tie", "suite", "modal"],
       "import":"implicit/tie/seg2seg/modal_suite/validation_cases.json"
+    },
+    {
+      "tags":["tie", "suite", "node2seg"],
+      "import":"implicit/tie/node2seg/suite/validation_cases.json"
     }
   ]
 }

@@ -25,6 +25,7 @@
 #include <map>
 #include <set>
 #include <unordered_map>
+#include <unordered_set>
 
 // ============================================================================
 // Anonymous namespace - internal helpers
@@ -243,6 +244,9 @@ struct ParseCtx {
     // Abaqus face id 1..6). Kept parse-context-only; consumed by *TIE and
     // *DSLOAD.
     std::unordered_map<std::string, std::vector<SurfaceFaceRef>> surface_name_map;
+    // *SURFACE, TYPE=NODE definitions: NAME -> node set names / bare node
+    // labels. Consumed by *TIE (node-to-surface secondary side) only.
+    std::unordered_map<std::string, std::vector<std::string>> node_surface_name_map;
     // Implicit union EleSets materialised for surfaces that name more than one
     // ELSET and/or bare element labels, keyed by surface name so repeated
     // references (several *TIE / *DSLOAD blocks) reuse one entity.
@@ -1007,13 +1011,26 @@ void process_surface(const AbaqusBlock& block, ParseCtx& ctx) {
     }
     std::string name = nit->second;
 
-    // TYPE defaults to ELEMENT in Abaqus; node-based surfaces are not
-    // supported by the surface-pressure load path.
+    // TYPE defaults to ELEMENT in Abaqus. A node-based surface is only
+    // consumed by *TIE (node-to-surface secondary side); the surface-pressure
+    // load path keeps using element-based surfaces.
     auto tit = block.params.find("TYPE");
     if (tit != block.params.end()) {
         std::string type = to_upper(trim_copy(tit->second));
         if (type == "NODE") {
-            spdlog::warn("SURFACE '{}': node-based surfaces are not supported, skipping", name);
+            auto& refs = ctx.node_surface_name_map[name];
+            for (const auto& line : block.data_lines) {
+                auto f = split_csv(line);
+                if (f.empty()) continue;
+                const std::string ref = trim_copy(f[0]);
+                if (ref.empty()) {
+                    spdlog::warn("SURFACE '{}': malformed node data line '{}', skipping",
+                                 name, line);
+                    continue;
+                }
+                refs.push_back(ref);
+            }
+            spdlog::debug("  SURFACE '{}': {} node reference(s)", name, refs.size());
             return;
         }
         if (type != "ELEMENT") {
@@ -1086,29 +1103,40 @@ entt::entity surface_union_eleset(ParseCtx& ctx, const std::string& surface_name
 }
 
 /// *TIE: retain the exact element/face selection, rather than replacing a
-/// named surface with every exterior face of its ELSET. ADJUST=YES (the
-/// Abaqus default) lets the mortar path relocate tied slave nodes to the
-/// master surface (Puso 2004 Eq. 26) before any geometry-dependent
-/// computation; the penalty N2S path ignores the flag (initial_offset form).
+/// named surface with every exterior face of its ELSET. TYPE distinguishes
+/// the constraint type (surface-to-surface dual mortar weights vs
+/// node-to-surface projection weights); both are imposed by exact DOF
+/// elimination. ADJUST=YES (the Abaqus default) lets the elimination paths
+/// relocate tied slave nodes onto the main surface before any
+/// geometry-dependent computation.
+/// A tie that cannot be resolved is reported as an Error diagnostic: a
+/// silently dropped tie would leave the two bodies unbonded.
 void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
+    const std::string where = "*TIE (line " + std::to_string(block.line) + ")";
+    auto fail = [&](const std::string& subject, const std::string& message) {
+        spdlog::error("{}: {}", where, message);
+        model::diagnostics(ctx.registry).add(model::Severity::Error, where,
+                                             subject, message);
+    };
     if (block.data_lines.empty()) {
-        spdlog::warn("*TIE without a data line, skipping");
+        fail("tie definition", "*TIE without a data line; the constraint would be missing");
         return;
     }
     auto f = split_csv(block.data_lines[0]);
     if (f.size() < 2) {
-        spdlog::warn("*TIE data line must be '<secondary surface>, <main surface>', skipping");
+        fail("tie definition",
+             "*TIE data line must be '<secondary surface>, <main surface>'");
         return;
     }
     const std::string slave_surface = trim_copy(f[0]);
     const std::string master_surface = trim_copy(f[1]);
 
-    bool mortar = true;
+    bool node_to_surface = false;
     auto tit = block.params.find("TYPE");
     if (tit != block.params.end()) {
         const std::string type = to_upper(trim_copy(tit->second));
         if (type == "NODE TO SURFACE") {
-            mortar = false;
+            node_to_surface = true;
         } else if (type != "SURFACE TO SURFACE") {
             spdlog::warn("*TIE: unknown TYPE '{}'; using SURFACE TO SURFACE.", type);
         }
@@ -1119,7 +1147,9 @@ void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
                                -> entt::entity {
         auto sit = ctx.surface_name_map.find(surface);
         if (sit == ctx.surface_name_map.end() || sit->second.empty()) {
-            spdlog::warn("*TIE: {} surface '{}' is undefined, skipping tie", role, surface);
+            fail(std::string(role) + " surface " + surface,
+                 std::string("*TIE ") + role + " surface '" + surface +
+                     "' is undefined or has no element faces");
             return entt::null;
         }
         // Expand every data line into exact (element, face id) pairs. A surface
@@ -1133,16 +1163,19 @@ void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
             if (ref.by_element) {
                 auto eit = ctx.element_id_map.find(ref.element_label);
                 if (eit == ctx.element_id_map.end()) {
-                    spdlog::warn("*TIE: {} surface '{}' references unknown element {}; "
-                                 "skipping tie", role, surface, ref.element_label);
+                    fail(std::string(role) + " surface " + surface,
+                         std::string("*TIE ") + role + " surface '" + surface +
+                             "' references unknown element " +
+                             std::to_string(ref.element_label));
                     return entt::null;
                 }
                 line_elements.push_back(eit->second);
             } else {
                 auto esit = ctx.elset_name_map.find(ref.elset_name);
                 if (esit == ctx.elset_name_map.end()) {
-                    spdlog::warn("*TIE: {} surface '{}' references unknown ELSET '{}'; "
-                                 "skipping tie", role, surface, ref.elset_name);
+                    fail(std::string(role) + " surface " + surface,
+                         std::string("*TIE ") + role + " surface '" + surface +
+                             "' references unknown ELSET '" + ref.elset_name + "'");
                     return entt::null;
                 }
                 const auto& members =
@@ -1155,8 +1188,9 @@ void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
                                   (type == 304 || type == 310) ? 4 :
                                   type == 306 ? 5 : 0;
                 if (ref.face_id < 1 || ref.face_id > count) {
-                    spdlog::warn("*TIE: {} surface '{}' has an unsupported element/face; "
-                                 "skipping tie", role, surface);
+                    fail(std::string(role) + " surface " + surface,
+                         std::string("*TIE ") + role + " surface '" + surface +
+                             "' has an unsupported element/face");
                     return entt::null;
                 }
                 const auto face = std::make_pair(element, ref.face_id);
@@ -1169,8 +1203,9 @@ void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
             }
         }
         if (faces.empty()) {
-            spdlog::warn("*TIE: {} surface '{}' resolved to no element faces; skipping tie",
-                         role, surface);
+            fail(std::string(role) + " surface " + surface,
+                 std::string("*TIE ") + role + " surface '" + surface +
+                     "' resolved to no element faces");
             return entt::null;
         }
         // Single-ELSET surfaces keep referring to the declared EleSet; mixed or
@@ -1184,18 +1219,58 @@ void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
     };
 
     Component::ContactTie tie;
-    tie.mortar_elimination = mortar;
+    tie.type = node_to_surface ? Component::TieType::NodeToSurface
+                               : Component::TieType::SurfaceToSurface;
+    tie.method = Component::TieMethod::Elimination;
     tie.tie_integration = "equal_weight";
-    tie.slave_eleset = resolve_surface(slave_surface, "secondary", tie.slave_faces);
+
+    // Secondary side: a node-based surface (TYPE=NODE) names its nodes
+    // directly; an element-based surface keeps the exact face selection.
+    const auto node_sit = ctx.node_surface_name_map.find(slave_surface);
+    if (node_sit != ctx.node_surface_name_map.end() && !node_sit->second.empty()) {
+        if (!node_to_surface) {
+            fail("secondary surface " + slave_surface,
+                 "*TIE secondary surface '" + slave_surface +
+                     "' is node-based; use TYPE=NODE TO SURFACE");
+            return;
+        }
+        std::unordered_set<entt::entity> seen;
+        for (const auto& ref : node_sit->second) {
+            const std::vector<entt::entity> nodes =
+                resolve_nodes_by_name_or_label(ctx, ref);
+            if (nodes.empty()) {
+                fail("secondary surface " + slave_surface,
+                     "*TIE secondary surface '" + slave_surface +
+                         "' references unknown node set or label '" + ref + "'");
+                return;
+            }
+            for (entt::entity node : nodes) {
+                if (seen.insert(node).second) {
+                    tie.slave_nodes.push_back(node);
+                }
+            }
+        }
+    } else {
+        tie.slave_eleset = resolve_surface(slave_surface, "secondary", tie.slave_faces);
+        if (tie.slave_eleset == entt::null || tie.slave_faces.empty()) {
+            return;
+        }
+    }
+
+    if (ctx.node_surface_name_map.count(master_surface) != 0) {
+        fail("main surface " + master_surface,
+             "*TIE main surface '" + master_surface +
+                 "' is node-based; the main surface must be element-based");
+        return;
+    }
     tie.master_eleset = resolve_surface(master_surface, "main", tie.master_faces);
-    if (tie.slave_eleset == entt::null || tie.master_eleset == entt::null ||
-        tie.slave_faces.empty() || tie.master_faces.empty()) {
+    if (tie.master_eleset == entt::null || tie.master_faces.empty()) {
         return;
     }
     for (const auto& face : tie.slave_faces) {
         if (std::find(tie.master_faces.begin(), tie.master_faces.end(), face) !=
             tie.master_faces.end()) {
-            spdlog::warn("*TIE: secondary and main surfaces share a face; skipping tie");
+            fail("tie definition", "*TIE secondary and main surfaces share a face");
             return;
         }
     }
@@ -1221,9 +1296,11 @@ void process_tie(const AbaqusBlock& block, ParseCtx& ctx) {
     entt::entity e = ctx.registry.create();
     ctx.registry.emplace<Component::ContactID>(e, ctx.contact_id_counter++);
     ctx.registry.emplace<Component::ContactTie>(e, tie);
-    spdlog::debug("  TIE: secondary='{}' main='{}' method={} position_tolerance={} adjust={}",
+    spdlog::debug("  TIE: secondary='{}' main='{}' type={} method={} "
+                  "position_tolerance={} adjust={}",
                   slave_surface, master_surface,
-                  mortar ? "mortar" : "penalty", tie.position_tolerance,
+                  node_to_surface ? "node_to_surface" : "surface_to_surface",
+                  "elimination", tie.position_tolerance,
                   tie.adjust ? "YES" : "NO");
 }
 

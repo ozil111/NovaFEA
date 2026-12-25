@@ -249,10 +249,11 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 ### 5.5 Contact（接触与绑定）
 
 接触是抽象的定义实体，通过引用 EleSet（`esid`）声明接触面。支持两类定义：
-`type: "general"`（无摩擦罚函数通用接触）与 `type: "tie"`（罚函数绑定）。
-`general` 在显式动力学与隐式非线性静力（NLGEOM）路径均可用；`tie` 在线性静力
-与隐式非线性静力路径可用。**同一 EleSet 不得同时被 tie 与 general contact 引用**
-（解析报错中止）。
+`type: "general"`（无摩擦罚函数通用接触）与 `type: "tie"`（绑定；罚函数或精确
+自由度消元）。`general` 在显式动力学与隐式非线性静力（NLGEOM）路径均可用；
+`tie` 在线性静力与隐式非线性静力路径可用，其中点面绑定
+（`tie_type: "node_to_surface"`）目前仅线性静力支持。**同一 EleSet 不得同时被
+tie 与 general contact 引用**（解析报错中止）。
 
 #### 5.5.1 general（通用接触）
 
@@ -344,17 +345,20 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
     "ctid": 1,                 // Contact ID（必填，整数）
     "name": "bond",            // 名称（可选，默认无）
     "type": "tie",             // 类型：绑定
-    "slave": 1,                // 从面 EleSet ID（必填；建议取网格较密一侧）
+    "tie_type": "surface_to_surface", // 约束类型（可选，默认 "surface_to_surface"）
+                               // "surface_to_surface" = dual mortar S2S 权重（Puso 2004）
+                               // "node_to_surface"   = 从节点对主面最近点投影 + 主面形函数
+    "slave": 1,                // 从面 EleSet ID（给出 slave_nodes 时可省略；建议取网格较密一侧）
+    "slave_nodes": [9, 11],    // 节点型从面（可选；Abaqus *SURFACE, TYPE=NODE 导入时写出）
     "master": 2,               // 主面 EleSet ID（必填；同一集合须显式指定双方不同面片）
-    "position_tolerance": 0.15,// 绑定容差（可选；默认 0.25 × 主面最大面尺寸）
+    "position_tolerance": 0.15,// 绑定容差（可选；缺省：点面 5% / 面面 10% × 主面最长面片尺寸）
     "stiffness_scale": 1.0,    // 罚刚度缩放因子（可选，默认 1.0，必须为正数；仅 penalty 方法）
     "method": "penalty",       // 约束施加方法（可选，默认 "penalty"）
-                               // "penalty" = 位置修正罚函数 N2S（原有行为）
-                               // "mortar"  = dual mortar S2S 权重 + 自由度消元
-                               //             （Puso 2004，当前仅线性静力路径支持；
-                               //             Abaqus *TIE TYPE=SURFACE TO SURFACE 导入时映射到此方法）
-    "integration": "overlap",  // mortar 权重积分：overlap（精确重叠积分）或 equal_weight（等权采样）
-    "adjust": true             // mortar 从节点参考坐标调整，默认 true
+                               // "penalty"     = 位置修正罚函数 N2S（原有行为）
+                               // "elimination" = 精确自由度消元（面面与点面共用；
+                               //                 旧别名 "mortar" 仍可导入）
+    "integration": "overlap",  // 面面权重积分：overlap（精确重叠积分）或 equal_weight（等权采样）
+    "adjust": true             // 消元路径的从节点参考坐标调整，默认 true
 }
 ```
 
@@ -366,11 +370,12 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
 - 罚刚度同 5.5.1 隐式公式（`k = stiffness_scale × E_ref × h_char`，`E_ref` 取从面侧材料，`h_char` 取主面父单元特征长度）
 - SPC 优先于 tie：被绑定的从节点若同时被 SPC 约束，SPC 消去占优，tie 罚项的贡献进入反力
 
-**mortar 方法**（`method: "mortar"`，Puso 2004 双 mortar S2S + 自由度消元）：
+**面面绑定**（`tie_type: "surface_to_surface"` + `method: "elimination"`，旧别名 `"mortar"`；
+Puso 2004 双 mortar S2S + 自由度消元）：
 
 - 未指定面片时，从/主面取各自 eleset 外表面，双方均按外法向朝向对侧实体过滤界面，避免薄主块背面被重复积分。
 - 可选 `slave_faces` / `master_faces` 显式指定 `[[element_id, face_id], ...]`，面号沿用 Abaqus `S1…S6`（例如 `"slave_faces": [[2, 1]]`）。面片须属于对应 eleset；显式选择优先于自动方向推断。双方可引用同一 eleset，但须同时显式选择且不能包含相同面片。此字段也支持 penalty 方法。
-- INP `*TIE` 导入保留 `*SURFACE` 的单元和面号，JSON 导出/再导入保持这些选择；当前仍不支持跨多个 ELSET 的单个命名曲面，导入时告警并跳过该 tie。
+- INP `*TIE` 导入保留 `*SURFACE` 的单元和面号，JSON 导出/再导入保持这些选择。**无法解析的 `*TIE`（未定义曲面、引用未知 ELSET/单元、不支持的单元/面、主从共用同一面片）现在记为 Error 诊断，准备阶段拒绝分析**，不再静默跳过。
 - 预处理在参考构形计算固定约束权重：每从侧面片构造 dual 基（式 18-20），段对
   投影/裁剪/Gauss-Radau 积分（式 5-8），按式 (22) 归一化为每从节点可变长稀疏行
   `u_A = Σ W_AB u_B`；权重对位移三分量一致
@@ -390,7 +395,28 @@ JSON 解析器（`system/parser_json/JsonParser.cpp`）基于 nlohmann::json 实
   off-diagonal dual mass 比率告警。
 - 非线性静力路径暂不支持：解析告警并忽略该绑定
 
-**求解器支持**：`tie` 支持 `static`（线性静力）与 `static`+`nlgeom`（隐式非线性静力；仅 penalty 方法）。显式路径忽略 `tie` 定义。
+**点面绑定**（`tie_type: "node_to_surface"` + `method: "elimination"`；Abaqus
+`*TIE, TYPE=NODE TO SURFACE` 导入时映射到此组合）：
+
+- 从侧是节点集合：`slave_nodes`（节点型从面，Abaqus `*SURFACE, TYPE=NODE`），
+  或从面 EleSet 外表面中**外法向指向主面一侧**的面的节点；主侧必须是单元型曲面。
+- 约束方程按 Abaqus 文档的传统 node-to-surface 方式：先求从节点在主面上的**最近点**，
+  再以该点处的主面形函数作为约束系数，`u_s = Σ Nᵢ(ξ_p, η_p)·uᵢ`。面内投影落在
+  面片外时取面片边界上的最近点（边界点权重由沿边参数给出）；多个主面等距时取
+  输入顺序中的第一个，结果确定。
+- 权重在参考构形冻结，按自由度消元施加（与面面绑定共用同一 `TieRow` 与
+  `K' = TᵀKT` 路径）；SPC 优先，链式 tie 由消元展开，环状链报错。
+- 距离超过 `position_tolerance`（缺省 5% × 主面最长面片尺寸）的从节点逐节点告警并
+  保持自由；**若一个从节点都绑不上则报错中止**，避免绑定被静默忽略。
+- `adjust: true` 把已绑从节点移动到加权主面位置（参考几何修正，先于所有几何相关
+  计算），并检查关联单元的 Jacobian；`false` 保留原坐标。
+- 当前限制（超出即报错，不做静默降级）：仅线性静力；仅线性主/从面片（二阶面片
+  报错）；`method: "penalty"` 与节点型从面组合不支持；约束为纯位移插值，ADJUST=NO
+  且存在初始间隙时未建模保留间隙的法向旋转耦合；主面按平面面片投影，翘曲四边形为
+  近似。
+
+**求解器支持**：`tie` 支持 `static`（线性静力）与 `static`+`nlgeom`（隐式非线性静力；仅 penalty 方法）。
+点面绑定目前仅线性静力可用，其余分析在准备阶段拒绝。显式路径忽略 `tie` 定义。
 
 #### 5.5.3 诊断输出
 
