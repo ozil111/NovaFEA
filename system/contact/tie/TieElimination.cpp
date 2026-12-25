@@ -222,6 +222,10 @@ Eigen::SparseMatrix<double, Eigen::RowMajor> TieEliminationTransform::apply_tang
     const auto* k_outer = K.outerIndexPtr();
     const auto* k_inner = K.innerIndexPtr();
     const auto* k_value = K.valuePtr();
+    // Uncompressed matrices may have outerIndexPtr()[a + 1] beyond the live
+    // entries of row a; use innerNonZeroPtr()[a] for the row length then.
+    const bool k_compressed = K.isCompressed();
+    const auto* k_row_nnz = K.innerNonZeroPtr();
 
     for (int qi = 0; qi < nfree; ++qi) {
         touched.clear();
@@ -229,8 +233,11 @@ Eigen::SparseMatrix<double, Eigen::RowMajor> TieEliminationTransform::apply_tang
              ks < src_offset_[static_cast<size_t>(qi) + 1]; ++ks) {
             const int a = src_entries_[static_cast<size_t>(ks)].first;
             const double wa = src_entries_[static_cast<size_t>(ks)].second;
-            for (int kk = static_cast<int>(k_outer[a]);
-                 kk < static_cast<int>(k_outer[a + 1]); ++kk) {
+            const int row_begin = static_cast<int>(k_outer[a]);
+            const int row_end =
+                k_compressed ? static_cast<int>(k_outer[a + 1])
+                             : row_begin + static_cast<int>(k_row_nnz[a]);
+            for (int kk = row_begin; kk < row_end; ++kk) {
                 const int b = static_cast<int>(k_inner[kk]);
                 const double wav = wa * k_value[kk];
                 for (int kb = t_offset_[static_cast<size_t>(b)];
