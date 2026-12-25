@@ -17,6 +17,9 @@
 #include <limits>
 #include <cmath>
 #include <memory>
+#include <charconv>
+#include <cstdio>
+#include <cstring>
 #include <vector>
 #include <algorithm>
 
@@ -30,6 +33,55 @@ static const char* g_stress_comps[6] = {"S11","S22","S33","S12","S13","S23"};
 static const char* g_strain_comps[6] = {"E11","E22","E33","E12","E13","E23"};
 
 static constexpr const char* INSTANCE_NAME = "PART-1-1";
+
+class FastCellWriter {
+public:
+    explicit FastCellWriter(std::ofstream& out) : out_(out), buf_(1u << 20) {}
+    ~FastCellWriter() { flush(); }
+
+    void flush() {
+        if (pos_ == 0) return;
+        out_.write(buf_.data(), static_cast<std::streamsize>(pos_));
+        pos_ = 0;
+    }
+
+    void raw(const char* s, std::size_t n) {
+        if (n > buf_.size()) {
+            flush();
+            out_.write(s, static_cast<std::streamsize>(n));
+            return;
+        }
+        if (pos_ + n > buf_.size()) flush();
+        std::memcpy(buf_.data() + pos_, s, n);
+        pos_ += n;
+    }
+    void str(const char* s) { raw(s, std::strlen(s)); }
+    void ch(char c) {
+        if (pos_ == buf_.size()) flush();
+        buf_[pos_++] = c;
+    }
+    void i64(long long v) {
+        char tmp[32];
+        const auto r = std::to_chars(tmp, tmp + sizeof(tmp), v);
+        raw(tmp, static_cast<std::size_t>(r.ptr - tmp));
+    }
+    void dbl(double v) {
+        char tmp[64];
+        const auto r = std::to_chars(tmp, tmp + sizeof(tmp), v,
+                                     std::chars_format::general, 17);
+        if (r.ec == std::errc()) {
+            raw(tmp, static_cast<std::size_t>(r.ptr - tmp));
+            return;
+        }
+        const int n = std::snprintf(tmp, sizeof(tmp), "%.17g", v);
+        if (n > 0) raw(tmp, static_cast<std::size_t>(n));
+    }
+
+private:
+    std::ofstream& out_;
+    std::vector<char> buf_;
+    std::size_t pos_ = 0;
+};
 
 } // namespace
 
@@ -59,8 +111,8 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             spdlog::error("CsvExporter: cannot open {}", path);
             return false;
         }
-        out << std::setprecision(std::numeric_limits<double>::max_digits10);
-        out << "instance,node_label,u1,u2,u3,mag\n";
+        FastCellWriter w(out);
+        w.str("instance,node_label,u1,u2,u3,mag\n");
 
         // Collect nodes with NodeID, sorted by NodeID
         auto node_view = registry.view<Component::NodeUid>();
@@ -80,10 +132,21 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
                 dy = d.dy;
                 dz = d.dz;
             }
-            double mag = std::sqrt(dx * dx + dy * dy + dz * dz);
-            out << INSTANCE_NAME << ',' << nid << ','
-                << dx << ',' << dy << ',' << dz << ',' << mag << '\n';
+            const double mag = std::sqrt(dx * dx + dy * dy + dz * dz);
+            w.str(INSTANCE_NAME);
+            w.ch(',');
+            w.i64(nid);
+            w.ch(',');
+            w.dbl(dx);
+            w.ch(',');
+            w.dbl(dy);
+            w.ch(',');
+            w.dbl(dz);
+            w.ch(',');
+            w.dbl(mag);
+            w.ch('\n');
         }
+        w.flush();
         out.flush();
         if (!out) {
             spdlog::error("CsvExporter: failed while writing {}", path);
@@ -100,8 +163,8 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             spdlog::error("CsvExporter: cannot open {}", path);
             return false;
         }
-        out << std::setprecision(std::numeric_limits<double>::max_digits10);
-        out << "variable,component,location,instance,element_label,node_label,integration_point,value\n";
+        FastCellWriter w(out);
+        w.str("variable,component,location,instance,element_label,node_label,integration_point,value\n");
 
         // Need TopologyData for D matrix lookup
         if (!registry.ctx().contains<std::unique_ptr<TopologyData>>()) {
@@ -147,8 +210,17 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             for (int ip = 0; ip < ed->n_ip; ++ip) {
                 for (int c = 0; c < 6; ++c) {
                     const int idx = g_abaqus_order[c];
-                    out << "S," << g_stress_comps[c] << ",element," << INSTANCE_NAME
-                        << ',' << ed->uid << ",," << (ip + 1) << ',' << ed->ip_stress(ip, idx) << '\n';
+                    w.str("S,");
+                    w.str(g_stress_comps[c]);
+                    w.str(",element,");
+                    w.str(INSTANCE_NAME);
+                    w.ch(',');
+                    w.i64(ed->uid);
+                    w.str(",,");
+                    w.i64(ip + 1);
+                    w.ch(',');
+                    w.dbl(ed->ip_stress(ip, idx));
+                    w.ch('\n');
                 }
             }
         }
@@ -161,8 +233,17 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             for (int ip = 0; ip < ed->n_ip; ++ip) {
                 for (int c = 0; c < 6; ++c) {
                     const int idx = g_abaqus_order[c];
-                    out << "E," << g_strain_comps[c] << ",element," << INSTANCE_NAME
-                        << ',' << ed->uid << ",," << (ip + 1) << ',' << ed->ip_strain(ip, idx) << '\n';
+                    w.str("E,");
+                    w.str(g_strain_comps[c]);
+                    w.str(",element,");
+                    w.str(INSTANCE_NAME);
+                    w.ch(',');
+                    w.i64(ed->uid);
+                    w.str(",,");
+                    w.i64(ip + 1);
+                    w.ch(',');
+                    w.dbl(ed->ip_strain(ip, idx));
+                    w.ch('\n');
                 }
             }
         }
@@ -173,8 +254,17 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             for (int ip = 0; ip < ed->n_ip; ++ip) {
                 for (int c = 0; c < 6; ++c) {
                     const int idx = g_abaqus_order[c];
-                    out << "LE," << g_le_comps[c] << ",element," << INSTANCE_NAME
-                        << ',' << ed->uid << ",," << (ip + 1) << ',' << ed->ip_strain(ip, idx) << '\n';
+                    w.str("LE,");
+                    w.str(g_le_comps[c]);
+                    w.str(",element,");
+                    w.str(INSTANCE_NAME);
+                    w.ch(',');
+                    w.i64(ed->uid);
+                    w.str(",,");
+                    w.i64(ip + 1);
+                    w.ch(',');
+                    w.dbl(ed->ip_strain(ip, idx));
+                    w.ch('\n');
                 }
             }
         }
@@ -182,9 +272,15 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
             if (!ed->valid) continue;
             // EVOL 行无 integration_point (Abaqus 提取格式: 空列)；
             // 与 Abaqus 基准一致，所有实体单元（LG 与小应变、hex 与 tet）都输出
-            out << "EVOL,value,element," << INSTANCE_NAME
-                << ',' << ed->uid << ",,," << ed->evol << '\n';
+            w.str("EVOL,value,element,");
+            w.str(INSTANCE_NAME);
+            w.ch(',');
+            w.i64(ed->uid);
+            w.str(",,,");
+            w.dbl(ed->evol);
+            w.ch('\n');
         }
+        w.flush();
         out.flush();
         if (!out) {
             spdlog::error("CsvExporter: failed while writing {}", path);
@@ -192,7 +288,6 @@ bool CsvExporter::save(const std::string& prefix, const DataContext& data_contex
         }
         spdlog::info("CsvExporter: wrote {}", path);
     }
-
     return true;
 }
 
