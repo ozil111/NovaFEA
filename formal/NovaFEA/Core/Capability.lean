@@ -8,8 +8,11 @@
   - 公式名字用可判定的枚举表示。`other id` 代表注册表之外的名字，包含已识别但未实现的
     C3D8H、C3D10M、壳与梁等；拒绝理由的文字不建模，只建模“拒绝”与拒绝类别。
   - C++ 在 `find` / `recognized_unsupported` 中对名字做大小写归一化，这里视为解析阶段已完成归一。
-  - 能力位用五个布尔量表示，对应 `Capability` 的五个 bit；材料家族用两个布尔量表示，
+  - 能力位用五个布尔量表示，对应 `Capability` 的五个 bit；材料家族用三个布尔量表示，
     对应 `MaterialBit`。二者与 C++ 的位掩码同构。
+  - 运动学公式（`KinematicFormulation`）与材料组合表对应 C++ `Definition` 的
+    `ul_materials`/`tl_materials`/`default_kinematic`；选择规则与
+    `formulation::nonlinear_kernel_for` 一致。
 -/
 
 namespace NovaFEA.Core
@@ -73,10 +76,17 @@ inductive NonlinearKernel
   | c3d8rHyperelastic
   | c3d8Full
   | c3d8iLinearElastic
-  | tet4LinearElastic
-  | tet4Hyperfoam
+  | tet4UL
+  | tet4TL
   | tet10LinearElastic
   | hex20LinearElastic
+  deriving DecidableEq, Repr
+
+/-- 大变形运动学公式请求。`auto` 表示未显式指定（缺省规则）。 -/
+inductive KinematicFormulation
+  | auto
+  | ul
+  | tl
   deriving DecidableEq, Repr
 
 /-- 公式身份（P1）：拓扑相同可以承载不同公式。
@@ -97,6 +107,26 @@ structure MaterialFamilies where
   hyperfoam : Bool
   deriving DecidableEq, Repr
 
+/-- 空材料族掩码（不支持任何材料族）。 -/
+def emptyMaterialFamilies : MaterialFamilies :=
+  { linearElastic := false, hyperelastic := false, hyperfoam := false }
+
+/-- 材料族掩码是否支持给定的单一本构材料。 -/
+def MaterialFamilies.supports (mask m : MaterialFamilies) : Bool :=
+  (!m.linearElastic || mask.linearElastic) &&
+  (!m.hyperelastic || mask.hyperelastic) &&
+  (!m.hyperfoam || mask.hyperfoam)
+
+/-- 材料族掩码是否为空（该公式没有显式运动学组合表）。 -/
+def MaterialFamilies.isEmptyMask (m : MaterialFamilies) : Bool :=
+  !m.linearElastic && !m.hyperelastic && !m.hyperfoam
+
+/-- 一个公式按运动学公式支持的材料族组合。 -/
+structure KinematicSupport where
+  ul : MaterialFamilies
+  tl : MaterialFamilies
+  deriving DecidableEq, Repr
+
 /-- 一个公式定义。对应 `formulation::Definition`。 -/
 structure Definition where
   name : Name
@@ -111,6 +141,11 @@ structure Definition where
   mass : MassKernel
   internalForce : ForceKernel
   nonlinear : NonlinearKernel
+  /-- UL/TL 支持组合；两个掩码都为空表示单内核公式，拒绝显式 UL/TL。 -/
+  kinematicSupport : KinematicSupport :=
+    { ul := emptyMaterialFamilies, tl := emptyMaterialFamilies }
+  /-- 材料同时被 UL/TL 支持时的缺省偏好；`auto` 表示按材料唯一决定。 -/
+  defaultKinematic : KinematicFormulation := .auto
   deriving DecidableEq, Repr
 
 /-- 公式注册表。对应 `formulation::kDefinitions`。 -/
@@ -181,13 +216,50 @@ def materialOk (d : Definition) (a : Analysis) (m : MaterialFamilies) : Bool :=
   else
     m.hyperfoam && !requiresLinearMaterial a && d.materials.hyperfoam
 
-/-- 为已绑定的材料选择非线性内核。
-    对应 `formulation::nonlinear_kernel_for`（`FormulationRegistry.cpp`）。
-    C3D8R 绑定 ReducedPolynomial，C3D4 绑定 Hyperfoam；其余沿用公式默认内核。 -/
-def nonlinearKernelFor (d : Definition) (hyperelastic hyperfoam : Bool) : NonlinearKernel :=
-  if d.nonlinear == .c3d8rLinearElastic && hyperelastic then .c3d8rHyperelastic
-  else if d.nonlinear == .tet4LinearElastic && hyperfoam then .tet4Hyperfoam
-  else d.nonlinear
+/-- 公式是否维护显式 UL/TL 支持组合。 -/
+def hasKinematicSupport (d : Definition) : Bool :=
+  !d.kinematicSupport.ul.isEmptyMask || !d.kinematicSupport.tl.isEmptyMask
+
+/-- 为已绑定的材料与运动学请求选择具体非线性内核与解析出的运动学公式。
+    对应 C++ `formulation::nonlinear_kernel_for`：
+    - 无运动学组合表的公式只接受 `auto`，沿用其单一内核（C3D8R 超弹仍按材料选内核）；
+    - C3D4 在线弹性下支持 UL（缺省）和显式 UL，在 Hyperfoam 下支持 TL（缺省）和显式 TL；
+      显式请求不在支持组合中时返回 `none`，不回退到默认值。 -/
+def selectNonlinearKernel (d : Definition) (m : MaterialFamilies)
+    (req : KinematicFormulation) : Option (KinematicFormulation × NonlinearKernel) :=
+  if !hasKinematicSupport d then
+    match req with
+    | .auto =>
+        if d.nonlinear == .c3d8rLinearElastic && m.hyperelastic then
+          some (.auto, .c3d8rHyperelastic)
+        else some (.auto, d.nonlinear)
+    | _ => none
+  else
+    let ulOk := m.supports d.kinematicSupport.ul
+    let tlOk := m.supports d.kinematicSupport.tl
+    match req with
+    | .auto =>
+        if ulOk && tlOk then
+          match d.defaultKinematic with
+          | .ul => some (.ul, .tet4UL)
+          | .tl => some (.tl, .tet4TL)
+          | .auto => none
+        else if ulOk then some (.ul, .tet4UL)
+        else if tlOk then some (.tl, .tet4TL)
+        else none
+    | .ul => if ulOk then some (.ul, .tet4UL) else none
+    | .tl => if tlOk then some (.tl, .tet4TL) else none
+
+/-- 解析出的非线性内核；选择失败时为 `none`。 -/
+def selectedKernel (d : Definition) (m : MaterialFamilies)
+    (req : KinematicFormulation) : NonlinearKernel :=
+  match selectNonlinearKernel d m req with
+  | some (_, k) => k
+  | none => .none
+
+/-- 显式 UL/TL 只允许用于非线性静力（NLGEOM）；`auto` 对所有分析保持旧行为。 -/
+def kinematicRequestAllowed (a : Analysis) (req : KinematicFormulation) : Bool :=
+  (req == .auto) || (a == .nonlinearStatic)
 
 /-- 该非线性内核是否实现几何切线应力来源选择。
     对应 `formulation::supports_geometry_stress_source`。 -/
@@ -268,7 +340,11 @@ def baseRegistry : Registry :=
                     lumpedMass := true, internalForce := true },
       materials := { linearElastic := true, hyperelastic := false, hyperfoam := true },
       stiffness := .tet4, mass := .tet4, internalForce := .tet4,
-      nonlinear := .tet4LinearElastic },
+      nonlinear := .tet4UL,
+      kinematicSupport :=
+        { ul := { linearElastic := true, hyperelastic := false, hyperfoam := false },
+          tl := { linearElastic := false, hyperelastic := false, hyperfoam := true } },
+      defaultKinematic := .auto },
     { name := .c3d10, topology := 310, nodes := 10, canonicalPoints := 4,
       provides := { linearStiffness := true, residual := true, tangent := true,
                     lumpedMass := false, internalForce := false },

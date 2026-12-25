@@ -184,6 +184,7 @@ Hyperfoam 直接系数材料（对应 Abaqus `*HYPERFOAM, N=1/2`，等温、隐�
     "mid": 1,                       // 引用的 Material ID（必填）
     "integration_network": 2,       // 积分点数，默认 1（可选）
     "formulation": "C3D8",          // 单元公式身份（可选，见下）
+    "kinematic_formulation": "TL",  // 大变形运动学公式：Auto / UL / TL（可选，缺省 Auto）
     "hourglass_control": "eas"      // 沙漏控制，默认 ""（可选）
 }
 ```
@@ -191,6 +192,7 @@ Hyperfoam 直接系数材料（对应 Abaqus `*HYPERFOAM, N=1/2`，等温、隐�
 **字段说明**：
 - `integration_network`：积分点数（如 Hex8 全积分 8 或每方向 2、缩减积分 1）
 - `formulation`：显式单元公式名，可选。接受 Abaqus 名（`C3D8`、`C3D8I`、`C3D8R`、`C3D4`、`C3D10`、`C3D20`）与 Simdroid 名（`Hex8`、`Hex8RPH`、`Tet4` 等）。省略时按 `integration_network` 推导：308 且 1 点 → `C3D8R`，308 且 2 或 8 点 → `C3D8`，304 → `C3D4`，310(4 点) → `C3D10`，320(27 点) → `C3D20`；`C3D8I` 与 `C3D8` 同为 8 点规则，无法由积分点推导，必须显式指定。显式值与积分点规则冲突（如 `C3D8R` 配 8 点）会在准备阶段报错。
+- `kinematic_formulation`：大变形运动学公式，可选，取值 `Auto`（缺省，等价于省略）、`UL`、`TL`。偏好跟随 Property（同一材料可被多个 Property 引用），由准备阶段结合公式、分析和材料解析：C3D4 隐式静力 NLGEOM 下，线弹性材料缺省/`Auto`/显式 `UL` 绑定 UL 算子，Hyperfoam 材料缺省/`Auto`/显式 `TL` 绑定 TL 算子；显式选择与材料或分析不相容时在准备阶段拒绝（例如 C3D4 + 线弹性 + 显式 `TL`、C3D4 + Hyperfoam + 显式 `UL`、其他单元或非 NLGEOM 分析的显式 `UL`/`TL`）。JSON 导出保留显式声明的字段值（包括显式 `Auto`），不会把 `Auto` 写成运行期解析出的默认值；Abaqus 输入无法表达该偏好，导出时记录模型诊断。
 - `hourglass_control` 可取值：`eas`、`rph`、`enhanced`、`stiffness`、`relax_stiffness`、`standard`、`viscous`、`""`（无）。当前缩减积分内核固定使用 enhanced assumed strain：`eas`/`enhanced`/空值与之一致，其他取值会被记录为「已识别但未生效」警告，不影响求解。
 
 **说明**：

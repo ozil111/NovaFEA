@@ -543,6 +543,41 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
             }
         }
 
+        // Kinematic formulation preference follows the property (one material
+        // may be referenced by several properties). Absent means Auto.
+        formulation::KinematicFormulation requested_kinematic =
+            formulation::KinematicFormulation::Auto;
+        std::string kinematic_source;
+        bool kinematic_declared = false;
+        if (registry.all_of<Component::PropertyRef>(element)) {
+            const entt::entity property =
+                registry.get<Component::PropertyRef>(element).property_entity;
+            if (property != entt::null && registry.valid(property) &&
+                registry.all_of<Component::SolidKinematicFormulation>(property)) {
+                const auto& declared =
+                    registry.get<Component::SolidKinematicFormulation>(property);
+                kinematic_declared = true;
+                kinematic_source = declared.source.empty() ? "input" : declared.source;
+                if (!formulation::parse_kinematic_formulation(
+                        declared.value, &requested_kinematic)) {
+                    ++reported;
+                    if (reported <= kMaxReportedIssues) {
+                        const std::string line =
+                            "prepare: " + element_label(registry, element) + " (" +
+                            element_source(registry, element) + ", source " +
+                            kinematic_source + ", formulation '" + definition->name +
+                            "') and material " + material_label +
+                            " cannot be solved by " +
+                            formulation::analysis_name(analysis) +
+                            ": unknown kinematic_formulation '" + declared.value +
+                            "' (supported: Auto, UL, TL)";
+                        spdlog::error("{}", line);
+                        result.errors.push_back(line);
+                    }
+                    continue;
+                }
+            }
+        }
         std::string capability_why;
         if (!formulation::check(*definition, analysis, has_linear, has_hyper,
                                 has_hyperfoam, &capability_why)) {
@@ -550,10 +585,68 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
             if (reported <= kMaxReportedIssues) {
                 const std::string line =
                     "prepare: " + element_label(registry, element) + " (" +
-                    element_source(registry, element) + ", formulation '" +
-                    definition->name + "') and material " + material_label +
-                    " cannot be solved by " +
-                    formulation::analysis_name(analysis) + ": " + capability_why;
+                    element_source(registry, element) +
+                    (kinematic_declared ? ", source " + kinematic_source : "") +
+                    ", formulation '" + definition->name + "') and material " +
+                    material_label + " cannot be solved by " +
+                    formulation::analysis_name(analysis) +
+                    (kinematic_declared
+                         ? std::string(": requested kinematic_formulation '") +
+                               formulation::kinematic_formulation_name(
+                                   requested_kinematic) + "'"
+                         : std::string()) +
+                    ": " + capability_why;
+                spdlog::error("{}", line);
+                result.errors.push_back(line);
+            }
+            continue;
+        }
+
+        if (kinematic_declared &&
+            requested_kinematic != formulation::KinematicFormulation::Auto &&
+            analysis != formulation::AnalysisKind::NonlinearStatic) {
+            ++reported;
+            if (reported <= kMaxReportedIssues) {
+                const std::string line =
+                    "prepare: " + element_label(registry, element) + " (" +
+                    element_source(registry, element) + ", source " +
+                    kinematic_source + ", formulation '" + definition->name +
+                    "') and material " + material_label + " cannot be solved by " +
+                    formulation::analysis_name(analysis) +
+                    ": kinematic_formulation '" +
+                    formulation::kinematic_formulation_name(requested_kinematic) +
+                    "' is only supported for nonlinear static (NLGEOM) analysis";
+                spdlog::error("{}", line);
+                result.errors.push_back(line);
+            }
+            continue;
+        }
+
+        formulation::KinematicFormulation resolved_kinematic =
+            formulation::KinematicFormulation::Auto;
+        bool kinematic_explicit = false;
+        std::string kinematic_why;
+        const formulation::NonlinearKernel nonlinear_kernel =
+            formulation::nonlinear_kernel_for(
+                *definition, has_linear, has_hyper, has_hyperfoam,
+                requested_kinematic, &resolved_kinematic, &kinematic_explicit,
+                &kinematic_why);
+        if (!kinematic_why.empty()) {
+            ++reported;
+            if (reported <= kMaxReportedIssues) {
+                const std::string line =
+                    "prepare: " + element_label(registry, element) + " (" +
+                    element_source(registry, element) +
+                    (kinematic_declared ? ", source " + kinematic_source : "") +
+                    ", formulation '" + definition->name + "') and material " +
+                    material_label + " cannot be solved by " +
+                    formulation::analysis_name(analysis) +
+                    (kinematic_declared
+                         ? std::string(": requested kinematic_formulation '") +
+                               formulation::kinematic_formulation_name(
+                                   requested_kinematic) + "'"
+                         : std::string()) +
+                    (kinematic_declared ? " is rejected: " : ": ") + kinematic_why;
                 spdlog::error("{}", line);
                 result.errors.push_back(line);
             }
@@ -580,8 +673,8 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
                                : has_hyper ? MaterialLaw::ReducedPolynomial
                                : has_hyperfoam ? MaterialLaw::Hyperfoam
                                                : MaterialLaw::None;
-        binding.nonlinear_kernel =
-            formulation::nonlinear_kernel_for(*definition, has_hyper, has_hyperfoam);
+        binding.nonlinear_kernel = nonlinear_kernel;
+        binding.kinematic_explicit = kinematic_explicit;
         binding.stiffness_kernel = definition->stiffness;
         binding.mass_kernel = definition->mass;
         binding.force_kernel = definition->internal_force;
@@ -604,7 +697,16 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         plan.element_index[element] = plan.elements.size();
         plan.elements.push_back(std::move(binding));
 
-        GroupInfo& group = groups[definition->name];
+        std::string group_key = definition->name;
+        if (definition->ul_materials != 0u || definition->tl_materials != 0u) {
+            const char* kinematic =
+                nonlinear_kernel == formulation::NonlinearKernel::Tet4UL ? "UL"
+                : nonlinear_kernel == formulation::NonlinearKernel::Tet4TL ? "TL"
+                                                                            : "?";
+            group_key += std::string(" [") + kinematic +
+                         (kinematic_explicit ? ", explicit]" : ", default]");
+        }
+        GroupInfo& group = groups[group_key];
         group.derived_legacy = group.count == 0
                                    ? derived_from_legacy
                                    : (group.derived_legacy && derived_from_legacy);

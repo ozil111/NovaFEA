@@ -58,6 +58,7 @@ def declaredResolution (reg : Registry) (e : ElementDecl) : Option (Definition �
 
 /-- 单元声明受支持：公式身份可解析、积分规则与公式相容、
     分析要求的每项能力都由公式提供、材料与公式和分析相容、
+    运动学请求可被该公式与材料选择且只对 NLGEOM 显式指定、
     非线性静力必须绑定非线性内核。 -/
 def ElementSupported (reg : Registry) (a : Analysis) (e : ElementDecl) : Prop :=
   match declaredResolution reg e with
@@ -66,7 +67,9 @@ def ElementSupported (reg : Registry) (a : Analysis) (e : ElementDecl) : Prop :=
       MeshCompatible e d pts ∧
       (∀ c, Needs a c → d.provides.has c = true) ∧
       MaterialSupported d a e.material ∧
-      (a = .nonlinearStatic → d.nonlinear ≠ .none)
+      (selectNonlinearKernel d e.material e.kinematic).isSome = true ∧
+      kinematicRequestAllowed a e.kinematic = true ∧
+      (a = .nonlinearStatic → selectedKernel d e.material e.kinematic ≠ .none)
 
 def FamilyAllowed (a : Analysis) (f : ContactFamily) : Prop :=
   match a with

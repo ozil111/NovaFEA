@@ -14,7 +14,8 @@
 #include <vector>
 
 #include "components/material_components.h"
-#include "element/tet4/Tet4Hyperfoam.h"
+#include "element/tet4/Tet4HyperfoamMaterial.h"
+#include "element/tet4/Tet4TL.h"
 #include "material/hyperfoam/HyperfoamKernel.h"
 
 namespace {
@@ -80,8 +81,9 @@ void affine_u(const Matrix3d& F, double* u) {
 
 std::array<double, 12> evaluate_f(const std::array<double, 12>& u,
                                   const Component::HyperfoamParams& p) {
-    const auto r = tet4_hyperfoam::compute_tet4_hyperfoam_element(
-        kCoords0, u.data(), p, false);
+    const tet4_hyperfoam::HyperfoamMaterial model(p);
+    const auto r = tet4_tl::compute_tet4_tl_element(
+        kCoords0, u.data(), model, false);
     EXPECT_TRUE(r.eval_ok);
     std::array<double, 12> f{};
     for (int i = 0; i < 12; ++i) f[i] = r.f_int[i];
@@ -90,8 +92,9 @@ std::array<double, 12> evaluate_f(const std::array<double, 12>& u,
 
 Eigen::Matrix<double, 12, 12> evaluate_k(const std::array<double, 12>& u,
                                          const Component::HyperfoamParams& p) {
-    const auto r = tet4_hyperfoam::compute_tet4_hyperfoam_element(
-        kCoords0, u.data(), p, true);
+    const tet4_hyperfoam::HyperfoamMaterial model(p);
+    const auto r = tet4_tl::compute_tet4_tl_element(
+        kCoords0, u.data(), model, true);
     EXPECT_TRUE(r.eval_ok);
     EXPECT_TRUE(r.tangent_valid);
     Eigen::Matrix<double, 12, 12> K;
@@ -119,8 +122,9 @@ TEST(Tet4Hyperfoam, AffineResponseMatchesMaterialPointAndNodalForce) {
     std::array<double, 12> u{};
     affine_u(F, u.data());
     const auto params = params_one();
-    const auto r = tet4_hyperfoam::compute_tet4_hyperfoam_element(
-        kCoords0, u.data(), params, false);
+    const tet4_hyperfoam::HyperfoamMaterial model(params);
+    const auto r = tet4_tl::compute_tet4_tl_element(
+        kCoords0, u.data(), model, false);
     ASSERT_TRUE(r.eval_ok);
     EXPECT_FALSE(r.tangent_valid);
 
@@ -242,8 +246,9 @@ TEST(Tet4Hyperfoam, ShearComponentMappingAndParamVariants) {
         F(c.row, c.col) = c.gamma;
         std::array<double, 12> u{};
         affine_u(F, u.data());
-        const auto r = tet4_hyperfoam::compute_tet4_hyperfoam_element(
-            kCoords0, u.data(), params_one_v, false);
+        const tet4_hyperfoam::HyperfoamMaterial model(params_one_v);
+        const auto r = tet4_tl::compute_tet4_tl_element(
+            kCoords0, u.data(), model, false);
         ASSERT_TRUE(r.eval_ok);
         const Matrix3d b = F * F.transpose();
         const Eigen::SelfAdjointEigenSolver<Matrix3d> es(b);
@@ -265,8 +270,9 @@ TEST(Tet4Hyperfoam, ShearComponentMappingAndParamVariants) {
              0.0, 0.0, 1.0;
         std::array<double, 12> u{};
         affine_u(F, u.data());
-        const auto r = tet4_hyperfoam::compute_tet4_hyperfoam_element(
-            kCoords0, u.data(), params, false);
+        const tet4_hyperfoam::HyperfoamMaterial model(params);
+        const auto r = tet4_tl::compute_tet4_tl_element(
+            kCoords0, u.data(), model, false);
         ASSERT_TRUE(r.eval_ok);
         const auto mat = hyperfoam_mat::evaluate(F, params.terms);
         ASSERT_TRUE(mat.ok);
@@ -286,8 +292,9 @@ TEST(Tet4Hyperfoam, NonPositiveVolumeFailsAndNextTrialIsIndependent) {
     std::array<double, 12> bad = u;
     // X node x-displacement = -2 makes F = diag(-1,1,1), J = -1 < 0.
     bad[3] = -2.0;
-    const auto failed = tet4_hyperfoam::compute_tet4_hyperfoam_element(
-        kCoords0, bad.data(), params, true);
+    const tet4_hyperfoam::HyperfoamMaterial model(params);
+    const auto failed = tet4_tl::compute_tet4_tl_element(
+        kCoords0, bad.data(), model, true);
     EXPECT_FALSE(failed.eval_ok);
     EXPECT_TRUE(failed.evaluation_failure.failed);
     EXPECT_EQ(failed.evaluation_failure.kind,
@@ -298,10 +305,10 @@ TEST(Tet4Hyperfoam, NonPositiveVolumeFailsAndNextTrialIsIndependent) {
 
     // Rejecting the trial must not leave perturbed state behind: the accepted
     // trial recomputes to the same result.
-    const auto good1 = tet4_hyperfoam::compute_tet4_hyperfoam_element(
-        kCoords0, u.data(), params, true);
-    const auto good2 = tet4_hyperfoam::compute_tet4_hyperfoam_element(
-        kCoords0, u.data(), params, true);
+    const auto good1 = tet4_tl::compute_tet4_tl_element(
+        kCoords0, u.data(), model, true);
+    const auto good2 = tet4_tl::compute_tet4_tl_element(
+        kCoords0, u.data(), model, true);
     ASSERT_TRUE(good1.eval_ok);
     ASSERT_TRUE(good2.eval_ok);
     for (int i = 0; i < 12; ++i) {

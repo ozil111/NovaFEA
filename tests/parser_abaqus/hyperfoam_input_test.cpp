@@ -179,7 +179,7 @@ TEST(HyperfoamPrepare, BindsTet4HyperfoamAndRejectsOtherCombinations) {
     const prepare::ElementBinding* binding = plan->binding(element);
     ASSERT_NE(binding, nullptr);
     EXPECT_EQ(binding->nonlinear_kernel,
-              formulation::NonlinearKernel::Tet4Hyperfoam);
+              formulation::NonlinearKernel::Tet4TL);
     EXPECT_EQ(binding->material.law, prepare::MaterialLaw::Hyperfoam);
     EXPECT_TRUE(binding->material.hyperfoam);
     EXPECT_FALSE(binding->material.hyperelastic);

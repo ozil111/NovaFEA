@@ -477,6 +477,29 @@ bool AbaqusExporter::save(const std::string& filepath, DataContext& data_context
     }
 
     // -----------------------------------------------------------------------
+    // Explicit kinematic_formulation preference (JSONC only): Abaqus input
+    // cannot express it, so record a model diagnostic instead of dropping it.
+    // -----------------------------------------------------------------------
+    {
+        const std::string where = "AbaqusExporter (" + filepath + ")";
+        auto kin_view = registry.view<Component::SolidKinematicFormulation>();
+        for (auto e : kin_view) {
+            const auto& kin = registry.get<Component::SolidKinematicFormulation>(e);
+            std::string label = "property";
+            if (registry.all_of<Component::PropertyID>(e)) {
+                label += " " + std::to_string(registry.get<Component::PropertyID>(e).value);
+            }
+            const std::string message =
+                label + " declares kinematic_formulation '" + kin.value +
+                "', which cannot be expressed in Abaqus input; re-importing "
+                "this deck loses the explicit preference";
+            spdlog::error("{}: {}", where, message);
+            model::diagnostics(data_context.registry)
+                .add(model::Severity::Error, where, "kinematic formulation", message);
+        }
+    }
+
+    // -----------------------------------------------------------------------
     // *MATERIAL
     // -----------------------------------------------------------------------
     {

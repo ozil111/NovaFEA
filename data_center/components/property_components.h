@@ -56,6 +56,21 @@ namespace Component {
         std::string source;  // e.g. "jsonc:property.pid=3.formulation"
     };
 
+    /**
+     * @brief Optional declared large-deformation kinematic formulation
+     * @details Attached to Property entities when the input carries an explicit
+     *          JSONC "kinematic_formulation" field ("Auto", "UL" or "TL").
+     *          The preference follows the property (one material can be
+     *          referenced by several properties) and preparation resolves it
+     *          together with the formulation, analysis and bound material.
+     *          Absent means Auto (the formulation's default rule); the field
+     *          is preserved on JSON export only when it was declared.
+     */
+    struct SolidKinematicFormulation {
+        std::string value;    // canonical "Auto", "UL" or "TL"
+        std::string source;   // e.g. "jsonc:property.pid=3.kinematic_formulation"
+    };
+
     // ------------------------------------------------------------------
     //  Common small components (reusable by multiple Property types)
     // ------------------------------------------------------------------

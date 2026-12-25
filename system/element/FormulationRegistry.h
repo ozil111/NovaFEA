@@ -63,6 +63,15 @@ enum MaterialBit : unsigned {
     kHyperfoam     = 1u << 2,  ///< Hyperfoam direct coefficients
 };
 
+/// Large-deformation kinematic formulation requested for an element.
+/// Auto selects the formulation's default for the bound material.
+enum class KinematicFormulation { Auto, UL, TL };
+
+const char* kinematic_formulation_name(KinematicFormulation value);
+
+/// Parse "Auto"/"UL"/"TL" (case-insensitive). Returns false on unknown input.
+bool parse_kinematic_formulation(const std::string& text, KinematicFormulation* value);
+
 /// Concrete kernel bound to a formulation capability (consumers switch on it).
 enum class StiffnessKernel { None, C3D8R, C3D8, C3D8I, Tet4, Tet10, Hex20, C3D6 };
 enum class MassKernel { None, Hex8, Tet4, Wedge6 };
@@ -73,8 +82,8 @@ enum class NonlinearKernel {
     C3D8RHyperelastic,    ///< C3D8R large deformation, ReducedPolynomial
     C3D8Full,             ///< C3D8 full integration, per-IP history
     C3D8ILinearElastic,   ///< C3D8I large deformation, per-IP history
-    Tet4LinearElastic,    ///< C3D4 Hughes-Winget incremental Cauchy
-    Tet4Hyperfoam,        ///< C3D4 total-Lagrange Hyperfoam
+    Tet4UL,               ///< C3D4 updated-Lagrange operator
+    Tet4TL,               ///< C3D4 total-Lagrange operator
     Tet10LinearElastic,   ///< C3D10 large deformation, 4 Gauss points, per-IP history
     Hex20LinearElastic,   ///< C3D20 large deformation, 27 Gauss points, per-IP history
 };
@@ -94,6 +103,14 @@ struct Definition {
     /// 该公式使用的几何映射声明访问器 (采样点与形函数), 供统一几何检查消费。
     /// 存函数指针以保持 kDefinitions 为常量表达式; 具体声明由单元模块拥有。
     const element::geometry_check::GeometrySpec& (*geometry)() = nullptr;
+    /// Supported material families for each kinematic formulation. Zero means
+    /// the formulation has a single nonlinear kernel and rejects explicit
+    /// UL/TL requests.
+    unsigned ul_materials = 0;
+    unsigned tl_materials = 0;
+    /// Preferred kinematic when a material is supported by both UL and TL.
+    /// Auto means "the unique material-supported kinematic".
+    KinematicFormulation default_kinematic = KinematicFormulation::Auto;
 };
 
 /**
@@ -179,14 +196,31 @@ const Definition* resolve_element(const entt::registry& registry, entt::entity e
 
 /**
  * @brief Nonlinear kernel bound to a formulation for the bound material
- * @details C3D8R has two nonlinear kernels (linear-elastic and hyperelastic)
- *          and C3D4 has two (linear-elastic and hyperfoam); every other
- *          formulation has one or none. Preparation guarantees the material is
- *          supported before this is consulted, so a mismatch here is a
- *          defensive error.
+ * @details Applies the explicit kinematic request or the formulation's default
+ *          rule after the formula, analysis and material have been accepted by
+ *          check(). C3D4 supports LinearElastic under UL (default) and Hyperfoam
+ *          under TL (default); explicit combinations outside that table are
+ *          rejected instead of falling back. C3D8R selects its hyperelastic
+ *          kernel for ReducedPolynomial. Other formulations return their single
+ *          kernel; an explicit UL/TL request on them is rejected.
+ * @param definition resolved formulation
+ * @param has_linear_elastic material entity has LinearElasticParams
+ * @param has_hyperelastic  material entity has ReducedPolynomialParams
+ * @param has_hyperfoam     material entity has HyperfoamParams
+ * @param requested explicit kinematic request (Auto when absent)
+ * @param resolved receives the selected UL/TL for kinematic-aware formulations
+ * @param explicit_choice receives true when the selected UL/TL came from an
+ *        explicit request (false for the default rule)
+ * @param why failure reason (receives a human-readable explanation)
+ * @return bound kernel, or None when the combination is unsupported (`why` set)
  */
-NonlinearKernel nonlinear_kernel_for(const Definition& definition, bool hyperelastic,
-                                     bool hyperfoam);
+NonlinearKernel nonlinear_kernel_for(const Definition& definition,
+                                     bool has_linear_elastic, bool has_hyperelastic,
+                                     bool has_hyperfoam,
+                                     KinematicFormulation requested,
+                                     KinematicFormulation* resolved,
+                                     bool* explicit_choice,
+                                     std::string* why);
 
 /**
  * @brief 该非线性内核是否实现几何切线应力来源选择

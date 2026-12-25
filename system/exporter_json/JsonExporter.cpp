@@ -174,6 +174,12 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
                     prop_j["formulation"] = fit->second.name;
                 }
             }
+            // Explicit kinematic preference is preserved as declared (an
+            // explicit "Auto" is not rewritten to the runtime default).
+            if (registry.all_of<Component::SolidKinematicFormulation>(e)) {
+                prop_j["kinematic_formulation"] =
+                    registry.get<Component::SolidKinematicFormulation>(e).value;
+            }
         } else {
             prop_j["typeid"] = 0;
         }

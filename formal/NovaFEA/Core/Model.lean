@@ -61,6 +61,9 @@ structure ElementDecl where
   nodeCount : Nat
   identity : Identity
   material : MaterialFamilies
+  /-- 大变形运动学公式请求（对应 property 的 `kinematic_formulation`）。
+      `auto` 表示未显式指定，使用公式的缺省规则。 -/
+  kinematic : KinematicFormulation := .auto
   source : Nat
   deriving DecidableEq, Repr
 

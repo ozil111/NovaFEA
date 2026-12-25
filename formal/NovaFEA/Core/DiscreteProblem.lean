@@ -139,14 +139,13 @@ def unboundDefinition : Definition :=
 def bindElement (reg : Registry) (e : ElementDecl) : ElementBinding :=
   match resolveElement reg e with
   | some (d, pts, legacy) =>
+      let kernel := selectedKernel d e.material e.kinematic
       { eid := e.eid, uid := e.uid, definition := d, points := pts,
-        derivedLegacy := legacy, source := e.source,         material := e.material,
-        nonlinearKernel := nonlinearKernelFor d e.material.hyperelastic e.material.hyperfoam,
+        derivedLegacy := legacy, source := e.source, material := e.material,
+        nonlinearKernel := kernel,
         stiffnessKernel := d.stiffness, massKernel := d.mass,
         forceKernel := d.internalForce,
-        geometryStressSource :=
-          supportsGeometryStressSource
-            (nonlinearKernelFor d e.material.hyperelastic e.material.hyperfoam) }
+        geometryStressSource := supportsGeometryStressSource kernel }
   | none =>
       { eid := e.eid, uid := e.uid, definition := unboundDefinition, points := e.points,
         derivedLegacy := e.isLegacy, source := e.source, material := e.material,
@@ -296,16 +295,20 @@ def bindingKernelBound (b : ElementBinding) (c : Capability) : Bool :=
   | .lumpedMass => b.massKernel != .none
   | .internalForce => b.forceKernel != .none
 
+/-- 一个内核是否可由某个请求在给定公式与材料下被选择（绑定与选择的相容性）。 -/
+def KernelSelectable (d : Definition) (m : MaterialFamilies)
+    (k : NonlinearKernel) : Prop :=
+  ∃ req sel, selectNonlinearKernel d m req = some sel ∧ sel.2 = k
+
 /-- 一个单元绑定满足分析的静态前提：
     积分规则与公式相容；分析要求的每项能力都由公式提供且绑定了内核；
-    材料与公式、分析相容；非线性静力必须绑定非线性内核；内核选择与材料一致。 -/
+    材料与公式、分析相容；非线性静力必须绑定非线性内核；绑定内核可被该公式与材料选择。 -/
 def ElementBindingWellFormed (a : Analysis) (b : ElementBinding) : Prop :=
   integrationRuleCompatible b.definition b.points = true ∧
   (∀ c, requires a c = true → b.definition.provides.has c = true ∧ bindingKernelBound b c = true) ∧
   MaterialSupported b.definition a b.material ∧
   (a = .nonlinearStatic → b.nonlinearKernel ≠ .none) ∧
-  b.nonlinearKernel = nonlinearKernelFor b.definition b.material.hyperelastic
-    b.material.hyperfoam
+  KernelSelectable b.definition b.material b.nonlinearKernel
 
 /-- 声明的收敛判据是否合法（`PrepareAnalysis.cpp:201-229`）。 -/
 def ConvergenceValid (c : ConvergenceControl) : Prop :=

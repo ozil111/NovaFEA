@@ -68,6 +68,9 @@ struct ElementBinding {
     /// kernel selected for it. Assembly must not re-derive these.
     MaterialBinding material;
     formulation::NonlinearKernel nonlinear_kernel = formulation::NonlinearKernel::None;
+    /// true when the selected UL/TL kinematic came from an explicit request
+    /// (false when it came from the formulation's default rule).
+    bool kinematic_explicit = false;
     formulation::StiffnessKernel stiffness_kernel = formulation::StiffnessKernel::None;
     formulation::MassKernel mass_kernel = formulation::MassKernel::None;
     formulation::ForceKernel force_kernel = formulation::ForceKernel::None;

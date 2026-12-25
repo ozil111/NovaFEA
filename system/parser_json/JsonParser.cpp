@@ -656,6 +656,45 @@ void JsonParser::parse_properties(
                         e, std::move(solid_formulation));
                 }
 
+                // Optional large-deformation kinematic preference. It follows
+                // the property (a material can be referenced by several
+                // properties) and is resolved by preparation with the formula,
+                // analysis and bound material. Absent means Auto; an explicit
+                // value is preserved for JSON round-trip even when it equals
+                // the runtime default.
+                if (prop.contains("kinematic_formulation")) {
+                    const std::string source =
+                        "jsonc:property.pid=" + std::to_string(pid) +
+                        ".kinematic_formulation";
+                    std::string raw;
+                    if (!prop["kinematic_formulation"].is_string()) {
+                        model::diagnostics(registry).add(
+                            model::Severity::Error, source,
+                            "property " + std::to_string(pid),
+                            "kinematic_formulation must be a string "
+                            "(Auto, UL or TL)");
+                    } else {
+                        raw = prop["kinematic_formulation"].get<std::string>();
+                        formulation::KinematicFormulation value =
+                            formulation::KinematicFormulation::Auto;
+                        Component::SolidKinematicFormulation declared;
+                        declared.source = source;
+                        if (formulation::parse_kinematic_formulation(raw, &value)) {
+                            declared.value =
+                                formulation::kinematic_formulation_name(value);
+                        } else {
+                            declared.value = raw;
+                            model::diagnostics(registry).add(
+                                model::Severity::Error, source,
+                                "property " + std::to_string(pid),
+                                "unknown kinematic_formulation '" + raw +
+                                    "'; supported values: Auto, UL, TL");
+                        }
+                        registry.emplace<Component::SolidKinematicFormulation>(
+                            e, std::move(declared));
+                    }
+                }
+
                 spdlog::debug("  Created SolidProperty {}: integration={}, hourglass={}",
                               pid, npts, hg);
                 break;
