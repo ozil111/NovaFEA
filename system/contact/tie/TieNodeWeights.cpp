@@ -12,6 +12,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <limits>
 #include <unordered_set>
 
@@ -109,6 +110,11 @@ struct Candidate {
     /// functions; may lie outside the facet domain (extrapolation). Falls
     /// back to xi when the facet plane or inverse map is unavailable.
     Vec2 xi_interp = Vec2::Zero();
+    /// Closest boundary point is a facet vertex (an edge parameter clamped to
+    /// its endpoint).
+    bool boundary_vertex = false;
+    /// The plane projection exists and lies outside the facet domain.
+    bool projection_outside = false;
 };
 
 // Parent coordinates of the orthogonal projection onto the facet plane,
@@ -149,7 +155,8 @@ Candidate boundary_candidate(const Facet& f, const Vec3& x) {
         if (!(denom > 0.0) || !std::isfinite(denom)) {
             continue;  // degenerate edge
         }
-        const double t = std::clamp((x - pa).dot(ab) / denom, 0.0, 1.0);
+        const double t_raw = (x - pa).dot(ab) / denom;
+        const double t = std::clamp(t_raw, 0.0, 1.0);
         const Vec3 c = pa + t * ab;
         const double d = (x - c).norm();
         if (!std::isfinite(d)) {
@@ -159,14 +166,153 @@ Candidate boundary_candidate(const Facet& f, const Vec3& x) {
             best.valid = true;
             best.distance = d;
             best.xi = (1.0 - t) * corner_xi(a, f.nnodes) + t * corner_xi(b, f.nnodes);
+            best.boundary_vertex = (t_raw <= 0.0 || t_raw >= 1.0);
         }
     }
     if (best.valid) {
         Vec2 xi_proj;
-        best.xi_interp =
-            plane_projection_xi(f, x, xi_proj) ? xi_proj : best.xi;
+        if (plane_projection_xi(f, x, xi_proj)) {
+            best.xi_interp = xi_proj;
+            best.projection_outside = !inside_domain(f, xi_proj);
+        } else {
+            best.xi_interp = best.xi;
+        }
     }
     return best;
+}
+
+// Candidate facet order: a four-way spatial search tree rebuilt from the
+// facet geometry (Abaqus ProCore's contact search database). Each node is
+// split twice in a row along its bounding-box longest axis at the arithmetic
+// mean of the face-centre coordinates, low side first; leaves are visited in
+// FIFO order. This is the restricted reconstruction validated on the N49
+// family; degenerate groups keep their input order.
+std::vector<size_t> facet_search_order(const std::vector<Facet>& facets) {
+    struct Box {
+        double lo[3];
+        double hi[3];
+        double centre[3];
+    };
+    std::vector<Box> boxes(facets.size());
+    std::vector<size_t> valid;
+    valid.reserve(facets.size());
+    for (size_t fi = 0; fi < facets.size(); ++fi) {
+        const Facet& f = facets[fi];
+        if (f.nnodes != 3 && f.nnodes != 4) {
+            continue;  // quadratic facets are out of the first-version scope
+        }
+        Box box;
+        for (int k = 0; k < 3; ++k) {
+            box.lo[k] = std::numeric_limits<double>::infinity();
+            box.hi[k] = -std::numeric_limits<double>::infinity();
+            box.centre[k] = 0.0;
+        }
+        bool finite = true;
+        for (int a = 0; a < f.nnodes && finite; ++a) {
+            const Vec3& p = f.x[static_cast<size_t>(a)];
+            for (int k = 0; k < 3; ++k) {
+                const double v = p[k];
+                if (!std::isfinite(v)) {
+                    finite = false;
+                    break;
+                }
+                box.lo[k] = std::min(box.lo[k], v);
+                box.hi[k] = std::max(box.hi[k], v);
+                box.centre[k] += v;
+            }
+        }
+        if (!finite) {
+            continue;
+        }
+        for (int k = 0; k < 3; ++k) {
+            box.centre[k] /= static_cast<double>(f.nnodes);
+        }
+        boxes[fi] = box;
+        valid.push_back(fi);
+    }
+
+    auto split = [&](const std::vector<size_t>& indices,
+                     std::vector<size_t>& left,
+                     std::vector<size_t>& right) -> bool {
+        double lo[3] = {std::numeric_limits<double>::infinity(),
+                        std::numeric_limits<double>::infinity(),
+                        std::numeric_limits<double>::infinity()};
+        double hi[3] = {-std::numeric_limits<double>::infinity(),
+                        -std::numeric_limits<double>::infinity(),
+                        -std::numeric_limits<double>::infinity()};
+        for (size_t idx : indices) {
+            for (int k = 0; k < 3; ++k) {
+                lo[k] = std::min(lo[k], boxes[idx].lo[k]);
+                hi[k] = std::max(hi[k], boxes[idx].hi[k]);
+            }
+        }
+        int axis = 0;
+        for (int k = 1; k < 3; ++k) {
+            if (hi[k] - lo[k] > hi[axis] - lo[axis]) {
+                axis = k;
+            }
+        }
+        double total = 0.0;
+        double vmin = std::numeric_limits<double>::infinity();
+        double vmax = -std::numeric_limits<double>::infinity();
+        for (size_t idx : indices) {
+            const double v = boxes[idx].centre[axis];
+            total += v;
+            vmin = std::min(vmin, v);
+            vmax = std::max(vmax, v);
+        }
+        const double extent_max = std::max(hi[0] - lo[0], hi[1] - lo[1]);
+        if (!(vmax - vmin > extent_max * 2.22e-16)) {
+            return false;  // degenerate partition
+        }
+        const double midpoint = total / static_cast<double>(indices.size());
+        left.clear();
+        right.clear();
+        for (size_t idx : indices) {
+            if (boxes[idx].centre[axis] <= midpoint) {
+                left.push_back(idx);
+            } else {
+                right.push_back(idx);
+            }
+        }
+        return !left.empty() && !right.empty();
+    };
+
+    std::vector<size_t> order;
+    order.reserve(valid.size());
+    if (valid.empty()) {
+        return order;
+    }
+    std::deque<std::vector<size_t>> pending;
+    pending.push_back(valid);
+    while (!pending.empty()) {
+        std::vector<size_t> group = std::move(pending.front());
+        pending.pop_front();
+        if (group.size() == 1) {
+            order.push_back(group[0]);
+            continue;
+        }
+        std::vector<size_t> left, right;
+        if (!split(group, left, right)) {
+            order.insert(order.end(), group.begin(), group.end());
+            continue;
+        }
+        std::vector<size_t>* parts[2] = {&left, &right};
+        for (std::vector<size_t>* part : parts) {
+            if (part->size() == 1) {
+                pending.push_back(*part);
+                continue;
+            }
+            std::vector<size_t> sub_left, sub_right;
+            if (split(*part, sub_left, sub_right)) {
+                pending.push_back(std::move(sub_left));
+                pending.push_back(std::move(sub_right));
+            } else {
+                pending.push_back(*part);
+            }
+        }
+    }
+    return order;
 }
 
 }  // namespace
@@ -195,6 +341,9 @@ NodeTieWeights assemble_node_tie_weights(
         return out;
     }
 
+    const std::vector<size_t> search_order =
+        facet_search_order(master_facets);
+
     std::unordered_set<int> seen;
     for (size_t s = 0; s < slave_positions.size(); ++s) {
         if (!seen.insert(slave_ids[s]).second) {
@@ -204,11 +353,8 @@ NodeTieWeights assemble_node_tie_weights(
 
         size_t best_facet = 0;
         Candidate best;
-        for (size_t fi = 0; fi < master_facets.size(); ++fi) {
+        for (size_t fi : search_order) {
             const Facet& f = master_facets[fi];
-            if (f.nnodes != 3 && f.nnodes != 4) {
-                continue;  // quadratic facets are out of the first-version scope
-            }
             Candidate c = interior_candidate(f, x);
             const Candidate edge = boundary_candidate(f, x);
             if (edge.valid && (!c.valid || edge.distance < c.distance)) {
@@ -217,11 +363,70 @@ NodeTieWeights assemble_node_tie_weights(
             if (!c.valid) {
                 continue;
             }
-            // Strict '<' keeps the first facet on equal distances, so the
-            // selection is deterministic for nodes on shared edges/vertices.
+            // Strict '<' keeps the first facet in candidate-tree order on
+            // equal distances, so the selection is deterministic for nodes on
+            // shared edges/vertices.
             if (!best.valid || c.distance < best.distance) {
                 best = c;
                 best_facet = fi;
+            }
+        }
+
+        // A projection outside the facet whose closest boundary point is a
+        // vertex is resolved by the search database's vertex lookup: the
+        // nearest main node (in candidate-tree order) wins, then its first
+        // associated facet in input order. A projection directly onto a facet
+        // vertex stays with the facet selected above.
+        if (best.valid && best.boundary_vertex && best.projection_outside) {
+            int nearest_master = -1;
+            double nearest_distance = std::numeric_limits<double>::infinity();
+            for (size_t fi : search_order) {
+                const Facet& f = master_facets[fi];
+                for (int a = 0; a < f.nnodes; ++a) {
+                    const int master =
+                        master_nodes[fi][static_cast<size_t>(a)];
+                    if (master < 0) {
+                        continue;
+                    }
+                    const double d =
+                        (x - f.x[static_cast<size_t>(a)]).norm();
+                    if (!std::isfinite(d)) {
+                        continue;
+                    }
+                    if (nearest_master < 0 || d < nearest_distance) {
+                        nearest_master = master;
+                        nearest_distance = d;
+                    }
+                }
+            }
+            if (nearest_master >= 0) {
+                for (size_t fi = 0; fi < master_facets.size(); ++fi) {
+                    const Facet& f = master_facets[fi];
+                    if (f.nnodes != 3 && f.nnodes != 4) {
+                        continue;
+                    }
+                    bool contains = false;
+                    for (int a = 0; a < f.nnodes; ++a) {
+                        if (master_nodes[fi][static_cast<size_t>(a)] ==
+                            nearest_master) {
+                            contains = true;
+                            break;
+                        }
+                    }
+                    if (!contains) {
+                        continue;
+                    }
+                    Candidate c = interior_candidate(f, x);
+                    const Candidate edge = boundary_candidate(f, x);
+                    if (edge.valid && (!c.valid || edge.distance < c.distance)) {
+                        c = edge;
+                    }
+                    if (c.valid) {
+                        best = c;
+                        best_facet = fi;
+                    }
+                    break;
+                }
             }
         }
 

@@ -242,3 +242,139 @@ TEST(TieNodeWeights, OffsetCouplingFollowsSignedOffset) {
             -below.rows[0].offset_weights[i], 1e-12));
     }
 }
+
+namespace {
+
+// N49 master facets: the top S2 faces of elements 5..8 and 13..16 of the
+// two-block mesh, in the swapped ELSET input order.
+struct N49Facet {
+    std::array<int, 4> ids;
+    std::array<Vec3, 4> x;
+};
+
+std::vector<N49Facet> n49_facets(bool rotate180) {
+    auto p = [&](double x, double y) {
+        return Vec3(rotate180 ? -x : x, rotate180 ? -y : y, 1.0);
+    };
+    return {
+        {{{46, 47, 50, 49}},
+         {{p(0.2, -0.5), p(0.6, -0.5), p(0.6, 0.0), p(0.2, 0.0)}}},
+        {{{47, 48, 51, 50}},
+         {{p(0.6, -0.5), p(1.0, -0.5), p(1.0, 0.0), p(0.6, 0.0)}}},
+        {{{49, 50, 53, 52}},
+         {{p(0.2, 0.0), p(0.6, 0.0), p(0.6, 0.5), p(0.2, 0.5)}}},
+        {{{50, 51, 54, 53}},
+         {{p(0.6, 0.0), p(1.0, 0.0), p(1.0, 0.5), p(0.6, 0.5)}}},
+        {{{19, 20, 23, 22}},
+         {{p(-1.0, -0.5), p(-0.6, -0.5), p(-0.6, 0.0), p(-1.0, 0.0)}}},
+        {{{20, 21, 24, 23}},
+         {{p(-0.6, -0.5), p(-0.2, -0.5), p(-0.2, 0.0), p(-0.6, 0.0)}}},
+        {{{22, 23, 26, 25}},
+         {{p(-1.0, 0.0), p(-0.6, 0.0), p(-0.6, 0.5), p(-1.0, 0.5)}}},
+        {{{23, 24, 27, 26}},
+         {{p(-0.6, 0.0), p(-0.2, 0.0), p(-0.2, 0.5), p(-0.6, 0.5)}}},
+    };
+}
+
+NodeTieWeights n49_weights(bool rotate180) {
+    const std::vector<N49Facet> defs = n49_facets(rotate180);
+    std::vector<Facet> facets;
+    std::vector<std::array<int, 4>> ids;
+    for (const N49Facet& d : defs) {
+        Facet f;
+        f.nnodes = 4;
+        f.x = d.x;
+        facets.push_back(f);
+        ids.push_back(d.ids);
+    }
+    std::vector<Vec3> positions;
+    std::vector<int> slaves;
+    for (int row = 0; row < 3; ++row) {
+        for (int col = 0; col < 5; ++col) {
+            const double x = -0.4 + 0.2 * col;
+            const double y = -0.2 + 0.2 * row;
+            positions.emplace_back(rotate180 ? -x : x, rotate180 ? -y : y,
+                                   1.1);
+            slaves.push_back(55 + row * 5 + col);
+        }
+    }
+    return tiemortar::assemble_node_tie_weights(
+        facets, ids, positions, slaves, 0.5);
+}
+
+const tiemortar::NodeTieRow& row_of(const NodeTieWeights& w, int slave) {
+    for (const auto& row : w.rows) {
+        if (row.slave == slave) {
+            return row;
+        }
+    }
+    static const tiemortar::NodeTieRow empty;
+    return empty;
+}
+
+void expect_facet_nodes(const tiemortar::NodeTieRow& row,
+                        std::initializer_list<int> corners) {
+    EXPECT_EQ(row.masters.size(), corners.size()) << "slave " << row.slave;
+    for (int m : row.masters) {
+        bool found = false;
+        for (int c : corners) {
+            found = found || (m == c);
+        }
+        EXPECT_TRUE(found) << "master " << m << " of slave " << row.slave;
+    }
+}
+
+}  // namespace
+
+// N49 candidate ties: the two main blocks are equidistant from the secondary
+// column x = 0. Equal distances must resolve by the geometric search-tree
+// order (left block first, low y first), independent of the input order.
+TEST(TieNodeWeights, N49EqualDistanceChoosesLeftBlock) {
+    const NodeTieWeights w = n49_weights(false);
+    ASSERT_TRUE(w.error.empty());
+    // Nodes 57, 62 and 67 lie on x = 0; node 61 projects directly onto the
+    // shared vertex (-0.2, 0) without the off-plane vertex lookup.
+    expect_facet_nodes(row_of(w, 57), {20, 21, 24, 23});
+    expect_facet_nodes(row_of(w, 67), {23, 24, 27, 26});
+
+    // Node 62 extrapolates along the shared edge: both blocks give the same
+    // scalar weights, but E6's corner gradient differs from E8's.
+    const auto& r62 = row_of(w, 62);
+    EXPECT_NEAR(weight_of(r62, 24), 1.5, 1e-12);
+    EXPECT_NEAR(weight_of(r62, 23), -0.5, 1e-12);
+    const Eigen::Matrix3d block24 = offset_of(r62, 24);
+    EXPECT_NEAR(block24(0, 2), -0.25, 1e-12);
+    EXPECT_NEAR(block24(1, 2), -0.2, 1e-12);
+
+    const auto& r61 = row_of(w, 61);
+    EXPECT_NEAR(weight_of(r61, 24), 1.0, 1e-12);
+}
+
+// Rotating the geometry by 180 degrees reverses the candidate tree, so the
+// former right block comes first; node 62 resolves through the vertex lookup
+// (nearest main node 49, first associated facet E13).
+TEST(TieNodeWeights, N49RotatedChosenFacet) {
+    const NodeTieWeights w = n49_weights(true);
+    ASSERT_TRUE(w.error.empty());
+    expect_facet_nodes(row_of(w, 57), {46, 47, 50, 49});
+    expect_facet_nodes(row_of(w, 67), {49, 50, 53, 52});
+
+    const auto& r62 = row_of(w, 62);
+    EXPECT_EQ(r62.masters.size(), 2u) << "slave 62";
+    EXPECT_NEAR(weight_of(r62, 49), 1.5, 1e-12);
+    EXPECT_NEAR(weight_of(r62, 50), -0.5, 1e-12);
+    // E13's corner (49) gradient at the closest point: node 49 has the
+    // (2.5, -2) surface gradient, giving a +0.2 y-z offset block; the other
+    // shared-edge facet E15 would give -0.2.
+    const Eigen::Matrix3d block49 = offset_of(r62, 49);
+    EXPECT_NEAR(block49(0, 2), -0.25, 1e-12);
+    EXPECT_NEAR(block49(1, 2), 0.2, 1e-12);
+
+    // Node 61 projects directly onto the shared vertex (0.2, 0) of E6/E8:
+    // the tree-first facet E8 keeps the corner without a vertex lookup.
+    const auto& r61 = row_of(w, 61);
+    EXPECT_NEAR(weight_of(r61, 24), 1.0, 1e-12);
+    const Eigen::Matrix3d block24 = offset_of(r61, 24);
+    EXPECT_NEAR(block24(0, 2), 0.25, 1e-12);
+    EXPECT_NEAR(block24(1, 2), -0.2, 1e-12);
+}

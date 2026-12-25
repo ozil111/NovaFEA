@@ -72,8 +72,15 @@ struct NodeTieWeights {
 /**
  * @brief Assemble the node-to-surface tie weights
  * @details For each secondary node the main facet with the smallest distance
- *          is selected (ties keep the first facet in input order, so the
- *          result is deterministic); within a facet the closest point used
+ *          is selected. Facets are visited in a four-way spatial search-tree
+ *          order rebuilt from the facet geometry (group bounding-box longest
+ *          axis, mean face-centre split, low side first, FIFO), so equal
+ *          distances keep the tree-first facet. When the closest boundary
+ *          point of the selected facet is a vertex and the plane projection
+ *          lies outside the facet, the nearest main node in the same tree
+ *          order is chosen and its first associated facet in input order is
+ *          used instead; a projection directly onto a facet vertex keeps the
+ *          normally selected facet. Within a facet the closest point used
  *          for the distance is the plane projection when it lies inside the
  *          facet, otherwise the closest point on the facet boundary edges.
  *          The displacement weights are the main facet shape functions at the
