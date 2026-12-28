@@ -10,7 +10,9 @@
 #include <Eigen/Eigenvalues>
 #include <Eigen/LU>
 
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <sstream>
 
 namespace hyperfoam_mat {
@@ -30,6 +32,18 @@ bool finite_matrix(const Eigen::Matrix3d& m) {
         }
     }
     return true;
+}
+
+// Derivative of phi'(x) difference quotient for phi(x) = x^p:
+//   (phi'(a) - phi'(b)) / (a - b), phi'(x) = p x^(p-1).
+double divided_difference_phi1(double a, double b, double p) {
+    const double scale = std::max(std::abs(a), std::abs(b));
+    if (!(scale > 0.0)) return 0.0;
+    if (std::abs(a - b) <= 1.0e-12 * scale) {
+        const double xm = 0.5 * (a + b);
+        return p * (p - 1.0) * std::pow(xm, p - 2.0);
+    }
+    return p * (std::pow(a, p - 1.0) - std::pow(b, p - 1.0)) / (a - b);
 }
 
 }  // namespace
@@ -219,6 +233,96 @@ Result evaluate(const Eigen::Matrix3d& F,
     result.sigma = sigma;
     result.P = P;
     return result;
+}
+
+bool equivalent_moduli(const Eigen::Matrix3d& F,
+                       const std::vector<Component::HyperfoamTerm>& terms,
+                       double* K_h, double* G_h) {
+    if (!validate(terms, nullptr)) return false;
+    if (!finite_matrix(F)) return false;
+    const double J = F.determinant();
+    if (!(std::isfinite(J) && J > 0.0)) return false;
+
+    Eigen::Matrix3d b = F * F.transpose();
+    b = 0.5 * (b + b.transpose());
+    if (!finite_matrix(b)) return false;
+    const Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> eig(b);
+    if (eig.info() != Eigen::Success) return false;
+    const Eigen::Vector3d x = eig.eigenvalues();   // principal stretches squared
+    const Eigen::Matrix3d Q = eig.eigenvectors();
+    if (!(x.allFinite() && (x.array() > 0.0).all())) return false;
+
+    const double logJ = std::log(J);
+    std::vector<double> log_lam(3);
+    for (int a = 0; a < 3; ++a) log_lam[a] = 0.5 * std::log(x(a));
+
+    double k = 0.0;
+    for (const auto& term : terms) {
+        const double mu = term.mu;
+        const double alpha = term.alpha;
+        const double beta = term.nu / (1.0 - 2.0 * term.nu);
+
+        double sum_lam_alpha = 0.0;
+        for (int a = 0; a < 3; ++a) {
+            const double v = std::exp(alpha * log_lam[a]);
+            if (!std::isfinite(v)) return false;
+            sum_lam_alpha += v;
+        }
+        double vol = 0.0;
+        if (beta != 0.0) {
+            const double v = std::exp((-alpha * beta - 1.0) * logJ);
+            if (!std::isfinite(v)) return false;
+            vol = 2.0 * mu * beta * v;
+        }
+        k += 2.0 * mu * sum_lam_alpha / (9.0 * J) + vol;
+    }
+
+    // Shear candidates: exact second variation of W under the six spatial
+    // simple-shear modes F' = (I + gamma e_i e_j^T) F (i != j).
+    double g_max = -std::numeric_limits<double>::infinity();
+    for (int i = 0; i < 3; ++i) {
+        for (int j = 0; j < 3; ++j) {
+            if (i == j) continue;
+            Eigen::Vector3d u, v;
+            for (int a = 0; a < 3; ++a) {
+                u(a) = Q(i, a);
+                v(a) = Q(j, a);
+            }
+            double s_v = 0.0;
+            for (int a = 0; a < 3; ++a) s_v += x(a) * v(a) * v(a);
+
+            double second = 0.0;
+            for (const auto& term : terms) {
+                const double mu = term.mu;
+                const double alpha = term.alpha;
+                const double p = 0.5 * alpha;
+
+                double f2 = 0.0;
+                for (int a = 0; a < 3; ++a) {
+                    const double phi1 = p * std::pow(x(a), p - 1.0);
+                    const double phi2 = p * (p - 1.0) * std::pow(x(a), p - 2.0);
+                    const double a_aa = 2.0 * u(a) * v(a) * x(a);
+                    f2 += 2.0 * s_v * phi1 * u(a) * u(a);
+                    f2 += phi2 * a_aa * a_aa;
+                    for (int bb = a + 1; bb < 3; ++bb) {
+                        const double a_ab = u(a) * v(bb) * x(bb)
+                                          + u(bb) * v(a) * x(a);
+                        f2 += 2.0 * divided_difference_phi1(x(a), x(bb), p)
+                              * a_ab * a_ab;
+                    }
+                }
+                second += 2.0 * mu / (alpha * alpha) * f2;
+            }
+            const double candidate = second / J;
+            if (!std::isfinite(candidate)) return false;
+            if (candidate > g_max) g_max = candidate;
+        }
+    }
+
+    if (!(std::isfinite(k) && std::isfinite(g_max))) return false;
+    if (K_h) *K_h = k;
+    if (G_h) *G_h = g_max;
+    return true;
 }
 
 }  // namespace hyperfoam_mat

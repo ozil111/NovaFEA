@@ -609,17 +609,17 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
     const double* coords0, const double* u_trial, const double* u_n,
     const Component::C3D8LGState& state_n,
     const Component::HyperfoamParams& params, int invert_method,
-    bool need_tangent) {
-    (void)u_n;  // 总 F 超弹：不消费增量起点位移/应力历史
-
+    bool need_tangent, HyperfoamHourglassDiagnostics* diagnostics) {
     C3D8Hyper53ElementResult result;
 
-    Mat83 x0, x_np1;
-    Vec24 u_np1_vec;
+    Mat83 x0, x_n, x_np1;
+    Vec24 u_n_vec, u_np1_vec;
     for (int a = 0; a < 8; ++a) {
         for (int i = 0; i < 3; ++i) {
             const int idof = 3 * a + i;
             x0(a, i) = coords0[idof];
+            u_n_vec(idof) = u_n[idof];
+            x_n(a, i) = x0(a, i) + u_n[idof];
             u_np1_vec(idof) = u_trial[idof];
             x_np1(a, i) = x0(a, i) + u_trial[idof];
         }
@@ -636,6 +636,7 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
                 &result.evaluation_failure);
         };
         if (!check_config(x0, element::Configuration::Reference) ||
+            !check_config(x_n, element::Configuration::AcceptedStart) ||
             !check_config(x_np1, element::Configuration::TrialEndpoint)) {
             return result;
         }
@@ -721,22 +722,50 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
         }
     }
 
-    // 沙漏稳定化：初版沿用 Puso §5.1 零历史递推，模量取 Hyperfoam 初始
-    // 切线等效线弹性 (E0, nu0)。
-    double g0 = 0.0;
-    double k0 = 0.0;
-    if (!hyperfoam_mat::initial_moduli(params.terms, &g0, &k0) ||
-        !(std::isfinite(g0) && g0 > 0.0 && std::isfinite(k0) && k0 > 0.0)) {
+    // 沙漏稳定化模量：由上一接受构形 (u_n) 的等效模量计算，而非初始模量。
+    Mat83 grad_vol_n;
+    double vol_n = 0.0;
+    current_volume_gradient(x_n, vol_n, grad_vol_n);
+    const double j_vol_n = vol_n / vol_0;
+    if (!(std::isfinite(j_vol_n) && j_vol_n > 1.0e-10)) {
         result.evaluation_failure = element::make_formula_failure(
-            element::ElementFailureKind::Material,
-            element::Configuration::Reference,
-            "hyperfoam initial moduli are not finite and positive");
+            element::ElementFailureKind::Kinematics,
+            element::Configuration::AcceptedStart,
+            "hyperfoam accepted current volume ratio <= 1e-10");
         return result;
     }
-    const double e0 = 9.0 * k0 * g0 / (3.0 * k0 + g0);
-    const double nu0 = (3.0 * k0 - 2.0 * g0) / (2.0 * (3.0 * k0 + g0));
+    Matrix3d f_bar_n = Matrix3d::Identity();
+    for (int a = 0; a < 8; ++a) {
+        for (int i = 0; i < 3; ++i) {
+            for (int j = 0; j < 3; ++j) {
+                f_bar_n(i, j) += u_n_vec(3 * a + i) * bii_0(a, j);
+            }
+        }
+    }
+    const double j_bar_n = det3(f_bar_n);
+    if (!(std::isfinite(j_bar_n) && j_bar_n > 1.0e-10)) {
+        result.evaluation_failure = element::make_formula_failure(
+            element::ElementFailureKind::Kinematics,
+            element::Configuration::AcceptedStart,
+            "hyperfoam accepted mean deformation volume ratio <= 1e-10");
+        return result;
+    }
+    const Matrix3d f_star_n =
+        std::cbrt(j_vol_n / j_bar_n) * f_bar_n;
+    double k_h = 0.0;
+    double g_h = 0.0;
+    if (!hyperfoam_mat::equivalent_moduli(f_star_n, params.terms, &k_h, &g_h) ||
+        !(std::isfinite(k_h) && k_h > 0.0 && std::isfinite(g_h) && g_h > 0.0)) {
+        result.evaluation_failure = element::make_formula_failure(
+            element::ElementFailureKind::Material,
+            element::Configuration::AcceptedStart,
+            "hyperfoam accepted equivalent moduli are not finite and positive");
+        return result;
+    }
+    const double e_hg = 9.0 * k_h * g_h / (3.0 * k_h + g_h);
+    const double nu_hg = (3.0 * k_h - 2.0 * g_h) / (2.0 * (3.0 * k_h + g_h));
     Mat66 dmat_recursive;
-    calc_dmat(dmat_recursive, e0, nu0);
+    calc_dmat(dmat_recursive, e_hg, nu_hg);
 
     const Eigen::Matrix<double, 3, 4> f_old_hg =
         Eigen::Matrix<double, 3, 4>::Zero();
@@ -750,6 +779,12 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
                                   invert_method, f_new_hg, dalpha, vtilde_i,
                                   f_stab, k_hg, detj_stab_start);
 
+    if (diagnostics) {
+        // Read the isotropic matrix actually used by the stabilization kernel.
+        diagnostics->bulk = dmat_recursive.row(0).head<3>().sum() / 3.0;
+        diagnostics->shear = dmat_recursive(3, 3);
+        for (int i = 0; i < 24; ++i) diagnostics->force[i] = f_stab(i);
+    }
     const Vec24 f_int = f_mf + f_stab;
     for (int i = 0; i < 24; ++i) result.f_int[i] = f_int(i);
 

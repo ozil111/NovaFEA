@@ -64,6 +64,13 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
     int invert_method,
     bool need_tangent);
 
+// Optional per-evaluation diagnostics. Never part of the accepted state.
+struct HyperfoamHourglassDiagnostics {
+    double bulk = 0.0;
+    double shear = 0.0;
+    double force[24] = {};
+};
+
 /**
  * @brief 计算 C3D8R 单元的 Hyperfoam 大变形 (NLGEOM) 内力、切线与 trial 状态
  * @details 首版接入：总拉格朗日单点均值场（参考构形 B-bar 均值梯度），
@@ -77,6 +84,7 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
     const Component::C3D8LGState& state_n,
     const Component::HyperfoamParams& params,
     int invert_method,
-    bool need_tangent);
+    bool need_tangent,
+    HyperfoamHourglassDiagnostics* diagnostics = nullptr);
 
 }  // namespace c3d8r_hyper53

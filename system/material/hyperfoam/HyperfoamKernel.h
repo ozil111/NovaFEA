@@ -48,4 +48,11 @@ bool initial_moduli(const std::vector<Component::HyperfoamTerm>& terms,
 Result evaluate(const Eigen::Matrix3d& F,
                 const std::vector<Component::HyperfoamTerm>& terms);
 
+/// Equivalent hourglass moduli at deformation gradient F (the accepted state):
+///   K_h = J W_JJ + W_J at fixed deviatoric shape,
+///   G_h = max over six spatial simple-shear modes of d2W/dgamma2 / J.
+bool equivalent_moduli(const Eigen::Matrix3d& F,
+                       const std::vector<Component::HyperfoamTerm>& terms,
+                       double* K_h, double* G_h);
+
 }  // namespace hyperfoam_mat
