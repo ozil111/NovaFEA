@@ -10,14 +10,25 @@
 
 namespace {
 
+using Dofs = std::array<double, 24>;
+
+constexpr double x0[24] = {
+    0, 0, 0,  1, 0, 0,  1,    1, 0,  0, 1, 0,
+    0, 0, 1,  1, 0, 1,  1.15, 1, 1,  0, 1, 1,
+};
+
+// Argument 4 minus argument 11, using Y/Z symmetry of this case.
+constexpr Dofs displacement(double ux, double y3, double y4, double y7, double y8) {
+    return Dofs{
+        0, 0, 0,   ux, 0, 0,   ux, y3, 0,   0, y4, 0,
+        0, 0, y4,  ux, 0, y3,  ux, y7, y7,  0, y8, y8,
+    };
+}
+
 TEST(C3D8RHyperfoam, WarpComp50UsesGeometricVolumeForStressAndLogStrain) {
     // hyperfoam_v4_c3d8r_warp_comp50, Abaqus/Standard Step-1, t=1.
     // Replay *_abaqus_disp.csv at all nodes to isolate the volume treatment
     // from the free lateral displacement solution and hourglass forces.
-    constexpr double x0[24] = {
-        0, 0, 0,  1, 0, 0,  1,    1, 0,  0, 1, 0,
-        0, 0, 1,  1, 0, 1,  1.15, 1, 1,  0, 1, 1,
-    };
     constexpr double a = 0.13114292919635773;
     constexpr double b = 0.14944814145565033;
     constexpr double c = 0.12048996239900589;
@@ -60,17 +71,6 @@ TEST(C3D8RHyperfoam, WarpComp50HourglassModuliUseLastAcceptedConfiguration) {
     // abaqus-research@e39e2493c10956f866364954915354f90cb61073
     // evidence/2026-12-28-hyperfoam-moduli/events.jsonl, element 1.
     // H3 ends increment 1. H4 and H5 are trials within increment 2.
-    constexpr double x0[24] = {
-        0, 0, 0,  1, 0, 0,  1,    1, 0,  0, 1, 0,
-        0, 0, 1,  1, 0, 1,  1.15, 1, 1,  0, 1, 1,
-    };
-    // Argument 4 minus argument 11, using Y/Z symmetry of this case.
-    auto displacement = [](double ux, double y3, double y4, double y7, double y8) {
-        return std::array<double, 24>{
-            0, 0, 0,   ux, 0, 0,   ux, y3, 0,   0, y4, 0,
-            0, 0, y4,  ux, 0, y3,  ux, y7, y7,  0, y8, y8,
-        };
-    };
     const auto h3 = displacement(-0.05, 0.009615401582095728, 0.010458412450429222,
                                  0.008095695292412275, 0.01136224343806802);
     const auto h4 = displacement(-0.10, 0.019230803164191235, 0.020916824900858222,
@@ -115,6 +115,104 @@ TEST(C3D8RHyperfoam, WarpComp50HourglassModuliUseLastAcceptedConfiguration) {
             EXPECT_NEAR(hg.force[i], force[i], 1e-12)
                 << "node " << i / 3 + 1 << " DOF " << i % 3 + 1;
         }
+    }
+}
+
+// abaqus-research/evidence/2026-12-28-hyperfoam-mean-force/events.jsonl
+// SHA256 ad9288d5e136820da53fe91a1ae9e8cf9fc2c202286ed267aea451452e90f7d4
+// H11 is the accepted configuration at the start of the last increment.
+constexpr Dofs h11 = displacement(-0.45625, 0.1134853154394453, 0.1315636273195087,
+                                  0.102906439711046, 0.1391858176160856);
+constexpr Dofs h13 = displacement(-0.5, 0.1311429339973975, 0.1494481399400174,
+                                  0.1204899593083357, 0.1570742757170307);
+
+struct WarpComp50Replay {
+    Component::HyperfoamParams material;
+    Dofs previous{};
+    Component::C3D8LGState state{};
+
+    WarpComp50Replay() { material.terms.push_back({1.0, 2.0, 0.2}); }
+
+    auto evaluate(const Dofs& u, bool tangent,
+                  c3d8r_hyper53::HyperfoamHourglassDiagnostics* hg = nullptr) const {
+        return c3d8r_hyper53::compute_c3d8r_hyperfoam_element(
+            x0, u.data(), previous.data(), state, material, 1, tangent, hg);
+    }
+
+    bool accept(const Dofs& u) {
+        const auto result = evaluate(u, false);
+        if (!result.eval_ok) return false;
+        previous = u;
+        state = result.trial;
+        return true;
+    }
+};
+
+TEST(C3D8RHyperfoam, WarpComp50MeanForceMatchesAbaqusAtFirstDiffAndEndpoint) {
+    constexpr Dofs h2 = displacement(-0.05, 0.0094073334763094, 0.0101151417368932,
+                                     0.007837413207688, 0.0110312313566043);
+    // Positive internal force = abts1 RHS on entry minus RHS on return.
+    // Node-major XYZ, H2 seq 272 -> 281 and H13 seq 525 -> 534.
+    constexpr Dofs force2 = {
+         2.9640155335341020e-02,  5.4803516651293982e-05,  5.4803516651294714e-05,
+        -3.0477158764032994e-02,  5.4461545105774902e-04,  5.4461545105774826e-04,
+        -3.0063960045270940e-02,  7.4792771951010775e-05,  4.5666762204397417e-04,
+         3.0061736010329534e-02, -4.3024813224069571e-04, -6.1803330775365354e-05,
+         3.0061736010329531e-02, -6.1803330775364867e-05, -4.3024813224069500e-04,
+        -3.0063960045270944e-02,  4.5666762204397716e-04,  7.4792771951011074e-05,
+        -2.9646313256626079e-02, -5.2563988041688360e-05, -5.2563988041689011e-05,
+         3.0487764755200864e-02, -5.8626391064628294e-04, -5.8626391064628012e-04,
+    };
+    constexpr Dofs force13 = {
+         5.0282897327143639e-01, -6.4106262754236804e-03, -6.4106262754236830e-03,
+        -4.9231144854346737e-01,  4.6607049376616427e-03,  4.6607049376616461e-03,
+        -4.9699999586342197e-01,  6.8431719668104714e-03,  8.1884842729386086e-03,
+         4.9793044473835085e-01, -5.3949849541474731e-03, -6.0661311667821426e-03,
+         4.9793044473835085e-01, -6.0661311667821391e-03, -5.3949849541474765e-03,
+        -4.9699999586342197e-01,  8.1884842729386051e-03,  6.8431719668104749e-03,
+        -5.0354944093323450e-01,  6.8004111832679678e-03,  6.8004111832679712e-03,
+         4.9117101845540750e-01, -8.6210299643253909e-03, -8.6210299643254048e-03,
+    };
+
+    WarpComp50Replay replay;
+    auto check = [&](const Dofs& u, const Dofs& expected) {
+        c3d8r_hyper53::HyperfoamHourglassDiagnostics hg;
+        const auto result = replay.evaluate(u, false, &hg);
+        ASSERT_TRUE(result.eval_ok);
+        for (int i = 0; i < 24; ++i) {
+            EXPECT_NEAR(result.f_int[i] - hg.force[i], expected[i], 1e-12)
+                << "node " << i / 3 + 1 << " DOF " << i % 3 + 1;
+        }
+    };
+    {
+        SCOPED_TRACE("H2");
+        check(h2, force2);
+    }
+    ASSERT_TRUE(replay.accept(h11));
+    SCOPED_TRACE("H13");
+    check(h13, force13);
+}
+
+TEST(C3D8RHyperfoam, WarpComp50TangentDifferentiatesTotalInternalForce) {
+    WarpComp50Replay replay;
+    ASSERT_TRUE(replay.accept(h11));
+    const auto result = replay.evaluate(h13, true);
+    ASSERT_TRUE(result.eval_ok);
+    ASSERT_TRUE(result.tangent_valid);
+
+    // Perturb one corner off the symmetry plane. Keep H11 fixed for both trials.
+    constexpr int column = 3 * (7 - 1) + 1;
+    constexpr double step = 1e-6;
+    Dofs plus = h13, minus = h13;
+    plus[column] += step;
+    minus[column] -= step;
+    const auto rp = replay.evaluate(plus, false);
+    const auto rm = replay.evaluate(minus, false);
+    ASSERT_TRUE(rp.eval_ok && rm.eval_ok);
+    for (int i = 0; i < 24; ++i) {
+        const double fd = (rp.f_int[i] - rm.f_int[i]) / (2 * step);
+        EXPECT_NEAR(result.ke[24 * i + column], fd, 1e-7)
+            << "node " << i / 3 + 1 << " DOF " << i % 3 + 1;
     }
 }
 

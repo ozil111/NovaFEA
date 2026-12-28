@@ -710,15 +710,23 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
         return result;
     }
 
-    // 均值场内力 f_A = V0 * P * B0_A
+    // 均值场内力: 偏应力和体积压力分别计算 (与 Abaqus abts1 一致)
+    //   f_A = v L (sigma - p I) + p grad_x v,  L = B0 F_bar^{-1}, p = tr(sigma)/3
+    double det_fbar_unused = 0.0;
+    Matrix3d f_bar_inv;
+    jacobian_inverse(f_bar, det_fbar_unused, f_bar_inv);
+    Mat83 b_dev;
+    for (int a = 0; a < 8; ++a) {
+        b_dev.row(a).noalias() = bii_0.row(a) * f_bar_inv;
+    }
+    const double pressure = mat.sigma.trace() / 3.0;
+    const Matrix3d sigma_dev = mat.sigma - pressure * Matrix3d::Identity();
+    const Mat83 l_sdev = b_dev * sigma_dev;
     Vec24 f_mf = Vec24::Zero();
     for (int a = 0; a < 8; ++a) {
         for (int i = 0; i < 3; ++i) {
-            double sum = 0.0;
-            for (int j = 0; j < 3; ++j) {
-                sum += mat.P(i, j) * bii_0(a, j);
-            }
-            f_mf(3 * a + i) = vol_0 * sum;
+            f_mf(3 * a + i) =
+                vol_curr * l_sdev(a, i) + pressure * grad_vol_curr(a, i);
         }
     }
 
@@ -802,18 +810,54 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
             return result;
         }
         Mat2424 k_mf = Mat2424::Zero();
-        for (int a = 0; a < 8; ++a) {
-            for (int i = 0; i < 3; ++i) {
-                for (int b = 0; b < 8; ++b) {
-                    for (int k = 0; k < 3; ++k) {
-                        double sum = 0.0;
-                        for (int j = 0; j < 3; ++j) {
+        const double inv_vol = 1.0 / vol_curr;
+        for (int b = 0; b < 8; ++b) {
+            for (int k = 0; k < 3; ++k) {
+                // F* = c F_bar, c = (J_V / det F_bar)^(1/3), 故
+                // dc/c = (dv/v - d(det F_bar)/det F_bar) / 3 = (gv/v - L) / 3
+                const double dlnc =
+                    (grad_vol_curr(b, k) * inv_vol - b_dev(b, k)) / 3.0;
+                Matrix3d dF = j_corr * dlnc * f_bar;
+                for (int n = 0; n < 3; ++n) {
+                    dF(k, n) += j_corr * bii_0(b, n);
+                }
+                Matrix3d dP = Matrix3d::Zero();
+                for (int i = 0; i < 3; ++i) {
+                    for (int j = 0; j < 3; ++j) {
+                        double s = 0.0;
+                        for (int m = 0; m < 3; ++m) {
                             for (int n = 0; n < 3; ++n) {
-                                sum += c[k][n][i][j] * bii_0(a, j)
-                                     * bii_0(b, n);
+                                s += c[m][n][i][j] * dF(m, n);
                             }
                         }
-                        k_mf(3 * a + i, 3 * b + k) = vol_0 * sum;
+                        dP(i, j) = s;
+                    }
+                }
+                // sigma = P F*^T / J,  dJ/J = dv/v
+                const double dJ_over_J = grad_vol_curr(b, k) * inv_vol;
+                const Matrix3d dSigma =
+                    (dP * f_star.transpose() + mat.P * dF.transpose()) / mat.J
+                    - mat.sigma * dJ_over_J;
+                const double dpressure = dSigma.trace() / 3.0;
+                const Matrix3d dSigmaDev =
+                    dSigma - dpressure * Matrix3d::Identity();
+                Mat83 dg;
+                volume_gradient_dg(x_np1, b, k, dg);
+                for (int a = 0; a < 8; ++a) {
+                    for (int i = 0; i < 3; ++i) {
+                        // dL(a,j) = -L(a,k) * L(b,j)
+                        double sum = 0.0;
+                        for (int j = 0; j < 3; ++j) {
+                            const double dLaj = -b_dev(a, k) * b_dev(b, j);
+                            sum += dLaj * sigma_dev(j, i)
+                                 + b_dev(a, j) * dSigmaDev(j, i);
+                        }
+                        const double val =
+                            grad_vol_curr(b, k) * l_sdev(a, i)
+                            + vol_curr * sum
+                            + dpressure * grad_vol_curr(a, i)
+                            + pressure * dg(a, i);
+                        k_mf(3 * a + i, 3 * b + k) = val;
                     }
                 }
             }
