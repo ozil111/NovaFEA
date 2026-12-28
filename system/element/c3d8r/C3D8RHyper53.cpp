@@ -682,8 +682,24 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
         return result;
     }
 
+    // 精确三线性当前体积比 J_V = V(x)/V(X)；翘曲非仿射变形下与 det(F_bar) 不等
+    Mat83 grad_vol_curr;
+    double vol_curr = 0.0;
+    current_volume_gradient(x_np1, vol_curr, grad_vol_curr);
+    const double j_vol = vol_curr / vol_0;
+    if (!(std::isfinite(j_vol) && j_vol > 1.0e-10)) {
+        result.evaluation_failure = element::make_formula_failure(
+            element::ElementFailureKind::Kinematics,
+            element::Configuration::TrialEndpoint,
+            "hyperfoam current volume ratio j_vol <= 1e-10");
+        return result;
+    }
+    // 体积修正后的变形梯度 F* = (J_V / det(F_bar))^(1/3) * F_bar
+    const double j_corr = std::cbrt(j_vol / j_bar);
+    const Matrix3d f_star = j_corr * f_bar;
+
     const hyperfoam_mat::Result mat =
-        hyperfoam_mat::evaluate(f_bar, params.terms);
+        hyperfoam_mat::evaluate(f_star, params.terms);
     if (!mat.ok) {
         result.evaluation_failure = element::make_formula_failure(
             element::ElementFailureKind::Material,
@@ -740,7 +756,7 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
     if (need_tangent) {
         double c[3][3][3][3] = {};
         hyperfoam_mat::Result tangent_failure;
-        if (!hyperfoam_first_piola_tangent(f_bar, params.terms, c,
+        if (!hyperfoam_first_piola_tangent(f_star, params.terms, c,
                                            &tangent_failure)) {
             result.evaluation_failure = element::make_formula_failure(
                 element::ElementFailureKind::Material,
@@ -778,7 +794,7 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
 
     // 输出: Cauchy 应力, 空间对数应变 (工程剪), EVOL = J*V0
     Vec6 le_spatial;
-    compute_spatial_log_strain(jac_ref, f_bar * jac_ref, le_spatial);
+    compute_spatial_log_strain(jac_ref, f_star * jac_ref, le_spatial);
 
     Component::C3D8LGState& trial = result.trial;
     trial.stress[0] = mat.sigma(0, 0);
@@ -797,7 +813,7 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
         for (int i = 0; i < 24; ++i) trial.x0[i] = state_n.x0[i];
     }
     trial.stab_energy = 0.5 * u_np1_vec.dot(f_stab);
-    trial.evol = j_bar * vol_0;
+    trial.evol = vol_curr;
     trial.initialized = true;
 
     result.eval_ok = true;
