@@ -46,6 +46,10 @@ struct C3D8Hyper53ElementResult {
 
 /**
  * @brief 计算 C3D8R 单元的超弹大变形 (NLGEOM) 内力、切线与 trial 状态
+ * @details Reduced Polynomial 总拉格朗日均值场：几何量由 C3D8RGeometry
+ *          提供，材料响应与空间材料矩阵由 mat102_rpoly 提供，内力与切线
+ *          通过公共空间算子装配；保留 current_volume_delta 的小变形体积
+ *          精度处理。
  * @param coords0  初始坐标，node-major（A*3+i），24 个 double
  * @param u_trial  增量终点试位移（总位移），node-major
  * @param u_n      增量起点总位移（收敛值），node-major
@@ -73,9 +77,11 @@ struct HyperfoamHourglassDiagnostics {
 
 /**
  * @brief 计算 C3D8R 单元的 Hyperfoam 大变形 (NLGEOM) 内力、切线与 trial 状态
- * @details 首版接入：总拉格朗日单点均值场（参考构形 B-bar 均值梯度），
- *          本构由 hyperfoam_mat 按总变形梯度 F_bar 求值；沙漏稳定化沿用
- *          Puso §5.1 递推内核，模量取 Hyperfoam 初始模量等效线弹值。
+ * @details 总拉格朗日单点均值场（参考构形 B-bar 均值梯度），本构由
+ *          hyperfoam_mat 按体积修正总变形梯度 F* 求值；均值场内力与切线由
+ *          C3D8RGeometry 与公共空间算子 (internal_force / material_tangent /
+ *          geometric_tangent / pressure_tangent) 装配；沙漏稳定化沿用
+ *          Puso §5.1 递推内核，模量取上一接受构形 Hyperfoam 等效线弹值。
  */
 C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
     const double* coords0,

@@ -87,4 +87,68 @@ void fallback_hourglass_moduli(const Scalars& m, double& e_state, double& nu_sta
     e_state = 9.0 * k0 * mu0 / (3.0 * k0 + mu0);
 }
 
+SpatialState spatial_state(const Eigen::Matrix3d& f_bar, double j_bar,
+                           double j_vol, double jv_m1, const Scalars& m) {
+    SpatialState out;
+    out.J = j_vol;
+    out.bbar = std::pow(j_bar, -2.0 / 3.0) * (f_bar * f_bar.transpose());
+    out.trb_c = out.bbar.trace();
+    distortional_moduli(out.trb_c - 3.0, m, out.w1, out.w11);
+    double w_vol_unused = 0.0;
+    volume_response_jm1(jv_m1, m, out.pressure, out.dp_dj, w_vol_unused);
+    out.deviatoric_bbar = out.bbar;
+    out.deviatoric_bbar(0, 0) -= out.trb_c / 3.0;
+    out.deviatoric_bbar(1, 1) -= out.trb_c / 3.0;
+    out.deviatoric_bbar(2, 2) -= out.trb_c / 3.0;
+    out.sigma = out.deviatoric_bbar;
+    out.sigma *= (2.0 * out.w1 / j_vol);
+    out.sigma(0, 0) += out.pressure;
+    out.sigma(1, 1) += out.pressure;
+    out.sigma(2, 2) += out.pressure;
+    out.tau = j_vol * out.sigma;
+    return out;
+}
+
+Eigen::Matrix<double, 6, 6> spatial_tangent(const SpatialState& state) {
+    const double J = state.J;
+    const double pressure = state.pressure;
+    const double dp_dj = state.dp_dj;
+    const double w1 = state.w1;
+    const double w11 = state.w11;
+    const Eigen::Matrix3d& bbar = state.bbar;
+    const Eigen::Matrix3d& s = state.deviatoric_bbar;
+    const Eigen::Matrix3d eye = Eigen::Matrix3d::Identity();
+
+    Eigen::Matrix3d directions[6];
+    for (int i = 0; i < 6; ++i) directions[i].setZero();
+    directions[0](0, 0) = 1.0;
+    directions[1](1, 1) = 1.0;
+    directions[2](2, 2) = 1.0;
+    directions[3](0, 1) = directions[3](1, 0) = 0.5;
+    directions[4](1, 2) = directions[4](2, 1) = 0.5;
+    directions[5](0, 2) = directions[5](2, 0) = 0.5;
+
+    Eigen::Matrix<double, 6, 6> out;
+    for (int col = 0; col < 6; ++col) {
+        const Eigen::Matrix3d& E = directions[col];
+        const double trE = E.trace();
+        const Eigen::Matrix3d Ebb = E * bbar + bbar * E;
+        const Eigen::Matrix3d dev_Ebb =
+            Ebb - (Ebb.trace() / 3.0) * eye;
+        const Eigen::Matrix3d dS = dev_Ebb - (2.0 / 3.0) * trE * s;
+        const double sE = s.cwiseProduct(E).sum();
+        const Eigen::Matrix3d dtau_over_J =
+            (2.0 * w1 / J) * dS
+            + (4.0 * w11 / J) * sE * s
+            + ((pressure + J * dp_dj) * trE) * eye;
+        out(0, col) = dtau_over_J(0, 0);
+        out(1, col) = dtau_over_J(1, 1);
+        out(2, col) = dtau_over_J(2, 2);
+        out(3, col) = dtau_over_J(0, 1);
+        out(4, col) = dtau_over_J(1, 2);
+        out(5, col) = dtau_over_J(0, 2);
+    }
+    return out;
+}
+
 }  // namespace mat102_rpoly

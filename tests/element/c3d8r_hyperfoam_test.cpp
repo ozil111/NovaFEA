@@ -4,7 +4,9 @@
  */
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <array>
+#include <cmath>
 
 #include "element/c3d8r/C3D8RHyper53.h"
 
@@ -213,6 +215,61 @@ TEST(C3D8RHyperfoam, WarpComp50TangentDifferentiatesTotalInternalForce) {
         const double fd = (rp.f_int[i] - rm.f_int[i]) / (2 * step);
         EXPECT_NEAR(result.ke[24 * i + column], fd, 1e-7)
             << "node " << i / 3 + 1 << " DOF " << i % 3 + 1;
+    }
+}
+
+TEST(C3D8RHyperfoam, FullTangentMatchesAllInternalForceDirections) {
+    WarpComp50Replay replay;
+    ASSERT_TRUE(replay.accept(h11));
+    const auto result = replay.evaluate(h13, true);
+    ASSERT_TRUE(result.eval_ok);
+    ASSERT_TRUE(result.tangent_valid);
+
+    constexpr double step = 1e-6;
+    for (int column = 0; column < 24; ++column) {
+        Dofs plus = h13, minus = h13;
+        plus[column] += step;
+        minus[column] -= step;
+        const auto rp = replay.evaluate(plus, false);
+        const auto rm = replay.evaluate(minus, false);
+        ASSERT_TRUE(rp.eval_ok && rm.eval_ok);
+        double column_error = 0.0;
+        for (int row = 0; row < 24; ++row) {
+            const double fd = (rp.f_int[row] - rm.f_int[row]) / (2 * step);
+            column_error = std::max(
+                column_error, std::abs(result.ke[24 * row + column] - fd));
+        }
+        EXPECT_LT(column_error, 1e-7) << "column " << column;
+    }
+}
+
+TEST(C3D8RHyperfoam, ReducedPolynomialTangentMatchesAllForceDirections) {
+    mat102_rpoly::Scalars material{};
+    material.c10 = 0.457;
+    material.d1 = 0.022;
+    const Component::C3D8LGState state;
+    const auto result = c3d8r_hyper53::compute_c3d8r_hyper53_element(
+        x0, h13.data(), h11.data(), state, material, 1, true);
+    ASSERT_TRUE(result.eval_ok);
+    ASSERT_TRUE(result.tangent_valid);
+
+    constexpr double step = 1e-6;
+    for (int column = 0; column < 24; ++column) {
+        Dofs plus = h13, minus = h13;
+        plus[column] += step;
+        minus[column] -= step;
+        const auto rp = c3d8r_hyper53::compute_c3d8r_hyper53_element(
+            x0, plus.data(), h11.data(), state, material, 1, false);
+        const auto rm = c3d8r_hyper53::compute_c3d8r_hyper53_element(
+            x0, minus.data(), h11.data(), state, material, 1, false);
+        ASSERT_TRUE(rp.eval_ok && rm.eval_ok);
+        double column_error = 0.0;
+        for (int row = 0; row < 24; ++row) {
+            const double fd = (rp.f_int[row] - rm.f_int[row]) / (2 * step);
+            column_error = std::max(
+                column_error, std::abs(result.ke[24 * row + column] - fd));
+        }
+        EXPECT_LT(column_error, 1e-6) << "column " << column;
     }
 }
 

@@ -150,12 +150,12 @@
       "validation_record": "docs/validation/20261222T060626457518Z.json"
     },
     "baselines/novafea/c3d8r_hyper_t05c_warp_t50/T05c_warp_t50_disp.csv": {
-      "sha256": "f5c6f2698a3c8f021a8752c490ebfe74e27f542e4827db02034b75c411987bb6",
-      "validation_record": "docs/validation/20261222T060626457518Z.json"
+      "sha256": "89cda02bf2a7eec6d8046cfa53db890c7fba42a76a27e2555600f6028fd794f1",
+      "validation_record": "docs/validation/20261228T074526485005Z.json"
     },
     "baselines/novafea/c3d8r_hyper_t05c_warp_t50/T05c_warp_t50_elements.csv": {
-      "sha256": "92954d323570d7ce895734a275581491a2ec1c1dc0aebe79f99a964ed910836c",
-      "validation_record": "docs/validation/20261222T060626457518Z.json"
+      "sha256": "7ac9181a43089d058762d87ee61c9fb0b8aeca740375a426af94b28935269446",
+      "validation_record": "docs/validation/20261228T074526485005Z.json"
     },
     "baselines/novafea/c3d8r_hyper_fit_n2_volumetric/fit_verify_disp.csv": {
       "sha256": "3d8c9ac4f580fcb180a87540a0995d3c6a721e2b74abb94b848a896dfaeb0a0b",

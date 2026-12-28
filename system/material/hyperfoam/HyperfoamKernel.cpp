@@ -18,6 +18,8 @@
 namespace hyperfoam_mat {
 namespace {
 
+using Eigen::Matrix3d;
+
 const char* kInvalidParams = "hyperfoam material parameters are invalid";
 const char* kNonFiniteF = "hyperfoam deformation gradient F is not finite";
 const char* kNonPositiveJ = "hyperfoam deformation gradient has non-positive volume ratio J = det F";
@@ -322,6 +324,74 @@ bool equivalent_moduli(const Eigen::Matrix3d& F,
     if (!(std::isfinite(k) && std::isfinite(g_max))) return false;
     if (K_h) *K_h = k;
     if (G_h) *G_h = g_max;
+    return true;
+}
+
+bool spatial_tangent(const Eigen::Matrix3d& F,
+                     const std::vector<Component::HyperfoamTerm>& terms,
+                     Eigen::Matrix<double, 6, 6>* D, Result* failure) {
+    if (D == nullptr) return false;
+    const double J = F.determinant();
+    if (!(std::isfinite(J) && J > 0.0)) {
+        if (failure != nullptr) {
+            *failure = Result{};
+            failure->reason = kNonPositiveJ;
+            failure->detail = "hyperfoam tangent det F = " + std::to_string(J);
+        }
+        return false;
+    }
+
+    double scale = 1.0;
+    for (int r = 0; r < 3; ++r) {
+        for (int c = 0; c < 3; ++c) {
+            scale = std::max(scale, std::abs(F(r, c)));
+        }
+    }
+    const double h = std::cbrt(std::numeric_limits<double>::epsilon()) * scale;
+    const Eigen::Matrix3d eye = Eigen::Matrix3d::Identity();
+
+    Eigen::Matrix3d directions[6];
+    for (int i = 0; i < 6; ++i) directions[i].setZero();
+    directions[0](0, 0) = 1.0;
+    directions[1](1, 1) = 1.0;
+    directions[2](2, 2) = 1.0;
+    directions[3](0, 1) = directions[3](1, 0) = 0.5;
+    directions[4](1, 2) = directions[4](2, 1) = 0.5;
+    directions[5](0, 2) = directions[5](2, 0) = 0.5;
+
+    Eigen::Matrix<double, 6, 6> out;
+    for (int col = 0; col < 6; ++col) {
+        const Eigen::Matrix3d& E = directions[col];
+        const Matrix3d fp = (eye + h * E) * F;
+        const Matrix3d fm = (eye - h * E) * F;
+        const Result rp = evaluate(fp, terms);
+        if (!rp.ok) {
+            if (failure != nullptr) *failure = rp;
+            return false;
+        }
+        const Result rm = evaluate(fm, terms);
+        if (!rm.ok) {
+            if (failure != nullptr) *failure = rm;
+            return false;
+        }
+        const Matrix3d dtau = (rp.tau - rm.tau) / (2.0 * h * J);
+        out(0, col) = dtau(0, 0);
+        out(1, col) = dtau(1, 1);
+        out(2, col) = dtau(2, 2);
+        out(3, col) = dtau(0, 1);
+        out(4, col) = dtau(1, 2);
+        out(5, col) = dtau(0, 2);
+    }
+    if (!out.allFinite()) {
+        if (failure != nullptr) {
+            *failure = Result{};
+            failure->reason = kNonFiniteStress;
+            failure->detail = "hyperfoam spatial tangent is not finite";
+        }
+        return false;
+    }
+    *D = out;
+    if (failure != nullptr) *failure = Result{};
     return true;
 }
 

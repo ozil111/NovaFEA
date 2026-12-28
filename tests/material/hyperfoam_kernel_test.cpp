@@ -274,3 +274,37 @@ TEST(HyperfoamKernel, LargeDistortionDoesNotMaskFailure) {
     EXPECT_FALSE(r.ok);
     EXPECT_NE(r.reason, nullptr);
 }
+
+TEST(HyperfoamKernel, SpatialTangentMatchesKirchhoffDirection) {
+    const std::vector<Component::HyperfoamTerm> terms{
+        term(1.0, 2.0, 0.2), term(0.3, -1.5, 0.25)};
+    const Matrix3d R = rotation_matrix(Vector3d(0.4, -1.0, 0.7), 0.8);
+    const Matrix3d F = R * sample_deformation();
+    Eigen::Matrix<double, 6, 6> D;
+    hyperfoam_mat::Result failure;
+    ASSERT_TRUE(hyperfoam_mat::spatial_tangent(F, terms, &D, &failure))
+        << failure.detail;
+    const double scale = D.cwiseAbs().maxCoeff();
+    EXPECT_LT((D - D.transpose()).cwiseAbs().maxCoeff(), 1e-8 * scale);
+
+    // Independent symmetric strain direction (Voigt engineering shear).
+    Eigen::Matrix<double, 6, 1> e;
+    e << 0.3, -0.2, 0.15, 0.4, -0.25, 0.1;
+    Matrix3d E;
+    E << e(0), 0.5 * e(3), 0.5 * e(5),
+         0.5 * e(3), e(1), 0.5 * e(4),
+         0.5 * e(5), 0.5 * e(4), e(2);
+    const double h = 1e-6;
+    const auto rp = hyperfoam_mat::evaluate(
+        (Matrix3d::Identity() + h * E) * F, terms);
+    const auto rm = hyperfoam_mat::evaluate(
+        (Matrix3d::Identity() - h * E) * F, terms);
+    ASSERT_TRUE(rp.ok && rm.ok);
+    const Matrix3d dtau = (rp.tau - rm.tau) / (2.0 * h * F.determinant());
+    Eigen::Matrix<double, 6, 1> expected;
+    expected << dtau(0, 0), dtau(1, 1), dtau(2, 2),
+        dtau(0, 1), dtau(1, 2), dtau(0, 2);
+    const Eigen::Matrix<double, 6, 1> actual = D * e;
+    EXPECT_LT((actual - expected).cwiseAbs().maxCoeff(),
+              1e-7 * expected.cwiseAbs().maxCoeff());
+}

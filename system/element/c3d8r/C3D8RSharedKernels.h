@@ -10,12 +10,12 @@
 #include <Eigen/Dense>
 
 // -------------------------------------------------------------------
-// **C3D8R 超弹 (HYPER53) 共享几何/线代/EAS/稳定化例程**
+// **C3D8R 共享稳定化/EAS 例程** (UL / TL Reduced Polynomial / TL Hyperfoam)
 // 移植自 extern/vuel/src/uel_implicit_geom/_linalg/_material/_eas_k.for
 // 与 uel_implicit_puso.for 的 COMPUTE_PUSO51_RECURSIVE_STAB（Puso §5.1
-// Appendix-B 精确递推内核，供 §5.3 总位移回放使用）。
-// 与 c3d8r_lg 匿名命名空间内的同源例程刻意保持独立副本，以保证已冻结
-// 的 LG 内核零回归风险；数值语义逐位一致（含 C3D8RLGConstants.h 常量）。
+// Appendix-B 精确递推内核，供 §5.3 总位移回放与 §5.1 递推稳定化共用）。
+// 公共几何例程 (参考均值梯度、当前体积/梯度/Hessian、F_bar/F*/g/v、
+// 空间对数应变) 统一由 C3D8RGeometry 提供。
 // -------------------------------------------------------------------
 
 namespace c3d8r_hyper_shared {
@@ -27,23 +27,6 @@ using Vec6 = Eigen::Matrix<double, 6, 1>;
 using Vec24 = Eigen::Matrix<double, 24, 1>;
 using Mat2424 = Eigen::Matrix<double, 24, 24>;
 using Matrix3d = Eigen::Matrix3d;
-
-double det3(const Matrix3d& J);
-
-// Fortran JACOBIAN_INVERSE（伴随矩阵转置惯例 = 标准逆）
-void jacobian_inverse(const Matrix3d& J, double& detj, Matrix3d& Jinv);
-
-// Fortran JACOBIAN_CENTER
-Matrix3d jacobian_center(const Mat83& coords);
-
-// Fortran JACOBIAN_AT_POINT
-void jacobian_at_point(double xi, double eta, double zeta,
-                       const Mat83& X, Matrix3d& JAC, double& detj);
-
-// Fortran CALC_B_BAR / CALC_VOL_BBAR / 归一化 B-bar 组合
-void calc_b_bar_col(double* out8, const double* y, const double* z);
-double calc_vol_bbar(const double* b1i, const double* x8);
-void calc_bbar_matrix(const Mat83& X, Mat83& bii, double& vol);
 
 // Fortran HOURGLASS_SHAPE_VECTORS
 void hourglass_shape_vectors(const Mat83& bii, const Mat83& coords, Mat84& gammas);
@@ -108,9 +91,7 @@ void compute_puso51_recursive_stab(const Mat83& x_start, const Vec24& du_inc,
                                    Vec24& f_stab, Mat2424& k_stab,
                                    double& detj_start);
 
-// Fortran EIG_3X3_SYMMETRIC + COMPUTE_SPATIAL_LOG_STRAIN
-void eig_3x3_symmetric(const Matrix3d& A, double eval[3], Matrix3d& evect);
-void compute_spatial_log_strain(const Matrix3d& jac_ref, const Matrix3d& jac_end,
-                                Vec6& le_spatial);
+// 公共几何（参考均值梯度、当前体积/梯度/Hessian、空间对数应变）见
+// C3D8RGeometry.h；本模块只保留 C3D8R 沙漏稳定化/EAS 递推内核。
 
 }  // namespace c3d8r_hyper_shared

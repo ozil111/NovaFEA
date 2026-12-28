@@ -55,4 +55,15 @@ bool equivalent_moduli(const Eigen::Matrix3d& F,
                        const std::vector<Component::HyperfoamTerm>& terms,
                        double* K_h, double* G_h);
 
+/// Spatial material matrix D for the Jaumann rate of Kirchhoff stress τ = Jσ:
+///   D_{:i} = (1/J) * [ τ((I + h E_i) F) - τ((I - h E_i) F) ] / (2h)
+/// Voigt order [11,22,33,12,23,13]; E_i are the six unit symmetric strain
+/// directions, off-diagonal entries 1/2 (engineering shear convention).
+/// First implementation uses central differences over the six directions.
+/// On evaluation failure returns false and fills `failure` when provided.
+bool spatial_tangent(const Eigen::Matrix3d& F,
+                     const std::vector<Component::HyperfoamTerm>& terms,
+                     Eigen::Matrix<double, 6, 6>* D,
+                     Result* failure = nullptr);
+
 }  // namespace hyperfoam_mat

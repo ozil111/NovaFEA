@@ -12,6 +12,17 @@
  *         uel_implicit_puso53_mf_tan.for(_mf_tan: 解析均值场切线)
  *         uel_implicit_puso53_stab.for / uel_implicit_puso.for (§5.1 回放内核)
  *
+ * 运动学契约 (TL C3D8R):
+ *   - 几何量 (V, ∂V/∂x, Hessian, F_bar, F*, g, v) 由 C3D8RGeometry 提供；
+ *   - 均值场内力由公共空间算子 internal_force 计算
+ *     f_A = V (s g_A + p v_A)；
+ *   - 均值场切线由公共空间算子统一装配
+ *     K_AB = V B̄_Aᵀ D B̄_B + V G(g_A,g_B,s) + Vp L_AB + K_hg，
+ *     其中 s = dev σ, p = tr(σ)/3, L_AB = ∂²lnV/∂x_A∂x_B，
+ *     D 为 Kirchhoff 应力 Jaumann 率空间材料矩阵 (材料层提供)；
+ *   - Reduced Polynomial 保留 current_volume_delta() 的小变形体积精度处理；
+ *   - Hyperfoam 沙漏模量取上一接受构形等效模量。
+ *
  * 移植约定:
  *   - 节点位移/坐标采用 node-major 布局 idx = A*3 + i (A=节点 0..7, i=分量 0..2)。
  *   - Voigt 应力顺序 11,22,33,12,23,13 (UEL 生产约定; 剪应为张量分量)。
@@ -20,15 +31,17 @@
 
 #include "C3D8RHyper53.h"
 
+#include "C3D8RGeometry.h"
 #include "C3D8RSharedKernels.h"
 #include "element/hex8/Hex8Geometry.h"
+#include "element/large_deformation/SpatialOperator.h"
+#include "element/large_deformation/SpatialTangent.h"
 #include "material/hyperfoam/HyperfoamKernel.h"
 
 #include <Eigen/Dense>
 
+#include <algorithm>
 #include <cmath>
-#include <limits>
-#include <vector>
 
 namespace c3d8r_hyper53 {
 namespace {
@@ -37,255 +50,55 @@ using namespace c3d8r_hyper_shared;
 using Eigen::Matrix3d;
 using Mat83 = Eigen::Matrix<double, 8, 3>;
 using Mat66 = Eigen::Matrix<double, 6, 6>;
+using Mat624 = Eigen::Matrix<double, 6, 24>;
 using Vec6 = Eigen::Matrix<double, 6, 1>;
 using Vec24 = Eigen::Matrix<double, 24, 1>;
 using Mat2424 = Eigen::Matrix<double, 24, 24>;
+namespace geom = c3d8r_geometry;
+namespace ld = element::large_deformation;
 
 // ===================================================================
-// 体积/几何算子 (uel_implicit_puso53_vol.for)
+// 公共均值场切线装配 (公共空间切线算子)
 // ===================================================================
 
-// Fortran CURRENT_VOLUME_GRADIENT_PUSO53: 精确三线性体积与 dV/dx_A
-// （GRAD_VOL 为未除以体积的积分梯度，对应 Fortran GRAD_VOL/BiI_CURR_RAW）
-void current_volume_gradient(const Mat83& X, double& vol, Mat83& grad_vol) {
-    double raw[3][8];
-    double xc[3][8];
+// K_AB = V B̄_Aᵀ D B̄_B + V G(g_A,g_B,s) + (V p) L_AB，
+// L_AB = H_V/V − v_A v_Bᵀ (体积对数二阶导数)。
+Mat2424 assemble_meanfield_tangent(const Mat83& g, const Mat83& v,
+                                   double volume, const Mat66& d,
+                                   const Matrix3d& sigma,
+                                   const Mat2424& hessian) {
+    Mat2424 k = Mat2424::Zero();
+    Mat624 b_bar;
     for (int a = 0; a < 8; ++a) {
-        xc[0][a] = X(a, 0);
-        xc[1][a] = X(a, 1);
-        xc[2][a] = X(a, 2);
+        b_bar.block<6, 3>(0, 3 * a) = ld::bbar_columns(
+            g.row(a).transpose(), v.row(a).transpose());
     }
-    calc_b_bar_col(raw[0], xc[1], xc[2]);
-    calc_b_bar_col(raw[1], xc[2], xc[0]);
-    calc_b_bar_col(raw[2], xc[0], xc[1]);
-    vol = calc_vol_bbar(raw[0], xc[0]);
-    for (int a = 0; a < 8; ++a) {
-        for (int j = 0; j < 3; ++j) {
-            grad_vol(a, j) = raw[j][a];
-        }
-    }
-}
+    ld::accumulate_material_tangent(b_bar, d, volume, k);
 
-// Fortran CURRENT_VOLUME_DELTA_PUSO53: 位移形式体积增量 (V(X0+u)-V0)/V0
-double current_volume_delta(const Mat83& x0, const Vec24& u, double vol_0) {
-    double u1[8], u2[8], u3[8], x1[8];
+    const double pressure = sigma.trace() / 3.0;
+    const Matrix3d deviatoric = sigma - pressure * Matrix3d::Identity();
     for (int a = 0; a < 8; ++a) {
-        u1[a] = u(3 * a + 0);
-        u2[a] = u(3 * a + 1);
-        u3[a] = u(3 * a + 2);
-        x1[a] = x0(a, 0) + u1[a];
-    }
-    double b0[8], t1[8], t2[8], t3[8];
-    double y2_0[8], y3_0[8], y2_u[8], y3_u[8];
-    for (int a = 0; a < 8; ++a) {
-        y2_0[a] = x0(a, 1);
-        y3_0[a] = x0(a, 2);
-        y2_u[a] = u2[a];
-        y3_u[a] = u3[a];
-    }
-    calc_b_bar_col(b0, y2_0, y3_0);
-    calc_b_bar_col(t1, y2_u, y3_0);
-    calc_b_bar_col(t2, y2_0, y3_u);
-    calc_b_bar_col(t3, y2_u, y3_u);
-    double sum1 = 0.0, sum2 = 0.0;
-    for (int a = 0; a < 8; ++a) {
-        const double db = t1[a] + t2[a] + t3[a];
-        sum1 += u1[a] * b0[a];
-        sum2 += x1[a] * db;
-    }
-    return (sum1 + sum2) / vol_0;
-}
-
-// Fortran COMPUTE_F0_CURRENT_PUSO53: F_0(A,i) = sum_j GRAD_VOL(A,j)*SIGMA(i,j)
-void compute_f0_current(const Matrix3d& sigma, const Mat83& grad_vol, Vec24& f0) {
-    f0.setZero();
-    for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            double s = 0.0;
-            for (int j = 0; j < 3; ++j) {
-                s += sigma(i, j) * grad_vol(a, j);
-            }
-            f0(3 * a + i) = s;
-        }
-    }
-}
-
-// Fortran VOLUME_GRADIENT_DG: dG(A,j)/du(B,K)（CALC_B_BAR 双线性闭式）
-void volume_gradient_dg(const Mat83& X, int b_node, int k_comp, Mat83& dg) {
-    double x1[8], x2[8], x3[8], eb[8];
-    for (int a = 0; a < 8; ++a) {
-        x1[a] = X(a, 0);
-        x2[a] = X(a, 1);
-        x3[a] = X(a, 2);
-        eb[a] = 0.0;
-    }
-    eb[b_node] = 1.0;
-    dg.setZero();
-    double col[8];
-    if (k_comp == 0) {
-        calc_b_bar_col(col, x3, eb); for (int a = 0; a < 8; ++a) dg(a, 1) = col[a];
-        calc_b_bar_col(col, eb, x2); for (int a = 0; a < 8; ++a) dg(a, 2) = col[a];
-    } else if (k_comp == 1) {
-        calc_b_bar_col(col, eb, x3); for (int a = 0; a < 8; ++a) dg(a, 0) = col[a];
-        calc_b_bar_col(col, x1, eb); for (int a = 0; a < 8; ++a) dg(a, 2) = col[a];
-    } else {
-        calc_b_bar_col(col, x2, eb); for (int a = 0; a < 8; ++a) dg(a, 0) = col[a];
-        calc_b_bar_col(col, eb, x1); for (int a = 0; a < 8; ++a) dg(a, 1) = col[a];
-    }
-}
-
-// ===================================================================
-// 生产均值场残差 (uel_implicit_puso53_mf_tan.for EVALUATE_TRUE_VOLUME_MEANFIELD,
-// 仅 USE_STATE_FORMULA=T036/T041 分支；含 T05c 偏量交叉项)
-// ===================================================================
-
-void evaluate_true_volume_meanfield(const Mat83& x0, const Vec24& u_total,
-                                    const Mat83& bii_0, double vol_0,
-                                    const Hyper53Params& m, Vec24& f0) {
-    Mat83 x, grad_vol;
-    for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            x(a, i) = x0(a, i) + u_total(3 * a + i);
-        }
-    }
-    double vol;
-    current_volume_gradient(x, vol, grad_vol);
-    const double jv_m1 = current_volume_delta(x0, u_total, vol_0);
-    const double j_vol = vol / vol_0;
-
-    // 均值梯度变形 F_bar = I + u.B0（B0 = BiI_0）
-    Matrix3d f_bar = Matrix3d::Identity();
-    for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                f_bar(i, j) += u_total(3 * a + i) * bii_0(a, j);
-            }
-        }
-    }
-    double det_fbar;
-    Matrix3d f_bar_inv;
-    jacobian_inverse(f_bar, det_fbar, f_bar_inv);
-    Matrix3d bbar_c = std::pow(det_fbar, -2.0 / 3.0) * (f_bar * f_bar.transpose());
-    const double trb_c = bbar_c.trace();
-    double w1_cur, w11_unused;
-    mat102_rpoly::distortional_moduli(trb_c - 3.0, m, w1_cur, w11_unused);
-    Matrix3d s_dev = bbar_c;
-    s_dev(0, 0) -= trb_c / 3.0;
-    s_dev(1, 1) -= trb_c / 3.0;
-    s_dev(2, 2) -= trb_c / 3.0;
-    s_dev *= (2.0 * w1_cur / j_vol);
-    double pressure, dp_dj, w_vol;
-    mat102_rpoly::volume_response_jm1(jv_m1, m, pressure, dp_dj, w_vol);
-    Matrix3d sigma = s_dev;
-    sigma(0, 0) += pressure;
-    sigma(1, 1) += pressure;
-    sigma(2, 2) += pressure;
-    compute_f0_current(sigma, grad_vol, f0);
-    // 偏量交叉项: (V*B_dev - G) s_dev^T，B_dev = B0 * F_bar^-1
-    Mat83 b_dev;
-    for (int a = 0; a < 8; ++a) {
-        b_dev.row(a).noalias() = bii_0.row(a) * f_bar_inv;
-    }
-    for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                f0(3 * a + i) += (vol * b_dev(a, j) - grad_vol(a, j)) * s_dev(i, j);
-            }
-        }
-    }
-}
-
-// ===================================================================
-// 解析均值场切线 (uel_implicit_puso53_mf_tan.for
-// MEANFIELD_TANGENT_STATE_FORMULA; 生产模式 MEANFIELD_TANGENT_USES_ANALYTIC)
-// ===================================================================
-
-void meanfield_tangent_state_formula(const Mat83& x0, const Vec24& u_total,
-                                     const Mat83& bii_0, double vol_0,
-                                     const Hyper53Params& m, Mat2424& k_mf) {
-    Mat83 x, grad_vol;
-    for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            x(a, i) = x0(a, i) + u_total(3 * a + i);
-        }
-    }
-    double vol;
-    current_volume_gradient(x, vol, grad_vol);
-    const double jv_m1 = current_volume_delta(x0, u_total, vol_0);
-    const double j_vol = vol / vol_0;
-    k_mf.setZero();
-
-    Matrix3d f_bar = Matrix3d::Identity();
-    for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                f_bar(i, j) += u_total(3 * a + i) * bii_0(a, j);
-            }
-        }
-    }
-    double det_fbar;
-    Matrix3d f_bar_inv;
-    jacobian_inverse(f_bar, det_fbar, f_bar_inv);
-    Matrix3d bbar_c = std::pow(det_fbar, -2.0 / 3.0) * (f_bar * f_bar.transpose());
-    const double trb_c = bbar_c.trace();
-    double w1, w11;
-    mat102_rpoly::distortional_moduli(trb_c - 3.0, m, w1, w11);
-
-    Mat83 b_dev;
-    for (int a = 0; a < 8; ++a) {
-        b_dev.row(a).noalias() = bii_0.row(a) * f_bar_inv;
-    }
-    Mat83 p_c, pdf;
-    for (int a = 0; a < 8; ++a) {
-        p_c.row(a).noalias() = b_dev.row(a) * bbar_c;
-        for (int i = 0; i < 3; ++i) {
-            pdf(a, i) = p_c(a, i) - (trb_c / 3.0) * b_dev(a, i);
-        }
-    }
-    double pressure, dp_dj, w_vol;
-    mat102_rpoly::volume_response_jm1(jv_m1, m, pressure, dp_dj, w_vol);
-
-    for (int b = 0; b < 8; ++b) {
-        for (int k = 0; k < 3; ++k) {
-            // dF_bar/du(B,K): DF_BAR(m,n) = delta(m,K)*BiI_0(B,n)
-            Matrix3d df_bar = Matrix3d::Zero();
-            for (int n = 0; n < 3; ++n) {
-                df_bar(k, n) = bii_0(b, n);
-            }
-            const double djbar = det_fbar * b_dev(b, k);
-            Matrix3d dbbar = std::pow(det_fbar, -2.0 / 3.0)
-                * (df_bar * f_bar.transpose() + f_bar * df_bar.transpose())
-                - (2.0 / 3.0) * (djbar / det_fbar) * bbar_c;
-            const double dtrb = dbbar.trace();
-            Mat83 db_dev;
-            for (int a = 0; a < 8; ++a) {
+        const Eigen::Vector3d ga = g.row(a).transpose();
+        const Eigen::Vector3d va = v.row(a).transpose();
+        for (int b = 0; b < 8; ++b) {
+            const Eigen::Vector3d gb = g.row(b).transpose();
+            const Eigen::Vector3d vb = v.row(b).transpose();
+            Matrix3d l_ab;
+            for (int i = 0; i < 3; ++i) {
                 for (int j = 0; j < 3; ++j) {
-                    db_dev(a, j) = -b_dev(a, k) * b_dev(b, j);
+                    l_ab(i, j) = hessian(3 * a + i, 3 * b + j) / volume
+                        - va(i) * vb(j);
                 }
             }
-            Mat83 dp = db_dev * bbar_c + b_dev * dbbar;
-            Mat83 dpdf;
-            for (int a = 0; a < 8; ++a) {
-                for (int i = 0; i < 3; ++i) {
-                    dpdf(a, i) = dp(a, i) - (dtrb / 3.0) * b_dev(a, i)
-                               - (trb_c / 3.0) * db_dev(a, i);
-                }
-            }
-            Mat83 dg;
-            volume_gradient_dg(x, b, k, dg);
-            const double djv = grad_vol(b, k) / vol_0;
-            for (int a = 0; a < 8; ++a) {
-                for (int i = 0; i < 3; ++i) {
-                    const double val = 2.0 * vol_0 * (w1 * dpdf(a, i) + w11 * dtrb * pdf(a, i))
-                        + (dp_dj * djv) * grad_vol(a, i) + pressure * dg(a, i);
-                    k_mf(3 * a + i, 3 * b + k) = val;
-                }
-            }
+            k.block<3, 3>(3 * a, 3 * b) +=
+                ld::geometric_tangent_block(ga, gb, deviatoric, volume)
+                + ld::pressure_tangent_block(volume * pressure, l_ab);
         }
     }
+    return k;
 }
 
-// 切线对称化（对称 UEL 矩阵契约）
+// 切线对称化（对称 UEL 矩阵契约，Reduced Polynomial 既有行为）
 void symmetrize(Mat2424& K) {
     for (int i = 0; i < 24; ++i) {
         for (int j = i; j < 24; ++j) {
@@ -304,7 +117,7 @@ void symmetrize(Mat2424& K) {
 bool check_hex_configurations(const Mat83& x0, const Mat83& x_np1) {
     auto check_one = [](const Mat83& X, double& det_center, double& min_det) {
         Matrix3d jac;
-        jacobian_at_point(0.0, 0.0, 0.0, X, jac, det_center);
+        geom::jacobian_at_point(0.0, 0.0, 0.0, X, jac, det_center);
         const double g = 1.0 / std::sqrt(3.0);
         min_det = det_center;
         for (int i = 0; i < 2; ++i) {
@@ -312,7 +125,8 @@ bool check_hex_configurations(const Mat83& x0, const Mat83& x_np1) {
                 for (int k = 0; k < 2; ++k) {
                     double detj;
                     Matrix3d jac_gp;
-                    jacobian_at_point(i ? g : -g, j ? g : -g, k ? g : -g, X, jac_gp, detj);
+                    geom::jacobian_at_point(i ? g : -g, j ? g : -g, k ? g : -g,
+                                            X, jac_gp, detj);
                     min_det = std::min(min_det, detj);
                 }
             }
@@ -326,44 +140,6 @@ bool check_hex_configurations(const Mat83& x0, const Mat83& x_np1) {
     return det_ref > ref_tol && min_ref > ref_tol
         && det_dummy > ref_tol && min_dummy > ref_tol
         && det_np1 > ref_tol && min_np1 > ref_tol;
-}
-
-// 一阶 Piola 应力切线 c(k,n,i,j) = dP(i,j)/dF(k,n)，对总 F 做中心差分。
-bool hyperfoam_first_piola_tangent(
-    const Matrix3d& F, const std::vector<Component::HyperfoamTerm>& terms,
-    double c[3][3][3][3], hyperfoam_mat::Result* failure) {
-    double scale = 1.0;
-    for (int r = 0; r < 3; ++r) {
-        for (int col = 0; col < 3; ++col) {
-            scale = std::max(scale, std::abs(F(r, col)));
-        }
-    }
-    const double h = std::cbrt(std::numeric_limits<double>::epsilon()) * scale;
-    for (int k = 0; k < 3; ++k) {
-        for (int n = 0; n < 3; ++n) {
-            Matrix3d fp = F;
-            Matrix3d fm = F;
-            fp(k, n) += h;
-            fm(k, n) -= h;
-            const hyperfoam_mat::Result rp = hyperfoam_mat::evaluate(fp, terms);
-            if (!rp.ok) {
-                if (failure != nullptr) *failure = rp;
-                return false;
-            }
-            const hyperfoam_mat::Result rm = hyperfoam_mat::evaluate(fm, terms);
-            if (!rm.ok) {
-                if (failure != nullptr) *failure = rm;
-                return false;
-            }
-            const Matrix3d dp = (rp.P - rm.P) / (2.0 * h);
-            for (int i = 0; i < 3; ++i) {
-                for (int j = 0; j < 3; ++j) {
-                    c[k][n][i][j] = dp(i, j);
-                }
-            }
-        }
-    }
-    return true;
 }
 
 }  // namespace
@@ -424,23 +200,15 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
     }
     result.eval_ok = true;
 
-    // ---- 参考构形 B0、V0、JAC_REF ----
+    // ---- 公共几何: 参考均值梯度 B0、V0、JAC_REF ----
     Mat83 bii_0;
     double vol_0;
-    calc_bbar_matrix(x0, bii_0, vol_0);
-    const Matrix3d jac_ref = jacobian_center(x0);
-    const double detj_ref = det3(jac_ref);
+    geom::calc_bbar_matrix(x0, bii_0, vol_0);
+    const Matrix3d jac_ref = geom::jacobian_center(x0);
 
-    // ---- 均值变形 F_bar = I + u.B0 (Eq. 89) ----
-    Matrix3d f_bar = Matrix3d::Identity();
-    for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                f_bar(i, j) += u_np1_vec(3 * a + i) * bii_0(a, j);
-            }
-        }
-    }
-    const double j_bar = det3(f_bar);
+    // ---- 平均变形 F_bar = I + u.B0 (Eq. 89) ----
+    const Matrix3d f_bar = geom::mean_deformation_gradient(bii_0, u_np1_vec);
+    const double j_bar = geom::det3(f_bar);
     if (j_bar <= 1.0e-10) {
         result.eval_ok = false;
         result.evaluation_failure = element::make_formula_failure(
@@ -450,11 +218,11 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
         return result;
     }
 
-    // ---- 精确三线性当前体积 (真体积均值场闭合) ----
-    Mat83 bii_curr_raw, grad_dummy;
-    double vol_curr;
-    current_volume_gradient(x_np1, vol_curr, bii_curr_raw);
-    const double jv_m1 = current_volume_delta(x0, u_np1_vec, vol_0);
+    // ---- 精确三线性当前体积与体积/偏量空间梯度 ----
+    geom::CurrentVolume current;
+    geom::current_volume_geometry(x_np1, current);
+    const double vol_curr = current.volume;
+    const double jv_m1 = geom::current_volume_delta(x0, u_np1_vec, vol_0);
     const double j_vol = vol_curr / vol_0;
     if (j_vol <= 1.0e-10) {
         result.eval_ok = false;
@@ -464,6 +232,10 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
             "hyperelastic current volume ratio j_vol <= 1e-10");
         return result;
     }
+    double det_fbar_unused = 0.0;
+    Matrix3d f_bar_inv;
+    geom::jacobian_inverse(f_bar, det_fbar_unused, f_bar_inv);
+    const Mat83 b_dev = geom::deviatoric_gradient(bii_0, f_bar_inv);
 
     // ---- T036/T041 状态公式: 沙漏模量冻结在增量起点 u_prev = u - du ----
     // 材料模量推导 (状态公式 + 回退) 在独立材料内核 mat102_rpoly 中;
@@ -471,20 +243,12 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
     double e_state = mat.e_hg;
     double nu_state = mat.nu_hg;
     {
-        double vol_prev;
-        Mat83 grad_prev;
-        current_volume_gradient(x_n, vol_prev, grad_prev);
-        const double jv_prev = vol_prev / vol_0;
+        geom::CurrentVolume prev;
+        geom::current_volume_geometry(x_n, prev);
+        const double jv_prev = prev.volume / vol_0;
         // T06b 修复: prev 状态 HG 模量使用参考均值梯度 (B0)
-        Matrix3d fc_prev = Matrix3d::Identity();
-        for (int a = 0; a < 8; ++a) {
-            for (int i = 0; i < 3; ++i) {
-                for (int j = 0; j < 3; ++j) {
-                    fc_prev(i, j) += (x_n(a, i) - x0(a, i)) * bii_0(a, j);
-                }
-            }
-        }
-        const double jc_prev = det3(fc_prev);
+        const Matrix3d fc_prev = geom::mean_deformation_gradient(bii_0, u_n_vec);
+        const double jc_prev = geom::det3(fc_prev);
         if (jv_prev > 1.0e-10 && jc_prev > 1.0e-10) {
             Matrix3d bbar_prev = std::pow(jc_prev, -2.0 / 3.0)
                 * (fc_prev * fc_prev.transpose());
@@ -503,44 +267,16 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
     Mat66 dmat_recursive;
     calc_dmat(dmat_recursive, e_state, nu_state);
 
-    // ---- 均值场内力 (真体积 + T05c 偏量交叉项) ----
-    double pressure_vol, dp_dj, w_vol;
-    mat102_rpoly::volume_response_jm1(jv_m1, mat, pressure_vol, dp_dj, w_vol);
-    Matrix3d bbar_c = std::pow(j_bar, -2.0 / 3.0) * (f_bar * f_bar.transpose());
-    const double trb_c = bbar_c.trace();
-    double w1_cur, w11_cur_unused;
-    mat102_rpoly::distortional_moduli(trb_c - 3.0, mat, w1_cur, w11_cur_unused);
-    Matrix3d s_dev = bbar_c;
-    s_dev(0, 0) -= trb_c / 3.0;
-    s_dev(1, 1) -= trb_c / 3.0;
-    s_dev(2, 2) -= trb_c / 3.0;
-    s_dev *= (2.0 * w1_cur / j_vol);
-    Matrix3d sigma_ten = s_dev;
-    sigma_ten(0, 0) += pressure_vol;
-    sigma_ten(1, 1) += pressure_vol;
-    sigma_ten(2, 2) += pressure_vol;
-    Vec6 s_cauchy;
-    s_cauchy << sigma_ten(0, 0), sigma_ten(1, 1), sigma_ten(2, 2),
-        sigma_ten(0, 1), sigma_ten(1, 2), sigma_ten(0, 2);
+    // ---- 材料响应 (mat102_rpoly 独立材料内核) ----
+    const mat102_rpoly::SpatialState material =
+        mat102_rpoly::spatial_state(f_bar, j_bar, j_vol, jv_m1, mat);
 
-    Mat83 b_dev;
-    {
-        double det_fbar;
-        Matrix3d f_bar_inv;
-        jacobian_inverse(f_bar, det_fbar, f_bar_inv);
-        for (int a = 0; a < 8; ++a) {
-            b_dev.row(a).noalias() = bii_0.row(a) * f_bar_inv;
-        }
-    }
-    Vec24 f_mf;
-    compute_f0_current(sigma_ten, bii_curr_raw, f_mf);
-    Vec24 f_corr = Vec24::Zero();
+    // ---- 均值场内力 (公共算子 f_A = V (s g_A + p v_A)) ----
+    Vec24 f_mf = Vec24::Zero();
     for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                f_corr(3 * a + i) += (vol_curr * b_dev(a, j) - bii_curr_raw(a, j)) * s_dev(i, j);
-            }
-        }
+        f_mf.segment<3>(3 * a) = ld::internal_force(
+            material.sigma, b_dev.row(a).transpose(),
+            current.volume_gradient.row(a).transpose(), vol_curr);
     }
 
     // ---- §5.3 稳定化 (Puso51 内核 X0 -> X0+u 总位移回放, 零广义历史) ----
@@ -556,13 +292,17 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
                                   invert_method, f_new_hg, dalpha, vtilde_i,
                                   f_stab, k_hg, detj_stab_start);
 
-    const Vec24 f_int = f_mf + f_corr + f_stab;
+    const Vec24 f_int = f_mf + f_stab;
     for (int i = 0; i < 24; ++i) result.f_int[i] = f_int(i);
 
-    // ---- 切线: K_t = 解析均值场线性化 + K_hg(冻结 C) ----
+    // ---- 切线: 解析空间材料矩阵 + 公共材料/几何/压力算子 + K_hg ----
     if (need_tangent) {
-        Mat2424 k_mf;
-        meanfield_tangent_state_formula(x0, u_np1_vec, bii_0, vol_0, mat, k_mf);
+        const Mat66 dmat = mat102_rpoly::spatial_tangent(material);
+        Mat2424 hessian;
+        geom::volume_hessian(x_np1, hessian);
+        Mat2424 k_mf = assemble_meanfield_tangent(
+            b_dev, current.volume_gradient, vol_curr, dmat,
+            material.sigma, hessian);
         symmetrize(k_mf);
         const Mat2424 k_t = k_mf + k_hg;
         for (int i = 0; i < 24; ++i) {
@@ -576,12 +316,17 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
     // ---- 诊断输出: 空间对数应变 (svars 1:6 的 E_GL 不进入 C3D8LGState) ----
     Vec6 le_spatial;
     const Matrix3d jac_mean_curr = f_bar * jac_ref;
-    compute_spatial_log_strain(jac_ref, jac_mean_curr, le_spatial);
+    geom::compute_spatial_log_strain(jac_ref, jac_mean_curr, le_spatial);
 
     // ---- trial 状态 (NEED_STATE_UPDATE 语义, 收敛后由调用方提交) ----
     Component::C3D8LGState& trial = result.trial;
+    trial.stress[0] = material.sigma(0, 0);
+    trial.stress[1] = material.sigma(1, 1);
+    trial.stress[2] = material.sigma(2, 2);
+    trial.stress[3] = material.sigma(0, 1);
+    trial.stress[4] = material.sigma(1, 2);
+    trial.stress[5] = material.sigma(0, 2);
     for (int i = 0; i < 6; ++i) {
-        trial.stress[i] = s_cauchy(i);
         trial.alpha_eas[i] = dalpha(i);
         trial.le_strain[i] = le_spatial(i);
     }
@@ -602,7 +347,7 @@ C3D8Hyper53ElementResult compute_c3d8r_hyper53_element(
 }
 
 // ===================================================================
-// Hyperfoam 首版接入: 总拉格朗日单点均值场 + Puso §5.1 稳定化
+// Hyperfoam: TL 单点均值场 + Puso §5.1 稳定化
 // ===================================================================
 
 C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
@@ -653,9 +398,10 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
         return result;
     }
 
+    // ---- 公共几何: 参考均值梯度/参考体积/中心 Jacobian ----
     Mat83 bii_0;
     double vol_0 = 0.0;
-    calc_bbar_matrix(x0, bii_0, vol_0);
+    geom::calc_bbar_matrix(x0, bii_0, vol_0);
     if (!(std::isfinite(vol_0) && vol_0 > 0.0)) {
         result.evaluation_failure = element::make_formula_failure(
             element::ElementFailureKind::Kinematics,
@@ -663,18 +409,11 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
             "C3D8R hyperfoam reference volume is not finite and positive");
         return result;
     }
-    const Matrix3d jac_ref = jacobian_center(x0);
+    const Matrix3d jac_ref = geom::jacobian_center(x0);
 
-    // 参考构形 B-bar 均值梯度 F_bar = I + u.B0
-    Matrix3d f_bar = Matrix3d::Identity();
-    for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                f_bar(i, j) += u_np1_vec(3 * a + i) * bii_0(a, j);
-            }
-        }
-    }
-    const double j_bar = det3(f_bar);
+    // ---- 平均变形 F_bar = I + u.B0 与体积修正 F* ----
+    const Matrix3d f_bar = geom::mean_deformation_gradient(bii_0, u_np1_vec);
+    const double j_bar = geom::det3(f_bar);
     if (!(std::isfinite(j_bar) && j_bar > 1.0e-10)) {
         result.evaluation_failure = element::make_formula_failure(
             element::ElementFailureKind::Kinematics,
@@ -684,9 +423,9 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
     }
 
     // 精确三线性当前体积比 J_V = V(x)/V(X)；翘曲非仿射变形下与 det(F_bar) 不等
-    Mat83 grad_vol_curr;
-    double vol_curr = 0.0;
-    current_volume_gradient(x_np1, vol_curr, grad_vol_curr);
+    geom::CurrentVolume current;
+    geom::current_volume_geometry(x_np1, current);
+    const double vol_curr = current.volume;
     const double j_vol = vol_curr / vol_0;
     if (!(std::isfinite(j_vol) && j_vol > 1.0e-10)) {
         result.evaluation_failure = element::make_formula_failure(
@@ -696,8 +435,8 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
         return result;
     }
     // 体积修正后的变形梯度 F* = (J_V / det(F_bar))^(1/3) * F_bar
-    const double j_corr = std::cbrt(j_vol / j_bar);
-    const Matrix3d f_star = j_corr * f_bar;
+    const Matrix3d f_star =
+        geom::volume_corrected_deformation(f_bar, j_vol, j_bar);
 
     const hyperfoam_mat::Result mat =
         hyperfoam_mat::evaluate(f_star, params.terms);
@@ -710,31 +449,24 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
         return result;
     }
 
-    // 均值场内力: 偏应力和体积压力分别计算 (与 Abaqus abts1 一致)
-    //   f_A = v L (sigma - p I) + p grad_x v,  L = B0 F_bar^{-1}, p = tr(sigma)/3
+    // 偏应变空间梯度 g_A = B0_A F_bar^{-1}；体积梯度 v_A 由当前体积几何给出
     double det_fbar_unused = 0.0;
     Matrix3d f_bar_inv;
-    jacobian_inverse(f_bar, det_fbar_unused, f_bar_inv);
-    Mat83 b_dev;
-    for (int a = 0; a < 8; ++a) {
-        b_dev.row(a).noalias() = bii_0.row(a) * f_bar_inv;
-    }
-    const double pressure = mat.sigma.trace() / 3.0;
-    const Matrix3d sigma_dev = mat.sigma - pressure * Matrix3d::Identity();
-    const Mat83 l_sdev = b_dev * sigma_dev;
+    geom::jacobian_inverse(f_bar, det_fbar_unused, f_bar_inv);
+    const Mat83 b_dev = geom::deviatoric_gradient(bii_0, f_bar_inv);
+
+    // ---- 均值场内力 (公共算子 f_A = V (s g_A + p v_A)) ----
     Vec24 f_mf = Vec24::Zero();
     for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            f_mf(3 * a + i) =
-                vol_curr * l_sdev(a, i) + pressure * grad_vol_curr(a, i);
-        }
+        f_mf.segment<3>(3 * a) = ld::internal_force(
+            mat.sigma, b_dev.row(a).transpose(),
+            current.volume_gradient.row(a).transpose(), vol_curr);
     }
 
-    // 沙漏稳定化模量：由上一接受构形 (u_n) 的等效模量计算，而非初始模量。
-    Mat83 grad_vol_n;
-    double vol_n = 0.0;
-    current_volume_gradient(x_n, vol_n, grad_vol_n);
-    const double j_vol_n = vol_n / vol_0;
+    // ---- 沙漏稳定化模量: 由上一接受构形 (u_n) 的等效模量计算 ----
+    geom::CurrentVolume accepted;
+    geom::current_volume_geometry(x_n, accepted);
+    const double j_vol_n = accepted.volume / vol_0;
     if (!(std::isfinite(j_vol_n) && j_vol_n > 1.0e-10)) {
         result.evaluation_failure = element::make_formula_failure(
             element::ElementFailureKind::Kinematics,
@@ -742,15 +474,8 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
             "hyperfoam accepted current volume ratio <= 1e-10");
         return result;
     }
-    Matrix3d f_bar_n = Matrix3d::Identity();
-    for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            for (int j = 0; j < 3; ++j) {
-                f_bar_n(i, j) += u_n_vec(3 * a + i) * bii_0(a, j);
-            }
-        }
-    }
-    const double j_bar_n = det3(f_bar_n);
+    const Matrix3d f_bar_n = geom::mean_deformation_gradient(bii_0, u_n_vec);
+    const double j_bar_n = geom::det3(f_bar_n);
     if (!(std::isfinite(j_bar_n) && j_bar_n > 1.0e-10)) {
         result.evaluation_failure = element::make_formula_failure(
             element::ElementFailureKind::Kinematics,
@@ -759,7 +484,7 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
         return result;
     }
     const Matrix3d f_star_n =
-        std::cbrt(j_vol_n / j_bar_n) * f_bar_n;
+        geom::volume_corrected_deformation(f_bar_n, j_vol_n, j_bar_n);
     double k_h = 0.0;
     double g_h = 0.0;
     if (!hyperfoam_mat::equivalent_moduli(f_star_n, params.terms, &k_h, &g_h) ||
@@ -797,10 +522,10 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
     for (int i = 0; i < 24; ++i) result.f_int[i] = f_int(i);
 
     if (need_tangent) {
-        double c[3][3][3][3] = {};
+        Mat66 dmat;
         hyperfoam_mat::Result tangent_failure;
-        if (!hyperfoam_first_piola_tangent(f_star, params.terms, c,
-                                           &tangent_failure)) {
+        if (!hyperfoam_mat::spatial_tangent(f_star, params.terms, &dmat,
+                                            &tangent_failure)) {
             result.evaluation_failure = element::make_formula_failure(
                 element::ElementFailureKind::Material,
                 element::Configuration::TrialEndpoint,
@@ -809,59 +534,11 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
                     : "hyperfoam tangent evaluation failed");
             return result;
         }
-        Mat2424 k_mf = Mat2424::Zero();
-        const double inv_vol = 1.0 / vol_curr;
-        for (int b = 0; b < 8; ++b) {
-            for (int k = 0; k < 3; ++k) {
-                // F* = c F_bar, c = (J_V / det F_bar)^(1/3), 故
-                // dc/c = (dv/v - d(det F_bar)/det F_bar) / 3 = (gv/v - L) / 3
-                const double dlnc =
-                    (grad_vol_curr(b, k) * inv_vol - b_dev(b, k)) / 3.0;
-                Matrix3d dF = j_corr * dlnc * f_bar;
-                for (int n = 0; n < 3; ++n) {
-                    dF(k, n) += j_corr * bii_0(b, n);
-                }
-                Matrix3d dP = Matrix3d::Zero();
-                for (int i = 0; i < 3; ++i) {
-                    for (int j = 0; j < 3; ++j) {
-                        double s = 0.0;
-                        for (int m = 0; m < 3; ++m) {
-                            for (int n = 0; n < 3; ++n) {
-                                s += c[m][n][i][j] * dF(m, n);
-                            }
-                        }
-                        dP(i, j) = s;
-                    }
-                }
-                // sigma = P F*^T / J,  dJ/J = dv/v
-                const double dJ_over_J = grad_vol_curr(b, k) * inv_vol;
-                const Matrix3d dSigma =
-                    (dP * f_star.transpose() + mat.P * dF.transpose()) / mat.J
-                    - mat.sigma * dJ_over_J;
-                const double dpressure = dSigma.trace() / 3.0;
-                const Matrix3d dSigmaDev =
-                    dSigma - dpressure * Matrix3d::Identity();
-                Mat83 dg;
-                volume_gradient_dg(x_np1, b, k, dg);
-                for (int a = 0; a < 8; ++a) {
-                    for (int i = 0; i < 3; ++i) {
-                        // dL(a,j) = -L(a,k) * L(b,j)
-                        double sum = 0.0;
-                        for (int j = 0; j < 3; ++j) {
-                            const double dLaj = -b_dev(a, k) * b_dev(b, j);
-                            sum += dLaj * sigma_dev(j, i)
-                                 + b_dev(a, j) * dSigmaDev(j, i);
-                        }
-                        const double val =
-                            grad_vol_curr(b, k) * l_sdev(a, i)
-                            + vol_curr * sum
-                            + dpressure * grad_vol_curr(a, i)
-                            + pressure * dg(a, i);
-                        k_mf(3 * a + i, 3 * b + k) = val;
-                    }
-                }
-            }
-        }
+        Mat2424 hessian;
+        geom::volume_hessian(x_np1, hessian);
+        const Mat2424 k_mf = assemble_meanfield_tangent(
+            b_dev, current.volume_gradient, vol_curr, dmat,
+            mat.sigma, hessian);
         const Mat2424 k_t = k_mf + k_hg;
         for (int i = 0; i < 24; ++i) {
             for (int j = 0; j < 24; ++j) {
@@ -873,7 +550,7 @@ C3D8Hyper53ElementResult compute_c3d8r_hyperfoam_element(
 
     // 输出: Cauchy 应力, 空间对数应变 (工程剪), EVOL = J*V0
     Vec6 le_spatial;
-    compute_spatial_log_strain(jac_ref, f_star * jac_ref, le_spatial);
+    geom::compute_spatial_log_strain(jac_ref, f_star * jac_ref, le_spatial);
 
     Component::C3D8LGState& trial = result.trial;
     trial.stress[0] = mat.sigma(0, 0);
