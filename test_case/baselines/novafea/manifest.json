@@ -3680,6 +3680,190 @@
     "baselines/novafea/node2seg_tie_n56_hex8slave_tet4master_match_tension/n56_hex8slave_tet4master_match_tension_elements.csv": {
       "sha256": "9d961a93bdbcf846648125314fa07a1fae2301264d119e32932785e27ae02061",
       "validation_record": "docs/validation/20261225T021547932596Z.json"
+    },
+    "baselines/novafea/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_disp.csv": {
+      "sha256": "8e04f75d7f3353e621231c629bbd70b4499c4f1ae2202205962def0568720dea",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v1_tet4_comp10_free/hyperfoam_v1_tet4_comp10_free_elements.csv": {
+      "sha256": "d03ab515c5b00640f9f8f7e3cf03e8cbb9831c55b13b884bc76b6a20938c3dfa",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_disp.csv": {
+      "sha256": "36d512977843d5cf51436779fbfcd3719656160ee34da54aadd0386fe7501eaf",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v1_tet4_comp50_free/hyperfoam_v1_tet4_comp50_free_elements.csv": {
+      "sha256": "aab5efa43dfbdb1d7d4db3b9a522b4b702e41fa982748e0b3db533ebef055347",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_disp.csv": {
+      "sha256": "447592d2abd86ac600f5b5b1a55608f3c6363d26fe0b5fd54828179d3a246d23",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v1_tet4_comp30_free/hyperfoam_v1_tet4_comp30_free_elements.csv": {
+      "sha256": "c74d1112749c8cfcfb15ecaac33090830d966bc21579092c05ae7a18ee2fffe9",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_disp.csv": {
+      "sha256": "250b65a329785e1577b4e4008a9f8ee2dcf349d599a37c1ce1dc48ba52a8b465",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v1_tet4_comp50_locked/hyperfoam_v1_tet4_comp50_locked_elements.csv": {
+      "sha256": "41798846b1d891f2738fe8e82d01c35ff56386314c1c7f1868a9bbd778b84454",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_disp.csv": {
+      "sha256": "ccbf7f7a55b149f0b849d9d3938367b53425f19eeb8f507c330e00ebd7ffccac",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v1_tet4_tens30_free/hyperfoam_v1_tet4_tens30_free_elements.csv": {
+      "sha256": "dc7ce07f1b0cfadaa31aa47e662a51395c62d286bd0851ca32825b5ccb152394",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_disp.csv": {
+      "sha256": "944a7ea7b6cd56396e4b51961388957b95808762903e1a5be2667d15f17ff026",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_triax_080/hyperfoam_v2_tet4_triax_080_elements.csv": {
+      "sha256": "25996b8eb53a3179113c86018afe4dce127c5b63611ef55d46fffb9ab9239257",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_disp.csv": {
+      "sha256": "653d3290814f374b828bdfbb2b2c4ff103c9ce068a52f2ba2b1e1e8b896d5aeb",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_shear_050/hyperfoam_v2_tet4_shear_050_elements.csv": {
+      "sha256": "d8a4f1522a67d001f1eddb768d38a7af2e796fd65306a552a4545b53fa829c3a",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_disp.csv": {
+      "sha256": "4f80b6750e31ebae4c48a3706b0e93907aa7f0d34226da8d0af683b212edec2d",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_comp_shear/hyperfoam_v2_tet4_comp_shear_elements.csv": {
+      "sha256": "6aea5c86432b7ed7d2de53801472b304660184bbce8d6651437063e9e38c6b3f",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_disp.csv": {
+      "sha256": "9aae185688a1894046f6366474b27c1a982c7cfa7aa470d0d87c22b3ebc306a0",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_n2_free_comp50/hyperfoam_v2_tet4_n2_free_comp50_elements.csv": {
+      "sha256": "a9b284c44a40ad3b7df16a87da1a70fb7a379e9e2716059a84d8d833d224c1b1",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_disp.csv": {
+      "sha256": "6d51ca6f70799dcaaf28f0df61983c2aacc1b8af514386cbd0ea1039ca4dc5cf",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_nu035_free_comp50/hyperfoam_v2_tet4_nu035_free_comp50_elements.csv": {
+      "sha256": "269cb4b4c1eed36846cb8f4d3f19ca1d05efae3c54f842edbfadcdd141070900",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_disp.csv": {
+      "sha256": "ddddc9568bec1969bd5a31bb7ce221b656956dc417dc843ecd822e7825a3a249",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v2_tet4_alpha4_free_comp50/hyperfoam_v2_tet4_alpha4_free_comp50_elements.csv": {
+      "sha256": "2e38a2c2b658619419fd869ce2c99cc26c41468eae8c37f3809b5da1c6dbbe21",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_disp.csv": {
+      "sha256": "0a609550d9ebddf394e0a36a66096ad1983a607921150503bc0fa2f7525a63f8",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_affine_triax_080/hyperfoam_v3_c3d8r_affine_triax_080_elements.csv": {
+      "sha256": "842f27529344d368e04c20774bc3f80cb5a6df460fd6624d3347329419dfd550",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_disp.csv": {
+      "sha256": "74c2752ecbc068a6e42173ced4c4fb8ca873aa4db71719f3401ac023b3535384",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_affine_shear_050/hyperfoam_v3_c3d8r_affine_shear_050_elements.csv": {
+      "sha256": "9177f5d54191633bc98351450ea0e495c67a6cc4bdc5c2d807a8142e34ea43ec",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_disp.csv": {
+      "sha256": "7dd3c1a00be576ae3cf41e586a6489d13aa80854abaf90a824abbb36f08fa622",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_affine_comp_shear/hyperfoam_v3_c3d8r_affine_comp_shear_elements.csv": {
+      "sha256": "6ea427a930fcb71e028e98cb692de6e1611e56958d1bfadb6c1847c9418d37bf",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_disp.csv": {
+      "sha256": "7121f53944d4a3a3c8d3c3f38ed49d1c5c3e01d4b37fc32a1a5eb394c1240af4",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_comp50_free/hyperfoam_v3_c3d8r_comp50_free_elements.csv": {
+      "sha256": "3c4c7e4385d10973562454b9b4a002dfbab586b9bd54de1fc039d31a0ca9f49d",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_disp.csv": {
+      "sha256": "6ef3019175a293d815c0a607d54cb3ca2799f78a6005bfa9749c94c9a8d1cea8",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_comp50_locked/hyperfoam_v3_c3d8r_comp50_locked_elements.csv": {
+      "sha256": "c36a361240e11eeb3134a6be99d9848349c93e8a8488da95f3a4065def84cb97",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_disp.csv": {
+      "sha256": "4068f51b79f148465b3bacaa356e97ffecc21eacfcb65eabe5a21cc2a51b0727",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free_elements.csv": {
+      "sha256": "d68c6d2cb9215471ccd8587c24157183d563451f2dc9fd269e68e58d9cc3352e",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_disp.csv": {
+      "sha256": "9d1829f7c12cb93508d07aac1645baf2904530f3f65e3bfb2d7462818f4abb1c",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_n2_free_comp50/hyperfoam_v3_c3d8r_n2_free_comp50_elements.csv": {
+      "sha256": "7bbb9033892ec8d0ab029b23b7f7644ea017492b71b9c9f1d3e4ff290d20e242",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_disp.csv": {
+      "sha256": "9c1fadbed92c5d6d5c4a2e149b0eaf6a8567c606ef8336600141cda129a96468",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_nu035_free_comp50/hyperfoam_v3_c3d8r_nu035_free_comp50_elements.csv": {
+      "sha256": "b453df76b3c9062293208c1a561a2ceaee432eabc15d942e6fa0372d786b402b",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_disp.csv": {
+      "sha256": "debe9b88865878f47fcb576407c2461afd434b29f48f58049ff59bef73d95007",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v3_c3d8r_alpha4_free_comp50/hyperfoam_v3_c3d8r_alpha4_free_comp50_elements.csv": {
+      "sha256": "f0bf5e7e15ffb6505e8470383842f3fdc4be4c9dc960d859496050eb7f10a52b",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_disp.csv": {
+      "sha256": "0fa909e89720619b1b5f4977de8ff14f263da66f38ea3ecdc19ea069e99912dd",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v4_c3d8r_warp_comp50/hyperfoam_v4_c3d8r_warp_comp50_elements.csv": {
+      "sha256": "3449d684179f2b98aa8ddd1f58fc00ed799c8c6a239c1aa5a77bcb2ad5a80168",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_disp.csv": {
+      "sha256": "74c2752ecbc068a6e42173ced4c4fb8ca873aa4db71719f3401ac023b3535384",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v4_c3d8r_warp_shear050/hyperfoam_v4_c3d8r_warp_shear050_elements.csv": {
+      "sha256": "d04751c987234d4eb8748d5294945ea37f23ed3ff417a36fbb5eaf41ae0a349e",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_disp.csv": {
+      "sha256": "ccb4ae52476005520159057c558d7fea6d79cf3adc72824b3fff5339045d47a0",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
+    },
+    "baselines/novafea/hyperfoam_v4_c3d8r_cantilever_d40/hyperfoam_v4_c3d8r_cantilever_d40_elements.csv": {
+      "sha256": "d00c834e3fc3a5e40744e7f15ff54e5ae1ba43aebeaee834a86875254fb706c9",
+      "validation_record": "docs/validation/20261228T080715611798Z.json"
     }
   }
 }
