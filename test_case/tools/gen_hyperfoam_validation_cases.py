@@ -10,6 +10,7 @@
     implicit/material/hyperfoam/<case>/<case>.inp
     implicit/material/hyperfoam/<case>/import_export.nova
     implicit/material/hyperfoam/validation_cases.json
+    implicit/material/hyperfoam/test_cases.json
 
 模型范围（对齐 Obsidian novafea2026122501_开发hyperfoam材料.md 的 V1–V4）:
     V1 Tet4 自由/锁定压缩与自由拉伸（10%、30%、50% 压缩，50% 锁横向，拉伸至 1.3）
@@ -617,6 +618,72 @@ def render_case(case):
     return entry, case["inp"], nova
 
 
+def render_regression_case(case):
+    """回归条目：通过 Abaqus 验证并晋升后，与冻结的 NovaFEA 基线数值回归。
+    用例名与 validation 条目一致，validate_solver.py 的 promote() 按名字对应。"""
+    name = case["name"]
+    case_rel = f"{SUITE_REL}/{name}"
+    tags = ["regression" if tag == "validation" else tag for tag in case["tags"]]
+    return {
+        "name": name,
+        "description": case["description"]
+        + " 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；"
+        "模型与验收标准同 implicit/material/hyperfoam/validation_cases.json。",
+        "tags": tags,
+        "variables": {
+            "python": "python",
+            "solver": "../bin/Release/NovaFEA_app",
+        },
+        "execution": {
+            "outputs": [
+                f"{case_rel}/{name}.jsonc",
+                f"{case_rel}/{name}.vtk",
+                f"{case_rel}/{name}_disp.csv",
+                f"{case_rel}/{name}_elements.csv",
+            ],
+            "steps": [
+                {
+                    "command": "{solver}",
+                    "args": ["-s", f"{case_rel}/import_export.nova"],
+                    "timeout": 300,
+                    "expected": {"output_contains": ["Application finished successfully"]},
+                },
+                {
+                    "command": "{solver}",
+                    "args": [
+                        "-i",
+                        f"{case_rel}/{name}.jsonc",
+                        "--output",
+                        f"{case_rel}/{name}.vtk",
+                        "--output-csv",
+                        f"{case_rel}/{name}",
+                    ],
+                    "timeout": 900,
+                    "expected": {"output_contains": ["Application finished successfully"]},
+                },
+            ],
+        },
+        "expected": {
+            "compare_files": [
+                {
+                    "actual": f"{case_rel}/{name}_disp.csv",
+                    "baseline": f"baselines/novafea/{name}/{name}_disp.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+                {
+                    "actual": f"{case_rel}/{name}_elements.csv",
+                    "baseline": f"baselines/novafea/{name}/{name}_elements.csv",
+                    "type": "csv",
+                    "rtol": 1e-05,
+                    "atol": 1e-08,
+                },
+            ]
+        },
+    }
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--check", action="store_true", help="只校验生成文件是否与当前输出一致")
@@ -624,10 +691,12 @@ def main():
 
     cases = build_cases()
     entries = []
+    regression_entries = []
     mismatch = []
     for case in cases:
         entry, inp, nova = render_case(case)
         entries.append(entry)
+        regression_entries.append(render_regression_case(case))
         name = case["name"]
         files = {
             SUITE_DIR / name / f"{name}.inp": inp,
@@ -641,24 +710,28 @@ def main():
             for path, content in files.items():
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content, encoding="utf-8", newline="\n")
-    config = {"test_cases": entries}
-    config_text = json.dumps(config, ensure_ascii=False, indent=2) + "\n"
-    cfg_path = SUITE_DIR / "validation_cases.json"
-    if args.check:
-        if not cfg_path.exists() or cfg_path.read_text(encoding="utf-8") != config_text:
-            mismatch.append(str(cfg_path))
-    else:
-        SUITE_DIR.mkdir(parents=True, exist_ok=True)
-        cfg_path.write_text(config_text, encoding="utf-8", newline="\n")
+    configs = {
+        "validation_cases.json": entries,
+        "test_cases.json": regression_entries,
+    }
+    for filename, payload in configs.items():
+        config_text = json.dumps({"test_cases": payload}, ensure_ascii=False, indent=2) + "\n"
+        cfg_path = SUITE_DIR / filename
+        if args.check:
+            if not cfg_path.exists() or cfg_path.read_text(encoding="utf-8") != config_text:
+                mismatch.append(str(cfg_path))
+        else:
+            SUITE_DIR.mkdir(parents=True, exist_ok=True)
+            cfg_path.write_text(config_text, encoding="utf-8", newline="\n")
     if args.check:
         if mismatch:
             print("以下文件与生成结果不一致:")
             for m in mismatch:
                 print("  " + m)
             raise SystemExit(1)
-        print(f"check OK: {len(cases)} 个 hyperfoam validation 用例")
+        print(f"check OK: {len(cases)} 个 hyperfoam validation/regression 用例")
     else:
-        print(f"已生成 {len(cases)} 个 hyperfoam validation 用例 -> {SUITE_REL}")
+        print(f"已生成 {len(cases)} 个 hyperfoam validation/regression 用例 -> {SUITE_REL}")
 
 
 if __name__ == "__main__":
