@@ -56,6 +56,10 @@ test_case/junit_report.xml
 /test_case/implicit/element/c3d8r/hyperelastic/*/*.vtk
 /test_case/implicit/element/c3d8r/hyperelastic/*/*_disp.csv
 /test_case/implicit/element/c3d8r/hyperelastic/*/*_elements.csv
+/test_case/implicit/element/c3d8/hyperelastic/*/*.jsonc
+/test_case/implicit/element/c3d8/hyperelastic/*/*.vtk
+/test_case/implicit/element/c3d8/hyperelastic/*/*_disp.csv
+/test_case/implicit/element/c3d8/hyperelastic/*/*_elements.csv
 /test_case/implicit/material/hyperfoam/*/*.jsonc
 /test_case/implicit/material/hyperfoam/*/*.vtk
 /test_case/implicit/material/hyperfoam/*/*_disp.csv

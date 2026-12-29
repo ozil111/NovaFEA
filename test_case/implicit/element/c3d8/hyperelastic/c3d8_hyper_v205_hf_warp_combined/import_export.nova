@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/element/c3d8/hyperelastic/c3d8_hyper_v205_hf_warp_combined/c3d8_hyper_v205_hf_warp_combined.inp
+info
+save implicit/element/c3d8/hyperelastic/c3d8_hyper_v205_hf_warp_combined/c3d8_hyper_v205_hf_warp_combined.jsonc

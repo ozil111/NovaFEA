@@ -1,0 +1,58 @@
+*HEADING
+c3d8 hyperelastic validation: c3d8_hyper_v104_rp_shear050
+** V104: affine simple shear gamma=0.5, all 24 DOFs prescribed.
+** U is not an acceptance criterion; compare S/LE/EVOL.
+*NODE
+1, 0, 0, 0
+2, 1, 0, 0
+3, 1, 1, 0
+4, 0, 1, 0
+5, 0, 0, 1
+6, 1, 0, 1
+7, 1, 1, 1
+8, 0, 1, 1
+*ELEMENT, TYPE=C3D8
+1, 1, 2, 3, 4, 5, 6, 7, 8
+*ELSET, ELSET=EALL
+1
+*MATERIAL, NAME=MAT-1
+*DENSITY
+1000.0, 0.0
+*HYPERELASTIC, REDUCED POLYNOMIAL
+4038461.5384615385, 1.1428571428571431e-07
+*SOLID SECTION, ELSET=EALL, MATERIAL=MAT-1
+,
+*AMPLITUDE, NAME=AMP-1
+0.0, 0.0, 1.0, 1.0
+*STEP, NAME=Step-1, NLGEOM=YES
+*STATIC
+0.1, 1.0, 1.0e-05, 1.0
+*BOUNDARY, AMPLITUDE=AMP-1
+1, 1, 1, 0
+1, 2, 2, 0
+1, 3, 3, 0
+2, 1, 1, 0
+2, 2, 2, 0
+2, 3, 3, 0
+3, 1, 1, 0.5
+3, 2, 2, 0
+3, 3, 3, 0
+4, 1, 1, 0.5
+4, 2, 2, 0
+4, 3, 3, 0
+5, 1, 1, 0
+5, 2, 2, 0
+5, 3, 3, 0
+6, 1, 1, 0
+6, 2, 2, 0
+6, 3, 3, 0
+7, 1, 1, 0.5
+7, 2, 2, 0
+7, 3, 3, 0
+8, 1, 1, 0.5
+8, 2, 2, 0
+8, 3, 3, 0
+*OUTPUT, FIELD, VARIABLE=ALL
+*OUTPUT, HISTORY, VARIABLE=ALL
+*RESTART, WRITE, FREQUENCY=0
+*END STEP
