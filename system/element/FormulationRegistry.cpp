@@ -57,17 +57,19 @@ constexpr Definition kDefinitions[] = {
     // C3D8R: single-point EAS hex8 (B-bar + enhanced strain).
     {"C3D8R", "C3D8R", 308, 8, 1,
      kLinearStiffness | kResidual | kTangent | kLumpedMass | kInternalForce,
-     kLinearElastic | kHyperelastic,
+     kLinearElastic | kHyperelastic | kHyperfoam,
      StiffnessKernel::C3D8R, MassKernel::Hex8, ForceKernel::C3D8R,
      NonlinearKernel::C3D8RLinearElastic, &element::hex8::geometry_spec},
 
-    // C3D4: linear tetrahedron (small strain; NLGEOM uses the Hughes-Winget
-    // midpoint-increment Cauchy kernel, not total-Lagrange SVK).
+    // C3D4: linear tetrahedron (small strain; NLGEOM selects the UL operator
+    // for linear elastic (default) or the TL operator for hyperfoam (default)).
+    // Explicit UL/TL requests outside the supported table are rejected.
     {"C3D4", "C3D4", 304, 4, 1,
      kLinearStiffness | kResidual | kTangent | kLumpedMass | kInternalForce,
-     kLinearElastic,
+     kLinearElastic | kHyperfoam,
      StiffnessKernel::Tet4, MassKernel::Tet4, ForceKernel::Tet4,
-     NonlinearKernel::Tet4LinearElastic, &element::tet4::geometry_spec},
+     NonlinearKernel::Tet4UL, &element::tet4::geometry_spec,
+     kLinearElastic, kHyperfoam, KinematicFormulation::Auto},
 
     // C3D10: 二次四面体。小应变刚度之外，大变形内核 c3d10_lg 提供
     // 4 高斯点 Hughes-Winget 中点增量的残差与解析空间切线 (逐 IP 历史,
@@ -317,6 +319,32 @@ const char* analysis_name(AnalysisKind kind) {
     return "unknown";
 }
 
+const char* kinematic_formulation_name(KinematicFormulation value) {
+    switch (value) {
+        case KinematicFormulation::Auto: return "Auto";
+        case KinematicFormulation::UL:   return "UL";
+        case KinematicFormulation::TL:   return "TL";
+    }
+    return "Auto";
+}
+
+bool parse_kinematic_formulation(const std::string& text, KinematicFormulation* value) {
+    const std::string key = to_upper(text);
+    if (key == "AUTO") {
+        if (value) *value = KinematicFormulation::Auto;
+        return true;
+    }
+    if (key == "UL") {
+        if (value) *value = KinematicFormulation::UL;
+        return true;
+    }
+    if (key == "TL") {
+        if (value) *value = KinematicFormulation::TL;
+        return true;
+    }
+    return false;
+}
+
 std::string capabilities_text(std::uint32_t capabilities) {
     std::string text;
     auto append = [&text](const char* name) {
@@ -332,7 +360,7 @@ std::string capabilities_text(std::uint32_t capabilities) {
 }
 
 bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elastic,
-           bool has_hyperelastic, std::string* why) {
+           bool has_hyperelastic, bool has_hyperfoam, std::string* why) {
     const std::uint32_t missing =
         required_capabilities(kind) & ~definition.capabilities;
     if (missing != kNone) {
@@ -344,17 +372,24 @@ bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elas
         return false;
     }
 
-    const unsigned have =
-        (has_linear_elastic ? kLinearElastic : 0u) |
-        (has_hyperelastic ? kHyperelastic : 0u);
-    if (has_linear_elastic && has_hyperelastic) {
-        if (why) *why = "ambiguous material: both linear elastic and hyperelastic laws";
+    const int law_count = static_cast<int>(has_linear_elastic) +
+                          static_cast<int>(has_hyperelastic) +
+                          static_cast<int>(has_hyperfoam);
+    if (law_count > 1) {
+        if (why) {
+            *why = "ambiguous material: more than one constitutive law is present "
+                   "(LinearElasticParams / ReducedPolynomialParams / HyperfoamParams)";
+        }
         return false;
     }
+    const unsigned have =
+        (has_linear_elastic ? kLinearElastic : 0u) |
+        (has_hyperelastic ? kHyperelastic : 0u) |
+        (has_hyperfoam ? kHyperfoam : 0u);
     if (have == 0u) {
         if (why) {
-            *why = std::string("bound material has neither LinearElasticParams nor "
-                               "ReducedPolynomialParams; formulation '") +
+            *why = std::string("bound material has none of LinearElasticParams, "
+                               "ReducedPolynomialParams or HyperfoamParams; formulation '") +
                    definition.name + "' cannot provide " + analysis_name(kind);
         }
         return false;
@@ -368,7 +403,7 @@ bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elas
         if (why) {
             *why = std::string(analysis_name(kind)) +
                    " requires a linear elastic material (LinearElasticParams); "
-                   "the bound material only provides a hyperelastic model";
+                   "the bound material only provides a hyperelastic or hyperfoam model";
         }
         return false;
     }
@@ -378,6 +413,14 @@ bool check(const Definition& definition, AnalysisKind kind, bool has_linear_elas
         if (why) {
             *why = std::string("formulation '") + definition.name +
                    "' does not implement a hyperelastic (ReducedPolynomial) material";
+        }
+        return false;
+    }
+    if (has_hyperfoam &&
+        (definition.materials & kHyperfoam) == 0u) {
+        if (why) {
+            *why = std::string("formulation '") + definition.name +
+                   "' does not implement a hyperfoam material";
         }
         return false;
     }
@@ -429,11 +472,98 @@ const Definition* resolve_element(const entt::registry& registry, entt::entity e
     return nullptr;
 }
 
-NonlinearKernel nonlinear_kernel_for(const Definition& definition, bool hyperelastic) {
-    if (definition.nonlinear == NonlinearKernel::C3D8RLinearElastic && hyperelastic) {
-        return NonlinearKernel::C3D8RHyperelastic;
+NonlinearKernel nonlinear_kernel_for(const Definition& definition,
+                                     bool has_linear_elastic, bool has_hyperelastic,
+                                     bool has_hyperfoam,
+                                     KinematicFormulation requested,
+                                     KinematicFormulation* resolved,
+                                     bool* explicit_choice,
+                                     std::string* why) {
+    if (resolved) *resolved = KinematicFormulation::Auto;
+    if (explicit_choice) *explicit_choice = false;
+
+    const unsigned material_bit =
+        has_linear_elastic ? kLinearElastic
+        : has_hyperelastic ? kHyperelastic
+        : has_hyperfoam ? kHyperfoam
+        : 0u;
+    const bool kinematic_aware =
+        definition.ul_materials != 0u || definition.tl_materials != 0u;
+
+    if (!kinematic_aware) {
+        if (requested != KinematicFormulation::Auto) {
+            if (why) {
+                *why = std::string("formulation '") + definition.name +
+                       "' does not support explicit kinematic_formulation '" +
+                       kinematic_formulation_name(requested) + "'";
+            }
+            return NonlinearKernel::None;
+        }
+        if (definition.nonlinear == NonlinearKernel::C3D8RLinearElastic &&
+            has_hyperelastic) {
+            return NonlinearKernel::C3D8RHyperelastic;
+        }
+        if (definition.nonlinear == NonlinearKernel::C3D8RLinearElastic &&
+            has_hyperfoam) {
+            return NonlinearKernel::C3D8RHyperfoam;
+        }
+        return definition.nonlinear;
     }
-    return definition.nonlinear;
+
+    const bool ul_ok = (definition.ul_materials & material_bit) != 0u;
+    const bool tl_ok = (definition.tl_materials & material_bit) != 0u;
+    auto select = [&](KinematicFormulation selected, NonlinearKernel kernel) {
+        if (resolved) *resolved = selected;
+        if (explicit_choice) {
+            *explicit_choice = (requested != KinematicFormulation::Auto);
+        }
+        return kernel;
+    };
+
+    if (requested == KinematicFormulation::Auto) {
+        if (ul_ok && tl_ok) {
+            if (definition.default_kinematic == KinematicFormulation::UL) {
+                return select(KinematicFormulation::UL, NonlinearKernel::Tet4UL);
+            }
+            if (definition.default_kinematic == KinematicFormulation::TL) {
+                return select(KinematicFormulation::TL, NonlinearKernel::Tet4TL);
+            }
+            if (why) {
+                *why = std::string("formulation '") + definition.name +
+                       "' has no default kinematic formulation for the bound material";
+            }
+            return NonlinearKernel::None;
+        }
+        if (ul_ok) return select(KinematicFormulation::UL, NonlinearKernel::Tet4UL);
+        if (tl_ok) return select(KinematicFormulation::TL, NonlinearKernel::Tet4TL);
+        if (why) {
+            *why = std::string("formulation '") + definition.name +
+                   "' has no supported kinematic formulation for the bound material";
+        }
+        return NonlinearKernel::None;
+    }
+
+    if (requested == KinematicFormulation::UL) {
+        if (ul_ok) return select(KinematicFormulation::UL, NonlinearKernel::Tet4UL);
+        if (why) {
+            *why = std::string("formulation '") + definition.name +
+                   "' does not support kinematic_formulation 'UL' with the bound material";
+        }
+        return NonlinearKernel::None;
+    }
+    if (requested == KinematicFormulation::TL) {
+        if (tl_ok) return select(KinematicFormulation::TL, NonlinearKernel::Tet4TL);
+        if (why) {
+            *why = std::string("formulation '") + definition.name +
+                   "' does not support kinematic_formulation 'TL' with the bound material";
+        }
+        return NonlinearKernel::None;
+    }
+    if (why) {
+        *why = std::string("unknown kinematic_formulation for formulation '") +
+               definition.name + "'";
+    }
+    return NonlinearKernel::None;
 }
 
 bool supports_geometry_stress_source(NonlinearKernel kernel) {
@@ -449,7 +579,9 @@ bool supports_geometry_stress_source(NonlinearKernel kernel) {
             return true;
         case NonlinearKernel::None:
         case NonlinearKernel::C3D8RHyperelastic:
-        case NonlinearKernel::Tet4LinearElastic:
+        case NonlinearKernel::C3D8RHyperfoam:
+        case NonlinearKernel::Tet4UL:
+        case NonlinearKernel::Tet4TL:
             return false;
     }
     return false;

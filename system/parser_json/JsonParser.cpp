@@ -337,6 +337,8 @@ void JsonParser::parse_materials(
 
         entt::entity e = registry.create();
         registry.emplace<Component::MaterialID>(e, mid);
+        registry.emplace<Component::MaterialName>(
+            e, Component::MaterialName{"Material-" + std::to_string(mid)});
 
         // 根据 type_id 附加不同的参数组件
         switch (type_id) {
@@ -348,6 +350,44 @@ void JsonParser::parse_materials(
                 registry.emplace<Component::LinearElasticParams>(e, params);
                 registry.emplace<Component::MaterialModel>(e, Component::MaterialModel{Component::material_model_from_typeid(type_id)});
                 spdlog::debug("  Created LinearElastic Material {}: E={}, nu={}", mid, params.E, params.nu);
+                break;
+            }
+            case 104: { // Hyperfoam 直接系数 (N=1/2)
+                Component::HyperfoamParams params;
+                if (mat.contains("rho") && !mat["rho"].is_null()) {
+                    params.rho = mat["rho"].get<double>();
+                }
+                std::vector<double> mu, alpha, nu;
+                if (mat.contains("mu") && mat["mu"].is_array()) {
+                    for (const auto& v : mat["mu"]) mu.push_back(v.get<double>());
+                }
+                if (mat.contains("alpha") && mat["alpha"].is_array()) {
+                    for (const auto& v : mat["alpha"]) alpha.push_back(v.get<double>());
+                }
+                const bool has_nu = mat.contains("nu");
+                if (has_nu) {
+                    if (!mat["nu"].is_array()) {
+                        spdlog::error("Material {}: hyperfoam nu must be an array matching mu/alpha.", mid);
+                        throw std::runtime_error("Invalid hyperfoam material parameters");
+                    }
+                    for (const auto& v : mat["nu"]) nu.push_back(v.get<double>());
+                }
+                const size_t n = mu.size();
+                if (n == 0 || n > 2 || alpha.size() != n ||
+                    (has_nu && nu.size() != n)) {
+                    spdlog::error("Material {}: hyperfoam requires matching mu/alpha arrays with N in [1,2] and optional matching nu.", mid);
+                    throw std::runtime_error("Invalid hyperfoam material parameters");
+                }
+                params.terms.resize(n);
+                for (size_t i = 0; i < n; ++i) {
+                    params.terms[i].mu = mu[i];
+                    params.terms[i].alpha = alpha[i];
+                    params.terms[i].nu = nu.empty() ? 0.0 : nu[i];
+                }
+                registry.emplace<Component::HyperfoamParams>(e, params);
+                registry.emplace<Component::MaterialModel>(e, Component::MaterialModel{Component::material_model_from_typeid(type_id)});
+                spdlog::debug("  Created Hyperfoam Material {}: N={}, mu1={}, alpha1={}, nu1={}",
+                              mid, n, params.terms[0].mu, params.terms[0].alpha, params.terms[0].nu);
                 break;
             }
             case 102: { // 减缩多项式超弹材料 (Reduced Polynomial N=1..3)
@@ -619,6 +659,45 @@ void JsonParser::parse_properties(
                     solid_formulation.source = source;
                     registry.emplace<Component::SolidFormulation>(
                         e, std::move(solid_formulation));
+                }
+
+                // Optional large-deformation kinematic preference. It follows
+                // the property (a material can be referenced by several
+                // properties) and is resolved by preparation with the formula,
+                // analysis and bound material. Absent means Auto; an explicit
+                // value is preserved for JSON round-trip even when it equals
+                // the runtime default.
+                if (prop.contains("kinematic_formulation")) {
+                    const std::string source =
+                        "jsonc:property.pid=" + std::to_string(pid) +
+                        ".kinematic_formulation";
+                    std::string raw;
+                    if (!prop["kinematic_formulation"].is_string()) {
+                        model::diagnostics(registry).add(
+                            model::Severity::Error, source,
+                            "property " + std::to_string(pid),
+                            "kinematic_formulation must be a string "
+                            "(Auto, UL or TL)");
+                    } else {
+                        raw = prop["kinematic_formulation"].get<std::string>();
+                        formulation::KinematicFormulation value =
+                            formulation::KinematicFormulation::Auto;
+                        Component::SolidKinematicFormulation declared;
+                        declared.source = source;
+                        if (formulation::parse_kinematic_formulation(raw, &value)) {
+                            declared.value =
+                                formulation::kinematic_formulation_name(value);
+                        } else {
+                            declared.value = raw;
+                            model::diagnostics(registry).add(
+                                model::Severity::Error, source,
+                                "property " + std::to_string(pid),
+                                "unknown kinematic_formulation '" + raw +
+                                    "'; supported values: Auto, UL, TL");
+                        }
+                        registry.emplace<Component::SolidKinematicFormulation>(
+                            e, std::move(declared));
+                    }
                 }
 
                 spdlog::debug("  Created SolidProperty {}: integration={}, hourglass={}",

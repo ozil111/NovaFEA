@@ -184,7 +184,7 @@ std::vector<AbaqusBlock> read_blocks(std::ifstream& file) {
 /// Keywords that are sub-options of *MATERIAL (consumed as part of material block).
 bool is_material_option(const std::string& kw) {
     static const std::set<std::string> opts = {
-        "DENSITY", "ELASTIC", "PLASTIC", "HYPERELASTIC", "VISCOELASTIC",
+        "DENSITY", "ELASTIC", "PLASTIC", "HYPERELASTIC", "HYPERFOAM", "VISCOELASTIC",
         "DAMPING", "EXPANSION", "CONDUCTIVITY", "SPECIFIC HEAT",
         "RATE DEPENDENT", "CREEP", "USER MATERIAL",
         "DAMAGE INITIATION", "DAMAGE EVOLUTION", "FAIL STRESS",
@@ -627,6 +627,7 @@ void process_material(const AbaqusBlock& block,
 
     auto e = ctx.registry.create();
     ctx.registry.emplace<Component::MaterialID>(e, ctx.material_id_counter++);
+    ctx.registry.emplace<Component::MaterialName>(e, Component::MaterialName{name});
     ctx.registry.emplace<Component::MaterialModel>(e, "IsotropicElastic");
     ctx.material_name_map[name] = e;
 
@@ -707,10 +708,88 @@ void process_material(const AbaqusBlock& block,
             ctx.registry.get<Component::MaterialModel>(e).value = "ReducedPolynomial";
             spdlog::debug("  MATERIAL '{}': ReducedPolynomial N={}, C10={}, D1={}",
                           name, order, p.c_i0.front(), p.d_i.front());
+        } else if (sub.keyword == "HYPERFOAM") {
+            const std::string where = "*HYPERFOAM (line " + std::to_string(sub.line) + ")";
+            const std::string subject = "material '" + name + "'";
+            auto& diagnostics = model::diagnostics(ctx.registry);
+            auto fail = [&](const std::string& message) {
+                diagnostics.add(model::Severity::Error, where, subject, message);
+                spdlog::error("MATERIAL '{}': {}", name, message);
+            };
+            bool option_ok = true;
+            for (const auto& [key, value] : sub.params) {
+                if (key == "N") continue;
+                option_ok = false;
+                fail("unsupported *HYPERFOAM option '" + key +
+                     (value.empty() ? "" : "=" + value) +
+                     "'; only direct coefficients with N=1/2 are supported");
+            }
+            if (!option_ok) continue;
+            int order = 1;
+            auto oit = sub.params.find("N");
+            if (oit != sub.params.end()) {
+                const std::string raw = trim_copy(oit->second);
+                size_t used = 0;
+                try {
+                    order = std::stoi(raw, &used);
+                } catch (const std::exception&) {
+                    used = 0;
+                }
+                if (used != raw.size()) {
+                    fail("invalid *HYPERFOAM order N='" + raw + "'; expected an integer");
+                    continue;
+                }
+            }
+            if (order < 1 || order > 2) {
+                fail("*HYPERFOAM order N=" + std::to_string(order) +
+                     " is out of supported range [1,2]");
+                continue;
+            }
+            if (sub.data_lines.size() > 1) {
+                fail("*HYPERFOAM has " + std::to_string(sub.data_lines.size()) +
+                     " data line(s); test data / temperature or continuation lines are not supported");
+                continue;
+            }
+            if (sub.data_lines.empty()) {
+                fail("*HYPERFOAM without direct coefficient data line");
+                continue;
+            }
+            std::vector<double> vals;
+            bool parse_ok = true;
+            try {
+                for (const auto& s : split_csv(sub.data_lines[0])) {
+                    const std::string t = trim_copy(s);
+                    if (!t.empty()) vals.push_back(std::stod(t));
+                }
+            } catch (const std::exception&) {
+                parse_ok = false;
+            }
+            const size_t n = static_cast<size_t>(order);
+            // Direct coefficients: mu_1, alpha_1, ..., mu_N, alpha_N[, nu_1, ..., nu_N].
+            // Omitted nu entries default to 0.
+            if (!parse_ok || (vals.size() != 2u * n && vals.size() != 3u * n)) {
+                fail("*HYPERFOAM N=" + std::to_string(order) + " expects " +
+                     std::to_string(2 * n) + " coefficients (mu/alpha) or " +
+                     std::to_string(3 * n) + " coefficients (mu/alpha/nu), got " +
+                     std::to_string(vals.size()));
+                continue;
+            }
+            Component::HyperfoamParams hp;
+            hp.terms.resize(n);
+            for (size_t i = 0; i < n; ++i) {
+                hp.terms[i].mu = vals[2 * i];
+                hp.terms[i].alpha = vals[2 * i + 1];
+                hp.terms[i].nu = (vals.size() == 3u * n) ? vals[2u * n + i] : 0.0;
+            }
+            ctx.registry.get_or_emplace<Component::HyperfoamParams>(e) = hp;
+            ctx.registry.get<Component::MaterialModel>(e).value = "Hyperfoam";
+            spdlog::debug("  MATERIAL '{}': Hyperfoam N={}, mu1={}, alpha1={}, nu1={}",
+                          name, order, hp.terms[0].mu, hp.terms[0].alpha, hp.terms[0].nu);
         }
     }
     if (auto* le = ctx.registry.try_get<Component::LinearElasticParams>(e)) le->rho = density;
     if (auto* he = ctx.registry.try_get<Component::ReducedPolynomialParams>(e)) he->rho = density;
+    if (auto* hf = ctx.registry.try_get<Component::HyperfoamParams>(e)) hf->rho = density;
 }
 
 void process_section_controls(const AbaqusBlock& block, ParseCtx& ctx) {
@@ -1761,7 +1840,7 @@ void classify_unhandled_keywords(const std::vector<AbaqusBlock>& blocks,
         "NODE", "ELEMENT", "NSET", "ELSET", "AMPLITUDE", "SECTION CONTROLS",
         "MATERIAL", "SOLID SECTION", "SURFACE", "BOUNDARY", "TIE", "STEP",
         "END STEP", "STATIC", "DYNAMIC", "FREQUENCY", "CLOAD", "DSLOAD",
-        "DENSITY", "ELASTIC", "HYPERELASTIC",
+        "DENSITY", "ELASTIC", "HYPERELASTIC", "HYPERFOAM",
     };
 
     // Report/structure keywords with no effect on the answer.
@@ -1786,7 +1865,7 @@ void classify_unhandled_keywords(const std::vector<AbaqusBlock>& blocks,
     };
 
     // Material sub-options that would change the constitutive response; only
-    // DENSITY/ELASTIC/HYPERELASTIC are implemented.
+    // DENSITY/ELASTIC/HYPERELASTIC/HYPERFOAM are implemented.
     static const std::set<std::string> kMaterialUnimplemented = {
         "PLASTIC", "VISCOELASTIC", "CREEP", "EXPANSION", "CONDUCTIVITY",
         "SPECIFIC HEAT", "RATE DEPENDENT", "USER MATERIAL", "DAMPING",

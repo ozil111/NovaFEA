@@ -9,6 +9,8 @@
 
 #include "components/material_components.h"
 
+#include <Eigen/Dense>
+
 // -------------------------------------------------------------------
 // **减缩多项式超弹独立材料内核 (typeid 102)**
 // 本构 (Abaqus *HYPERELASTIC, REDUCED POLYNOMIAL, N=1..3):
@@ -62,5 +64,29 @@ bool hourglass_state_moduli(double trb_prev, const double bbar_prev_ii[3],
 // 沙漏尺度回退模量: e_hg > 0 时直接采用 e_hg/nu_hg;
 // 否则由 mu0 = 2*C10、K0 = 2/D1 推导。
 void fallback_hourglass_moduli(const Scalars& m, double& e_state, double& nu_state);
+
+// 空间材料状态：由参考均值变形梯度 F_bar、j_bar = det(F_bar)、几何体积比
+// J_V = j_vol 与位移形式体积增量 jv_m1 = (V-V0)/V0 (保留小变形压力精度)
+// 求 Cauchy/Kirchhoff 应力。偏量项沿用 j_bar^(-2/3) F_bar F_bar^T 的
+// 体积归一化口径（与历史 UEL 内核逐位一致）。
+struct SpatialState {
+    double J = 0.0;                 // J_V（几何体积比）
+    double pressure = 0.0;          // p = dU/dJ
+    double dp_dj = 0.0;             // dp/dJ
+    double w1 = 0.0;                // dW_iso/dI1_bar
+    double w11 = 0.0;               // d2W_iso/dI1_bar^2
+    double trb_c = 0.0;             // tr(bbar)
+    Eigen::Matrix3d bbar = Eigen::Matrix3d::Zero();
+    Eigen::Matrix3d deviatoric_bbar = Eigen::Matrix3d::Zero();
+    Eigen::Matrix3d sigma = Eigen::Matrix3d::Zero();
+    Eigen::Matrix3d tau = Eigen::Matrix3d::Zero();
+};
+
+SpatialState spatial_state(const Eigen::Matrix3d& f_bar, double j_bar,
+                           double j_vol, double jv_m1, const Scalars& m);
+
+// 与公共几何切线配套的 Kirchhoff 应力 Jaumann 率空间材料矩阵 D
+// (Voigt [11,22,33,12,23,13]，工程剪)。由空间材料状态的解析线性化得到。
+Eigen::Matrix<double, 6, 6> spatial_tangent(const SpatialState& state);
 
 }  // namespace mat102_rpoly

@@ -5,14 +5,14 @@
  *
  * Copyright (c) 2025 NovaFEA. All rights reserved.
  *
- * C3D8R 超弹 (HYPER53) 共享几何/线代/EAS/稳定化例程实现。
- * 逐函数对应 Fortran 例程，与 C3D8RLargeDeformation.cpp 匿名命名空间内的
- * 同源移植保持数值一致（含 kUseExactStrain/kUseExactStrainState/
- * kUseExactMatVariation = true 的精确递推开关）。
+ * C3D8R 共享稳定化/EAS 例程实现 (UL / TL Reduced Polynomial / TL Hyperfoam)。
+ * 逐函数对应 Fortran 例程（含 kUseExactStrain/kUseExactStrainState/
+ * kUseExactMatVariation = true 的精确递推开关）；几何例程见 C3D8RGeometry。
  */
 
 #include "C3D8RSharedKernels.h"
 
+#include "C3D8RGeometry.h"
 #include "C3D8RLGConstants.h"
 #include "element/ElementGeometryCheck.h"
 #include "element/hex8/Hex8Geometry.h"
@@ -22,122 +22,11 @@
 
 namespace c3d8r_hyper_shared {
 
+using namespace c3d8r_geometry;
 using Eigen::Matrix3d;
 using Eigen::Matrix;
 using Eigen::Matrix4d;
 
-double det3(const Matrix3d& J) {
-    return J(0, 0) * (J(1, 1) * J(2, 2) - J(1, 2) * J(2, 1))
-         - J(0, 1) * (J(1, 0) * J(2, 2) - J(1, 2) * J(2, 0))
-         + J(0, 2) * (J(1, 0) * J(2, 1) - J(1, 1) * J(2, 0));
-}
-
-// Fortran JACOBIAN_INVERSE
-void jacobian_inverse(const Matrix3d& J, double& detj, Matrix3d& Jinv) {
-    detj = det3(J);
-    const double hadamard = J.col(0).norm() * J.col(1).norm() * J.col(2).norm();
-    if (!std::isfinite(detj) || !std::isfinite(hadamard) ||
-        !(std::abs(detj) > element::geometry_check::kMinRelDet * hadamard)) {
-        Jinv.setZero();
-        return;
-    }
-    const double d = detj;
-    Jinv(0, 0) = (J(1, 1) * J(2, 2) - J(1, 2) * J(2, 1)) / d;
-    Jinv(0, 1) = (J(0, 2) * J(2, 1) - J(0, 1) * J(2, 2)) / d;
-    Jinv(0, 2) = (J(0, 1) * J(1, 2) - J(0, 2) * J(1, 1)) / d;
-    Jinv(1, 0) = (J(1, 2) * J(2, 0) - J(1, 0) * J(2, 2)) / d;
-    Jinv(1, 1) = (J(0, 0) * J(2, 2) - J(0, 2) * J(2, 0)) / d;
-    Jinv(1, 2) = (J(0, 2) * J(1, 0) - J(0, 0) * J(1, 2)) / d;
-    Jinv(2, 0) = (J(1, 0) * J(2, 1) - J(1, 1) * J(2, 0)) / d;
-    Jinv(2, 1) = (J(0, 1) * J(2, 0) - J(0, 0) * J(2, 1)) / d;
-    Jinv(2, 2) = (J(0, 0) * J(1, 1) - J(0, 1) * J(1, 0)) / d;
-}
-
-// Fortran JACOBIAN_CENTER: J(i,j) = dX_i/dxi_j (shared hex8 shape derivatives)
-Matrix3d jacobian_center(const Mat83& coords) {
-    double dxi[8], deta[8], dzeta[8];
-    element::hex8::shape_derivatives(0.0, 0.0, 0.0, dxi, deta, dzeta);
-    Matrix3d t = Matrix3d::Zero();
-    for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            t(i, 0) += coords(a, i) * dxi[a];
-            t(i, 1) += coords(a, i) * deta[a];
-            t(i, 2) += coords(a, i) * dzeta[a];
-        }
-    }
-    return t;
-}
-
-// Fortran JACOBIAN_AT_POINT
-void jacobian_at_point(double xi, double eta, double zeta,
-                       const Mat83& X, Matrix3d& JAC, double& detj) {
-    double dxi[8], deta[8], dzeta[8];
-    element::hex8::shape_derivatives(xi, eta, zeta, dxi, deta, dzeta);
-    JAC.setZero();
-    for (int a = 0; a < 8; ++a) {
-        for (int i = 0; i < 3; ++i) {
-            JAC(i, 0) += dxi[a] * X(a, i);
-            JAC(i, 1) += deta[a] * X(a, i);
-            JAC(i, 2) += dzeta[a] * X(a, i);
-        }
-    }
-    detj = det3(JAC);
-}
-
-// Fortran CALC_VOL_BBAR
-double calc_vol_bbar(const double* b1i, const double* x8) {
-    double v = 0.0;
-    for (int i = 0; i < 8; ++i) v += x8[i] * b1i[i];
-    return v;
-}
-
-// Fortran CALC_B_BAR
-void calc_b_bar_col(double* out8, const double* y, const double* z) {
-    out8[0] = -(y[1] * (z[2] + z[3] - z[4] - z[5]) + y[2] * (-z[1] + z[3])
-        + y[3] * (-z[1] - z[2] + z[4] + z[7]) + y[4] * (z[1] - z[3] + z[5] - z[7])
-        + y[5] * (z[1] - z[4]) + y[7] * (-z[3] + z[4])) / 12.0;
-    out8[1] = (y[0] * (z[2] + z[3] - z[4] - z[5]) + y[2] * (-z[0] - z[3] + z[5] + z[6])
-        + y[3] * (-z[0] + z[2]) + y[4] * (z[0] - z[5])
-        + y[5] * (z[0] - z[2] + z[4] - z[6]) + y[6] * (-z[2] + z[5])) / 12.0;
-    out8[2] = -(y[0] * (z[1] - z[3]) + y[1] * (-z[0] - z[3] + z[5] + z[6])
-        + y[3] * (z[0] + z[1] - z[6] - z[7]) + y[5] * (-z[1] + z[6])
-        + y[6] * (-z[1] + z[3] - z[5] + z[7]) + y[7] * (z[3] - z[6])) / 12.0;
-    out8[3] = -(y[0] * (z[1] + z[2] - z[4] - z[7]) + y[1] * (-z[0] + z[2])
-        + y[2] * (-z[0] - z[1] + z[6] + z[7]) + y[4] * (z[0] - z[7])
-        + y[6] * (-z[2] + z[7]) + y[7] * (z[0] - z[2] + z[4] - z[6])) / 12.0;
-    out8[4] = (y[0] * (z[1] - z[3] + z[5] - z[7]) + y[1] * (-z[0] + z[5])
-        + y[3] * (z[0] - z[7]) + y[5] * (-z[0] - z[1] + z[6] + z[7])
-        + y[6] * (-z[5] + z[7]) + y[7] * (z[0] + z[3] - z[5] - z[6])) / 12.0;
-    out8[5] = (y[0] * (z[1] - z[4]) + y[1] * (-z[0] + z[2] - z[4] + z[6])
-        + y[2] * (-z[1] + z[6]) + y[4] * (z[0] + z[1] - z[6] - z[7])
-        + y[6] * (-z[1] - z[2] + z[4] + z[7]) + y[7] * (z[4] - z[6])) / 12.0;
-    out8[6] = (y[1] * (z[2] - z[5]) + y[2] * (-z[1] + z[3] - z[5] + z[7])
-        + y[3] * (-z[2] + z[7]) + y[4] * (z[5] - z[7])
-        + y[5] * (z[1] + z[2] - z[4] - z[7]) + y[7] * (-z[2] - z[3] + z[4] + z[5])) / 12.0;
-    out8[7] = -(y[0] * (z[3] - z[4]) + y[2] * (-z[3] + z[6])
-        + y[3] * (-z[0] + z[2] - z[4] + z[6]) + y[4] * (z[0] + z[3] - z[5] - z[6])
-        + y[5] * (z[4] - z[6]) + y[6] * (-z[2] - z[3] + z[4] + z[5])) / 12.0;
-}
-
-// 归一化 B-bar（列 j = CALC_B_BAR 循环移位 / V）
-void calc_bbar_matrix(const Mat83& X, Mat83& bii, double& vol) {
-    double raw[3][8];
-    double xc[3][8];
-    for (int a = 0; a < 8; ++a) {
-        xc[0][a] = X(a, 0);
-        xc[1][a] = X(a, 1);
-        xc[2][a] = X(a, 2);
-    }
-    calc_b_bar_col(raw[0], xc[1], xc[2]);
-    calc_b_bar_col(raw[1], xc[2], xc[0]);
-    calc_b_bar_col(raw[2], xc[0], xc[1]);
-    vol = calc_vol_bbar(raw[0], xc[0]);
-    for (int a = 0; a < 8; ++a) {
-        for (int j = 0; j < 3; ++j) {
-            bii(a, j) = raw[j][a] / vol;
-        }
-    }
-}
 
 // Fortran HOURGLASS_SHAPE_VECTORS
 void hourglass_shape_vectors(const Mat83& bii, const Mat83& coords, Mat84& gammas) {
@@ -718,83 +607,6 @@ void compute_puso51_recursive_stab(const Mat83& x_start, const Vec24& du_inc,
             }
         }
     }
-}
-
-// Fortran EIG_3X3_SYMMETRIC（循环 Jacobi）
-void eig_3x3_symmetric(const Matrix3d& A, double eval[3], Matrix3d& evect) {
-    constexpr int kMaxSweep = 20;
-    constexpr double kTol = 1.0e-30;
-    Matrix3d W = A;
-    Matrix3d V = Matrix3d::Identity();
-    double d[3] = {A(0, 0), A(1, 1), A(2, 2)};
-
-    for (int sweep = 0; sweep < kMaxSweep; ++sweep) {
-        double off = 0.0;
-        for (int i = 0; i < 2; ++i) {
-            for (int j = i + 1; j < 3; ++j) off += W(i, j) * W(i, j);
-        }
-        if (std::sqrt(off) < kTol) break;
-        for (int p = 0; p < 2; ++p) {
-            for (int q = p + 1; q < 3; ++q) {
-                const double apq = W(p, q);
-                if (std::abs(apq) < kTol) continue;
-                const double app = d[p];
-                const double aqq = d[q];
-                const double theta = 0.5 * (aqq - app) / apq;
-                const double t = std::copysign(1.0, theta)
-                    / (std::abs(theta) + std::sqrt(1.0 + theta * theta));
-                const double c = 1.0 / std::sqrt(1.0 + t * t);
-                const double s = t * c;
-                const double tau = s / (1.0 + c);
-                d[p] = app - t * apq;
-                d[q] = aqq + t * apq;
-                W(p, q) = 0.0;
-                W(q, p) = 0.0;
-                for (int i = 0; i < 3; ++i) {
-                    if (i == p || i == q) continue;
-                    const double wip = W(i, p);
-                    const double wiq = W(i, q);
-                    W(i, p) = wip - s * (wiq + tau * wip);
-                    W(p, i) = W(i, p);
-                    W(i, q) = wiq + s * (wip - tau * wiq);
-                    W(q, i) = W(i, q);
-                }
-                for (int i = 0; i < 3; ++i) {
-                    const double vip = V(i, p);
-                    const double viq = V(i, q);
-                    V(i, p) = c * vip - s * viq;
-                    V(i, q) = s * vip + c * viq;
-                }
-            }
-        }
-    }
-    eval[0] = d[0];
-    eval[1] = d[1];
-    eval[2] = d[2];
-    evect = V;
-}
-
-// Fortran COMPUTE_SPATIAL_LOG_STRAIN: LE = 0.5 log(F F^T)
-void compute_spatial_log_strain(const Matrix3d& jac_ref, const Matrix3d& jac_end,
-                                Vec6& le_spatial) {
-    Matrix3d jac_inv;
-    double detj;
-    jacobian_inverse(jac_ref, detj, jac_inv);
-    const Matrix3d F = jac_end * jac_inv;
-    const Matrix3d b_left = F * F.transpose();
-    double eval[3];
-    Matrix3d evect;
-    eig_3x3_symmetric(b_left, eval, evect);
-    Matrix3d le_mat = Matrix3d::Zero();
-    for (int i = 0; i < 3; ++i) {
-        for (int j = 0; j < 3; ++j) {
-            for (int k = 0; k < 3; ++k) {
-                le_mat(i, j) += 0.5 * std::log(eval[k]) * evect(i, k) * evect(j, k);
-            }
-        }
-    }
-    le_spatial << le_mat(0, 0), le_mat(1, 1), le_mat(2, 2),
-        2.0 * le_mat(0, 1), 2.0 * le_mat(1, 2), 2.0 * le_mat(0, 2);
 }
 
 }  // namespace c3d8r_hyper_shared

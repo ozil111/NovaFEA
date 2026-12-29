@@ -31,6 +31,7 @@ inductive RejectionKind
   | unsupportedAcceleration
   | missingCapability
   | materialRejected
+  | kinematicRejected
   | noNonlinearKernel
   | contactFamilyUnsupported
   | contactWithoutFamily
@@ -64,10 +65,13 @@ def elementAccepted (reg : Registry) (a : Analysis) (e : ElementDecl) : Bool :=
   | none => false
   | some (d, pts, _) =>
       meshOk e d pts && capabilitiesOk d a && materialOk d a e.material &&
-      !(a == .nonlinearStatic && nonlinearKernelFor d e.material.hyperelastic == .none)
+      (selectNonlinearKernel d e.material e.kinematic).isSome &&
+      kinematicRequestAllowed a e.kinematic &&
+      !(a == .nonlinearStatic &&
+        selectedKernel d e.material e.kinematic == .none)
 
 /-- 单元被拒绝时报告的第一条原因。
-    对应 C++ 中依次 `continue` 的四个分支；`subject` 是输入标签 `ElementUid`。 -/
+    对应 C++ 中依次 `continue` 的分支；`subject` 是输入标签 `ElementUid`。 -/
 def elementRejection (reg : Registry) (a : Analysis) (e : ElementDecl) : Rejection :=
   match resolveElement reg e with
   | none => { kind := .unresolvedFormulation, subject := e.uid }
@@ -78,6 +82,9 @@ def elementRejection (reg : Registry) (a : Analysis) (e : ElementDecl) : Rejecti
         { kind := .missingCapability, subject := e.uid }
       else if !materialOk d a e.material then
         { kind := .materialRejected, subject := e.uid }
+      else if !((selectNonlinearKernel d e.material e.kinematic).isSome &&
+                kinematicRequestAllowed a e.kinematic) then
+        { kind := .kinematicRejected, subject := e.uid }
       else
         { kind := .noNonlinearKernel, subject := e.uid }
 

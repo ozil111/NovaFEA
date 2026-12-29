@@ -145,6 +145,14 @@
     },
     {
       "tags": [
+        "implicit",
+        "nlgeom",
+        "hyperfoam"
+      ],
+      "import": "implicit/material/hyperfoam/test_cases.json"
+    },
+    {
+      "tags": [
         "tet4",
         "element"
       ],

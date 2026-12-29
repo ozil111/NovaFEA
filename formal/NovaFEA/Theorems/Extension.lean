@@ -33,7 +33,7 @@ def c3d8iLinearOnly : Definition :=
   { name := .c3d8i, topology := 308, nodes := 8, canonicalPoints := 8,
     provides := { linearStiffness := true, residual := false, tangent := false,
                   lumpedMass := true, internalForce := false },
-    materials := { linearElastic := true, hyperelastic := false },
+    materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
     stiffness := .c3d8i, mass := .hex8, internalForce := .none, nonlinear := .none }
 
 /-- `a105300` 补完的 C3D8I：声明残差与切线能力，并绑定大变形内核。
@@ -42,7 +42,7 @@ def c3d8iNonlinear : Definition :=
   { name := .c3d8i, topology := 308, nodes := 8, canonicalPoints := 8,
     provides := { linearStiffness := true, residual := true, tangent := true,
                   lumpedMass := true, internalForce := false },
-    materials := { linearElastic := true, hyperelastic := false },
+    materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
     stiffness := .c3d8i, mass := .hex8, internalForce := .none,
     nonlinear := .c3d8iLinearElastic }
 

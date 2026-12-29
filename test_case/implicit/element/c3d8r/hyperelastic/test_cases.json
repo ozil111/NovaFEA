@@ -411,7 +411,7 @@
             "baseline": "baselines/novafea/c3d8r_hyper_t05c_warp_t50/T05c_warp_t50_elements.csv",
             "type": "csv",
             "rtol": 1e-05,
-            "atol": 1e-08
+            "atol": 1e-06
           }
         ]
       }

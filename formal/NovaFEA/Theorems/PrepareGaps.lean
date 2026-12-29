@@ -16,13 +16,27 @@ open NovaFEA.Core NovaFEA.Semantics
 
 /-! ## 算例构造 -/
 
-def linearMaterial : MaterialFamilies := { linearElastic := true, hyperelastic := false }
-def hyperMaterial : MaterialFamilies := { linearElastic := false, hyperelastic := true }
+def linearMaterial : MaterialFamilies := { linearElastic := true, hyperelastic := false, hyperfoam := false }
+def hyperMaterial : MaterialFamilies := { linearElastic := false, hyperelastic := true, hyperfoam := false }
 /-- 材料实体同时带 `LinearElasticParams` 与 `ReducedPolynomialParams`。
     修订前的 Abaqus 输入里 `*DENSITY` 会创建 `LinearElasticParams`（`AbaqusParser.cpp:635`），
     因此“`*DENSITY` + `*HYPERELASTIC`”的材料在准备阶段就是这种情形。 -/
-def dualMaterial : MaterialFamilies := { linearElastic := true, hyperelastic := true }
-def noMaterial : MaterialFamilies := { linearElastic := false, hyperelastic := false }
+def dualMaterial : MaterialFamilies := { linearElastic := true, hyperelastic := true, hyperfoam := false }
+def noMaterial : MaterialFamilies := { linearElastic := false, hyperelastic := false, hyperfoam := false }
+def hyperfoamMaterial : MaterialFamilies := { linearElastic := false, hyperelastic := false, hyperfoam := true }
+
+/-- 当前注册表中的 C3D4 定义（用于独立核对运动学选择规则）。 -/
+def c3d4Def : Definition :=
+  { name := .c3d4, topology := 304, nodes := 4, canonicalPoints := 1,
+    provides := { linearStiffness := true, residual := true, tangent := true,
+                  lumpedMass := true, internalForce := true },
+    materials := { linearElastic := true, hyperelastic := false, hyperfoam := true },
+    stiffness := .tet4, mass := .tet4, internalForce := .tet4,
+    nonlinear := .tet4UL,
+    kinematicSupport :=
+      { ul := { linearElastic := true, hyperelastic := false, hyperfoam := false },
+        tl := { linearElastic := false, hyperelastic := false, hyperfoam := true } },
+    defaultKinematic := .auto }
 
 def elem (eid uid : Nat) (identity : Identity) (material : MaterialFamilies) : ElementDecl :=
   let topology := match identity with
@@ -33,14 +47,21 @@ def elem (eid uid : Nat) (identity : Identity) (material : MaterialFamilies) : E
     | .declared .c3d4 _ => 304
     | .declared (.other 7) _ => 999
     | _ => 308
-  { eid := eid, uid := uid, identity := identity, material := material, source := 0
+  { eid := eid, uid := uid, identity := identity, material := material,
+    kinematic := .auto, source := 0,
     meshTopology := topology, nodeCount := if topology = 999 then 4 else topology - 300 }
+
+/-- 带显式运动学公式请求的单元声明。 -/
+def elemK (eid uid : Nat) (identity : Identity) (material : MaterialFamilies)
+    (kinematic : KinematicFormulation) : ElementDecl :=
+  { elem eid uid identity material with kinematic := kinematic }
 
 def model (elements : List ElementDecl) : Model :=
   { parseErrors := 0, elements := elements, contacts := [], spcs := [], nodalLoads := [],
     pressures := [], baseAccelerations := 0, analysis := noAnalysis, output := noOutput }
 
 def c3d8rElem : ElementDecl := elem 1 1 (.declared .c3d8r 1) linearMaterial
+def c3d4HyperfoamElem : ElementDecl := elem 1 1 (.declared .c3d4 1) hyperfoamMaterial
 
 def planOf (m : Model) (a : Analysis) (env : Env) : DiscreteProblem :=
   buildPlan baseRegistry m a env
@@ -294,6 +315,143 @@ theorem hyperelastic_only_material_rejected_on_c3d8 :
       .nonlinearStatic (readyEnv 24)) = false := by
   decide
 
+/-- Hyperfoam 只允许在 C3D4 + 非线性静力下使用。 -/
+theorem hyperfoam_material_accepted_on_c3d4 :
+    accepted (prepare baseRegistry (model [c3d4HyperfoamElem])
+      .nonlinearStatic (readyEnv 12)) = true := by
+  decide
+
+/-- C3D8R 首版接入 Hyperfoam：非线性静力准备接受并绑定独立 C3D8RHyperfoam 内核。 -/
+theorem hyperfoam_material_accepted_on_c3d8r :
+    accepted (prepare baseRegistry
+      (model [elem 1 1 (.declared .c3d8r 1) hyperfoamMaterial]) .nonlinearStatic
+      (readyEnv 24)) = true := by
+  decide
+
+theorem hyperfoam_material_binds_c3d8r_hyperfoam_kernel :
+    (bindElement baseRegistry
+      (elem 1 1 (.declared .c3d8r 1) hyperfoamMaterial)).nonlinearKernel =
+      .c3d8rHyperfoam := by
+  decide
+
+/-- C3D4 不实现 ReducedPolynomial，防止“C3D4 意外放行 Reduced Polynomial”。 -/
+theorem reduced_polynomial_material_rejected_on_c3d4 :
+    accepted (prepare baseRegistry
+      (model [elem 1 1 (.declared .c3d4 1) hyperMaterial]) .nonlinearStatic
+      (readyEnv 12)) = false := by
+  decide
+
+/-- 线性静力不接受 Hyperfoam。 -/
+theorem hyperfoam_material_rejected_on_c3d4_linear_static :
+    accepted (prepare baseRegistry (model [c3d4HyperfoamElem]) .linearStatic
+      (readyEnv 12)) = false := by
+  decide
+
+/-- Hyperfoam 绑定到独立的 tet4TL 内核。 -/
+theorem hyperfoam_material_binds_tet4_tl_kernel :
+    (bindElement baseRegistry c3d4HyperfoamElem).nonlinearKernel = .tet4TL := by
+  decide
+
+/-! ## 运动学公式选择：C3D4 的 UL/TL 组合与拒绝 -/
+
+/-- C3D4 + 线弹性缺省（Auto）沿用旧行为：绑定 UL 算子。 -/
+theorem c3d4_linear_default_binds_ul :
+    accepted (prepare baseRegistry
+      (model [elem 1 1 (.declared .c3d4 1) linearMaterial]) .nonlinearStatic
+      (readyEnv 12)) = true ∧
+    (bindElement baseRegistry
+      (elem 1 1 (.declared .c3d4 1) linearMaterial)).nonlinearKernel = .tet4UL := by
+  decide
+
+/-- C3D4 + 线弹性显式 UL 与缺省绑定同一算子。 -/
+theorem c3d4_linear_explicit_ul_binds_ul :
+    accepted (prepare baseRegistry
+      (model [elemK 1 1 (.declared .c3d4 1) linearMaterial .ul]) .nonlinearStatic
+      (readyEnv 12)) = true ∧
+    (bindElement baseRegistry
+      (elemK 1 1 (.declared .c3d4 1) linearMaterial .ul)).nonlinearKernel = .tet4UL := by
+  decide
+
+/-- C3D4 + 线弹性显式 TL 不在支持组合中：准备拒绝，不回退到默认 UL。 -/
+theorem c3d4_linear_explicit_tl_rejected :
+    accepted (prepare baseRegistry
+      (model [elemK 1 1 (.declared .c3d4 1) linearMaterial .tl]) .nonlinearStatic
+      (readyEnv 12)) = false := by
+  decide
+
+/-- C3D4 + Hyperfoam 缺省（Auto）沿用旧行为：绑定 TL 算子。 -/
+theorem c3d4_hyperfoam_default_binds_tl :
+    accepted (prepare baseRegistry (model [c3d4HyperfoamElem]) .nonlinearStatic
+      (readyEnv 12)) = true ∧
+    (bindElement baseRegistry c3d4HyperfoamElem).nonlinearKernel = .tet4TL := by
+  decide
+
+/-- C3D4 + Hyperfoam 显式 TL 与缺省绑定同一算子。 -/
+theorem c3d4_hyperfoam_explicit_tl_binds_tl :
+    accepted (prepare baseRegistry
+      (model [elemK 1 1 (.declared .c3d4 1) hyperfoamMaterial .tl]) .nonlinearStatic
+      (readyEnv 12)) = true ∧
+    (bindElement baseRegistry
+      (elemK 1 1 (.declared .c3d4 1) hyperfoamMaterial .tl)).nonlinearKernel = .tet4TL := by
+  decide
+
+/-- C3D4 + Hyperfoam 显式 UL 不在支持组合中：准备拒绝，不回退到默认 TL。 -/
+theorem c3d4_hyperfoam_explicit_ul_rejected :
+    accepted (prepare baseRegistry
+      (model [elemK 1 1 (.declared .c3d4 1) hyperfoamMaterial .ul]) .nonlinearStatic
+      (readyEnv 12)) = false := by
+  decide
+
+/-- 显式运动学请求只用于 NLGEOM；线性静力显式 UL/TL 被拒绝，缺省保持旧行为。 -/
+theorem c3d4_explicit_kinematic_rejected_outside_nonlinear :
+    accepted (prepare baseRegistry
+      (model [elemK 1 1 (.declared .c3d4 1) linearMaterial .ul]) .linearStatic
+      (readyEnv 12)) = false ∧
+    accepted (prepare baseRegistry
+      (model [elemK 1 1 (.declared .c3d4 1) linearMaterial .tl]) .linearStatic
+      (readyEnv 12)) = false ∧
+    accepted (prepare baseRegistry
+      (model [elem 1 1 (.declared .c3d4 1) linearMaterial]) .linearStatic
+      (readyEnv 12)) = true := by
+  decide
+
+/-- 其他单元不支持显式 UL/TL 请求，必须拒绝而不是静默忽略。 -/
+theorem c3d8r_explicit_kinematic_rejected :
+    accepted (prepare baseRegistry
+      (model [elemK 1 1 (.declared .c3d8r 1) linearMaterial .ul]) .nonlinearStatic
+      (readyEnv 24)) = false ∧
+    accepted (prepare baseRegistry
+      (model [elemK 1 1 (.declared .c3d8r 1) linearMaterial .tl]) .nonlinearStatic
+      (readyEnv 24)) = false := by
+  decide
+
+/-- 显式请求不会被缺省规则覆盖：选择结果中的运动学与请求一致。 -/
+theorem explicit_kinematic_request_not_overridden :
+    selectNonlinearKernel c3d4Def
+      { linearElastic := false, hyperelastic := false, hyperfoam := true } .tl =
+        some (.tl, .tet4TL) ∧
+    selectNonlinearKernel c3d4Def
+      { linearElastic := true, hyperelastic := false, hyperfoam := false } .ul =
+        some (.ul, .tet4UL) ∧
+    lookup baseRegistry .c3d4 = some c3d4Def := by
+  decide
+
+/-- 同一材料可被多个 property 引用：两个单元共享线弹性材料，各自缺省/显式 UL 都接受。 -/
+theorem shared_material_per_element_kinematic :
+    accepted (prepare baseRegistry
+      (model [elem 1 1 (.declared .c3d4 1) linearMaterial,
+              elemK 2 2 (.declared .c3d4 1) linearMaterial .ul]) .nonlinearStatic
+      (readyEnv 24)) = true := by
+  decide
+
+/-- 同一材料下，一个单元显式不支持的运动学请求会使整个准备失败。 -/
+theorem shared_material_unsupported_request_rejected :
+    accepted (prepare baseRegistry
+      (model [elem 1 1 (.declared .c3d4 1) linearMaterial,
+              elemK 2 2 (.declared .c3d4 1) linearMaterial .tl]) .nonlinearStatic
+      (readyEnv 24)) = false := by
+  decide
+
 /-- 旧检查只在没有线弹性时检查超弹，导致同一材料随公式选择不同本构。 -/
 def oldMaterialCheck (d : Definition) (m : MaterialFamilies) : Bool :=
   (m.linearElastic || m.hyperelastic) &&
@@ -398,7 +556,7 @@ def unrelatedFormula : Definition :=
   { name := .other 7, topology := 999, nodes := 4, canonicalPoints := 1,
     provides := { linearStiffness := true, residual := false, tangent := false,
                   lumpedMass := false, internalForce := false },
-    materials := { linearElastic := true, hyperelastic := false },
+    materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
     stiffness := .tet4, mass := .none, internalForce := .none, nonlinear := .none }
 
 /-- 新增与现有模型无关的公式不改变双块算例的准备结果（`prepare_ignores_unrelated_formulation` 的实例）。 -/
@@ -427,7 +585,7 @@ def duplicateC3D8R : Definition :=
   { name := .c3d8r, topology := 308, nodes := 8, canonicalPoints := 1,
     provides := { linearStiffness := false, residual := false, tangent := false,
                   lumpedMass := false, internalForce := false },
-    materials := { linearElastic := true, hyperelastic := false },
+    materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
     stiffness := .none, mass := .none, internalForce := .none, nonlinear := .none }
 
 /-- 重名冲突：同一个模型的结果取决于注册顺序，`find` 返回第一个匹配项，

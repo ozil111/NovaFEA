@@ -32,6 +32,7 @@
 #include "dof/DofNumberingSystem.h"
 #include "element/ElementGeometryCheck.h"
 #include "mesh/TopologySystems.h"
+#include "material/hyperfoam/HyperfoamKernel.h"
 #include "prepare/SpcConstraints.h"
 #include "state/StateManager.h"
 
@@ -490,6 +491,7 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         // Element -> material binding (built from Part / MaterialBinding).
         bool has_linear = false;
         bool has_hyper = false;
+        bool has_hyperfoam = false;
         entt::entity material_entity = entt::null;
         if (registry.all_of<Component::ElementUid>(element)) {
             const int uid = registry.get<Component::ElementUid>(element).value;
@@ -501,20 +503,150 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
                     has_linear = registry.all_of<Component::LinearElasticParams>(material_entity);
                     has_hyper =
                         registry.all_of<Component::ReducedPolynomialParams>(material_entity);
+                    has_hyperfoam =
+                        registry.all_of<Component::HyperfoamParams>(material_entity);
                 }
             }
         }
+        std::string material_label = "unbound";
+        if (material_entity != entt::null && registry.valid(material_entity)) {
+            if (registry.all_of<Component::MaterialName>(material_entity)) {
+                material_label = "'" +
+                    registry.get<Component::MaterialName>(material_entity).value + "'";
+            } else if (registry.all_of<Component::MaterialID>(material_entity)) {
+                material_label = "mid " +
+                    std::to_string(registry.get<Component::MaterialID>(material_entity).value);
+            } else {
+                material_label = "material entity " +
+                    std::to_string(static_cast<std::uint32_t>(material_entity));
+            }
+        }
 
+        if (has_hyperfoam) {
+            std::string hyperfoam_why;
+            if (!hyperfoam_mat::validate(
+                    registry.get<Component::HyperfoamParams>(material_entity).terms,
+                    &hyperfoam_why)) {
+                ++reported;
+                if (reported <= kMaxReportedIssues) {
+                    const std::string line =
+                        "prepare: " + element_label(registry, element) + " (" +
+                        element_source(registry, element) + ", formulation '" +
+                        definition->name + "') and material " + material_label +
+                        " cannot be solved by " +
+                        formulation::analysis_name(analysis) +
+                        ": invalid hyperfoam material: " + hyperfoam_why;
+                    spdlog::error("{}", line);
+                    result.errors.push_back(line);
+                }
+                continue;
+            }
+        }
+
+        // Kinematic formulation preference follows the property (one material
+        // may be referenced by several properties). Absent means Auto.
+        formulation::KinematicFormulation requested_kinematic =
+            formulation::KinematicFormulation::Auto;
+        std::string kinematic_source;
+        bool kinematic_declared = false;
+        if (registry.all_of<Component::PropertyRef>(element)) {
+            const entt::entity property =
+                registry.get<Component::PropertyRef>(element).property_entity;
+            if (property != entt::null && registry.valid(property) &&
+                registry.all_of<Component::SolidKinematicFormulation>(property)) {
+                const auto& declared =
+                    registry.get<Component::SolidKinematicFormulation>(property);
+                kinematic_declared = true;
+                kinematic_source = declared.source.empty() ? "input" : declared.source;
+                if (!formulation::parse_kinematic_formulation(
+                        declared.value, &requested_kinematic)) {
+                    ++reported;
+                    if (reported <= kMaxReportedIssues) {
+                        const std::string line =
+                            "prepare: " + element_label(registry, element) + " (" +
+                            element_source(registry, element) + ", source " +
+                            kinematic_source + ", formulation '" + definition->name +
+                            "') and material " + material_label +
+                            " cannot be solved by " +
+                            formulation::analysis_name(analysis) +
+                            ": unknown kinematic_formulation '" + declared.value +
+                            "' (supported: Auto, UL, TL)";
+                        spdlog::error("{}", line);
+                        result.errors.push_back(line);
+                    }
+                    continue;
+                }
+            }
+        }
         std::string capability_why;
         if (!formulation::check(*definition, analysis, has_linear, has_hyper,
-                                &capability_why)) {
+                                has_hyperfoam, &capability_why)) {
             ++reported;
             if (reported <= kMaxReportedIssues) {
                 const std::string line =
                     "prepare: " + element_label(registry, element) + " (" +
-                    element_source(registry, element) + ", formulation '" +
-                    definition->name + "') cannot be solved by " +
-                    formulation::analysis_name(analysis) + ": " + capability_why;
+                    element_source(registry, element) +
+                    (kinematic_declared ? ", source " + kinematic_source : "") +
+                    ", formulation '" + definition->name + "') and material " +
+                    material_label + " cannot be solved by " +
+                    formulation::analysis_name(analysis) +
+                    (kinematic_declared
+                         ? std::string(": requested kinematic_formulation '") +
+                               formulation::kinematic_formulation_name(
+                                   requested_kinematic) + "'"
+                         : std::string()) +
+                    ": " + capability_why;
+                spdlog::error("{}", line);
+                result.errors.push_back(line);
+            }
+            continue;
+        }
+
+        if (kinematic_declared &&
+            requested_kinematic != formulation::KinematicFormulation::Auto &&
+            analysis != formulation::AnalysisKind::NonlinearStatic) {
+            ++reported;
+            if (reported <= kMaxReportedIssues) {
+                const std::string line =
+                    "prepare: " + element_label(registry, element) + " (" +
+                    element_source(registry, element) + ", source " +
+                    kinematic_source + ", formulation '" + definition->name +
+                    "') and material " + material_label + " cannot be solved by " +
+                    formulation::analysis_name(analysis) +
+                    ": kinematic_formulation '" +
+                    formulation::kinematic_formulation_name(requested_kinematic) +
+                    "' is only supported for nonlinear static (NLGEOM) analysis";
+                spdlog::error("{}", line);
+                result.errors.push_back(line);
+            }
+            continue;
+        }
+
+        formulation::KinematicFormulation resolved_kinematic =
+            formulation::KinematicFormulation::Auto;
+        bool kinematic_explicit = false;
+        std::string kinematic_why;
+        const formulation::NonlinearKernel nonlinear_kernel =
+            formulation::nonlinear_kernel_for(
+                *definition, has_linear, has_hyper, has_hyperfoam,
+                requested_kinematic, &resolved_kinematic, &kinematic_explicit,
+                &kinematic_why);
+        if (!kinematic_why.empty()) {
+            ++reported;
+            if (reported <= kMaxReportedIssues) {
+                const std::string line =
+                    "prepare: " + element_label(registry, element) + " (" +
+                    element_source(registry, element) +
+                    (kinematic_declared ? ", source " + kinematic_source : "") +
+                    ", formulation '" + definition->name + "') and material " +
+                    material_label + " cannot be solved by " +
+                    formulation::analysis_name(analysis) +
+                    (kinematic_declared
+                         ? std::string(": requested kinematic_formulation '") +
+                               formulation::kinematic_formulation_name(
+                                   requested_kinematic) + "'"
+                         : std::string()) +
+                    (kinematic_declared ? " is rejected: " : ": ") + kinematic_why;
                 spdlog::error("{}", line);
                 result.errors.push_back(line);
             }
@@ -536,8 +668,13 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         binding.material.material = material_entity;
         binding.material.linear_elastic = has_linear;
         binding.material.hyperelastic = has_hyper;
-        binding.nonlinear_kernel =
-            formulation::nonlinear_kernel_for(*definition, has_hyper);
+        binding.material.hyperfoam = has_hyperfoam;
+        binding.material.law = has_linear ? MaterialLaw::LinearElastic
+                               : has_hyper ? MaterialLaw::ReducedPolynomial
+                               : has_hyperfoam ? MaterialLaw::Hyperfoam
+                                               : MaterialLaw::None;
+        binding.nonlinear_kernel = nonlinear_kernel;
+        binding.kinematic_explicit = kinematic_explicit;
         binding.stiffness_kernel = definition->stiffness;
         binding.mass_kernel = definition->mass;
         binding.force_kernel = definition->internal_force;
@@ -560,7 +697,16 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         plan.element_index[element] = plan.elements.size();
         plan.elements.push_back(std::move(binding));
 
-        GroupInfo& group = groups[definition->name];
+        std::string group_key = definition->name;
+        if (definition->ul_materials != 0u || definition->tl_materials != 0u) {
+            const char* kinematic =
+                nonlinear_kernel == formulation::NonlinearKernel::Tet4UL ? "UL"
+                : nonlinear_kernel == formulation::NonlinearKernel::Tet4TL ? "TL"
+                                                                            : "?";
+            group_key += std::string(" [") + kinematic +
+                         (kinematic_explicit ? ", explicit]" : ", default]");
+        }
+        GroupInfo& group = groups[group_key];
         group.derived_legacy = group.count == 0
                                    ? derived_from_legacy
                                    : (group.derived_legacy && derived_from_legacy);
@@ -927,9 +1073,11 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
         // 本构绑定: 每个单元的准备结果已记录材料实体与内核, 这里按材料家族汇总。
         std::map<std::string, std::size_t> families;
         for (const auto& binding : plan.elements) {
-            const char* family = binding.material.hyperelastic ? "hyperelastic"
-                                 : binding.material.linear_elastic ? "linear elastic"
-                                                                   : "unbound";
+            const char* family =
+                binding.material.law == MaterialLaw::Hyperfoam ? "hyperfoam"
+                : binding.material.law == MaterialLaw::ReducedPolynomial ? "hyperelastic"
+                : binding.material.law == MaterialLaw::LinearElastic ? "linear elastic"
+                                                                     : "unbound";
             families[family] += 1;
         }
         for (const auto& [family, count] : families) {

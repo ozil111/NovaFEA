@@ -67,8 +67,9 @@ theorem capabilitiesOk_iff (d : Definition) (a : Analysis) :
 theorem materialOk_iff (d : Definition) (a : Analysis) (m : MaterialFamilies) :
     materialOk d a m = true ↔ MaterialSupported d a m := by
   unfold materialOk MaterialSupported
-  cases a <;> cases m.linearElastic <;> cases m.hyperelastic <;>
+  cases a <;> cases m.linearElastic <;> cases m.hyperelastic <;> cases m.hyperfoam <;>
     cases d.materials.linearElastic <;> cases d.materials.hyperelastic <;>
+    cases d.materials.hyperfoam <;>
     simp [requiresLinearMaterial]
 
 theorem resolve_according_to_declaration (reg : Registry) (e : ElementDecl) :
@@ -88,9 +89,86 @@ theorem resolve_according_to_declaration (reg : Registry) (e : ElementDecl) :
       simp [declaredResolution, elementName, ElementDecl.isLegacy, resolveElement, hi, hn, find]
       cases lookup reg n <;> rfl
 
-theorem kernel_present_iff (d : Definition) (hyper : Bool) :
-    nonlinearKernelFor d hyper ≠ .none ↔ d.nonlinear ≠ .none := by
-  cases hd : d.nonlinear <;> cases hyper <;> simp [nonlinearKernelFor, hd]
+/-- 显式运动学请求不会被默认规则覆盖：选择结果中的运动学等于请求，除非请求为 `auto`。 -/
+theorem selectNonlinearKernel_respects_request (d : Definition) (m : MaterialFamilies)
+    (req : KinematicFormulation) (kin : KinematicFormulation) (k : NonlinearKernel)
+    (h : selectNonlinearKernel d m req = some (kin, k)) :
+    req = .auto ∨ kin = req := by
+  unfold selectNonlinearKernel at h
+  split at h
+  · cases req with
+    | auto => exact Or.inl rfl
+    | ul => simp at h
+    | tl => simp at h
+  · cases req with
+    | auto => exact Or.inl rfl
+    | ul =>
+      dsimp only at h
+      split at h
+      · simp at h
+        exact Or.inr h.1.symm
+      · simp at h
+    | tl =>
+      dsimp only at h
+      split at h
+      · simp at h
+        exact Or.inr h.1.symm
+      · simp at h
+
+/-- 选择存在且公式声明了非线性内核时，解析出的内核非空。 -/
+theorem selectedKernel_ne_none (d : Definition) (m : MaterialFamilies)
+    (req : KinematicFormulation)
+    (hsel : (selectNonlinearKernel d m req).isSome = true)
+    (hd : (d.nonlinear != .none) = true) :
+    (selectedKernel d m req != .none) = true := by
+  cases hEq : selectNonlinearKernel d m req with
+  | none => simp [hEq] at hsel
+  | some sel =>
+    obtain ⟨kin, k⟩ := sel
+    unfold selectedKernel
+    rw [hEq]
+    dsimp only
+    unfold selectNonlinearKernel at hEq
+    split at hEq
+    · cases req with
+      | auto =>
+        dsimp only at hEq
+        split at hEq
+        · simp at hEq
+          rw [← hEq.2]
+          decide
+        · split at hEq
+          · simp at hEq
+            rw [← hEq.2]
+            decide
+          · simp at hEq
+            rw [← hEq.2]
+            exact hd
+      | ul => simp at hEq
+      | tl => simp at hEq
+    · cases req with
+      | auto =>
+        dsimp only at hEq
+        split at hEq
+        · split at hEq
+          · simp at hEq; rw [← hEq.2]; decide
+          · simp at hEq; rw [← hEq.2]; decide
+          · simp at hEq
+        · split at hEq
+          · simp at hEq; rw [← hEq.2]; decide
+          · split at hEq
+            · simp at hEq; rw [← hEq.2]; decide
+            · simp at hEq
+      | ul =>
+        dsimp only at hEq
+        split at hEq
+        · simp at hEq; rw [← hEq.2]; decide
+        · simp at hEq
+      | tl =>
+        dsimp only at hEq
+        split at hEq
+        · simp at hEq; rw [← hEq.2]; decide
+        · simp at hEq
 
 theorem requires_iff_needs (a : Analysis) (c : Capability) :
     requires a c = true ↔ Needs a c := by
@@ -114,39 +192,28 @@ theorem elementAccepted_iff (reg : Registry) (a : Analysis) (e : ElementDecl) :
     constructor
     · intro h
       simp only [Bool.and_eq_true, Bool.not_eq_true'] at h
-      obtain ⟨⟨⟨h1, h2⟩, h3⟩, h4⟩ := h
-      refine ⟨(meshOk_iff e d pts).mp h1, ?_, ?_, ?_⟩
+      obtain ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, hsel⟩, hreq⟩, h4⟩ := h
+      refine ⟨(meshOk_iff e d pts).mp h1, ?_, ?_, hsel, hreq, ?_⟩
       · intro c hc
         exact (capabilitiesOk_iff d a).mp h2 c ((requires_iff_needs a c).mpr hc)
       · exact (materialOk_iff d a e.material).mp h3
       · intro ha
-        apply (kernel_present_iff d e.material.hyperelastic).mp
-        have h5 : (a == .nonlinearStatic) = true := by simp [ha]
-        cases hk : (nonlinearKernelFor d e.material.hyperelastic == .none)
-        · intro hkk
-          have hk' : (nonlinearKernelFor d e.material.hyperelastic == .none) = true := by
-            simp [hkk]
-          rw [hk] at hk'
-          nomatch hk'
-        · exfalso
-          have hbad :
-              (a == .nonlinearStatic && nonlinearKernelFor d e.material.hyperelastic == .none) =
-                true := by
-            simp [h5, hk]
-          rw [h4] at hbad
-          nomatch hbad
-    · intro ⟨h1, h2, h3, h4⟩
+        intro hk
+        have hbad := h4
+        rw [ha] at hbad
+        simp [hk] at hbad
+    · intro ⟨h1, h2, h3, hsel, hreq, h4⟩
       simp only [Bool.and_eq_true, Bool.not_eq_true']
-      refine ⟨⟨⟨(meshOk_iff e d pts).mpr h1, (capabilitiesOk_iff d a).mpr (fun c hc => h2 c ((requires_iff_needs a c).mp hc))⟩, (materialOk_iff d a e.material).mpr h3⟩, ?_⟩
+      refine ⟨⟨⟨⟨⟨(meshOk_iff e d pts).mpr h1, (capabilitiesOk_iff d a).mpr (fun c hc => h2 c ((requires_iff_needs a c).mp hc))⟩, (materialOk_iff d a e.material).mpr h3⟩, hsel⟩, hreq⟩, ?_⟩
       cases hbad :
-          (a == .nonlinearStatic && nonlinearKernelFor d e.material.hyperelastic == .none)
+          (a == .nonlinearStatic && selectedKernel d e.material e.kinematic == .none)
       · rfl
       · exfalso
         simp only [Bool.and_eq_true] at hbad
         obtain ⟨ha, hk⟩ := hbad
         have ha' : a = .nonlinearStatic := beq_iff_eq.mp ha
-        have hk' : nonlinearKernelFor d e.material.hyperelastic = .none := beq_iff_eq.mp hk
-        exact (kernel_present_iff d e.material.hyperelastic).mpr (h4 ha') hk'
+        have hk' : selectedKernel d e.material e.kinematic = .none := beq_iff_eq.mp hk
+        exact h4 ha' hk'
 
 /-- 单元拒绝项定位输入对象：主题总是该单元的 `ElementUid`。 -/
 theorem elementRejection_subject (reg : Registry) (a : Analysis) (e : ElementDecl) :
@@ -158,7 +225,11 @@ theorem elementRejection_subject (reg : Registry) (a : Analysis) (e : ElementDec
     rcases t with ⟨d, pts, lg⟩
     by_cases h1 : meshOk e d pts = true
     · by_cases h2 : capabilitiesOk d a = true
-      · by_cases h3 : materialOk d a e.material = true <;> simp [h1, h2, h3]
+      · by_cases h3 : materialOk d a e.material = true
+        · by_cases h4 : ((selectNonlinearKernel d e.material e.kinematic).isSome &&
+              kinematicRequestAllowed a e.kinematic) = true <;>
+            simp [h1, h2, h3, h4]
+        · simp [h1, h2, h3]
       · simp [h1, h2]
     · simp [h1]
 
@@ -180,7 +251,15 @@ theorem elementRejection_first_failure (reg : Registry) (a : Analysis) (e : Elem
     (∃ d pts lg, resolveElement reg e = some (d, pts, lg) ∧
       meshOk e d pts = true ∧ capabilitiesOk d a = true ∧
       materialOk d a e.material = true ∧
-      a = .nonlinearStatic ∧ nonlinearKernelFor d e.material.hyperelastic = .none ∧
+      !((selectNonlinearKernel d e.material e.kinematic).isSome &&
+        kinematicRequestAllowed a e.kinematic) = true ∧
+      (elementRejection reg a e).kind = .kinematicRejected) ∨
+    (∃ d pts lg, resolveElement reg e = some (d, pts, lg) ∧
+      meshOk e d pts = true ∧ capabilitiesOk d a = true ∧
+      materialOk d a e.material = true ∧
+      ((selectNonlinearKernel d e.material e.kinematic).isSome &&
+        kinematicRequestAllowed a e.kinematic) = true ∧
+      a = .nonlinearStatic ∧ selectedKernel d e.material e.kinematic = .none ∧
       (elementRejection reg a e).kind = .noNonlinearKernel) := by
   unfold elementAccepted at h
   unfold elementRejection
@@ -192,10 +271,16 @@ theorem elementRejection_first_failure (reg : Registry) (a : Analysis) (e : Elem
     by_cases h1 : meshOk e d pts = true
     · by_cases h2 : capabilitiesOk d a = true
       · by_cases h3 : materialOk d a e.material = true
-        · right; right; right; right
-          simp [h1, h2, h3] at h
-          refine ⟨d, pts, lg, rfl, h1, h2, h3, h.1, h.2, ?_⟩
-          simp [h1, h2, h3]
+        · by_cases h4 : ((selectNonlinearKernel d e.material e.kinematic).isSome &&
+              kinematicRequestAllowed a e.kinematic) = true
+          · right; right; right; right; right
+            simp [h1, h2, h3, h4] at h
+            refine ⟨d, pts, lg, rfl, h1, h2, h3, h4, h.1, h.2, ?_⟩
+            simp [h1, h2, h3, h4]
+          · right; right; right; right; left
+            refine ⟨d, pts, lg, rfl, h1, h2, h3, ?_, ?_⟩
+            · simp [h4]
+            · simp [h1, h2, h3, h4]
         · right; right; right; left
           refine ⟨d, pts, lg, rfl, h1, h2, ?_, ?_⟩
           · simp [h3]
@@ -479,14 +564,12 @@ theorem resolveElement_mem {reg : Registry} {e : ElementDecl} {d : Definition}
         exact (lookup_mem hl).1
 
 /-- 公式绑定了非线性内核时，为材料选出的非线性内核同样非空。 -/
-theorem nonlinearKernelFor_ne_none (d : Definition) (hyper : Bool)
-    (h : (d.nonlinear != .none) = true) : (nonlinearKernelFor d hyper != .none) = true := by
-  unfold nonlinearKernelFor
-  by_cases hx : (d.nonlinear == .c3d8rLinearElastic && hyper) = true
-  · simp only [hx, ite_true]
-    decide
-  · simp only [hx]
-    exact h
+theorem nonlinearKernelFor_ne_none (d : Definition) (m : MaterialFamilies)
+    (req : KinematicFormulation)
+    (hsel : (selectNonlinearKernel d m req).isSome = true)
+    (h : (d.nonlinear != .none) = true) :
+    (selectedKernel d m req != .none) = true :=
+  selectedKernel_ne_none d m req hsel h
 
 theorem bindElement_definition {reg : Registry} {e : ElementDecl} {d : Definition}
     {pts : Nat} {lg : Bool} (hres : resolveElement reg e = some (d, pts, lg)) :
@@ -508,13 +591,14 @@ theorem bindElement_material {reg : Registry} {e : ElementDecl} {d : Definition}
 
 theorem bindElement_nonlinearKernel {reg : Registry} {e : ElementDecl} {d : Definition}
     {pts : Nat} {lg : Bool} (hres : resolveElement reg e = some (d, pts, lg)) :
-    (bindElement reg e).nonlinearKernel = nonlinearKernelFor d e.material.hyperelastic := by
+    (bindElement reg e).nonlinearKernel = selectedKernel d e.material e.kinematic := by
   unfold bindElement
   simp only [hres]
 
 /-- 公式为某项能力绑定了内核时，单元绑定也为该能力提供了内核。 -/
 theorem bindingKernelBound_of_kernelBound {reg : Registry} {e : ElementDecl} {d : Definition}
     {pts : Nat} {lg : Bool} (hres : resolveElement reg e = some (d, pts, lg))
+    (hsel : (selectNonlinearKernel d e.material e.kinematic).isSome = true)
     (c : Capability) (h : kernelBound d c = true) :
     bindingKernelBound (bindElement reg e) c = true := by
   unfold bindElement
@@ -523,8 +607,8 @@ theorem bindingKernelBound_of_kernelBound {reg : Registry} {e : ElementDecl} {d 
   | linearStiffness => exact h
   | lumpedMass => exact h
   | internalForce => exact h
-  | residual => exact nonlinearKernelFor_ne_none d e.material.hyperelastic h
-  | tangent => exact nonlinearKernelFor_ne_none d e.material.hyperelastic h
+  | residual => exact nonlinearKernelFor_ne_none d e.material e.kinematic hsel h
+  | tangent => exact nonlinearKernelFor_ne_none d e.material e.kinematic hsel h
 
 /-- 受支持的单元声明产生的绑定满足分析前提。
     内核非空这一条依赖注册表良构（声明提供的能力必须绑定内核）。 -/
@@ -538,7 +622,7 @@ theorem elementSupported_bindingWellFormed {reg : Registry} {a : Analysis} {e : 
   | some t =>
     rcases t with ⟨d, pts, lg⟩
     simp only [hres] at h
-    obtain ⟨h1, h2, h3, h4⟩ := h
+    obtain ⟨h1, h2, h3, hsel, hreq, h4⟩ := h
     have hmem : d ∈ reg := resolveElement_mem hres
     have hk : ∀ c, d.provides.has c = true → kernelBound d c = true :=
       (kernelsBoundB_iff reg).mp hreg d hmem
@@ -549,14 +633,19 @@ theorem elementSupported_bindingWellFormed {reg : Registry} {a : Analysis} {e : 
     · intro c hc
       rw [bindElement_definition hres]
       have provided := h2 c ((requires_iff_needs a c).mp hc)
-      exact ⟨provided, bindingKernelBound_of_kernelBound hres c (hk c provided)⟩
+      exact ⟨provided, bindingKernelBound_of_kernelBound hres hsel c (hk c provided)⟩
     · rw [bindElement_definition hres, bindElement_material hres]
       exact h3
     · intro ha
       rw [bindElement_nonlinearKernel hres]
-      exact (kernel_present_iff d e.material.hyperelastic).mpr (h4 ha)
+      exact h4 ha
     · rw [bindElement_nonlinearKernel hres, bindElement_definition hres,
         bindElement_material hres]
+      cases hs : selectNonlinearKernel d e.material e.kinematic with
+      | none => simp [hs] at hsel
+      | some sel =>
+        refine ⟨e.kinematic, sel, hs, ?_⟩
+        simp [selectedKernel, hs]
 
 /-! ## 分析控制满足合法性 -/
 
@@ -983,14 +1072,76 @@ theorem prepared_consumer_shape {reg : Registry} {m : Model} {a : Analysis} {env
     rw [bindElement_definition hr, bindElement_points hr]
     exact ⟨ok.1.1.symm, ok.1.2.1.symm, ok.1.2.2⟩
 
+private theorem baseRegistry_hyperelastic_selection {d : Definition}
+    (hmem : d ∈ baseRegistry) (hdmat : d.materials.hyperelastic = true)
+    {m : MaterialFamilies} {req : KinematicFormulation}
+    (hm : m.hyperelastic = true)
+    (hsel : (selectNonlinearKernel d m req).isSome = true) :
+    selectedKernel d m req = .c3d8rHyperelastic := by
+  simp only [baseRegistry, List.mem_cons, List.not_mem_nil, or_false] at hmem
+  rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · simp at hdmat
+  · simp at hdmat
+  · cases req with
+    | auto =>
+      simp [selectedKernel, selectNonlinearKernel, hasKinematicSupport,
+            MaterialFamilies.isEmptyMask, emptyMaterialFamilies, hm]
+    | ul =>
+      simp [selectNonlinearKernel, hasKinematicSupport,
+            MaterialFamilies.isEmptyMask, emptyMaterialFamilies] at hsel
+    | tl =>
+      simp [selectNonlinearKernel, hasKinematicSupport,
+            MaterialFamilies.isEmptyMask, emptyMaterialFamilies] at hsel
+  · simp at hdmat
+  · simp at hdmat
+  · simp at hdmat
+  · simp at hdmat
+
+private theorem baseRegistry_hyperfoam_selection {d : Definition}
+    (hmem : d ∈ baseRegistry) (hdmat : d.materials.hyperfoam = true)
+    {m : MaterialFamilies} {req : KinematicFormulation}
+    (hm : m.hyperfoam = true) (hml : m.linearElastic = false)
+    (hmh : m.hyperelastic = false)
+    (hsel : (selectNonlinearKernel d m req).isSome = true) :
+    (d.name = .c3d4 ∧ selectedKernel d m req = .tet4TL) ∨
+    (d.name = .c3d8r ∧ selectedKernel d m req = .c3d8rHyperfoam) := by
+  simp only [baseRegistry, List.mem_cons, List.not_mem_nil, or_false] at hmem
+  rcases hmem with rfl | rfl | rfl | rfl | rfl | rfl | rfl
+  · simp at hdmat
+  · simp at hdmat
+  · cases req with
+    | auto =>
+      exact Or.inr ⟨rfl, by
+        simp [selectedKernel, selectNonlinearKernel, hasKinematicSupport,
+              MaterialFamilies.isEmptyMask, emptyMaterialFamilies, hm, hmh]⟩
+    | ul =>
+      simp [selectNonlinearKernel, hasKinematicSupport,
+            MaterialFamilies.isEmptyMask, emptyMaterialFamilies] at hsel
+    | tl =>
+      simp [selectNonlinearKernel, hasKinematicSupport,
+            MaterialFamilies.isEmptyMask, emptyMaterialFamilies] at hsel
+  · cases req with
+    | auto =>
+      exact Or.inl ⟨rfl, by
+        simp [selectedKernel, selectNonlinearKernel, hasKinematicSupport,
+              MaterialFamilies.isEmptyMask, MaterialFamilies.supports, hm, hml, hmh]⟩
+    | ul =>
+      simp [selectNonlinearKernel, hasKinematicSupport,
+            MaterialFamilies.isEmptyMask, MaterialFamilies.supports,
+            hm, hml, hmh] at hsel
+    | tl =>
+      simp [selectedKernel, selectNonlinearKernel, hasKinematicSupport,
+            MaterialFamilies.isEmptyMask, MaterialFamilies.supports, hm, hml, hmh]
+  · simp at hdmat
+  · simp at hdmat
+  · simp at hdmat
+
 /-- 在当前注册表上，超弹声明必须选择真正的超弹内核，不能只保证内核非空。 -/
 theorem prepared_hyperelastic_kernel {m : Model} {a : Analysis} {env : Env}
     {p : DiscreteProblem} (h : prepare baseRegistry m a env = .ok p)
     (e : ElementDecl) (he : e ∈ m.elements) (hyper : e.material.hyperelastic = true) :
     a = .nonlinearStatic ∧
     (bindElement baseRegistry e).nonlinearKernel = .c3d8rHyperelastic := by
-  have table : ∀ d ∈ baseRegistry, d.materials.hyperelastic = true →
-      nonlinearKernelFor d true = .c3d8rHyperelastic := by decide
   have ok := ((prepare_ok_iff baseRegistry m a env p).mp h).2.1.2.2.1 e he
   unfold ElementSupported at ok
   rw [← resolve_according_to_declaration] at ok
@@ -999,10 +1150,39 @@ theorem prepared_hyperelastic_kernel {m : Model} {a : Analysis} {env : Env}
   | some t =>
     rcases t with ⟨d, pts, lg⟩
     simp only [hr] at ok
-    rcases ok.2.2.1 with ⟨_, no, _⟩ | ⟨_, _, ha, supported⟩
+    obtain ⟨hmesh, hcap, hmat, hsel, hreq, h4⟩ := ok
+    rcases hmat with ⟨_, no, _, _⟩ | ⟨hml, _, hmh, ha, supported⟩ | ⟨_, no, _, _, _⟩
     · simp [hyper] at no
-    · rw [bindElement_nonlinearKernel hr, hyper]
-      exact ⟨ha, table d (resolveElement_mem hr) supported⟩
+    · rw [bindElement_nonlinearKernel hr]
+      exact ⟨ha, baseRegistry_hyperelastic_selection (resolveElement_mem hr) supported
+        hyper hsel⟩
+    · simp [hyper] at no
+
+/-- 在当前注册表上，Hyperfoam 声明必须选择 C3D4 的 TL 内核。 -/
+theorem prepared_hyperfoam_kernel {m : Model} {a : Analysis} {env : Env}
+    {p : DiscreteProblem} (h : prepare baseRegistry m a env = .ok p)
+    (e : ElementDecl) (he : e ∈ m.elements) (hf : e.material.hyperfoam = true) :
+    a = .nonlinearStatic ∧
+    ((bindElement baseRegistry e).nonlinearKernel = .tet4TL ∨
+     (bindElement baseRegistry e).nonlinearKernel = .c3d8rHyperfoam) := by
+  have ok := ((prepare_ok_iff baseRegistry m a env p).mp h).2.1.2.2.1 e he
+  unfold ElementSupported at ok
+  rw [← resolve_according_to_declaration] at ok
+  cases hr : resolveElement baseRegistry e with
+  | none => simp [hr] at ok
+  | some t =>
+    rcases t with ⟨d, pts, lg⟩
+    simp only [hr] at ok
+    obtain ⟨hmesh, hcap, hmat, hsel, hreq, h4⟩ := ok
+    rcases hmat with ⟨_, _, no, _⟩ | ⟨_, _, no, _, _⟩ | ⟨hml, hmh, _, ha, supported⟩
+    · simp [hf] at no
+    · simp [hf] at no
+    · rw [bindElement_nonlinearKernel hr]
+      have hk := baseRegistry_hyperfoam_selection (resolveElement_mem hr) supported
+        hf hml hmh hsel
+      rcases hk with ⟨_, hk⟩ | ⟨_, hk⟩
+      · exact ⟨ha, Or.inl hk⟩
+      · exact ⟨ha, Or.inr hk⟩
 
 /-! ## 新增公式不改变已有模型的确定选择 -/
 

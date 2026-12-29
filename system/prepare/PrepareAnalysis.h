@@ -39,11 +39,21 @@ struct DataContext;
  */
 namespace prepare {
 
+/// Explicit constitutive law bound to an element (P1/P6).
+enum class MaterialLaw {
+    None,
+    LinearElastic,
+    ReducedPolynomial,
+    Hyperfoam,
+};
+
 /// Material bound to an element, resolved during preparation.
 struct MaterialBinding {
     entt::entity material = entt::null;
     bool linear_elastic = false;
     bool hyperelastic = false;
+    bool hyperfoam = false;
+    MaterialLaw law = MaterialLaw::None;
 };
 
 struct ElementBinding {
@@ -58,6 +68,9 @@ struct ElementBinding {
     /// kernel selected for it. Assembly must not re-derive these.
     MaterialBinding material;
     formulation::NonlinearKernel nonlinear_kernel = formulation::NonlinearKernel::None;
+    /// true when the selected UL/TL kinematic came from an explicit request
+    /// (false when it came from the formulation's default rule).
+    bool kinematic_explicit = false;
     formulation::StiffnessKernel stiffness_kernel = formulation::StiffnessKernel::None;
     formulation::MassKernel mass_kernel = formulation::MassKernel::None;
     formulation::ForceKernel force_kernel = formulation::ForceKernel::None;

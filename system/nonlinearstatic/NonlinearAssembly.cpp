@@ -23,7 +23,10 @@
 #include "element/c3d8i/C3D8ILargeDeformation.h"
 #include "element/c3d8r/C3D8RLargeDeformation.h"
 #include "element/c3d8r/C3D8RHyper53.h"
-#include "element/tet4/Tet4LargeDeformation.h"
+#include "element/tet4/Tet4HughesWinget.h"
+#include "element/tet4/Tet4HyperfoamMaterial.h"
+#include "element/tet4/Tet4TL.h"
+#include "element/tet4/Tet4UL.h"
 #include "element/tet10/Tet10LargeDeformation.h"
 #include "element/hex20/Hex20LargeDeformation.h"
 #include "element/ElementFailure.h"
@@ -201,18 +204,25 @@ AssembleResult assemble_nonlinear(
                 const int eid = registry.get<Component::ElementUid>(entity).value;
                 out.uid = eid;
                 const entt::entity mat_entity = bound->material.material;
-                const bool is_hyper = bound->material.hyperelastic;
+                const prepare::MaterialLaw law = bound->material.law;
                 const formulation::NonlinearKernel kernel = bound->nonlinear_kernel;
-                if (mat_entity == entt::null ||
-                    (!is_hyper &&
-                     !registry.all_of<Component::LinearElasticParams>(mat_entity))) {
+                const bool law_present =
+                    mat_entity != entt::null &&
+                    ((law == prepare::MaterialLaw::LinearElastic &&
+                      registry.all_of<Component::LinearElasticParams>(mat_entity)) ||
+                     (law == prepare::MaterialLaw::ReducedPolynomial &&
+                      registry.all_of<Component::ReducedPolynomialParams>(mat_entity)) ||
+                     (law == prepare::MaterialLaw::Hyperfoam &&
+                      registry.all_of<Component::HyperfoamParams>(mat_entity)));
+                if (!law_present) {
                     out.elem_ok = false;
                     out.error = "Element " + std::to_string(eid) +
-                                " has no LinearElasticParams/ReducedPolynomialParams material";
+                                " has no material component matching the bound constitutive law";
                     continue;
                 }
 
-                if (is_hyper && kernel != formulation::NonlinearKernel::C3D8RHyperelastic) {
+                if (law == prepare::MaterialLaw::ReducedPolynomial &&
+                    kernel != formulation::NonlinearKernel::C3D8RHyperelastic) {
                     out.elem_ok = false;
                     out.error = "Element " + std::to_string(eid) + " (formulation '" +
                                 definition->name +
@@ -227,8 +237,6 @@ AssembleResult assemble_nonlinear(
                 }
                 out.entity = entity;
                 out.formulation_name = definition->name;
-                const bool is_tet4 =
-                    (kernel == formulation::NonlinearKernel::Tet4LinearElastic);
                 const bool is_tet10 =
                     (kernel == formulation::NonlinearKernel::Tet10LinearElastic);
                 const bool is_hex20 =
@@ -311,14 +319,28 @@ AssembleResult assemble_nonlinear(
                     state_n = *reduced_history;
                 }
 
-                if (is_tet4) {
-                    // Tet4 (C3D4) 大变形: 总 Lagrange + SVK 线弹性内核 (初版)
+                if (kernel == formulation::NonlinearKernel::Tet4UL ||
+                    kernel == formulation::NonlinearKernel::Tet4TL) {
+                    // C3D4 kinematic operator bound by preparation: UL with the
+                    // Hughes-Winget Cauchy update, or TL with the bound
+                    // total-Lagrange constitutive update.
                     out.entity = entity;  // geom 失败也要携带 entity (诊断取 uid 用)
-                    const auto& params =
-                        registry.get<Component::LinearElasticParams>(mat_entity);
-                    const auto tet_result = tet4_lg::compute_tet4_lg_element(
-                        coords0.data(), u_e.data(), u_n_e.data(), state_n,
-                        params.E, params.nu, need_tangent);
+                    tet4_lg::Tet4LGElementResult tet_result;
+                    if (kernel == formulation::NonlinearKernel::Tet4UL) {
+                        const auto& params =
+                            registry.get<Component::LinearElasticParams>(mat_entity);
+                        const tet4_hw::HughesWingetUpdate update(
+                            coords0.data(), u_n_e.data(), state_n, params.E, params.nu);
+                        tet_result = tet4_ul::compute_tet4_ul_element(
+                            coords0.data(), u_e.data(), u_n_e.data(), update,
+                            need_tangent);
+                    } else {
+                        const auto& params =
+                            registry.get<Component::HyperfoamParams>(mat_entity);
+                        const tet4_hyperfoam::HyperfoamMaterial model(params);
+                        tet_result = tet4_tl::compute_tet4_tl_element(
+                            coords0.data(), u_e.data(), model, need_tangent);
+                    }
                     if (!tet_result.eval_ok) {
                         out.eval_ok = false;
                         out.evaluation_failure = tet_result.evaluation_failure;
@@ -421,6 +443,43 @@ AssembleResult assemble_nonlinear(
                             if (gi < 0 || gi >= ndof) continue;
                             for (int j = 0; j < 60; ++j) {
                                 const double v = hex20_result.ke[i * 60 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
+                }
+
+                if (kernel == formulation::NonlinearKernel::C3D8RHyperfoam) {
+                    // Hyperfoam 首版接入：总拉格朗日单点均值场 + 稳定化
+                    out.entity = entity;
+                    const auto& hf =
+                        registry.get<Component::HyperfoamParams>(mat_entity);
+                    const auto hf_result =
+                        c3d8r_hyper53::compute_c3d8r_hyperfoam_element(
+                            coords0.data(), u_e.data(), u_n_e.data(), state_n,
+                            hf, /*invert_method=*/1, need_tangent);
+                    if (!hf_result.eval_ok) {
+                        out.eval_ok = false;
+                        out.evaluation_failure = hf_result.evaluation_failure;
+                        continue;
+                    }
+                    std::copy(hf_result.f_int, hf_result.f_int + 24,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.trial_state = hf_result.trial;
+                    if (want_K) {
+                        for (int i = 0; i < 24; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 24; ++j) {
+                                const double v = hf_result.ke[i * 24 + j];
                                 if (std::abs(v) > 1.0e-15) {
                                     const int gj = dof_g[static_cast<size_t>(j)];
                                     if (gj >= 0 && gj < ndof) {

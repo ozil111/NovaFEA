@@ -15,6 +15,25 @@ lake build
 工具链固定在 `lean-toolchain`（`leanprover/lean4:v4.37.0`）。构建通过即表示全部定理已检查，
 仓库内不使用 `sorry` / `axiom`。
 
+## Tet4 的构形变换与内力
+
+[定义](NovaFEA/Core/Tet4.lean)和[证明](NovaFEA/Theorems/Tet4.lean)使用 Lean 标准库的精确域算术，
+覆盖四个节点的全部 12 个内力分量。可单独运行 `lake build NovaFEA.Theorems.Tet4`。
+此处不依赖材料选择定理。Prepare 绑定合法算子与两个算子在相同应力下等价是两个独立命题。
+
+- 采用 `Tet4ElementOperators.cpp` 的行边矩阵 T，前三个节点分别减第四个节点。
+  用 B、b 表示参考和当前边矩阵的逆，H 表示 F 的逆转置。
+  调用方需提供 T(X) B = I、b T(X+u) = I、Fᵀ H = I 及 P = det(F) σ H。
+- `edges_current` 从四个梯度和试位移推出 T(X+u) = T(X) Fᵀ。
+  `gradients_current` 推出 g = H G（逐节点列向量），`volume_current` 推出 v = det(F) V₀。
+  `tl_eq_ul` 用 `contraction_eq` 得到 V₀ P G = v σ g。没有把梯度或体积变换预设为前提。
+- `Shear.valid` 用有理数检查拉伸叠加剪切，`Shear.wrong_transpose` 展示漏掉转置时第一节点 y 内力的错误。
+
+**适用边界**　对应 C++ 时要求两构形均通过几何检查且 det(T) < 0，此时有向体积 −det(T)/6 与当前体积绝对值公式相符。
+证明不校验几何准入、数值求逆、本构适配器、切线、状态更新或浮点实现。
+它比较同一应力的两种表示，不能据此互换 Hughes–Winget 和 Hyperfoam。
+C++ 层由 `Tet4OperatorRegression.UlAndTlInternalForcesAgreeForSameStress` 做独立数值对照。
+
 ## 目录
 
 | 文件 | 内容 |

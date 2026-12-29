@@ -38,7 +38,20 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
         json mat_j;
         mat_j["mid"] = mid;
         
-        if (registry.all_of<Component::ReducedPolynomialParams>(e)) {
+        if (registry.all_of<Component::HyperfoamParams>(e)) {
+            const auto& params = registry.get<Component::HyperfoamParams>(e);
+            mat_j["typeid"] = 104;
+            mat_j["rho"] = params.rho;
+            std::vector<double> mu, alpha, nu;
+            for (const auto& term : params.terms) {
+                mu.push_back(term.mu);
+                alpha.push_back(term.alpha);
+                nu.push_back(term.nu);
+            }
+            mat_j["mu"] = mu;
+            mat_j["alpha"] = alpha;
+            mat_j["nu"] = nu;
+        } else if (registry.all_of<Component::ReducedPolynomialParams>(e)) {
             const auto& params = registry.get<Component::ReducedPolynomialParams>(e);
             mat_j["typeid"] = 102;
             mat_j["rho"] = params.rho;
@@ -160,6 +173,12 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
                 } else if (!fit->second.derivable) {
                     prop_j["formulation"] = fit->second.name;
                 }
+            }
+            // Explicit kinematic preference is preserved as declared (an
+            // explicit "Auto" is not rewritten to the runtime default).
+            if (registry.all_of<Component::SolidKinematicFormulation>(e)) {
+                prop_j["kinematic_formulation"] =
+                    registry.get<Component::SolidKinematicFormulation>(e).value;
             }
         } else {
             prop_j["typeid"] = 0;

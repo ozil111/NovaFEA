@@ -41,6 +41,15 @@ namespace Component {
      * @brief [General] Material type string (from Simdroid MaterialType/Type)
      * @details For example: "IsotropicElastic"(LAW1), "IsotropicPlasticJC"(LAW2), "RateDependentPlastic"(LAW36)
      */
+    /**
+     * @brief [General] Optional user-facing material name (diagnostics only)
+     * @details Preserves the input *MATERIAL,NAME / JSON mid label so
+     *          preparation errors can name the material.
+     */
+    struct MaterialName {
+        std::string value;
+    };
+
     struct MaterialModel {
         std::string value;
     };
@@ -108,6 +117,22 @@ namespace Component {
     };
 
     /**
+     * @brief [Type 104] Hyperfoam (N=1 or 2, direct coefficients)
+     * @details Terms are kept in input order: (mu_i, alpha_i, nu_i) per Abaqus
+     *          *HYPERFOAM. An omitted nu is stored as 0.0.
+     */
+    struct HyperfoamTerm {
+        double mu = 0.0;
+        double alpha = 0.0;
+        double nu = 0.0;
+    };
+
+    struct HyperfoamParams {
+        std::vector<HyperfoamTerm> terms;
+        double rho = 0.0;
+    };
+
+    /**
      * @brief [Type 103] Ogden (N=order)
      * @details Only used when HyperelasticMode::fit_from_data == false
      */
@@ -169,6 +194,7 @@ namespace Component {
         if (model == "OgdenRubber"
             || model == "Ogden2"
             || model == "Ogden")             return 103;
+        if (model == "Hyperfoam")             return 104;
 
         // Reserved: plastic 3xx
         if (model == "IsotropicPlasticJC")    return 301; // LAW2
@@ -183,6 +209,7 @@ namespace Component {
         case 101: return "Polynomial";
         case 102: return "ReducedPolynomial";
         case 103: return "OgdenRubber";
+        case 104: return "Hyperfoam";
         case 301: return "IsotropicPlasticJC";
         case 302: return "RateDependentPlastic";
         default:  return {};

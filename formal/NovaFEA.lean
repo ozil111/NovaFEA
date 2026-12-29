@@ -44,6 +44,7 @@ import NovaFEA.Theorems.ProgressionGaps
 import NovaFEA.Theorems.Restart
 import NovaFEA.Theorems.RestartGaps
 import NovaFEA.Theorems.Mechanics
+import NovaFEA.Theorems.Tet4
 import NovaFEA.Theorems.MechanicsGaps
 import NovaFEA.Theorems.Extension
 import NovaFEA.Theorems.ExtensionHistory

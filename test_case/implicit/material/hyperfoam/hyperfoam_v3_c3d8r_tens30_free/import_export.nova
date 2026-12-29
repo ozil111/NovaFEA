@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free.inp
+info
+save implicit/material/hyperfoam/hyperfoam_v3_c3d8r_tens30_free/hyperfoam_v3_c3d8r_tens30_free.jsonc

@@ -118,25 +118,25 @@ TEST(FormulationRegistry, CapabilitiesDecideAnalysisSupport) {
     const auto modal = formulation::AnalysisKind::Modal;
 
     // C3D10 与 C3D20 的大变形内核提供残差与切线。
-    EXPECT_TRUE(formulation::check(require("C3D10"), linear, true, false, &why));
-    EXPECT_TRUE(formulation::check(require("C3D10"), nonlinear, true, false, &why));
+    EXPECT_TRUE(formulation::check(require("C3D10"), linear, true, false, false, &why));
+    EXPECT_TRUE(formulation::check(require("C3D10"), nonlinear, true, false, false, &why));
     EXPECT_EQ(require("C3D10").nonlinear,
               formulation::NonlinearKernel::Tet10LinearElastic);
-    EXPECT_TRUE(formulation::check(require("C3D20"), linear, true, false, &why));
-    EXPECT_TRUE(formulation::check(require("C3D20"), nonlinear, true, false, &why));
+    EXPECT_TRUE(formulation::check(require("C3D20"), linear, true, false, false, &why));
+    EXPECT_TRUE(formulation::check(require("C3D20"), nonlinear, true, false, false, &why));
     EXPECT_EQ(require("C3D20").nonlinear,
               formulation::NonlinearKernel::Hex20LinearElastic);
-    EXPECT_FALSE(formulation::check(require("C3D20"), modal, true, false, &why));
+    EXPECT_FALSE(formulation::check(require("C3D20"), modal, true, false, false, &why));
     EXPECT_NE(why.find("lumped-mass"), std::string::npos);
 
     // C3D8R supports hyperelasticity, C3D8 does not.
-    EXPECT_TRUE(formulation::check(require("C3D8R"), nonlinear, false, true, &why));
-    EXPECT_FALSE(formulation::check(require("C3D8"), nonlinear, false, true, &why));
+    EXPECT_TRUE(formulation::check(require("C3D8R"), nonlinear, false, true, false, &why));
+    EXPECT_FALSE(formulation::check(require("C3D8"), nonlinear, false, true, false, &why));
     // C3D8I keeps the brick's lumped mass; only its stiffness is condensed.
-    EXPECT_TRUE(formulation::check(require("C3D8I"), modal, true, false, &why));
+    EXPECT_TRUE(formulation::check(require("C3D8I"), modal, true, false, false, &why));
     EXPECT_EQ(require("C3D8I").mass, formulation::MassKernel::Hex8);
     // Linear static/modal require a linear elastic material.
-    EXPECT_FALSE(formulation::check(require("C3D8R"), linear, false, true, &why));
+    EXPECT_FALSE(formulation::check(require("C3D8R"), linear, false, true, false, &why));
     EXPECT_NE(why.find("linear elastic"), std::string::npos); 
 }
 
