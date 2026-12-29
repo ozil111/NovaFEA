@@ -195,6 +195,7 @@ def build_cases():
         tag = mat["key"]
         mlabel = mat["label"]
         base_tags = [
+            "c3d8_hyper",
             "c3d8",
             "hyperelastic",
             "implicit",
