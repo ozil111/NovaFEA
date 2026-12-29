@@ -364,12 +364,17 @@ void JsonParser::parse_materials(
                 if (mat.contains("alpha") && mat["alpha"].is_array()) {
                     for (const auto& v : mat["alpha"]) alpha.push_back(v.get<double>());
                 }
-                if (mat.contains("nu") && mat["nu"].is_array()) {
+                const bool has_nu = mat.contains("nu");
+                if (has_nu) {
+                    if (!mat["nu"].is_array()) {
+                        spdlog::error("Material {}: hyperfoam nu must be an array matching mu/alpha.", mid);
+                        throw std::runtime_error("Invalid hyperfoam material parameters");
+                    }
                     for (const auto& v : mat["nu"]) nu.push_back(v.get<double>());
                 }
                 const size_t n = mu.size();
                 if (n == 0 || n > 2 || alpha.size() != n ||
-                    (!nu.empty() && nu.size() != n)) {
+                    (has_nu && nu.size() != n)) {
                     spdlog::error("Material {}: hyperfoam requires matching mu/alpha arrays with N in [1,2] and optional matching nu.", mid);
                     throw std::runtime_error("Invalid hyperfoam material parameters");
                 }

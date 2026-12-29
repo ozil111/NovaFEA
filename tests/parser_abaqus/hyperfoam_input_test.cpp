@@ -163,6 +163,47 @@ TEST(HyperfoamInput, RejectsUnsupportedHyperfoamDeclarations) {
     }
 }
 
+TEST(HyperfoamInput, JsonNuMustBeArrayMatchingN) {
+    const auto parse_json = [](const std::string& name, const std::string& nu_field) {
+        const fs::path path = write_text(
+            name,
+            "{\"material\":[{\"mid\":1,\"typeid\":104,\"rho\":0.0,"
+            "\"mu\":[1.0],\"alpha\":[2.0]" + nu_field + "}]}");
+        DataContext ctx;
+        return JsonParser::parse(path.string(), ctx);
+    };
+
+    // Omitted nu is the only case that defaults each term to zero.
+    {
+        const fs::path path = write_text(
+            "hyperfoam_json_nu_omitted.json",
+            "{\"material\":[{\"mid\":1,\"typeid\":104,\"rho\":0.0,"
+            "\"mu\":[1.0],\"alpha\":[2.0]}]}");
+        DataContext ctx;
+        ASSERT_TRUE(JsonParser::parse(path.string(), ctx));
+        const entt::entity mat = hyperfoam_material(ctx.registry);
+        ASSERT_TRUE(mat != entt::null);
+        expect_terms(ctx.registry.get<Component::HyperfoamParams>(mat),
+                     {{1.0, 2.0, 0.0}});
+    }
+    {
+        const fs::path path = write_text(
+            "hyperfoam_json_nu_array.json",
+            "{\"material\":[{\"mid\":1,\"typeid\":104,\"rho\":0.0,"
+            "\"mu\":[1.0],\"alpha\":[2.0],\"nu\":[0.2]}]}");
+        DataContext ctx;
+        ASSERT_TRUE(JsonParser::parse(path.string(), ctx));
+        const entt::entity mat = hyperfoam_material(ctx.registry);
+        ASSERT_TRUE(mat != entt::null);
+        expect_terms(ctx.registry.get<Component::HyperfoamParams>(mat),
+                     {{1.0, 2.0, 0.2}});
+    }
+    EXPECT_FALSE(parse_json("hyperfoam_json_nu_scalar.json", ",\"nu\":0.2"));
+    EXPECT_FALSE(parse_json("hyperfoam_json_nu_empty.json", ",\"nu\":[]"));
+    EXPECT_FALSE(parse_json("hyperfoam_json_nu_short.json", ",\"nu\":[0.1,0.2]"));
+    EXPECT_FALSE(parse_json("hyperfoam_json_nu_null.json", ",\"nu\":null"));
+}
+
 TEST(HyperfoamPrepare, BindsTet4HyperfoamAndRejectsOtherCombinations) {
     const fs::path good = write_text(
         "hyperfoam_prepare_good.inp",
