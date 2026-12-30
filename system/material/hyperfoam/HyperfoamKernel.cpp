@@ -419,7 +419,19 @@ bool spatial_tangent(const Eigen::Matrix3d& F,
                     if (std::abs(x(a) - x(b_idx)) <= 1.0e-12 * scale) {
                         dd = p * std::pow(0.5 * (x(a) + x(b_idx)), p - 1.0);
                     } else {
-                        dd = (val[a] - val[b_idx]) / (x(a) - x(b_idx));
+                        const double xa = x(a);
+                        const double xb = x(b_idx);
+                        // (exp(alpha*la) - exp(alpha*lb)) / (xa - xb)
+                        // computed via expm1/log ratios to avoid cancellation
+                        // when alpha is small but the roots differ.
+                        const double log_ratio = (xa >= xb)
+                            ? std::log1p((xa - xb) / xb)
+                            : -std::log1p((xb - xa) / xa);
+                        const double u = alpha * 0.5 * log_ratio;
+                        const double num = (u >= 0.0)
+                            ? -val[a] * std::expm1(-u)
+                            : val[b_idx] * std::expm1(u);
+                        dd = num / (xa - xb);
                     }
                 }
                 if (!std::isfinite(dd)) {
