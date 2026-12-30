@@ -272,7 +272,7 @@ C++ 侧由 `tests/state/nonlinear_acceptance_test.cpp` 的
 `Semantics/Prepare.lean` 不导入 `Core/Support.lean`。实现通过布尔检查构造拒绝项，规格通过 `Needs`、`FamilyAllowed`、`MeshCompatible`、`MaterialSupported` 和 `ParamsSupported` 等规则描述合法组合。`resolve_according_to_declaration` 对照声明名字在注册表中的查找结果。两侧共享元数据、遗留名字推导、默认值及环境输入。切线和残差分开检查，`tangent_alone_is_required` 只去掉切线。
 
 - **公式和拓扑。** 准备按每个单元核对拓扑、节点数与积分规则。C3D8 与 C3D8I 接受 2（每方向）和 8（总点数）。以前 27 也能进入 8 点内核。C++ 用编译期断言保证注册名唯一，Lean 保留重名表的次序反例。`prepare_ignores_unrelated_formulation` 证明在表尾加入模型没有引用的名字不改变准备结果。
-- **本构。** Abaqus 输入解析完成后再把密度写入已声明的本构，允许密度卡前置或后置。没有本构或同时声明两个本构时拒绝。旧的 `oldMaterialCheck` 与直接调用 `bindElement` 的反例展示歧义材料如何在 C3D8 与 C3D8R 上选到不同内核。`prepared_hyperelastic_kernel` 证明当前表中成功准备的超弹单元使用 C3D8R 超弹内核。
+- **本构。** Abaqus 输入解析完成后再把密度写入已声明的本构，允许密度卡前置或后置。没有本构或同时声明两个本构时拒绝。旧的 `oldMaterialCheck` 与直接调用 `bindElement` 的反例展示歧义材料如何在 C3D8 与 C3D8R 上选到不同内核。`prepared_hyperelastic_kernel` 证明当前表中成功准备的超弹单元使用 C3D8R 或 C3D8 超弹内核。
 - **载荷。** `prepared_nodal_coverage` 证明每个定义都有平动分量和正目标数，计划绑定总数为目标数之和。C++ 按载荷实体核对，避免一个多节点定义掩盖另一个空定义。旧掩码解析会将 `rx` 中的 x 当成平动，准备阶段现拒绝这种载荷。基础加速度没有求解消费者，若 registry 中存在该组件则拒绝。JSON 未知载荷及 Abaqus 不支持的 GRAV 另有解析诊断。
 - **输出和未知量。** 当前实体单元使用节点平动自由度。自由度编号由环境提供，SPC 标记与编号同尺寸。`prepared_consumer_shape` 与 `consumer_no_fallback` 约束装配和单元结果提取使用计划中的实体绑定。时间和输出间隔若给出须为有限正数。检查间隔及绑定不保证写帧成功。
 

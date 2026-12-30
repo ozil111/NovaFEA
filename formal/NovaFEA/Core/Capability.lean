@@ -76,6 +76,8 @@ inductive NonlinearKernel
   | c3d8rHyperelastic
   | c3d8rHyperfoam
   | c3d8Full
+  | c3d8FullHyperelastic
+  | c3d8FullHyperfoam
   | c3d8iLinearElastic
   | tet4UL
   | tet4TL
@@ -223,7 +225,7 @@ def hasKinematicSupport (d : Definition) : Bool :=
 
 /-- 为已绑定的材料与运动学请求选择具体非线性内核与解析出的运动学公式。
     对应 C++ `formulation::nonlinear_kernel_for`：
-    - 无运动学组合表的公式只接受 `auto`，沿用其单一内核（C3D8R 超弹仍按材料选内核）；
+    - 无运动学组合表的公式只接受 `auto`，沿用其单一内核（C3D8R/C3D8 超弹仍按材料选内核）；
     - C3D4 在线弹性下支持 UL（缺省）和显式 UL，在 Hyperfoam 下支持 TL（缺省）和显式 TL；
       显式请求不在支持组合中时返回 `none`，不回退到默认值。 -/
 def selectNonlinearKernel (d : Definition) (m : MaterialFamilies)
@@ -235,6 +237,10 @@ def selectNonlinearKernel (d : Definition) (m : MaterialFamilies)
           some (.auto, .c3d8rHyperelastic)
         else if d.nonlinear == .c3d8rLinearElastic && m.hyperfoam then
           some (.auto, .c3d8rHyperfoam)
+        else if d.nonlinear == .c3d8Full && m.hyperelastic then
+          some (.auto, .c3d8FullHyperelastic)
+        else if d.nonlinear == .c3d8Full && m.hyperfoam then
+          some (.auto, .c3d8FullHyperfoam)
         else some (.auto, d.nonlinear)
     | _ => none
   else
@@ -324,7 +330,7 @@ def baseRegistry : Registry :=
   [ { name := .c3d8, topology := 308, nodes := 8, canonicalPoints := 8,
       provides := { linearStiffness := true, residual := true, tangent := true,
                     lumpedMass := true, internalForce := false },
-      materials := { linearElastic := true, hyperelastic := false, hyperfoam := false },
+      materials := { linearElastic := true, hyperelastic := true, hyperfoam := true },
       stiffness := .c3d8, mass := .hex8, internalForce := .none, nonlinear := .c3d8Full },
     { name := .c3d8i, topology := 308, nodes := 8, canonicalPoints := 8,
       provides := { linearStiffness := true, residual := true, tangent := true,

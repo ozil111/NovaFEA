@@ -24,9 +24,9 @@
 // spatial operators. Trial state carries per-IP Cauchy stress, LE and EVOL
 // in the existing C3D8FullLGState payload.
 //
-// First registered red tests: tests/element/c3d8_hyperelastic_test.cpp.
-// Implementation is not wired into prepare/assembly yet; both entry points
-// currently return eval_ok=false so the registered tests fail as intended.
+// First registered tests: tests/element/c3d8_hyperelastic_test.cpp.
+// Wired into prepare/assembly through NonlinearKernel::C3D8FullHyperelastic and
+// C3D8FullHyperfoam; trial state uses the existing C3D8FullLGState payload.
 // -------------------------------------------------------------------
 
 namespace c3d8_hyper {

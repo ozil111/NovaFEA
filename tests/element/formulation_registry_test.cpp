@@ -129,9 +129,18 @@ TEST(FormulationRegistry, CapabilitiesDecideAnalysisSupport) {
     EXPECT_FALSE(formulation::check(require("C3D20"), modal, true, false, false, &why));
     EXPECT_NE(why.find("lumped-mass"), std::string::npos);
 
-    // C3D8R supports hyperelasticity, C3D8 does not.
+    // C3D8R and C3D8 both support hyperelastic / hyperfoam materials.
     EXPECT_TRUE(formulation::check(require("C3D8R"), nonlinear, false, true, false, &why));
-    EXPECT_FALSE(formulation::check(require("C3D8"), nonlinear, false, true, false, &why));
+    EXPECT_TRUE(formulation::check(require("C3D8"), nonlinear, false, true, false, &why));
+    EXPECT_TRUE(formulation::check(require("C3D8"), nonlinear, false, false, true, &why));
+    EXPECT_EQ(formulation::nonlinear_kernel_for(
+                  require("C3D8"), false, true, false,
+                  formulation::KinematicFormulation::Auto, nullptr, nullptr, nullptr),
+              formulation::NonlinearKernel::C3D8FullHyperelastic);
+    EXPECT_EQ(formulation::nonlinear_kernel_for(
+                  require("C3D8"), false, false, true,
+                  formulation::KinematicFormulation::Auto, nullptr, nullptr, nullptr),
+              formulation::NonlinearKernel::C3D8FullHyperfoam);
     // C3D8I keeps the brick's lumped mass; only its stiffness is condensed.
     EXPECT_TRUE(formulation::check(require("C3D8I"), modal, true, false, false, &why));
     EXPECT_EQ(require("C3D8I").mass, formulation::MassKernel::Hex8);

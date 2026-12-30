@@ -309,10 +309,28 @@ theorem legacy_unrepresentable_rule_rejected :
 
 /-! ## 设计缺口一：材料家族歧义 -/
 
-/-- 只声明超弹的材料在 C3D8 上被拒绝：公式不实现超弹。 -/
-theorem hyperelastic_only_material_rejected_on_c3d8 :
+/-- 只声明超弹的材料在 C3D8 上被接受并绑定 C3D8 超弹内核（线性静力仍拒绝）。 -/
+theorem hyperelastic_only_material_accepted_on_c3d8 :
     accepted (prepare baseRegistry (model [elem 1 1 (.declared .c3d8 8) hyperMaterial])
-      .nonlinearStatic (readyEnv 24)) = false := by
+      .nonlinearStatic (readyEnv 24)) = true ∧
+    (bindElement baseRegistry (elem 1 1 (.declared .c3d8 8) hyperMaterial)).nonlinearKernel =
+      .c3d8FullHyperelastic := by
+  decide
+
+/-- 线性静力不接受只声明超弹的材料。 -/
+theorem hyperelastic_only_material_rejected_on_c3d8_linear_static :
+    accepted (prepare baseRegistry (model [elem 1 1 (.declared .c3d8 8) hyperMaterial])
+      .linearStatic (readyEnv 24)) = false := by
+  decide
+
+/-- Hyperfoam 在 C3D8 非线性静力下被接受并绑定 C3D8 Hyperfoam 内核。 -/
+theorem hyperfoam_material_accepted_on_c3d8 :
+    accepted (prepare baseRegistry
+      (model [elem 1 1 (.declared .c3d8 8) hyperfoamMaterial]) .nonlinearStatic
+      (readyEnv 24)) = true ∧
+    (bindElement baseRegistry
+      (elem 1 1 (.declared .c3d8 8) hyperfoamMaterial)).nonlinearKernel =
+      .c3d8FullHyperfoam := by
   decide
 
 /-- Hyperfoam 只允许在 C3D4 + 非线性静力下使用。 -/
@@ -468,11 +486,10 @@ theorem dual_material_rejected :
       .nonlinearStatic (readyEnv 24)) = true := by
   decide
 
-/-- 同一份歧义材料在 C3D8 上绑定线弹性内核（C3D8Full），
-    声明的超弹本构被静默丢弃。 -/
-theorem dual_material_binds_linear_kernel_on_c3d8 :
+/-- 同一份歧义材料在 C3D8 上同样绑定超弹内核（材料冲突仍由准备阶段拒绝）。 -/
+theorem dual_material_binds_hyperelastic_kernel_on_c3d8 :
     (bindElement baseRegistry (elem 1 1 (.declared .c3d8 8) dualMaterial)).nonlinearKernel =
-      .c3d8Full := by
+      .c3d8FullHyperelastic := by
   decide
 
 /-- 同一份歧义材料在 C3D8R 上却绑定超弹内核：内核选择依赖公式而不是材料声明。 -/
