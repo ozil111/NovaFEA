@@ -312,6 +312,29 @@ void bind_nonlinear_static_control(const entt::registry& registry,
         control.extrapolation.min_increment_ratio = ec->min_increment_ratio;
     }
 
+    // ---- UNSYMM 矩阵策略 ----
+    // 首版: 普通单步静力分析中 Auto 与 NO 对压力切线取对称 (算术平均),
+    // YES 保留完整导数。多步继承与其他自动切换条件另行验证。
+    if (const auto* uc = registry.try_get<Component::UnsymmControl>(analysis_entity)) {
+        switch (uc->mode) {
+            case Component::UnsymmMode::Auto:
+                control.unsymm.requested = UnsymmPolicy::Auto;
+                control.unsymm.use_full_pressure_tangent = false;
+                break;
+            case Component::UnsymmMode::Symmetric:
+                control.unsymm.requested = UnsymmPolicy::Symmetric;
+                control.unsymm.use_full_pressure_tangent = false;
+                break;
+            case Component::UnsymmMode::Unsymmetric:
+                control.unsymm.requested = UnsymmPolicy::Unsymmetric;
+                control.unsymm.use_full_pressure_tangent = true;
+                break;
+            default:
+                reject("unknown UNSYMM matrix policy (expected Auto, NO or YES)");
+                return;
+        }
+    }
+
     // ---- 精确输出时刻 ----
     if (const auto* times = registry.try_get<Component::ExactOutputTimes>(analysis_entity)) {
         for (const double interval : times->intervals) {

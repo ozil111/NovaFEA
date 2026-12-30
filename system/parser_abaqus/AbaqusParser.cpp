@@ -1568,6 +1568,28 @@ void process_step(const AbaqusBlock& block,
     ctx.registry.emplace_or_replace<Component::ExtrapolationControl>(
         analysis_e, extrapolation);
 
+    // UNSYMM: 缺省 Auto / NO (对称) / YES (非对称) 三态; 显式非法值报错。
+    Component::UnsymmControl unsymm;
+    {
+        auto uit = block.params.find("UNSYMM");
+        if (uit != block.params.end()) {
+            const std::string val = to_upper(uit->second);
+            if (val == "YES" || val == "ON" || val == "TRUE") {
+                unsymm.mode = Component::UnsymmMode::Unsymmetric;
+            } else if (val == "NO" || val == "OFF" || val == "FALSE") {
+                unsymm.mode = Component::UnsymmMode::Symmetric;
+            } else {
+                model::diagnostics(ctx.registry).add(
+                    model::Severity::Error,
+                    "*STEP (line " + std::to_string(block.line) + ")",
+                    "step " + name,
+                    "*STEP, UNSYMM=" + uit->second +
+                        " is not valid; expected YES or NO");
+            }
+        }
+    }
+    ctx.registry.emplace_or_replace<Component::UnsymmControl>(analysis_e, unsymm);
+
     for (const auto& sub : sub_blocks) {
         if (sub.keyword == "DYNAMIC") {
             // Check for EXPLICIT flag

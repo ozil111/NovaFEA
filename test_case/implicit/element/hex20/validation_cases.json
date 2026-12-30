@@ -80,14 +80,14 @@
             "baseline": "./implicit/element/hex20/t01_uniaxial/t01_uniaxial_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t01_uniaxial/t01_uniaxial_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t01_uniaxial/t01_uniaxial_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t01_uniaxial/t01_uniaxial_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -173,14 +173,14 @@
             "baseline": "./implicit/element/hex20/t02_e11/t02_e11_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e11/t02_e11_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e11/t02_e11_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e11/t02_e11_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -266,14 +266,14 @@
             "baseline": "./implicit/element/hex20/t02_e22/t02_e22_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e22/t02_e22_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e22/t02_e22_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e22/t02_e22_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -359,14 +359,14 @@
             "baseline": "./implicit/element/hex20/t02_e33/t02_e33_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e33/t02_e33_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e33/t02_e33_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e33/t02_e33_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -452,14 +452,14 @@
             "baseline": "./implicit/element/hex20/t02_e12/t02_e12_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e12/t02_e12_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e12/t02_e12_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e12/t02_e12_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -545,14 +545,14 @@
             "baseline": "./implicit/element/hex20/t02_e13/t02_e13_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e13/t02_e13_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e13/t02_e13_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e13/t02_e13_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -638,14 +638,14 @@
             "baseline": "./implicit/element/hex20/t02_e23/t02_e23_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e23/t02_e23_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e23/t02_e23_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e23/t02_e23_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -731,14 +731,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_tx/t03_rbm_tx_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_tx/t03_rbm_tx_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_tx/t03_rbm_tx_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_tx/t03_rbm_tx_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -824,14 +824,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_ty/t03_rbm_ty_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_ty/t03_rbm_ty_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_ty/t03_rbm_ty_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_ty/t03_rbm_ty_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -917,14 +917,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_tz/t03_rbm_tz_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_tz/t03_rbm_tz_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_tz/t03_rbm_tz_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_tz/t03_rbm_tz_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -1010,14 +1010,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_rx/t03_rbm_rx_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_rx/t03_rbm_rx_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_rx/t03_rbm_rx_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_rx/t03_rbm_rx_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -1103,14 +1103,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_ry/t03_rbm_ry_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_ry/t03_rbm_ry_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_ry/t03_rbm_ry_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_ry/t03_rbm_ry_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -1196,14 +1196,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_rz/t03_rbm_rz_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_rz/t03_rbm_rz_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_rz/t03_rbm_rz_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_rz/t03_rbm_rz_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -1289,14 +1289,14 @@
             "baseline": "./implicit/element/hex20/t04_nonuniform/t04_nonuniform_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t04_nonuniform/t04_nonuniform_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t04_nonuniform/t04_nonuniform_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t04_nonuniform/t04_nonuniform_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -1382,14 +1382,14 @@
             "baseline": "./implicit/element/hex20/t05_e11_skew/t05_e11_skew_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t05_e11_skew/t05_e11_skew_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t05_e11_skew/t05_e11_skew_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t05_e11_skew/t05_e11_skew_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -1475,14 +1475,14 @@
             "baseline": "./implicit/element/hex20/t05_e11_warp/t05_e11_warp_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t05_e11_warp/t05_e11_warp_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t05_e11_warp/t05_e11_warp_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t05_e11_warp/t05_e11_warp_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -1568,14 +1568,14 @@
             "baseline": "./implicit/element/hex20/t05_nonuniform_skew/t05_nonuniform_skew_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t05_nonuniform_skew/t05_nonuniform_skew_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t05_nonuniform_skew/t05_nonuniform_skew_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t05_nonuniform_skew/t05_nonuniform_skew_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -1661,14 +1661,14 @@
             "baseline": "./implicit/element/hex20/t05_nonuniform_warp/t05_nonuniform_warp_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t05_nonuniform_warp/t05_nonuniform_warp_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t05_nonuniform_warp/t05_nonuniform_warp_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t05_nonuniform_warp/t05_nonuniform_warp_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -1754,14 +1754,14 @@
             "baseline": "./implicit/element/hex20/t06_patch/t06_patch_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t06_patch/t06_patch_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t06_patch/t06_patch_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t06_patch/t06_patch_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -1847,14 +1847,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_s1/t07_dload_s1_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s1/t07_dload_s1_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s1/t07_dload_s1_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s1/t07_dload_s1_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -1940,14 +1940,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_s2/t07_dload_s2_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s2/t07_dload_s2_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s2/t07_dload_s2_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s2/t07_dload_s2_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -2033,14 +2033,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_s3/t07_dload_s3_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s3/t07_dload_s3_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s3/t07_dload_s3_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s3/t07_dload_s3_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -2126,14 +2126,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_s4/t07_dload_s4_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s4/t07_dload_s4_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s4/t07_dload_s4_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s4/t07_dload_s4_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -2219,14 +2219,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_s5/t07_dload_s5_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s5/t07_dload_s5_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s5/t07_dload_s5_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s5/t07_dload_s5_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -2312,14 +2312,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_s6/t07_dload_s6_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s6/t07_dload_s6_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s6/t07_dload_s6_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s6/t07_dload_s6_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -2405,14 +2405,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_warp/t07_dload_warp_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_warp/t07_dload_warp_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_warp/t07_dload_warp_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_warp/t07_dload_warp_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -2498,14 +2498,14 @@
             "baseline": "./implicit/element/hex20/t08_bend_l2/t08_bend_l2_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t08_bend_l2/t08_bend_l2_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t08_bend_l2/t08_bend_l2_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t08_bend_l2/t08_bend_l2_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -2591,14 +2591,14 @@
             "baseline": "./implicit/element/hex20/t08_bend_l4/t08_bend_l4_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t08_bend_l4/t08_bend_l4_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t08_bend_l4/t08_bend_l4_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t08_bend_l4/t08_bend_l4_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -2684,14 +2684,14 @@
             "baseline": "./implicit/element/hex20/t08_bend_l8/t08_bend_l8_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t08_bend_l8/t08_bend_l8_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t08_bend_l8/t08_bend_l8_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t08_bend_l8/t08_bend_l8_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -2778,14 +2778,14 @@
             "baseline": "./implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t01_uniaxial_lg/t01_uniaxial_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -2872,14 +2872,14 @@
             "baseline": "./implicit/element/hex20/t02_e11_lg/t02_e11_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e11_lg/t02_e11_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e11_lg/t02_e11_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e11_lg/t02_e11_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -2966,14 +2966,14 @@
             "baseline": "./implicit/element/hex20/t02_e22_lg/t02_e22_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e22_lg/t02_e22_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e22_lg/t02_e22_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e22_lg/t02_e22_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -3060,14 +3060,14 @@
             "baseline": "./implicit/element/hex20/t02_e33_lg/t02_e33_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e33_lg/t02_e33_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e33_lg/t02_e33_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e33_lg/t02_e33_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -3154,14 +3154,14 @@
             "baseline": "./implicit/element/hex20/t02_e12_lg/t02_e12_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e12_lg/t02_e12_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e12_lg/t02_e12_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e12_lg/t02_e12_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -3248,14 +3248,14 @@
             "baseline": "./implicit/element/hex20/t02_e13_lg/t02_e13_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e13_lg/t02_e13_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e13_lg/t02_e13_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e13_lg/t02_e13_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -3342,14 +3342,14 @@
             "baseline": "./implicit/element/hex20/t02_e23_lg/t02_e23_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t02_e23_lg/t02_e23_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t02_e23_lg/t02_e23_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t02_e23_lg/t02_e23_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -3436,14 +3436,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_tx_lg/t03_rbm_tx_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -3530,14 +3530,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_ty_lg/t03_rbm_ty_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -3624,14 +3624,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_tz_lg/t03_rbm_tz_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -3718,14 +3718,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_rx_lg/t03_rbm_rx_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -3812,14 +3812,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_ry_lg/t03_rbm_ry_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -3906,14 +3906,14 @@
             "baseline": "./implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t03_rbm_rz_lg/t03_rbm_rz_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-10
           }
         ]
@@ -4000,14 +4000,14 @@
             "baseline": "./implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t04_nonuniform_lg/t04_nonuniform_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -4094,14 +4094,14 @@
             "baseline": "./implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t05_e11_skew_lg/t05_e11_skew_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -4188,14 +4188,14 @@
             "baseline": "./implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t05_e11_warp_lg/t05_e11_warp_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -4282,14 +4282,14 @@
             "baseline": "./implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t05_nonuniform_skew_lg/t05_nonuniform_skew_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -4376,14 +4376,14 @@
             "baseline": "./implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t05_nonuniform_warp_lg/t05_nonuniform_warp_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -4470,14 +4470,14 @@
             "baseline": "./implicit/element/hex20/t06_patch_lg/t06_patch_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t06_patch_lg/t06_patch_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t06_patch_lg/t06_patch_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t06_patch_lg/t06_patch_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -4485,7 +4485,7 @@
     },
     {
       "name": "element_hex20_t07_dload_s1_lg",
-      "description": "LG(NLGEOM) 变体：同 t07_dload_s1 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "description": "C3D20 S1 随动压力，单增量首次牛顿修正对照 Abaqus 默认矩阵策略。",
       "tags": [
         "hex20",
         "element",
@@ -4494,7 +4494,8 @@
         "single-element",
         "validation",
         "t07",
-        "hex20LG"
+        "hex20LG",
+        "pressure_tangent"
       ],
       "variables": {
         "python": "python",
@@ -4505,7 +4506,8 @@
           "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg.jsonc",
           "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg.vtk",
           "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
-          "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv"
+          "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv",
+          "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_increments.csv"
         ],
         "steps": [
           {
@@ -4514,7 +4516,9 @@
               "tools/run_abaqus_benchmark.py",
               "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg.inp",
               "--extractor-dir",
-              "{extractor_dir}"
+              "{extractor_dir}",
+              "--element-fields",
+              "S,LE,EVOL"
             ],
             "timeout": 900,
             "expected": {
@@ -4552,7 +4556,8 @@
             "expected": {
               "return_code": 0,
               "output_contains": [
-                "Application finished successfully"
+                "Application finished successfully",
+                "Increment 1 converged in 1 iteration(s)."
               ]
             }
           }
@@ -4561,18 +4566,36 @@
       "expected": {
         "compare_files": [
           {
+            "baseline": "./tools/benchmark/one_iteration.csv",
+            "actual": "./implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_increments.csv",
+            "type": "csv",
+            "rtol": 0,
+            "atol": 0
+          },
+          {
             "baseline": "./implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
-            "atol": 1e-08
+            "rtol": 1e-5,
+            "atol": 1e-12
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv",
-            "type": "csv",
-            "rtol": 0.02,
-            "atol": 0.01
+            "type": "element_fields",
+            "rtol": 1e-5,
+            "atol": 1e-06,
+            "channels": {
+              "S": {
+                "atol": 1e-06
+              },
+              "LE": {
+                "atol": 1e-12
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
           }
         ]
       }
@@ -4658,14 +4681,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s2_lg/t07_dload_s2_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -4752,14 +4775,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s3_lg/t07_dload_s3_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -4846,14 +4869,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s4_lg/t07_dload_s4_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -4940,14 +4963,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s5_lg/t07_dload_s5_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -5034,14 +5057,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s6_lg/t07_dload_s6_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -5128,14 +5151,14 @@
             "baseline": "./implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_warp_lg/t07_dload_warp_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -5222,14 +5245,14 @@
             "baseline": "./implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t08_bend_l2_lg/t08_bend_l2_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -5316,14 +5339,14 @@
             "baseline": "./implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t08_bend_l4_lg/t08_bend_l4_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
           }
         ]
@@ -5410,15 +5433,132 @@
             "baseline": "./implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg_disp.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 1e-08
           },
           {
             "baseline": "./implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t08_bend_l8_lg/t08_bend_l8_lg_elements.csv",
             "type": "csv",
-            "rtol": 0.02,
+            "rtol": 1e-5,
             "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s1_lg_unsymm",
+      "description": "C3D20 S1 随动压力，单增量首次牛顿修正对照 Abaqus UNSYMM=YES。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "validation",
+        "t07",
+        "hex20LG",
+        "pressure_tangent"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.jsonc",
+          "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.vtk",
+          "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_disp.csv",
+          "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_elements.csv",
+          "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_increments.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "S,LE,EVOL"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t07_dload_s1_lg_unsymm/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.jsonc",
+              "--output",
+              "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully",
+                "Increment 1 converged in 1 iteration(s)."
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./tools/benchmark/one_iteration.csv",
+            "actual": "./implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_increments.csv",
+            "type": "csv",
+            "rtol": 0,
+            "atol": 0
+          },
+          {
+            "baseline": "./implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_disp.csv",
+            "actual": "./implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_disp.csv",
+            "type": "csv",
+            "rtol": 1e-5,
+            "atol": 1e-12
+          },
+          {
+            "baseline": "./implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_elements.csv",
+            "actual": "./implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_elements.csv",
+            "type": "element_fields",
+            "rtol": 1e-5,
+            "atol": 1e-06,
+            "channels": {
+              "S": {
+                "atol": 1e-06
+              },
+              "LE": {
+                "atol": 1e-12
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
           }
         ]
       }

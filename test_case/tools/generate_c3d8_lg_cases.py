@@ -828,6 +828,16 @@ def main():
     add_lg11()
     add_lg12()
 
+    import gen_c3d8_element_cases as linear
+    import pressure_tangent_cases as pressure
+    source = next(c for c in linear.CASES if c["name"] == "t07_dload_s1")
+    for name in (pressure.DEFAULT, pressure.UNSYMM):
+        step = "NLGEOM = YES" + (", UNSYMM=YES" if name == pressure.UNSYMM else "")
+        inp = linear.render_single_inp(dict(source, name=name)).replace("NLGEOM = NO", step)
+        inp = inp.replace("*OUTPUT, HISTORY", "*OUTPUT, FIELD\n*ELEMENT OUTPUT\nEVOL\n*OUTPUT, HISTORY")
+        register(name, source["desc"], ["t07"], inp, element_fields="S,LE,EVOL")
+        pressure.configure(CASES[-1], "C3D8", name)
+
     SUITE_DIR.mkdir(parents=True, exist_ok=True)
     for case in CASES:
         case_id = case['name'].replace('element_c3d8_lg_', '', 1)

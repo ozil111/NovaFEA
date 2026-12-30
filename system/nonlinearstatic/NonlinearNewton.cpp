@@ -103,7 +103,8 @@ NewtonAttemptResult run_newton_attempt(
     double t_new,
     double endtime,
     const ConvergenceCriteria* criteria,
-    const PredictorControl* predictor) {
+    const PredictorControl* predictor,
+    bool use_full_pressure_tangent) {
     NewtonAttemptResult result;
     const bool use_abaqus_criteria = (criteria != nullptr);
     const bool has_mortar_tie = (tie_transform != nullptr);
@@ -371,7 +372,13 @@ NewtonAttemptResult run_newton_attempt(
         if (!s.force_derivative.empty()) {
             AssemblySystem::SparseMatrix D(ndof, ndof);
             D.setFromTriplets(s.force_derivative.begin(), s.force_derivative.end());
-            s.K -= D;
+            if (use_full_pressure_tangent) {
+                s.K -= D;
+            } else {
+                AssemblySystem::SparseMatrix Dt = D.transpose();
+                AssemblySystem::SparseMatrix Dsym = 0.5 * (D + Dt);
+                s.K -= Dsym;
+            }
         }
         bool linear_solve_ok = false;
         if (has_mortar_tie) {
@@ -415,7 +422,8 @@ NewtonAttemptResult run_newton_attempt(
                 reduce_to_free(s.K, old_to_free, nfree);
             linear_solve_ok = solve_reduced(Kff, rhs, du_free,
                                             has_mortar_contact ||
-                                                !s.force_derivative.empty());
+                                                (!s.force_derivative.empty() &&
+                                                 use_full_pressure_tangent));
         }
         if (!linear_solve_ok) {
             spdlog::warn("NonlinearStatic: linear solve failed.");

@@ -620,6 +620,15 @@ bool AbaqusExporter::save(const std::string& filepath, DataContext& data_context
                     registry.get<Component::ExtrapolationControl>(a).enabled;
                 out << ", EXTRAPOLATION=" << (extrapolate ? "LINEAR" : "NO");
             }
+            // *STEP, UNSYMM 只在显式 NO/YES 时写出; Auto 缺省不写, 保持往返一致。
+            if (registry.all_of<Component::UnsymmControl>(a)) {
+                const auto mode = registry.get<Component::UnsymmControl>(a).mode;
+                if (mode == Component::UnsymmMode::Unsymmetric) {
+                    out << ", UNSYMM=YES";
+                } else if (mode == Component::UnsymmMode::Symmetric) {
+                    out << ", UNSYMM=NO";
+                }
+            }
             out << "\n";
 
             if (is_static) {

@@ -132,6 +132,8 @@ void accumulate_average_flux(const ConvergenceCriteria& criteria, double q_bar,
  * @param criteria Abaqus 公开收敛判据; null 表示沿用求解器原有紧容差判据
  *                 (此时收敛判定仍在应用修正之前, 收敛时不应用最后一次校正)
  * @param predictor 增量初值外推输入; null 表示不外推
+ * @param use_full_pressure_tangent true 时压力切线使用完整非对称导数;
+ *        false 时取算术平均 (D + D^T) / 2 后参与有效刚度与对称求解
  */
 NewtonAttemptResult run_newton_attempt(
     entt::registry& registry,
@@ -146,6 +148,7 @@ NewtonAttemptResult run_newton_attempt(
     double t_new,
     double endtime,
     const ConvergenceCriteria* criteria = nullptr,
-    const PredictorControl* predictor = nullptr);
+    const PredictorControl* predictor = nullptr,
+    bool use_full_pressure_tangent = false);
 
 }  // namespace nonlinearstatic

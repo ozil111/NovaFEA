@@ -120,6 +120,21 @@ namespace Component {
     };
 
     /**
+     * @brief *STEP, UNSYMM 的矩阵存储策略 (三态)
+     * @details Auto 表示 *STEP 未给出 UNSYMM; Symmetric 对应 UNSYMM=NO;
+     *          Unsymmetric 对应 UNSYMM=YES。缺省与显式 NO 必须保留区别。
+     */
+    enum class UnsymmMode {
+        Auto = 0,
+        Symmetric = 1,
+        Unsymmetric = 2,
+    };
+
+    struct UnsymmControl {
+        UnsymmMode mode = UnsymmMode::Auto;
+    };
+
+    /**
      * @brief 精确输出时刻请求 (*OUTPUT 的 TIME INTERVAL)
      */
     struct ExactOutputTimes {

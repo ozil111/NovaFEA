@@ -134,6 +134,19 @@ struct ExtrapolationControl {
     double min_increment_ratio = 0.1;
 };
 
+/// *STEP, UNSYMM 的请求策略 (三态) 与本分析步解析后的有效压力切线策略。
+enum class UnsymmPolicy {
+    Auto,
+    Symmetric,
+    Unsymmetric,
+};
+
+struct UnsymmControl {
+    UnsymmPolicy requested = UnsymmPolicy::Auto;
+    /// 压力切线是否使用完整 (非对称) 导数; false 时压力切线取算术平均。
+    bool use_full_pressure_tangent = false;
+};
+
 /// 用户声明的精确输出时刻间隔 (*OUTPUT, TIME INTERVAL; 空表示无此要求)。
 struct ExactOutputTimes {
     std::vector<double> intervals;
@@ -144,6 +157,7 @@ struct NonlinearStaticControl {
     IncrementControl increment;
     ConvergenceControl convergence;
     ExtrapolationControl extrapolation;
+    UnsymmControl unsymm;
     ExactOutputTimes output_times;
 };
 

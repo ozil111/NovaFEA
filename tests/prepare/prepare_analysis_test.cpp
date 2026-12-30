@@ -769,6 +769,44 @@ TEST(PrepareAnalysis, DeclaresGeometryStressSourceSupportPerKernel) {
     EXPECT_TRUE(binding->geometry_stress_source_supported);
 }
 
+TEST(PrepareAnalysis, ResolvesUnsymmPressureTangentPolicy) {
+    using Kind = formulation::AnalysisKind;
+    {
+        NonlinearFixture fixture = make_nonlinear_fixture();
+        const prepare::Result result = prepare::prepare(fixture.data, Kind::NonlinearStatic);
+        ASSERT_TRUE(result.ok) << (result.errors.empty() ? "" : result.errors.front());
+        const prepare::SolvePlan* plan = prepare::plan(fixture.data.registry);
+        ASSERT_NE(plan, nullptr);
+        EXPECT_EQ(plan->nonlinear_static.unsymm.requested, prepare::UnsymmPolicy::Auto);
+        EXPECT_FALSE(plan->nonlinear_static.unsymm.use_full_pressure_tangent);
+    }
+    {
+        NonlinearFixture fixture = make_nonlinear_fixture();
+        fixture.data.registry.emplace<Component::UnsymmControl>(
+            fixture.analysis,
+            Component::UnsymmControl{Component::UnsymmMode::Symmetric});
+        const prepare::Result result = prepare::prepare(fixture.data, Kind::NonlinearStatic);
+        ASSERT_TRUE(result.ok) << (result.errors.empty() ? "" : result.errors.front());
+        const prepare::SolvePlan* plan = prepare::plan(fixture.data.registry);
+        ASSERT_NE(plan, nullptr);
+        EXPECT_EQ(plan->nonlinear_static.unsymm.requested, prepare::UnsymmPolicy::Symmetric);
+        EXPECT_FALSE(plan->nonlinear_static.unsymm.use_full_pressure_tangent);
+    }
+    {
+        NonlinearFixture fixture = make_nonlinear_fixture();
+        fixture.data.registry.emplace<Component::UnsymmControl>(
+            fixture.analysis,
+            Component::UnsymmControl{Component::UnsymmMode::Unsymmetric});
+        const prepare::Result result = prepare::prepare(fixture.data, Kind::NonlinearStatic);
+        ASSERT_TRUE(result.ok) << (result.errors.empty() ? "" : result.errors.front());
+        const prepare::SolvePlan* plan = prepare::plan(fixture.data.registry);
+        ASSERT_NE(plan, nullptr);
+        EXPECT_EQ(plan->nonlinear_static.unsymm.requested,
+                  prepare::UnsymmPolicy::Unsymmetric);
+        EXPECT_TRUE(plan->nonlinear_static.unsymm.use_full_pressure_tangent);
+    }
+}
+
 TEST(PrepareAnalysis, RejectsTopologyAndIntegrationMismatch) {
     auto f = make_nonlinear_fixture();
     auto& r = f.data.registry;

@@ -1984,6 +1984,22 @@ void JsonParser::parse_analysis(const nlohmann::json& j, entt::registry& registr
             }
             registry.emplace_or_replace<Component::ExtrapolationControl>(e, ec);
         }
+        // *STEP, UNSYMM: 缺省键表示 Auto; 布尔 false/true 对应 NO/YES。
+        // 类型非法时记录 Error, 不静默降级为 Auto。
+        if (a.contains("unsymm")) {
+            if (a["unsymm"].is_boolean()) {
+                Component::UnsymmControl uc;
+                uc.mode = a["unsymm"].get<bool>()
+                    ? Component::UnsymmMode::Unsymmetric
+                    : Component::UnsymmMode::Symmetric;
+                registry.emplace_or_replace<Component::UnsymmControl>(e, uc);
+            } else {
+                model::diagnostics(registry).add(
+                    model::Severity::Error, analysis_where + ".unsymm",
+                    "analysis " + std::to_string(aid),
+                    "unsymm must be a boolean (true = YES, false = NO)");
+            }
+        }
         // 精确输出时刻要求: 缺省时模型没有该要求, 求解流程不按输出时刻截断步长。
         // 非法间隔不得静默过滤: 声明了却不被兑现会让增量序列与结果采样偏离模型。
         if (a.contains("output_time_intervals")) {

@@ -39,6 +39,10 @@ def is_abaqus_step(step):
         'run_abaqus_benchmark' in str(a) for a in args)
 
 
+def is_abaqus_output(rel):
+    return '_abaqus_' in Path(rel).name
+
+
 def regression_compare(spec, case_name):
     actual = spec['actual']
     # "./implicit/element/c3d8_lg/<dir>/<base>_abaqus_disp.csv" -> frozen NovaFEA output.
@@ -53,6 +57,13 @@ def regression_compare(spec, case_name):
     return out
 
 
+def regression_compares(src, name):
+    # 回归不运行 Abaqus；由 Abaqus 生成的输入/增量产物不进入回归比较。
+    return [regression_compare(s, name)
+            for s in src.get('expected', {}).get('compare_files', [])
+            if not is_abaqus_output(s['actual'])]
+
+
 def main():
     validation = json.loads(
         (SUITE_DIR / 'validation_cases.json').read_text(encoding='utf-8'))
@@ -65,19 +76,20 @@ def main():
         desc = ' '.join(filter(None, (src.get('description', ''), REG_NOTE)))
         steps = [s for s in src['execution']['steps'] if not is_abaqus_step(s)]
         dropped = len(src['execution']['steps']) - len(steps)
-        compares = [regression_compare(s, name)
-                    for s in src.get('expected', {}).get('compare_files', [])]
+        compares = regression_compares(src, name)
         if any(s.get('type') == 'element_fields' for s in src.get('expected', {}).get('compare_files', [])):
             print(f'{name}: element_fields -> csv rtol=1e-5 atol=1e-8')
         print(f'{name}: dropped {dropped} abaqus step(s), '
               f'{len(compares)} compare file(s)')
+        outputs = [o for o in src['execution']['outputs']
+                   if not is_abaqus_output(o)]
         cases.append({
             'name': name,
             'description': desc,
             'tags': tags,
             'variables': {'python': 'python',
                           'solver': '../bin/Release/NovaFEA_app'},
-            'execution': {'outputs': src['execution']['outputs'],
+            'execution': {'outputs': outputs,
                           'steps': steps},
             'expected': {'compare_files': compares},
         })
