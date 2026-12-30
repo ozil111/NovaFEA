@@ -38,19 +38,90 @@ namespace {
 
 using Eigen::Matrix3d;
 using Vec6 = Eigen::Matrix<double, 6, 1>;
-using Mat6 = Eigen::Matrix<double, 6, 6>;
 using Mat24 = Eigen::Matrix<double, 24, 24>;
 using Mat13 = Eigen::Matrix<double, 13, 13>;
-using Mat6x13 = Eigen::Matrix<double, 6, 13>;
 using Vec13 = Eigen::Matrix<double, 13, 1>;
 // 解析切线的 37 自由度布局: u(24) | 增强主模态 q_p(9) | 增强体积模态 q_v(4)
-using Mat37 = Eigen::Matrix<double, 37, 37>;
-using Mat6x37 = Eigen::Matrix<double, 6, 37>;
+using Mat37 = Eigen::Matrix<double, 37, 37, Eigen::RowMajor>;
 using Mat24x13 = Eigen::Matrix<double, 24, 13>;
 using Mat13x24 = Eigen::Matrix<double, 13, 24>;
 namespace ld = element::large_deformation;
 
 using namespace element::hex8;
+
+// Cayley 旋转 dR = (I - W/2)^-1 (I + W/2), W = skew(h), 用闭式展开
+// R = I + (W + 0.5 W²)/(1 + |w|²/4) 计算 (与 element::large_deformation::
+// cayley_rotation 代数等价, 省去两次矩阵求逆乘积)。
+inline Matrix3d cayley_rotation_inline(const Matrix3d& h) {
+    const double w01 = 0.5 * (h(0, 1) - h(1, 0));
+    const double w02 = 0.5 * (h(0, 2) - h(2, 0));
+    const double w12 = 0.5 * (h(1, 2) - h(2, 1));
+    const double inv = 1.0 / (1.0 + 0.25 * (w01 * w01 + w02 * w02
+                                            + w12 * w12));
+    Matrix3d r;
+    r(0, 0) = 1.0 - 0.5 * inv * (w01 * w01 + w02 * w02);
+    r(0, 1) = inv * (w01 - 0.5 * w02 * w12);
+    r(0, 2) = inv * (w02 + 0.5 * w01 * w12);
+    r(1, 0) = inv * (-w01 - 0.5 * w02 * w12);
+    r(1, 1) = 1.0 - 0.5 * inv * (w01 * w01 + w12 * w12);
+    r(1, 2) = inv * (w12 - 0.5 * w01 * w02);
+    r(2, 0) = inv * (-w02 + 0.5 * w01 * w12);
+    r(2, 1) = inv * (-w12 - 0.5 * w01 * w02);
+    r(2, 2) = 1.0 - 0.5 * inv * (w02 * w02 + w12 * w12);
+    return r;
+}
+
+// 3×3 矩阵显式逆 (使用已知正 det); 避免重复行列式计算。
+inline void invert3x3_known_det(const Matrix3d& a, double det, Matrix3d& inv) {
+    const double inv_det = 1.0 / det;
+    const double c00 = a(1, 1) * a(2, 2) - a(1, 2) * a(2, 1);
+    const double c01 = a(1, 2) * a(2, 0) - a(1, 0) * a(2, 2);
+    const double c02 = a(1, 0) * a(2, 1) - a(1, 1) * a(2, 0);
+    const double c10 = a(0, 2) * a(2, 1) - a(0, 1) * a(2, 2);
+    const double c11 = a(0, 0) * a(2, 2) - a(0, 2) * a(2, 0);
+    const double c12 = a(0, 1) * a(2, 0) - a(0, 0) * a(2, 1);
+    const double c20 = a(0, 1) * a(1, 2) - a(0, 2) * a(1, 1);
+    const double c21 = a(0, 2) * a(1, 0) - a(0, 0) * a(1, 2);
+    const double c22 = a(0, 0) * a(1, 1) - a(0, 1) * a(1, 0);
+    inv(0, 0) = c00 * inv_det;
+    inv(0, 1) = c10 * inv_det;
+    inv(0, 2) = c20 * inv_det;
+    inv(1, 0) = c01 * inv_det;
+    inv(1, 1) = c11 * inv_det;
+    inv(1, 2) = c21 * inv_det;
+    inv(2, 0) = c02 * inv_det;
+    inv(2, 1) = c12 * inv_det;
+    inv(2, 2) = c22 * inv_det;
+}
+
+// 3×3 矩阵显式逆与行列式 (一次余子式展开同时得到 det 与 adjugate/det),
+// 要求 det 有限且为正; 不满足时返回 false 且不写 inv。
+inline bool invert3x3_positive(const Matrix3d& a, Matrix3d& inv, double& det) {
+    const double c00 = a(1, 1) * a(2, 2) - a(1, 2) * a(2, 1);
+    const double c01 = a(1, 2) * a(2, 0) - a(1, 0) * a(2, 2);
+    const double c02 = a(1, 0) * a(2, 1) - a(1, 1) * a(2, 0);
+    det = a(0, 0) * c00 + a(0, 1) * c01 + a(0, 2) * c02;
+    if (!std::isfinite(det) || det <= 0.0) {
+        return false;
+    }
+    const double c10 = a(0, 2) * a(2, 1) - a(0, 1) * a(2, 2);
+    const double c11 = a(0, 0) * a(2, 2) - a(0, 2) * a(2, 0);
+    const double c12 = a(0, 1) * a(2, 0) - a(0, 0) * a(2, 1);
+    const double c20 = a(0, 1) * a(1, 2) - a(0, 2) * a(1, 1);
+    const double c21 = a(0, 2) * a(1, 0) - a(0, 0) * a(1, 2);
+    const double c22 = a(0, 0) * a(1, 1) - a(0, 1) * a(1, 0);
+    const double inv_det = 1.0 / det;
+    inv(0, 0) = c00 * inv_det;
+    inv(0, 1) = c10 * inv_det;
+    inv(0, 2) = c20 * inv_det;
+    inv(1, 0) = c01 * inv_det;
+    inv(1, 1) = c11 * inv_det;
+    inv(1, 2) = c21 * inv_det;
+    inv(2, 0) = c02 * inv_det;
+    inv(2, 1) = c12 * inv_det;
+    inv(2, 2) = c22 * inv_det;
+    return true;
+}
 
 // 内部自由度凝聚的不动点迭代上限与收敛准则（相对 max|Δq| 的变化量）。
 // 中点梯度 L、增强应变矩阵 C 与旋转 dR 都依赖 Δq，需迭代到自洽；
@@ -66,67 +137,134 @@ constexpr double kCondenseResTol = 1.0e-8;
 constexpr double kCondenseResNoise = 1.0e2;
 
 // -------------------------------------------------------------------
-// 任一构形 x (node-major 24 double) 在参数坐标处的 Jacobian 与物理梯度。
-// 物理梯度: grad(A,i) = ∂N_A/∂x_i = Σ_j J^{-1}(j,i) · ∂N_A/∂ξ_j。
-// detJ 非有限/非正或相对 Hadamard 上界近奇异时返回 false。
+// 任一构形 x (node-major 24 double) 的几何采样。
+// 17 个采样点 (中心 + 8 高斯点 + 8 角点) 的形函数导数预计算一次, 顺序与
+// element::hex8::geometry_spec() 一致; 一次遍历同时完成几何检查并缓存
+// 高斯点梯度/detJ 与中心 Jacobian (不相容模式梯度用), 避免重复计算。
+// 归一化、判据与公共 check_element 相同; 检查失败时回退到公共
+// check_geometry_configuration, 保留原有失败诊断语义。
 // -------------------------------------------------------------------
-bool config_gradients(const double* x, double xi, double eta, double zeta,
-                      double (&grad)[8][3], double& detJ) {
-    double dNdxi[8], dNdeta[8], dNdzeta[8];
-    shape_derivatives(xi, eta, zeta, dNdxi, dNdeta, dNdzeta);
+struct HexShapeDerivs {
+    double dNdxi[17][8];
+    double dNdeta[17][8];
+    double dNdzeta[17][8];
+};
 
-    Matrix3d J = Matrix3d::Zero();
-    for (int A = 0; A < 8; ++A) {
-        J(0, 0) += x[3 * A + 0] * dNdxi[A];
-        J(0, 1) += x[3 * A + 0] * dNdeta[A];
-        J(0, 2) += x[3 * A + 0] * dNdzeta[A];
-        J(1, 0) += x[3 * A + 1] * dNdxi[A];
-        J(1, 1) += x[3 * A + 1] * dNdeta[A];
-        J(1, 2) += x[3 * A + 1] * dNdzeta[A];
-        J(2, 0) += x[3 * A + 2] * dNdxi[A];
-        J(2, 1) += x[3 * A + 2] * dNdeta[A];
-        J(2, 2) += x[3 * A + 2] * dNdzeta[A];
+const HexShapeDerivs& hex_shape_derivs() {
+    static const HexShapeDerivs table = [] {
+        const auto& spec = element::hex8::geometry_spec();
+        HexShapeDerivs t{};
+        for (int s = 0; s < spec.sample_count && s < 17; ++s) {
+            const element::geometry_check::SamplePoint& sample = spec.samples[s];
+            spec.shape_derivatives(sample.xi, sample.eta, sample.zeta,
+                                   t.dNdxi[s], t.dNdeta[s], t.dNdzeta[s]);
+        }
+        return t;
+    }();
+    return table;
+}
+
+struct ConfigGeometry {
+    double grad[8][8][3] = {};   // [ip][node][physical component]
+    double det_ip[8] = {};       // raw detJ at each Gauss point
+    Matrix3d center = Matrix3d::Zero();
+    double det_center = 0.0;
+};
+
+bool check_hex_configuration(const double* x,
+                             element::Configuration configuration,
+                             bool need_grads,
+                             bool need_center,
+                             ConfigGeometry& out,
+                             element::ElementFailure* failure) {
+    const auto& spec = element::hex8::geometry_spec();
+    const auto fallback = [&]() {
+        return element::check_geometry_configuration(spec, x, configuration,
+                                                      failure);
+    };
+
+    const double ox = x[0], oy = x[1], oz = x[2];
+    if (!std::isfinite(ox) || !std::isfinite(oy) || !std::isfinite(oz)) {
+        return fallback();
     }
-
-    detJ = J.determinant();
-    if (!element::geometry_check::check_jacobian(J).ok) {
-        return false;
-    }
-
-    const Matrix3d Jinv = J.inverse();
+    double centered[8][3];
+    double scale = 0.0;
     for (int A = 0; A < 8; ++A) {
-        for (int i = 0; i < 3; ++i) {
-            grad[A][i] = dNdxi[A] * Jinv(0, i)
-                       + dNdeta[A] * Jinv(1, i)
-                       + dNdzeta[A] * Jinv(2, i);
+        const double px = x[3 * A + 0];
+        const double py = x[3 * A + 1];
+        const double pz = x[3 * A + 2];
+        if (!std::isfinite(px) || !std::isfinite(py) || !std::isfinite(pz)) {
+            return fallback();
+        }
+        const double dx = px - ox;
+        const double dy = py - oy;
+        const double dz = pz - oz;
+        if (!std::isfinite(dx) || !std::isfinite(dy) || !std::isfinite(dz)) {
+            return fallback();
+        }
+        centered[A][0] = dx;
+        centered[A][1] = dy;
+        centered[A][2] = dz;
+        const double norm = std::sqrt(dx * dx + dy * dy + dz * dz);
+        scale = std::max(scale, norm);
+    }
+    if (!std::isfinite(scale) || !(scale > 0.0)) {
+        return fallback();
+    }
+    const double inv_scale = 1.0 / scale;
+    for (int A = 0; A < 8; ++A) {
+        centered[A][0] *= inv_scale;
+        centered[A][1] *= inv_scale;
+        centered[A][2] *= inv_scale;
+    }
+    const double scale3 = scale * scale * scale;
+    const HexShapeDerivs& table = hex_shape_derivs();
+    for (int s = 0; s < 17; ++s) {
+        const double* dNdxi = table.dNdxi[s];
+        const double* dNdeta = table.dNdeta[s];
+        const double* dNdzeta = table.dNdzeta[s];
+        Matrix3d J = Matrix3d::Zero();
+        for (int A = 0; A < 8; ++A) {
+            const double px = centered[A][0];
+            const double py = centered[A][1];
+            const double pz = centered[A][2];
+            J(0, 0) += px * dNdxi[A];
+            J(0, 1) += px * dNdeta[A];
+            J(0, 2) += px * dNdzeta[A];
+            J(1, 0) += py * dNdxi[A];
+            J(1, 1) += py * dNdeta[A];
+            J(1, 2) += py * dNdzeta[A];
+            J(2, 0) += pz * dNdxi[A];
+            J(2, 1) += pz * dNdeta[A];
+            J(2, 2) += pz * dNdzeta[A];
+        }
+        const auto pc = element::geometry_check::check_jacobian(J);
+        if (!pc.ok) {
+            return fallback();
+        }
+        if (s == 0) {
+            if (need_center) {
+                out.center = J * scale;
+                out.det_center = pc.det * scale3;
+            }
+        } else if (s <= 8) {
+            const int ip = s - 1;
+            out.det_ip[ip] = pc.det * scale3;
+            if (need_grads) {
+                Matrix3d Jinv;
+                invert3x3_known_det(J, pc.det, Jinv);
+                for (int A = 0; A < 8; ++A) {
+                    for (int i = 0; i < 3; ++i) {
+                        out.grad[ip][A][i] =
+                            inv_scale * (dNdxi[A] * Jinv(0, i)
+                                       + dNdeta[A] * Jinv(1, i)
+                                       + dNdzeta[A] * Jinv(2, i));
+                    }
+                }
+            }
         }
     }
     return true;
-}
-
-// -------------------------------------------------------------------
-// 单元中心 Jacobian t = ∂x/∂ξ|ξ=0（不相容模式梯度用）。
-// 准则同小应变 C3D8I 核 center_jacobian: det 非有限/非正或相对 Hadamard
-// 上界近奇异时返回 false。
-// -------------------------------------------------------------------
-bool center_jacobian(const double* x, Matrix3d& t, double& det_t) {
-    double dNdxi[8], dNdeta[8], dNdzeta[8];
-    shape_derivatives(0.0, 0.0, 0.0, dNdxi, dNdeta, dNdzeta);
-
-    t.setZero();
-    for (int A = 0; A < 8; ++A) {
-        t(0, 0) += x[3 * A + 0] * dNdxi[A];
-        t(0, 1) += x[3 * A + 0] * dNdeta[A];
-        t(0, 2) += x[3 * A + 0] * dNdzeta[A];
-        t(1, 0) += x[3 * A + 1] * dNdxi[A];
-        t(1, 1) += x[3 * A + 1] * dNdeta[A];
-        t(1, 2) += x[3 * A + 1] * dNdzeta[A];
-        t(2, 0) += x[3 * A + 2] * dNdxi[A];
-        t(2, 1) += x[3 * A + 2] * dNdeta[A];
-        t(2, 2) += x[3 * A + 2] * dNdzeta[A];
-    }
-    det_t = t.determinant();
-    return element::geometry_check::check_jacobian(t).ok;
 }
 
 // -------------------------------------------------------------------
@@ -146,104 +284,6 @@ constexpr int kBqRow[13][3] = {
     {0, 3, 5}, {1, 3, 4}, {2, 4, 5},
     {0, 3, 5}, {1, 3, 4}, {2, 4, 5},
     {0, 1, 2}, {0, 1, 2}, {0, 1, 2}, {0, 1, 2}};
-
-// 紧凑 B_q: val[col][j] 是列 col 在行 kBqRow[col][j] 上的非零元。
-void form_enhanced_compact(
-    double xi, double eta, double zeta,
-    const Matrix3d& t_inv,
-    double j0_over_j,
-    double (&val)[13][3]
-) {
-    const double par[3] = {xi, eta, zeta};
-    for (int i = 0; i < 3; ++i) {
-        // g_j = ξ_i·(t⁻¹)_ij·j(0)/j(ξ)
-        const Eigen::Vector3d g = j0_over_j * par[i] * t_inv.row(i).transpose();
-        const double g0 = g(0), g1 = g(1), g2 = g(2);
-        double* c0 = val[3 * i + 0];
-        c0[0] = g0; c0[1] = g1; c0[2] = g2;
-        double* c1 = val[3 * i + 1];
-        c1[0] = g1; c1[1] = g0; c1[2] = g2;
-        double* c2 = val[3 * i + 2];
-        c2[0] = g2; c2[1] = g1; c2[2] = g0;
-    }
-    const double theta[4] = {xi * eta, xi * zeta, eta * zeta, xi * eta * zeta};
-    for (int l = 0; l < 4; ++l) {
-        const double value = j0_over_j * theta[l];
-        val[9 + l][0] = value;
-        val[9 + l][1] = value;
-        val[9 + l][2] = value;
-    }
-}
-
-// -------------------------------------------------------------------
-// 增强梯度张量的主模态部分 ΔF̃_p = Σ_i Σ_m Δq[3i+m]·(e_m ⊗ g_i)
-//   g_i(j) = ξ_i·(t⁻¹)_ij·[j(0)/j(ξ)]
-// 与 form_enhanced_matrices 同一来源 (主模态只有第 m 行非零)。t_inv 传入
-// t_n⁻¹ 时得到增量起点构形上的增强梯度; 传入 t_n⁻¹·inv_mid 时得到中点
-// 运动学使用的 C·Δq (见 c3d8i_lg_core)。
-// -------------------------------------------------------------------
-Matrix3d enhanced_primary_tensor(
-    double xi, double eta, double zeta,
-    const Matrix3d& t_inv,
-    double j0_over_j,
-    const Vec13& dq
-) {
-    Matrix3d dF = Matrix3d::Zero();
-    const double par[3] = {xi, eta, zeta};
-    for (int i = 0; i < 3; ++i) {
-        const Eigen::Vector3d g = j0_over_j * par[i] * t_inv.row(i).transpose();
-        for (int m = 0; m < 3; ++m) {
-            dF.row(m) += dq(3 * i + m) * g.transpose();
-        }
-    }
-    return dF;
-}
-
-// 增强梯度张量的体积模态部分 ΔF̃_v = vol·I, vol = Σ_l Δq[9+l]·[j(0)/j(ξ)]·ϑ_l
-double enhanced_volumetric_scalar(
-    double xi, double eta, double zeta,
-    double j0_over_j,
-    const Vec13& dq
-) {
-    const double theta[4] = {xi * eta, xi * zeta, eta * zeta, xi * eta * zeta};
-    double vol = 0.0;
-    for (int l = 0; l < 4; ++l) {
-        vol += dq(9 + l) * j0_over_j * theta[l];
-    }
-    return vol;
-}
-
-// 完整增强梯度张量 ΔF̃ = ΔF̃_p + ΔF̃_v (累计总变形梯度 ΔF̄ 用)。
-Matrix3d enhanced_gradient_tensor(
-    double xi, double eta, double zeta,
-    const Matrix3d& t_inv,
-    double j0_over_j,
-    const Vec13& dq
-) {
-    return enhanced_primary_tensor(xi, eta, zeta, t_inv, j0_over_j, dq)
-         + enhanced_volumetric_scalar(xi, eta, zeta, j0_over_j, dq)
-               * Matrix3d::Identity();
-}
-
-// 线弹性矩阵（Voigt [11,22,33,12,23,13]，工程剪；同 c3d8_lg / 小应变 D）
-Mat6 c3d8i_dmat(double e, double nu) {
-    const double c1 = e / (1.0 + nu) / (1.0 - 2.0 * nu);
-    const double c2 = e / (2.0 * (1.0 + nu));
-    Mat6 d = Mat6::Zero();
-    d(0, 0) = c1 * (1.0 - nu);
-    d(1, 1) = d(0, 0);
-    d(2, 2) = d(0, 0);
-    d(0, 1) = c1 * nu;
-    d(0, 2) = d(0, 1);
-    d(1, 0) = d(0, 1);
-    d(1, 2) = d(0, 1);
-    d(2, 0) = d(0, 1);
-    d(2, 1) = d(0, 1);
-    d(3, 3) = c2;
-    d(4, 4) = c2;
-    d(5, 5) = c2;
-    return d;
-}
 
 // HW 核心计算结果（解析切线复用；LE 仅 trial 输出需要，不在核心内计算）。
 struct C3D8ILGCore {
@@ -266,61 +306,48 @@ struct C3D8ILGCore {
 // 纯函数: 每次试算均从已提交状态 (u_n, sigma_n^ip) 出发, 全部几何量按
 // 试算构形重算 (不做 rank-1 增量更新), 因此 FD 扰动与直接求值代数等价,
 // 且内部自由度凝聚随扰动一致变化 -> FD 切线是凝聚残差的一致线性化。
-C3D8ILGCore c3d8i_lg_core(const double* coords0,
+struct C3D8ICoreGeometry {
+    double g_mid[8][8][3];   // 中点构形逐 IP 节点梯度
+    double g_end[8][8][3];   // 终点构形逐 IP 节点梯度
+    double det_n_ip[8];      // 起点构形逐 IP detJ (凝聚权重)
+    double det_end_ip[8];    // 终点构形逐 IP detJ (内力/切线权重)
+    Matrix3d t_n;            // 起点构形中心 Jacobian
+    double det_t_n = 0.0;
+};
+
+C3D8ILGCore c3d8i_lg_core(const C3D8ICoreGeometry& geom,
                           const double* u_n,
                           const std::array<Matrix3d, 8>& s_n,
                           const double* u_trial,
                           double e, double nu) {
     C3D8ILGCore core;
 
-    double x_n[24], x_mid[24], x_end[24];
-    for (int i = 0; i < 24; ++i) {
-        const double x_n_i = coords0[i] + u_n[i];
-        x_n[i] = x_n_i;
-        x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
-        x_end[i] = coords0[i] + u_trial[i];
-    }
-
     // --- 增量起点构形中心 Jacobian（不相容模式梯度用）---
     // Abaqus 理论: ΔF̃(ξ) = [j(0)/j(ξ)]|_t · Δg̃(ξ) · t_t⁻¹, 其中
     // t_t = ∂x_t/∂ξ|ξ=0 与 j(ξ)|_t 均取**增量起点**构形。
-    Matrix3d t_n = Matrix3d::Zero();
-    double det_t_n = 0.0;
-    if (!center_jacobian(x_n, t_n, det_t_n)) {
-        core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
-                element::Configuration::AcceptedStart, "C3D8I increment-start center Jacobian is invalid");
-        return core;  // 增量起点构形中心 Jacobian 退化 -> cutback
-    }
-    const Matrix3d t_n_inv = t_n.inverse();
+    // 几何检查与梯度/行列式已在 compute_c3d8i_lg_element 中统一完成。
+    const Matrix3d& t_n = geom.t_n;
+    const double det_t_n = geom.det_t_n;
+    Matrix3d t_n_inv;
+    invert3x3_known_det(t_n, det_t_n, t_n_inv);
 
-    // --- 起点/中点/终点构形逐 IP 梯度与 detJ（几何护栏）---
-    // 起点构形只需 detJ（模式体积因子与凝聚权重），梯度用临时数组接收。
     double g_mid[8][8][3], g_end[8][8][3];
     double det_n_ip[8], det_end_ip[8];
     for (int ip = 0; ip < 8; ++ip) {
-        double g_n_tmp[8][3];
-        if (!config_gradients(x_n, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                              g_n_tmp, det_n_ip[ip])) {
-            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
-                element::Configuration::AcceptedStart, "C3D8I accepted-start integration-point Jacobian is invalid");
-            return core;  // 增量起点构形翻转或退化 -> cutback
-        }
-        double det_mid = 0.0;
-        if (!config_gradients(x_mid, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                              g_mid[ip], det_mid)) {
-            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
-                element::Configuration::TrialMidpoint, "C3D8I trial-midpoint integration-point Jacobian is invalid");
-            return core;  // 中点构形翻转或退化 -> cutback
-        }
-        if (!config_gradients(x_end, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                              g_end[ip], det_end_ip[ip])) {
-            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
-                element::Configuration::TrialEndpoint, "C3D8I trial-endpoint integration-point Jacobian is invalid");
-            return core;  // 终点构形翻转或退化 -> cutback
+        det_n_ip[ip] = geom.det_n_ip[ip];
+        det_end_ip[ip] = geom.det_end_ip[ip];
+        for (int A = 0; A < 8; ++A) {
+            for (int i = 0; i < 3; ++i) {
+                g_mid[ip][A][i] = geom.g_mid[ip][A][i];
+                g_end[ip][A][i] = geom.g_end[ip][A][i];
+            }
         }
     }
 
-    const Mat6 D = c3d8i_dmat(e, nu);
+    const double c1 = e / (1.0 + nu) / (1.0 - 2.0 * nu);
+    const double lambda = c1 * nu;
+    const double mu = e / (2.0 * (1.0 + nu));
+    const double bulk_normal = 3.0 * lambda + 2.0 * mu;
 
     // --- 逐 IP 协调增量变形梯度 ΔF 与增强模式体积因子 ---
     // 协调部分 ΔF = ∂x_{n+1}/∂x_n = I + G，G = ∂Δu/∂x_n 取增量起点构形梯度。
@@ -382,6 +409,27 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
     // (I+F_p)/2 逆) 不同源, 含剪切增量时一般**非对称**, 分解必须用一般 LU。
     // need_residual=false 时只装配不动点方程 (Kqq, rhs): 残量、尺度与噪声
     // 参考量只在收敛后的最终校核用到, 迭代步内不需要。
+    // 起点构形增强基: 主模态基梯度 base_g[ip][i] = j0j·ξ_i·t_n⁻¹(i,:),
+    // 体积模态基函数 base_theta[ip][l] = j0j·ϑ_l; 迭代内仅与 Δq 线性组合。
+    double base_g[8][3][3];
+    double base_theta[8][4];
+    for (int ip = 0; ip < 8; ++ip) {
+        const double j0j = j0_over_j[ip];
+        const double par[3] = {kGpXi[ip], kGpEta[ip], kGpZeta[ip]};
+        for (int i = 0; i < 3; ++i) {
+            const double scale = j0j * par[i];
+            for (int j = 0; j < 3; ++j) {
+                base_g[ip][i][j] = scale * t_n_inv(i, j);
+            }
+        }
+        const double theta[4] = {kGpXi[ip] * kGpEta[ip],
+                                 kGpXi[ip] * kGpZeta[ip],
+                                 kGpEta[ip] * kGpZeta[ip],
+                                 kGpXi[ip] * kGpEta[ip] * kGpZeta[ip]};
+        for (int l = 0; l < 4; ++l) {
+            base_theta[ip][l] = j0j * theta[l];
+        }
+    }
     const auto assemble_condensation = [&](const Vec13& dq_in, Mat13& Kqq,
                                            Vec13& rhs, Vec13& res_eq,
                                            double& res_scale,
@@ -393,71 +441,176 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         Vec13 noise = Vec13::Zero();
         double scale = 0.0;
         for (int ip = 0; ip < 8; ++ip) {
-            const double j0j = j0_over_j[ip];
-            const Matrix3d dFp = enhanced_primary_tensor(
-                kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_n_inv, j0j, dq_in);
-            const Matrix3d dFv =
-                enhanced_volumetric_scalar(kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                                           j0j, dq_in) * Matrix3d::Identity();
+            Matrix3d dFp = Matrix3d::Zero();
+            for (int i = 0; i < 3; ++i) {
+                for (int m = 0; m < 3; ++m) {
+                    const double q = dq_in(3 * i + m);
+                    dFp(m, 0) += q * base_g[ip][i][0];
+                    dFp(m, 1) += q * base_g[ip][i][1];
+                    dFp(m, 2) += q * base_g[ip][i][2];
+                }
+            }
+            double dFv_scalar = 0.0;
+            for (int l = 0; l < 4; ++l) {
+                dFv_scalar += dq_in(9 + l) * base_theta[ip][l];
+            }
             const Matrix3d f_p = dF_compat[ip] + dFp;
             const Matrix3d mid = 0.5 * (Matrix3d::Identity() + f_p);
-            const double det_mid = mid.determinant();
-            if (!std::isfinite(det_mid) || det_mid <= 0.0) {
+            Matrix3d inv_mid, f_p_inv;
+            double det_mid = 0.0;
+            double det_fp = 0.0;
+            if (!invert3x3_positive(mid, inv_mid, det_mid)) {
                 return false;  // (I + F_p)/2 退化 -> cutback
             }
-            const double det_fp = f_p.determinant();
-            if (!std::isfinite(det_fp) || det_fp <= 0.0) {
+            if (!invert3x3_positive(f_p, f_p_inv, det_fp)) {
                 return false;  // 增量末端 F_p 退化 -> cutback
             }
-            const Matrix3d inv_mid = mid.inverse();
-            const Matrix3d t_eff = t_n_inv * inv_mid;
-            const Matrix3d t_end = t_n_inv * f_p.inverse();
-
-            double cq[13][3], tq[13][3];
-            form_enhanced_compact(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_eff,
-                                  j0j, cq);
-            form_enhanced_compact(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_end,
-                                  j0j, tq);
-            const Matrix3d c_dq = enhanced_primary_tensor(
-                                      kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                                      t_eff, j0j, dq_in) + dFv;
-            const Matrix3d l_inc = (f_p - Matrix3d::Identity()) * inv_mid + dFv;
+            double geff[3][3], gend[3][3];
+            for (int i = 0; i < 3; ++i) {
+                for (int j = 0; j < 3; ++j) {
+                    double ve = 0.0;
+                    double vg = 0.0;
+                    for (int k = 0; k < 3; ++k) {
+                        ve += base_g[ip][i][k] * inv_mid(k, j);
+                        vg += base_g[ip][i][k] * f_p_inv(k, j);
+                    }
+                    geff[i][j] = ve;
+                    gend[i][j] = vg;
+                }
+            }
+            double tq[13][3];
+            for (int i = 0; i < 3; ++i) {
+                const double* gt = gend[i];
+                double* t0 = tq[3 * i + 0];
+                t0[0] = gt[0]; t0[1] = gt[1]; t0[2] = gt[2];
+                double* t1 = tq[3 * i + 1];
+                t1[0] = gt[1]; t1[1] = gt[0]; t1[2] = gt[2];
+                double* t2 = tq[3 * i + 2];
+                t2[0] = gt[2]; t2[1] = gt[1]; t2[2] = gt[0];
+            }
+            for (int l = 0; l < 4; ++l) {
+                const double value = base_theta[ip][l];
+                for (int j = 0; j < 3; ++j) {
+                    tq[9 + l][j] = value;
+                }
+            }
+            Matrix3d c_dq = Matrix3d::Zero();
+            for (int i = 0; i < 3; ++i) {
+                for (int m = 0; m < 3; ++m) {
+                    const double q = dq_in(3 * i + m);
+                    c_dq(m, 0) += q * geff[i][0];
+                    c_dq(m, 1) += q * geff[i][1];
+                    c_dq(m, 2) += q * geff[i][2];
+                }
+            }
+            for (int d = 0; d < 3; ++d) {
+                c_dq(d, d) += dFv_scalar;
+            }
+            const Matrix3d l_inc =
+                (f_p - Matrix3d::Identity()) * inv_mid
+                + dFv_scalar * Matrix3d::Identity();
             const Matrix3d e_inc = l_inc - c_dq;
 
             // Cayley 旋转（公共算子）: dR = (I - W/2)^-1 (I + W/2), W = skew(L)
-            const Matrix3d dr = ld::cayley_rotation(l_inc);
+            const Matrix3d dr = cayley_rotation_inline(l_inc);
             const Matrix3d sig_rot =
                 dr * s_n[static_cast<size_t>(ip)] * dr.transpose();
 
             const double w = det_n_ip[ip];
             const Vec6 sig_rot_v = ld::stress_to_voigt(sig_rot);
-            const Vec6 sig0 = sig_rot_v + D * ld::symmetric_strain_increment(e_inc);
+            const Vec6 e_inc_v = ld::symmetric_strain_increment(e_inc);
+            const double e_tr = e_inc_v(0) + e_inc_v(1) + e_inc_v(2);
+            Vec6 sig0;
+            sig0(0) = sig_rot_v(0) + lambda * e_tr + 2.0 * mu * e_inc_v(0);
+            sig0(1) = sig_rot_v(1) + lambda * e_tr + 2.0 * mu * e_inc_v(1);
+            sig0(2) = sig_rot_v(2) + lambda * e_tr + 2.0 * mu * e_inc_v(2);
+            sig0(3) = sig_rot_v(3) + mu * e_inc_v(3);
+            sig0(4) = sig_rot_v(4) + mu * e_inc_v(4);
+            sig0(5) = sig_rot_v(5) + mu * e_inc_v(5);
 
-            // Kqq += w·Tqᵀ·D·Cq、rhs -= w·Tqᵀ·sig0: B_q 每列只有 3 个非零元,
-            // 按 kBqRow 的行号直接累加, 与稠密 6×13 乘积逐项相同。
-            double dc[6][13];
-            for (int q = 0; q < 13; ++q) {
-                const int r0 = kBqRow[q][0], r1 = kBqRow[q][1], r2 = kBqRow[q][2];
-                const double c0 = cq[q][0], c1 = cq[q][1], c2 = cq[q][2];
-                for (int r = 0; r < 6; ++r) {
-                    dc[r][q] = D(r, r0) * c0 + D(r, r1) * c1 + D(r, r2) * c2;
+            // Kqq += w·Tqᵀ·D·Cq 按 3×3 向量模态块 + 体积模态块展开:
+            // Tq 主模态梯度 a_i=gend[i] 与 Cq 主模态梯度 b_j=geff[j] 采用
+            // 与解析切线相同的各向同性材料块公式 (避免 13×13 稠密内积)。
+            for (int i = 0; i < 3; ++i) {
+                const double* a = gend[i];
+                const double a0 = a[0], a1 = a[1], a2 = a[2];
+                for (int j = 0; j < 3; ++j) {
+                    const double* b = geff[j];
+                    const double b0 = b[0], b1 = b[1], b2 = b[2];
+                    const double p00 = a0 * b0, p01 = a0 * b1,
+                                 p02 = a0 * b2;
+                    const double p10 = a1 * b0, p11 = a1 * b1,
+                                 p12 = a1 * b2;
+                    const double p20 = a2 * b0, p21 = a2 * b1,
+                                 p22 = a2 * b2;
+                    const double gh = p00 + p11 + p22;
+                    Kqq(3 * i + 0, 3 * j + 0) +=
+                        w * ((lambda + mu) * p00 + mu * gh);
+                    Kqq(3 * i + 0, 3 * j + 1) +=
+                        w * (lambda * p01 + mu * p10);
+                    Kqq(3 * i + 0, 3 * j + 2) +=
+                        w * (lambda * p02 + mu * p20);
+                    Kqq(3 * i + 1, 3 * j + 0) +=
+                        w * (lambda * p10 + mu * p01);
+                    Kqq(3 * i + 1, 3 * j + 1) +=
+                        w * ((lambda + mu) * p11 + mu * gh);
+                    Kqq(3 * i + 1, 3 * j + 2) +=
+                        w * (lambda * p12 + mu * p21);
+                    Kqq(3 * i + 2, 3 * j + 0) +=
+                        w * (lambda * p20 + mu * p02);
+                    Kqq(3 * i + 2, 3 * j + 1) +=
+                        w * (lambda * p21 + mu * p12);
+                    Kqq(3 * i + 2, 3 * j + 2) +=
+                        w * ((lambda + mu) * p22 + mu * gh);
+                }
+            }
+            const double wb = w * bulk_normal;
+            const double* bth = base_theta[ip];
+            for (int i = 0; i < 3; ++i) {
+                for (int m = 0; m < 3; ++m) {
+                    const double v = wb * gend[i][m];
+                    for (int l = 0; l < 4; ++l) {
+                        Kqq(3 * i + m, 9 + l) += v * bth[l];
+                    }
+                }
+                for (int n = 0; n < 3; ++n) {
+                    const double v = wb * geff[i][n];
+                    for (int l = 0; l < 4; ++l) {
+                        Kqq(9 + l, 3 * i + n) += v * bth[l];
+                    }
+                }
+            }
+            for (int l = 0; l < 4; ++l) {
+                for (int m = 0; m < 4; ++m) {
+                    Kqq(9 + l, 9 + m) +=
+                        wb * 3.0 * bth[l] * bth[m];
                 }
             }
             for (int p = 0; p < 13; ++p) {
                 const int p0 = kBqRow[p][0], p1 = kBqRow[p][1], p2 = kBqRow[p][2];
                 const double t0 = tq[p][0], t1 = tq[p][1], t2 = tq[p][2];
                 rhs(p) -= w * (t0 * sig0(p0) + t1 * sig0(p1) + t2 * sig0(p2));
-                for (int q = 0; q < 13; ++q) {
-                    Kqq(p, q) += w * (t0 * dc[p0][q] + t1 * dc[p1][q]
-                                      + t2 * dc[p2][q]);
-                }
             }
 
             if (!need_residual) continue;
 
             // 凝聚平衡残量、各项绝对值量级（相对判据尺度）与舍入噪声参考量
-            const Vec6 sig_trial = sig_rot_v + D * ld::symmetric_strain_increment(l_inc);
-            const Vec6 mag = D.cwiseAbs() * Vec6::Ones() + sig_rot_v.cwiseAbs();
+            const Vec6 l_inc_v = ld::symmetric_strain_increment(l_inc);
+            const double l_tr = l_inc_v(0) + l_inc_v(1) + l_inc_v(2);
+            Vec6 sig_trial;
+            sig_trial(0) = sig_rot_v(0) + lambda * l_tr + 2.0 * mu * l_inc_v(0);
+            sig_trial(1) = sig_rot_v(1) + lambda * l_tr + 2.0 * mu * l_inc_v(1);
+            sig_trial(2) = sig_rot_v(2) + lambda * l_tr + 2.0 * mu * l_inc_v(2);
+            sig_trial(3) = sig_rot_v(3) + mu * l_inc_v(3);
+            sig_trial(4) = sig_rot_v(4) + mu * l_inc_v(4);
+            sig_trial(5) = sig_rot_v(5) + mu * l_inc_v(5);
+            Vec6 mag;
+            mag(0) = bulk_normal + std::abs(sig_rot_v(0));
+            mag(1) = bulk_normal + std::abs(sig_rot_v(1));
+            mag(2) = bulk_normal + std::abs(sig_rot_v(2));
+            mag(3) = mu + std::abs(sig_rot_v(3));
+            mag(4) = mu + std::abs(sig_rot_v(4));
+            mag(5) = mu + std::abs(sig_rot_v(5));
             for (int p = 0; p < 13; ++p) {
                 const int p0 = kBqRow[p][0], p1 = kBqRow[p][1], p2 = kBqRow[p][2];
                 const double t0 = tq[p][0], t1 = tq[p][1], t2 = tq[p][2];
@@ -470,6 +623,34 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
                     w * (std::abs(t0) * std::abs(sig_trial(p0))
                          + std::abs(t1) * std::abs(sig_trial(p1))
                          + std::abs(t2) * std::abs(sig_trial(p2))));
+            }
+
+            // 收敛后的最终装配 (need_residual=true 仅在最终 dq 处调用) 直接写出
+            // trial 状态、内力与切线终点量, 避免收敛后再重复求逆/旋转/应力更新。
+            Matrix3d sig_mat;
+            sig_mat(0, 0) = sig_trial(0);
+            sig_mat(1, 1) = sig_trial(1);
+            sig_mat(2, 2) = sig_trial(2);
+            sig_mat(0, 1) = sig_trial(3);
+            sig_mat(1, 0) = sig_trial(3);
+            sig_mat(1, 2) = sig_trial(4);
+            sig_mat(2, 1) = sig_trial(4);
+            sig_mat(0, 2) = sig_trial(5);
+            sig_mat(2, 0) = sig_trial(5);
+            core.sigma[static_cast<size_t>(ip)] = sig_mat;
+            core.sigma_rot[static_cast<size_t>(ip)] = sig_rot;
+            core.dFbar[static_cast<size_t>(ip)] =
+                dF_compat[ip] + dFp + dFv_scalar * Matrix3d::Identity();
+            core.t_end[static_cast<size_t>(ip)] = t_n_inv * f_p_inv;
+            const double w_end = det_end_ip[ip];
+            core.evol += w_end;
+            for (int A = 0; A < 8; ++A) {
+                const Eigen::Map<const Eigen::Vector3d> g(g_end[ip][A]);
+                const Eigen::Vector3d f =
+                    ld::internal_force(sig_mat, g, g, w_end);
+                for (int a = 0; a < 3; ++a) {
+                    core.f_int[3 * A + a] += f(a);
+                }
             }
         }
         if (need_residual) {
@@ -496,8 +677,13 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
 
         // Kqq 一般非对称, 用一般 LU 分解; 对称分解 (LDLT) 只读一个三角, 会
         // 静默求解另一个方程组, 使不动点收敛到并非平衡解的 Δq。
-        const Eigen::FullPivLU<Mat13> lu(Kqq);
-        if (!lu.isInvertible()) {
+        const Eigen::PartialPivLU<Mat13> lu(Kqq);
+        const auto pivots = lu.matrixLU().diagonal().cwiseAbs();
+        const double max_pivot = pivots.maxCoeff();
+        const double min_pivot = pivots.minCoeff();
+        if (!(max_pivot > 0.0) ||
+            !(min_pivot > Eigen::NumTraits<double>::epsilon() * 13.0
+                               * max_pivot)) {
             core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Condensation,
                 element::Configuration::TrialEndpoint, "C3D8I incompatible-mode condensation stiffness is singular");
             return core;  // 不相容模式刚度奇异 -> cutback
@@ -520,6 +706,17 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Condensation,
                 element::Configuration::TrialEndpoint, "C3D8I incompatible-mode condensation did not converge");
         return core;  // 内部自由度凝聚未收敛 -> cutback
+    }
+
+    // --- 解析空间切线所需的终点构形量（与内力同一组梯度与权重）---
+    for (int ip = 0; ip < 8; ++ip) {
+        core.det_end_ip[ip] = det_end_ip[ip];
+        core.j0_over_j[ip] = j0_over_j[ip];
+        for (int A = 0; A < 8; ++A) {
+            for (int i = 0; i < 3; ++i) {
+                core.g_end[ip][A][i] = g_end[ip][A][i];
+            }
+        }
     }
 
     // 凝聚平衡残量校核: 收敛后的 Δq 必须满足 Σ_ip detJ_n·Tqᵀ·σ_trial = 0。
@@ -548,76 +745,6 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
         }
     }
     core.dq = dq;
-
-    // --- 解析空间切线所需的终点构形量（与内力同一组梯度与权重）---
-    for (int ip = 0; ip < 8; ++ip) {
-        core.det_end_ip[ip] = det_end_ip[ip];
-        core.j0_over_j[ip] = j0_over_j[ip];
-        for (int A = 0; A < 8; ++A) {
-            for (int i = 0; i < 3; ++i) {
-                core.g_end[ip][A][i] = g_end[ip][A][i];
-            }
-        }
-    }
-
-    // --- 逐 IP Cauchy 应力 + 增量变形梯度 + 当前构形内力 ---
-    // 用收敛后的 Δq 重算 L 与 dR (上面循环内的量对应上一轮 Δq)。
-    std::fill(core.sigma.begin(), core.sigma.end(), Matrix3d::Zero());
-    std::fill(core.sigma_rot.begin(), core.sigma_rot.end(), Matrix3d::Zero());
-    std::fill(core.dFbar.begin(), core.dFbar.end(), Matrix3d::Identity());
-    for (int ip = 0; ip < 8; ++ip) {
-        const double j0j = j0_over_j[ip];
-        const Matrix3d dFp = enhanced_primary_tensor(
-            kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_n_inv, j0j, dq);
-        const Matrix3d dFv =
-            enhanced_volumetric_scalar(kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                                       j0j, dq) * Matrix3d::Identity();
-        const Matrix3d f_p = dF_compat[ip] + dFp;
-        const Matrix3d mid = 0.5 * (Matrix3d::Identity() + f_p);
-        const double det_mid = mid.determinant();
-        if (!std::isfinite(det_mid) || det_mid <= 0.0) {
-            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
-                element::Configuration::TrialEndpoint, "C3D8I enhanced-mode midpoint tensor is degenerate");
-            return core;
-        }
-        const double det_fp = f_p.determinant();
-        if (!std::isfinite(det_fp) || det_fp <= 0.0) {
-            core.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Kinematics,
-                element::Configuration::TrialEndpoint, "C3D8I enhanced-mode endpoint tensor F_p is degenerate");
-            return core;  // 增量末端 F_p 退化 -> cutback
-        }
-        const Matrix3d inv_mid = mid.inverse();
-        const Matrix3d l_inc = (f_p - Matrix3d::Identity()) * inv_mid + dFv;
-        // 终点增强梯度矩阵（与凝聚投影矩阵 T 同源；解析切线的增强主模态
-        // 梯度取终点增强梯度）。
-        core.t_end[static_cast<size_t>(ip)] = t_n_inv * f_p.inverse();
-
-        // σ = dR σ_n dRᵀ + C_mat:sym(L)（公共算子；L 含增强模式贡献）
-        const ld::HughesWingetUpdate update = ld::update_stress(
-            ld::cayley_rotation(l_inc), ld::symmetric_strain_increment(l_inc),
-            s_n[static_cast<size_t>(ip)], D);
-        const Matrix3d& sig = update.trial_stress;
-        core.sigma[static_cast<size_t>(ip)] = sig;
-        // 旋转后的收敛应力（不含弹性增量），供几何切线按来源选用
-        core.sigma_rot[static_cast<size_t>(ip)] = update.rotated_stress;
-
-        // 增量变形梯度 ΔF̄ = ΔF + ΔF̃（增强梯度取增量起点构形 Jacobian，
-        // 与 Abaqus 理论一致；累计 F̄ 逐增量累乘）。
-        core.dFbar[static_cast<size_t>(ip)] = dF_compat[ip] + dFp + dFv;
-
-        // f_Aa = Σ_ip detJ_end · σ_aj · ∂N_A/∂x_j|_end
-        // （公共内力 f_A = w·(s·g_A + p·v_A)，外部自由度 g_A = v_A）
-        const double w = det_end_ip[ip];
-        core.evol += w;
-        for (int A = 0; A < 8; ++A) {
-            const Eigen::Map<const Eigen::Vector3d> g(g_end[ip][A]);
-            const Eigen::Vector3d f = ld::internal_force(sig, g, g, w);
-            for (int a = 0; a < 3; ++a) {
-                core.f_int[3 * A + a] += f(a);
-            }
-        }
-    }
-
     core.ok = true;
     return core;
 }
@@ -639,7 +766,12 @@ C3D8ILGCore c3d8i_lg_core(const double* coords0,
 bool c3d8i_lg_analytic_tangent(const C3D8ILGCore& core, double e, double nu,
                                GeometryStressSource geometry_stress,
                                Mat24& ke) {
-    const Mat6 D = c3d8i_dmat(e, nu);
+    // 各向同性 D = λ·m mᵀ + μ·diag(2,2,2,1,1,1)；按 B 的块稀疏结构直接
+    // 累加材料与几何切线，避免每 IP 组装 6×37 稠密 B 后做通用 GEMM。
+    const double c1 = e / (1.0 + nu) / (1.0 - 2.0 * nu);
+    const double lambda = c1 * nu;
+    const double mu = e / (2.0 * (1.0 + nu));
+    const double bulk_term = 3.0 * lambda + 2.0 * mu;  // 3K
     Mat37 k = Mat37::Zero();
     for (int ip = 0; ip < 8; ++ip) {
         const double w = core.det_end_ip[ip];
@@ -658,41 +790,105 @@ bool c3d8i_lg_analytic_tangent(const C3D8ILGCore& core, double e, double nu,
             grad[8 + i] = j0j * par[i] * t_end.row(i).transpose();
         }
 
-        // B_all = [B_u | B_p | B_v] (6×37)：外部自由度 g = v；增强列取与内部
-        // 平衡投影矩阵 T 同源的紧凑形式 (终点增强梯度)。
-        Mat6x37 b = Mat6x37::Zero();
-        for (int A = 0; A < 8; ++A) {
-            b.block<6, 3>(0, 3 * A) = ld::bbar_columns(grad[A], grad[A]);
-        }
-        double val[13][3];
-        form_enhanced_compact(kGpXi[ip], kGpEta[ip], kGpZeta[ip], t_end, j0j,
-                              val);
-        for (int col = 0; col < 13; ++col) {
-            for (int j = 0; j < 3; ++j) {
-                b(kBqRow[col][j], 24 + col) = val[col][j];
-            }
-        }
-        ld::accumulate_material_tangent(b, D, w, k);
-
-        // 几何块: 仅向量模式 (普通-普通 / 普通-增强 / 增强-增强)，全积分单元
-        // L_AB = −g_B·g_Aᵀ；增强体积模态按假设 C 不贡献几何刚度。
-        // 应力按 geometry_stress 选取, 压力项与偏应力项共用选中的应力。
+        // 几何应力按 GeometryStressSource 在凝聚之前选取; 全积分单元局部
+        // 体积对数 Hessian 与偏应力几何项合并后即 w·G(g_A, g_B, σ)。
         const Matrix3d& sigma = ld::select_geometry_stress(
             geometry_stress, core.sigma[static_cast<size_t>(ip)],
             core.sigma_rot[static_cast<size_t>(ip)]);
-        const double pressure =
-            (sigma(0, 0) + sigma(1, 1) + sigma(2, 2)) / 3.0;
-        const Matrix3d deviatoric = sigma - pressure * Matrix3d::Identity();
+        Eigen::Vector3d sig_grad[11];
+        for (int A = 0; A < 11; ++A) {
+            sig_grad[A] = sigma * grad[A];
+        }
+
+        // 向量模式材料 + 几何块 (对称, 只累加上三角, 各 IP 结束后统一镜像)
+        const double s00 = sigma(0, 0), s01 = sigma(0, 1), s02 = sigma(0, 2);
+        const double s10 = sigma(1, 0), s11 = sigma(1, 1), s12 = sigma(1, 2);
+        const double s20 = sigma(2, 0), s21 = sigma(2, 1), s22 = sigma(2, 2);
+        const double lm = lambda + mu;
+        const double hw = 0.5 * w;
         for (int A = 0; A < 11; ++A) {
             const int ia = (A < 8) ? 3 * A : 24 + 3 * (A - 8);
-            for (int B = 0; B < 11; ++B) {
+            const double g0 = grad[A](0), g1 = grad[A](1), g2 = grad[A](2);
+            const double sg0 = sig_grad[A](0), sg1 = sig_grad[A](1),
+                         sg2 = sig_grad[A](2);
+            for (int B = A; B < 11; ++B) {
                 const int ib = (B < 8) ? 3 * B : 24 + 3 * (B - 8);
-                k.block<3, 3>(ia, ib) +=
-                    ld::geometric_tangent_block(grad[A], grad[B], deviatoric, w)
-                    + ld::pressure_tangent_block(
-                          w * pressure,
-                          ld::local_volume_log_hessian(grad[A], grad[B]));
+                const double h0 = grad[B](0), h1 = grad[B](1), h2 = grad[B](2);
+                const double sh0 = sig_grad[B](0), sh1 = sig_grad[B](1),
+                             sh2 = sig_grad[B](2);
+                const double p00 = g0 * h0, p01 = g0 * h1, p02 = g0 * h2;
+                const double p10 = g1 * h0, p11 = g1 * h1, p12 = g1 * h2;
+                const double p20 = g2 * h0, p21 = g2 * h1, p22 = g2 * h2;
+                const double gh = p00 + p11 + p22;
+                const double gsh = g0 * sh0 + g1 * sh1 + g2 * sh2;
+                const double b00 =
+                    w * (lm * p00 + mu * gh)
+                    + hw * (gsh - gh * s00 - h0 * sg0 - sh0 * g0);
+                const double b01 =
+                    w * (lambda * p01 + mu * p10)
+                    + hw * (-gh * s01 - h0 * sg1 - sh0 * g1);
+                const double b02 =
+                    w * (lambda * p02 + mu * p20)
+                    + hw * (-gh * s02 - h0 * sg2 - sh0 * g2);
+                const double b10 =
+                    w * (lambda * p10 + mu * p01)
+                    + hw * (-gh * s10 - h1 * sg0 - sh1 * g0);
+                const double b11 =
+                    w * (lm * p11 + mu * gh)
+                    + hw * (gsh - gh * s11 - h1 * sg1 - sh1 * g1);
+                const double b12 =
+                    w * (lambda * p12 + mu * p21)
+                    + hw * (-gh * s12 - h1 * sg2 - sh1 * g2);
+                const double b20 =
+                    w * (lambda * p20 + mu * p02)
+                    + hw * (-gh * s20 - h2 * sg0 - sh2 * g0);
+                const double b21 =
+                    w * (lambda * p21 + mu * p12)
+                    + hw * (-gh * s21 - h2 * sg1 - sh2 * g1);
+                const double b22 =
+                    w * (lm * p22 + mu * gh)
+                    + hw * (gsh - gh * s22 - h2 * sg2 - sh2 * g2);
+                k(ia,     ib)     += b00;
+                k(ia,     ib + 1) += b01;
+                k(ia,     ib + 2) += b02;
+                k(ia + 1, ib)     += b10;
+                k(ia + 1, ib + 1) += b11;
+                k(ia + 1, ib + 2) += b12;
+                k(ia + 2, ib)     += b20;
+                k(ia + 2, ib + 1) += b21;
+                k(ia + 2, ib + 2) += b22;
             }
+        }
+
+        // 体积模态列: 4 个标量模式, B_vl = c_l·m, c_l = j0j·ϑ_l。
+        const double theta[4] = {kGpXi[ip] * kGpEta[ip],
+                                 kGpXi[ip] * kGpZeta[ip],
+                                 kGpEta[ip] * kGpZeta[ip],
+                                 kGpXi[ip] * kGpEta[ip] * kGpZeta[ip]};
+        double cvol[4];
+        for (int l = 0; l < 4; ++l) {
+            cvol[l] = j0j * theta[l];
+        }
+        for (int A = 0; A < 11; ++A) {
+            const int ia = (A < 8) ? 3 * A : 24 + 3 * (A - 8);
+            const double gv[3] = {grad[A](0), grad[A](1), grad[A](2)};
+            for (int l = 0; l < 4; ++l) {
+                const double coeff = w * cvol[l] * bulk_term;
+                k(ia,     33 + l) += coeff * gv[0];
+                k(ia + 1, 33 + l) += coeff * gv[1];
+                k(ia + 2, 33 + l) += coeff * gv[2];
+            }
+        }
+        for (int l = 0; l < 4; ++l) {
+            for (int m = l; m < 4; ++m) {
+                k(33 + l, 33 + m) +=
+                    w * cvol[l] * cvol[m] * (3.0 * bulk_term);
+            }
+        }
+    }
+    for (int r = 0; r < 37; ++r) {
+        for (int c = r + 1; c < 37; ++c) {
+            k(c, r) = k(r, c);
         }
     }
     if (!k.allFinite()) {
@@ -704,8 +900,13 @@ bool c3d8i_lg_analytic_tangent(const C3D8ILGCore& core, double e, double nu,
     const Mat24x13 kuq = k.topRightCorner<24, 13>();
     const Mat13 kqq = k.bottomRightCorner<13, 13>();
     const Mat13x24 kqu = k.bottomLeftCorner<13, 24>();
-    const Eigen::FullPivLU<Mat13> lu(kqq);
-    if (!lu.isInvertible()) {
+    const Eigen::PartialPivLU<Mat13> lu(kqq);
+    const auto pivots = lu.matrixLU().diagonal().cwiseAbs();
+    const double max_pivot = pivots.maxCoeff();
+    const double min_pivot = pivots.minCoeff();
+    if (!(max_pivot > 0.0) ||
+        !(min_pivot > Eigen::NumTraits<double>::epsilon() * 13.0
+                           * max_pivot)) {
         return false;  // 切线凝聚矩阵奇异 -> cutback
     }
     const Mat13x24 kqq_inv_kqu = lu.solve(kqu);
@@ -720,7 +921,9 @@ bool c3d8i_lg_analytic_tangent(const C3D8ILGCore& core, double e, double nu,
 // 剪分量输出工程剪（约定同 c3d8_lg / tet4_lg）。
 void spatial_log_strain(const Matrix3d& F, double (&le6)[6]) {
     for (int c = 0; c < 6; ++c) le6[c] = 0.0;
-    Eigen::SelfAdjointEigenSolver<Matrix3d> es(F * F.transpose());
+    const Matrix3d b = F * F.transpose();
+    Eigen::SelfAdjointEigenSolver<Matrix3d> es;
+    es.computeDirect(b);
     if (es.info() != Eigen::Success) {
         return;  // 谱分解失败：输出零（同 c3d8_lg 兜底）
     }
@@ -752,6 +955,8 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
     C3D8ILGElementResult result;
 
     // --- 0) 统一几何采样: reference / accepted start / trial midpoint / endpoint ---
+    // 每个构形一次遍历 17 个采样点完成公共几何检查, 同时缓存高斯点梯度/detJ
+    // 与起点中心 Jacobian; 失败时回退公共检查以保留原始诊断。
     double x_n[24], x_mid[24], x_end[24];
     for (int i = 0; i < 24; ++i) {
         const double x_n_i = coords0[i] + u_n[i];
@@ -759,32 +964,32 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
         x_mid[i] = x_n_i + 0.5 * (u_trial[i] - u_n[i]);
         x_end[i] = coords0[i] + u_trial[i];
     }
-    if (!element::check_geometry_configuration(element::hex8::geometry_spec(), coords0,
-        element::Configuration::Reference,
-        &result.evaluation_failure) ||
-        !element::check_geometry_configuration(element::hex8::geometry_spec(), x_n,
-        element::Configuration::AcceptedStart,
-        &result.evaluation_failure) ||
-        !element::check_geometry_configuration(element::hex8::geometry_spec(), x_mid,
-        element::Configuration::TrialMidpoint,
-        &result.evaluation_failure) ||
-        !element::check_geometry_configuration(element::hex8::geometry_spec(), x_end,
-        element::Configuration::TrialEndpoint,
-        &result.evaluation_failure)) {
+    ConfigGeometry ref_geom, n_geom, mid_geom, end_geom;
+    if (!check_hex_configuration(coords0, element::Configuration::Reference,
+                                 false, false, ref_geom,
+                                 &result.evaluation_failure) ||
+        !check_hex_configuration(x_n, element::Configuration::AcceptedStart,
+                                 false, true, n_geom,
+                                 &result.evaluation_failure) ||
+        !check_hex_configuration(x_mid, element::Configuration::TrialMidpoint,
+                                 true, false, mid_geom,
+                                 &result.evaluation_failure) ||
+        !check_hex_configuration(x_end, element::Configuration::TrialEndpoint,
+                                 true, false, end_geom,
+                                 &result.evaluation_failure)) {
         return result;
     }
-
-    // --- 1) 初始构形几何校验 ---
-    // 准则同小应变 C3D8I 核：任一 IP detJ0 非有限/非正或相对奇异
-    // -> eval_ok=false（cutback 至步长下限后显式失败，报告单元号）。
+    C3D8ICoreGeometry core_geom{};
+    core_geom.t_n = n_geom.center;
+    core_geom.det_t_n = n_geom.det_center;
     for (int ip = 0; ip < 8; ++ip) {
-        double det0 = 0.0;
-        double g[8][3];
-        if (!config_gradients(coords0, kGpXi[ip], kGpEta[ip], kGpZeta[ip],
-                              g, det0)) {
-            result.evaluation_failure = element::make_formula_failure(element::ElementFailureKind::Geometry,
-                element::Configuration::Reference, "C3D8I reference integration-point Jacobian is invalid");
-            return result;  // 退化/无效初始单元
+        core_geom.det_n_ip[ip] = n_geom.det_ip[ip];
+        core_geom.det_end_ip[ip] = end_geom.det_ip[ip];
+        for (int A = 0; A < 8; ++A) {
+            for (int i = 0; i < 3; ++i) {
+                core_geom.g_mid[ip][A][i] = mid_geom.grad[ip][A][i];
+                core_geom.g_end[ip][A][i] = end_geom.grad[ip][A][i];
+            }
         }
     }
 
@@ -816,7 +1021,7 @@ C3D8ILGElementResult compute_c3d8i_lg_element(
 
     // --- 3) 8 点 HW 中点增量 + 凝聚 + 当前构形内力 ---
     const C3D8ILGCore core =
-        c3d8i_lg_core(coords0, u_n, s_n, u_trial, E, nu);
+        c3d8i_lg_core(core_geom, u_n, s_n, u_trial, E, nu);
     if (!core.ok) {
         result.evaluation_failure = core.evaluation_failure;
         return result;  // 中点/终点构形翻转或凝聚失败 -> cutback
