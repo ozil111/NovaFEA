@@ -4485,7 +4485,7 @@
     },
     {
       "name": "element_hex20_t07_dload_s1_lg",
-      "description": "LG(NLGEOM) 变体：同 t07_dload_s1 模型与载荷，*STEP 开启 NLGEOM=YES；检验 hex20 几何非线性路径。 Abaqus 全流程（求解+提取）与 NovaFEA 输出对比。",
+      "description": "C3D20 S1 随动压力，单增量首次牛顿修正对照 Abaqus 默认矩阵策略。",
       "tags": [
         "hex20",
         "element",
@@ -4494,7 +4494,8 @@
         "single-element",
         "validation",
         "t07",
-        "hex20LG"
+        "hex20LG",
+        "pressure_tangent"
       ],
       "variables": {
         "python": "python",
@@ -4505,7 +4506,8 @@
           "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg.jsonc",
           "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg.vtk",
           "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
-          "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv"
+          "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv",
+          "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_increments.csv"
         ],
         "steps": [
           {
@@ -4514,7 +4516,9 @@
               "tools/run_abaqus_benchmark.py",
               "implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg.inp",
               "--extractor-dir",
-              "{extractor_dir}"
+              "{extractor_dir}",
+              "--element-fields",
+              "S,LE,EVOL"
             ],
             "timeout": 900,
             "expected": {
@@ -4552,7 +4556,8 @@
             "expected": {
               "return_code": 0,
               "output_contains": [
-                "Application finished successfully"
+                "Application finished successfully",
+                "Increment 1 converged in 1 iteration(s)."
               ]
             }
           }
@@ -4561,18 +4566,36 @@
       "expected": {
         "compare_files": [
           {
+            "baseline": "./tools/benchmark/one_iteration.csv",
+            "actual": "./implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_increments.csv",
+            "type": "csv",
+            "rtol": 0,
+            "atol": 0
+          },
+          {
             "baseline": "./implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_disp.csv",
             "actual": "./implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
             "type": "csv",
             "rtol": 1e-5,
-            "atol": 1e-08
+            "atol": 1e-12
           },
           {
             "baseline": "./implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_elements.csv",
             "actual": "./implicit/element/hex20/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv",
-            "type": "csv",
+            "type": "element_fields",
             "rtol": 1e-5,
-            "atol": 0.01
+            "atol": 1e-06,
+            "channels": {
+              "S": {
+                "atol": 1e-06
+              },
+              "LE": {
+                "atol": 1e-12
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
           }
         ]
       }
@@ -5419,6 +5442,123 @@
             "type": "csv",
             "rtol": 1e-5,
             "atol": 0.01
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_hex20_t07_dload_s1_lg_unsymm",
+      "description": "C3D20 S1 随动压力，单增量首次牛顿修正对照 Abaqus UNSYMM=YES。",
+      "tags": [
+        "hex20",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "single-element",
+        "validation",
+        "t07",
+        "hex20LG",
+        "pressure_tangent"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.jsonc",
+          "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.vtk",
+          "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_disp.csv",
+          "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_elements.csv",
+          "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_increments.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "S,LE,EVOL"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/hex20/t07_dload_s1_lg_unsymm/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.jsonc",
+              "--output",
+              "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.vtk",
+              "--output-csv",
+              "implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully",
+                "Increment 1 converged in 1 iteration(s)."
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./tools/benchmark/one_iteration.csv",
+            "actual": "./implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_increments.csv",
+            "type": "csv",
+            "rtol": 0,
+            "atol": 0
+          },
+          {
+            "baseline": "./implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_disp.csv",
+            "actual": "./implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_disp.csv",
+            "type": "csv",
+            "rtol": 1e-5,
+            "atol": 1e-12
+          },
+          {
+            "baseline": "./implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_elements.csv",
+            "actual": "./implicit/element/hex20/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_elements.csv",
+            "type": "element_fields",
+            "rtol": 1e-5,
+            "atol": 1e-06,
+            "channels": {
+              "S": {
+                "atol": 1e-06
+              },
+              "LE": {
+                "atol": 1e-12
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
           }
         ]
       }

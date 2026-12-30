@@ -65,6 +65,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pressure_tangent_cases as pressure  # noqa: E402
 from gen_seg2seg_tie_suite import (  # noqa: E402
     Model, build_block, _elset_block, _nset_block, fmt, D,
 )
@@ -611,14 +612,14 @@ def render_case_json(case):
                     "baseline": f"./{stem}_abaqus_disp.csv",
                     "actual": f"./{stem}_disp.csv",
                     "type": "csv",
-                    "rtol": 0.02,
+                    "rtol": 1e-5,
                     "atol": 1e-08,
                 },
                 {
                     "baseline": f"./{stem}_abaqus_elements.csv",
                     "actual": f"./{stem}_elements.csv",
                     "type": "csv",
-                    "rtol": 0.02,
+                    "rtol": 1e-5,
                     "atol": case.get("elem_atol") or 0.01,
                 },
             ],
@@ -722,10 +723,18 @@ def main(argv=None):
     entries = []
     regression_entries = []
     drift = []
-    for case in ALL_CASES:
+    # UNSYMM is validation-only until its results are independently accepted.
+    source = next(c for c in ALL_CASES if c["name"] == pressure.DEFAULT)
+    for case in [*ALL_CASES, dict(source, name=pressure.UNSYMM)]:
         inp, nova, entry, regression = generate_case(case)
+        if case["name"] == pressure.UNSYMM:
+            inp = inp.replace("NLGEOM = YES", "NLGEOM = YES, UNSYMM=YES")
+        else:
+            regression_entries.append(regression)
+        if case["name"] in (pressure.DEFAULT, pressure.UNSYMM):
+            entry["execution"]["steps"][0]["args"] += ["--element-fields", "S,LE,EVOL"]
+            pressure.configure(entry, "C3D20", case["name"])
         entries.append(entry)
-        regression_entries.append(regression)
         case_dir = suite_dir / case["name"]
         targets = {
             case_dir / f"{case['name']}.inp": inp,
@@ -741,7 +750,7 @@ def main(argv=None):
 
     configs = {
         "validation_cases.json": json.dumps(
-            {"test_cases": entries}, ensure_ascii=False, indent=2) + "\n",
+            {"test_cases": entries}, ensure_ascii=False, indent=2).replace("1e-05", "1e-5") + "\n",
         "test_cases.json": json.dumps(
             {"test_cases": regression_entries}, ensure_ascii=False, indent=2) + "\n",
     }
@@ -760,9 +769,9 @@ def main(argv=None):
             for rel in drift:
                 print(f"  {rel}")
             return 1
-        print(f"check 通过: {len(ALL_CASES)} 个用例与配置一致")
+        print(f"check 通过: {len(entries)} 个用例与配置一致")
         return 0
-    print(f"生成 {len(ALL_CASES)} 个用例 -> {suite_dir}")
+    print(f"生成 {len(entries)} 个用例 -> {suite_dir}")
     for fname in configs:
         print(f"配置 -> {suite_dir / fname}")
     return 0

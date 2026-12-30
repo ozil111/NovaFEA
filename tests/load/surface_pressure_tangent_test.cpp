@@ -25,25 +25,27 @@ constexpr std::array<double, 24> cube = {
 
 // 面压算子只消费已准备的离散问题 (SolvePlan::surface_pressures)，因此本夹具
 // 在首次求值前准备一次；载荷变化后重新准备。
-struct PressureHex {
+template<int Nodes>
+struct PressureFixture {
+    using Force = Eigen::Matrix<double, 3*Nodes, 1>;
     DataContext data;
     std::vector<entt::entity> nodes;
     bool prepared = false;
 
-    explicit PressureHex(const std::array<double, 24>& x = cube) {
+    explicit PressureFixture(const std::array<double, 3*Nodes>& x = cube) {
         auto& registry = data.registry;
-        for (int a = 0; a < 8; ++a) {
+        for (int a = 0; a < Nodes; ++a) {
             auto node = registry.create();
             nodes.push_back(node);
             registry.emplace<Component::Position>(node, x[3*a], x[3*a+1], x[3*a+2]);
         }
         auto element = registry.create();
         registry.emplace<Component::ElementUid>(element, 1);
-        registry.emplace<Component::ElementType>(element, 308);
+        registry.emplace<Component::ElementType>(element, Nodes == 20 ? 320 : 308);
         registry.emplace<Component::Connectivity>(element, nodes);
         registry.emplace<Component::ElementFormulation>(
             element, Component::ElementFormulation{
-                         "C3D8", 8, "tests/load/surface_pressure_tangent_test.cpp"});
+                         Nodes == 20 ? "C3D20" : "C3D8", Nodes == 20 ? 27 : 8, "tests/load/surface_pressure_tangent_test.cpp"});
 
         const entt::entity material = registry.create();
         registry.emplace<Component::MaterialID>(material, 1);
@@ -75,27 +77,29 @@ struct PressureHex {
         // 自由度编号对面压算子无关紧要; 固定为节点顺序 (3*a + d)，与本文件其余
         // 按节点顺序书写的向量保持一致。
         auto& dof_map = data.registry.ctx().get<DofMap>();
-        for (int a = 0; a < 8; ++a) {
+        for (int a = 0; a < Nodes; ++a) {
             dof_map.node_to_dof_index[static_cast<std::uint32_t>(entt::to_entity(nodes[a]))] =
                 3 * a;
         }
-        dof_map.num_total_dofs = 24;
+        dof_map.num_total_dofs = 3*Nodes;
     }
 
-    Vector forces(const double* u, std::vector<Eigen::Triplet<double>>* d = nullptr,
+    Force forces(const double* u, std::vector<Eigen::Triplet<double>>* d = nullptr,
                   double t = 1., double end = 0.) {
         prepare_if_needed();
         auto& registry = data.registry;
         LoadSystem::reset_external_forces(registry);
         LoadSystem::apply_surface_pressures(registry, t, u, end, d);
-        Vector f = Vector::Zero();
-        for (int a = 0; a < 8; ++a) {
+        Force f = Force::Zero();
+        for (int a = 0; a < Nodes; ++a) {
             if (const auto* v = registry.try_get<Component::ExternalForce>(nodes[a]))
-                f.segment<3>(3*a) << v->fx, v->fy, v->fz;
+                f.template segment<3>(3*a) << v->fx, v->fy, v->fz;
         }
         return f;
     }
 };
+
+using PressureHex = PressureFixture<8>;
 
 Matrix dense(const std::vector<Eigen::Triplet<double>>& triplets) {
     Eigen::SparseMatrix<double> sparse(24,24);
@@ -103,36 +107,54 @@ Matrix dense(const std::vector<Eigen::Triplet<double>>& triplets) {
     return Matrix(sparse);
 }
 
-TEST(SurfacePressureTangent, AllFacesMatchFullFiniteDifferenceOnDistortedHex) {
-    auto x = cube;
-    Vector u;
-    for (int i = 0; i < 24; ++i) {
+template<int Nodes>
+void checkPressureDerivative(std::array<double, 3*Nodes> x) {
+    constexpr int n = 3*Nodes;
+    using Displacement = Eigen::Matrix<double, n, 1>;
+    using Tangent = Eigen::Matrix<double, n, n>;
+    Displacement u;
+    for (int i = 0; i < n; ++i) {
         x[i] += .07 * std::sin(1.3*i);
         u[i] = .09 * std::cos(.8*i);
     }
     for (int face = 1; face <= 6; ++face) {
         SCOPED_TRACE(face);
-        PressureHex model(x);
+        PressureFixture<Nodes> model(x);
         model.add(-2.3, {{1,face}});
         std::vector<Eigen::Triplet<double>> triplets;
         model.forces(u.data(), &triplets, .3, 1.2);
-        const Matrix derivative = dense(triplets);
-        Matrix fd;
-        for (int j = 0; j < 24; ++j) {
-            Vector plus = u, minus = u;
+        Tangent derivative = Tangent::Zero();
+        for (const auto& entry : triplets)
+            derivative(entry.row(), entry.col()) += entry.value();
+        Tangent fd;
+        for (int j = 0; j < n; ++j) {
+            Displacement plus = u, minus = u;
             plus[j] += 1e-7;
             minus[j] -= 1e-7;
-            const Vector fp = model.forces(plus.data(), nullptr, .3, 1.2);
-            const Vector fm = model.forces(minus.data(), nullptr, .3, 1.2);
+            const Displacement fp = model.forces(plus.data(), nullptr, .3, 1.2);
+            const Displacement fm = model.forces(minus.data(), nullptr, .3, 1.2);
             fd.col(j) = (fp-fm)/2e-7;
         }
+        // An open face distinguishes the full derivative from its symmetric part.
+        EXPECT_GT((fd-fd.transpose()).norm(), 1e-3);
         EXPECT_LT((derivative-fd).cwiseAbs().maxCoeff(), 1e-7);
         for (int axis = 0; axis < 3; ++axis) {
-            Vector translation = Vector::Zero();
-            for (int a = 0; a < 8; ++a) translation[3*a+axis] = 1.;
+            Displacement translation = Displacement::Zero();
+            for (int a = 0; a < Nodes; ++a) translation[3*a+axis] = 1.;
             EXPECT_LT((derivative*translation).norm(), 1e-12);
         }
     }
+}
+
+TEST(SurfacePressureTangent, AllFacesMatchFullFiniteDifferenceOnDistortedHex) {
+    checkPressureDerivative<8>(cube);
+}
+
+TEST(SurfacePressureTangent, C3D20AllFacesMatchFullFiniteDifference) {
+    checkPressureDerivative<20>({
+        0,0,0, 1,0,0, 1,1,0, 0,1,0, 0,0,1, 1,0,1, 1,1,1, 0,1,1,
+        .5,0,0, 1,.5,0, .5,1,0, 0,.5,0, .5,0,1, 1,.5,1, .5,1,1, 0,.5,1,
+        0,0,.5, 1,0,.5, 1,1,.5, 0,1,.5});
 }
 
 TEST(SurfacePressureTangent, PositivePressureActsInwardOnEveryCubeFace) {

@@ -5082,6 +5082,242 @@
       "expected": {
         "compare_files": []
       }
+    },
+    {
+      "name": "element_c3d8_lg_t07_dload_s1_lg",
+      "description": "C3D8 S1 随动压力，单增量首次牛顿修正对照 Abaqus 默认矩阵策略。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "t07",
+        "pressure_tangent"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg.jsonc",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg.vtk",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_increments.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg.jsonc",
+              "--output",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg.vtk",
+              "--output-csv",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully",
+                "Increment 1 converged in 1 iteration(s)."
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./tools/benchmark/one_iteration.csv",
+            "actual": "./implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_increments.csv",
+            "type": "csv",
+            "rtol": 0,
+            "atol": 0
+          },
+          {
+            "baseline": "./implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-12
+          },
+          {
+            "baseline": "./implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv",
+            "type": "element_fields",
+            "rtol": 1e-05,
+            "atol": 1e-06,
+            "channels": {
+              "S": {
+                "atol": 1e-06
+              },
+              "LE": {
+                "atol": 1e-12
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_t07_dload_s1_lg_unsymm",
+      "description": "C3D8 S1 随动压力，单增量首次牛顿修正对照 Abaqus UNSYMM=YES。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "validation",
+        "t07",
+        "pressure_tangent"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app",
+        "element_fields": "S,LE,EVOL"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.jsonc",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.vtk",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_disp.csv",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_elements.csv",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_increments.csv"
+        ],
+        "steps": [
+          {
+            "command": "{python}",
+            "args": [
+              "tools/run_abaqus_benchmark.py",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.inp",
+              "--extractor-dir",
+              "{extractor_dir}",
+              "--element-fields",
+              "{element_fields}"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "运行完成"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.jsonc",
+              "--output",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.vtk",
+              "--output-csv",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully",
+                "Increment 1 converged in 1 iteration(s)."
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "baseline": "./tools/benchmark/one_iteration.csv",
+            "actual": "./implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_increments.csv",
+            "type": "csv",
+            "rtol": 0,
+            "atol": 0
+          },
+          {
+            "baseline": "./implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_disp.csv",
+            "actual": "./implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-12
+          },
+          {
+            "baseline": "./implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_abaqus_elements.csv",
+            "actual": "./implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_elements.csv",
+            "type": "element_fields",
+            "rtol": 1e-05,
+            "atol": 1e-06,
+            "channels": {
+              "S": {
+                "atol": 1e-06
+              },
+              "LE": {
+                "atol": 1e-12
+              },
+              "EVOL": {
+                "atol": 1e-08
+              }
+            }
+          }
+        ]
+      }
     }
   ]
 }
