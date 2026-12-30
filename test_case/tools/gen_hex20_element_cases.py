@@ -723,17 +723,20 @@ def main(argv=None):
     entries = []
     regression_entries = []
     drift = []
-    # UNSYMM is validation-only until its results are independently accepted.
     source = next(c for c in ALL_CASES if c["name"] == pressure.DEFAULT)
     for case in [*ALL_CASES, dict(source, name=pressure.UNSYMM)]:
         inp, nova, entry, regression = generate_case(case)
         if case["name"] == pressure.UNSYMM:
             inp = inp.replace("NLGEOM = YES", "NLGEOM = YES, UNSYMM=YES")
-        else:
-            regression_entries.append(regression)
         if case["name"] in (pressure.DEFAULT, pressure.UNSYMM):
             entry["execution"]["steps"][0]["args"] += ["--element-fields", "S,LE,EVOL"]
             pressure.configure(entry, "C3D20", case["name"])
+            regression["tags"].append("pressure_tangent")
+            regression["execution"]["steps"][-1]["expected"]["output_contains"].append(
+                "Increment 1 converged in 1 iteration(s).")
+            if case["name"] == pressure.UNSYMM:
+                regression["description"] = entry["description"] + " 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出（位移/单元 CSV）作数值回归；模型与验收标准同 implicit/element/hex20/validation_cases.json。"
+        regression_entries.append(regression)
         entries.append(entry)
         case_dir = suite_dir / case["name"]
         targets = {

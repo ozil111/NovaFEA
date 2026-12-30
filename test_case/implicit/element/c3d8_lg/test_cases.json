@@ -3700,6 +3700,166 @@
       "expected": {
         "compare_files": []
       }
+    },
+    {
+      "name": "element_c3d8_lg_t07_dload_s1_lg",
+      "description": "C3D8 S1 随动压力，单增量首次牛顿修正对照 Abaqus 默认矩阵策略。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8_lg/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "t07",
+        "pressure_tangent",
+        "regression"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg.jsonc",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg.vtk",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg.jsonc",
+              "--output",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg.vtk",
+              "--output-csv",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully",
+                "Increment 1 converged in 1 iteration(s)."
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "./implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
+            "baseline": "baselines/novafea/element_c3d8_lg_t07_dload_s1_lg/t07_dload_s1_lg_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "./implicit/element/c3d8_lg/t07_dload_s1_lg/t07_dload_s1_lg_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_lg_t07_dload_s1_lg/t07_dload_s1_lg_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
+    },
+    {
+      "name": "element_c3d8_lg_t07_dload_s1_lg_unsymm",
+      "description": "C3D8 S1 随动压力，单增量首次牛顿修正对照 Abaqus UNSYMM=YES。 回归：已通过 Abaqus 验证后晋升，冻结 NovaFEA 输出作数值回归；模型与验收标准同 implicit/element/c3d8_lg/validation_cases.json。",
+      "tags": [
+        "c3d8",
+        "element",
+        "implicit",
+        "nonlinear-static",
+        "nlgeom",
+        "c3d8_lg",
+        "t07",
+        "pressure_tangent",
+        "regression"
+      ],
+      "variables": {
+        "python": "python",
+        "solver": "../bin/Release/NovaFEA_app"
+      },
+      "execution": {
+        "outputs": [
+          "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.jsonc",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.vtk",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_disp.csv",
+          "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_elements.csv"
+        ],
+        "steps": [
+          {
+            "command": "{solver}",
+            "args": [
+              "-s",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/import_export.nova"
+            ],
+            "timeout": 300,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully"
+              ]
+            }
+          },
+          {
+            "command": "{solver}",
+            "args": [
+              "-i",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.jsonc",
+              "--output",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm.vtk",
+              "--output-csv",
+              "implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm"
+            ],
+            "timeout": 900,
+            "expected": {
+              "return_code": 0,
+              "output_contains": [
+                "Application finished successfully",
+                "Increment 1 converged in 1 iteration(s)."
+              ]
+            }
+          }
+        ]
+      },
+      "expected": {
+        "compare_files": [
+          {
+            "actual": "./implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_disp.csv",
+            "baseline": "baselines/novafea/element_c3d8_lg_t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_disp.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          },
+          {
+            "actual": "./implicit/element/c3d8_lg/t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_elements.csv",
+            "baseline": "baselines/novafea/element_c3d8_lg_t07_dload_s1_lg_unsymm/t07_dload_s1_lg_unsymm_elements.csv",
+            "type": "csv",
+            "rtol": 1e-05,
+            "atol": 1e-08
+          }
+        ]
+      }
     }
   ]
 }
