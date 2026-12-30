@@ -275,16 +275,8 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                 // with 3x3 Gauss. Consistent nodal forces
                 //   f_a = -p * int( N_a * (dx/dxi x dx/deta) ) dxi deta
                 // Same outward-orientation logic as the hex8 path (positive
-                // pressure acts into the element, Abaqus P>0). The follower
-                // load derivative is not implemented for quadratic faces;
-                // linear static / reference-configuration pressure never
-                // requests it.
-                static bool warned_follower_hex20 = false;
-                if (need_derivative && !warned_follower_hex20) {
-                    spdlog::warn("SurfacePressureLoad: follower-load derivative not "
-                                 "implemented for 20-node elements; ignoring");
-                    warned_follower_hex20 = true;
-                }
+                // pressure acts into the element, Abaqus P>0), with the full
+                // follower-load derivative assembled for need_derivative.
                 const int* face_nodes = hex20_faces[face_id - 1];
                 double xc[8][3];
                 double centroid[3] = {0.0, 0.0, 0.0};
@@ -308,6 +300,7 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                 static constexpr double kFaceEta[8] = {-1.0, -1.0,  1.0,  1.0, -1.0,  0.0,  1.0,  0.0};
 
                 double f[8][3] = {};
+                double derivative[24][24] = {};
                 for (int ig = 0; ig < 3; ++ig) {
                     for (int jg = 0; jg < 3; ++jg) {
                         const double xi  = kFaceGaussPt[ig];
@@ -357,13 +350,38 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                             face_center[1] - centroid[1],
                             face_center[2] - centroid[2],
                         };
-                        if (m[0] * outward[0] + m[1] * outward[1] + m[2] * outward[2] < 0.0) {
+                        const double orientation =
+                            m[0] * outward[0] + m[1] * outward[1] + m[2] * outward[2] < 0.0
+                            ? -1.0 : 1.0;
+                        if (orientation < 0.0) {
                             m[0] = -m[0]; m[1] = -m[1]; m[2] = -m[2];
                         }
 
                         for (int a = 0; a < 8; ++a) {
                             for (int d = 0; d < 3; ++d) {
                                 f[a][d] -= p * N[a] * m[d] * w;
+                            }
+                        }
+                        if (need_derivative) {
+                            for (int b = 0; b < 8; ++b) {
+                                for (int j = 0; j < 3; ++j) {
+                                    double basis[3] = {};
+                                    basis[j] = 1.0;
+                                    double dm[3];
+                                    for (int i = 0; i < 3; ++i) {
+                                        const int k = (i + 1) % 3;
+                                        const int l = (i + 2) % 3;
+                                        dm[i] = orientation * (
+                                            dNdxi[b] * (basis[k] * dx_deta[l] - basis[l] * dx_deta[k])
+                                            + dNdeta[b] * (dx_dxi[k] * basis[l] - dx_dxi[l] * basis[k]));
+                                    }
+                                    for (int a = 0; a < 8; ++a) {
+                                        for (int i = 0; i < 3; ++i) {
+                                            derivative[3 * a + i][3 * b + j] -=
+                                                p * N[a] * dm[i] * w;
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -375,6 +393,24 @@ void LoadSystem::apply_surface_pressures(entt::registry& registry, double t,
                     ext.fx += f[a][0];
                     ext.fy += f[a][1];
                     ext.fz += f[a][2];
+                }
+                if (need_derivative) {
+                    for (int a = 0; a < 8; ++a) {
+                        for (int i = 0; i < 3; ++i) {
+                            const int row = dof_map->get_dof_index(conn.nodes[face_nodes[a]], i);
+                            if (row < 0 || row >= dof_map->num_total_dofs) continue;
+                            for (int b = 0; b < 8; ++b) {
+                                for (int j = 0; j < 3; ++j) {
+                                    const double value = derivative[3 * a + i][3 * b + j];
+                                    if (value == 0.0) continue;
+                                    const int col = dof_map->get_dof_index(conn.nodes[face_nodes[b]], j);
+                                    if (col >= 0 && col < dof_map->num_total_dofs) {
+                                        force_derivative->emplace_back(row, col, value);
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
                 ++applied_faces;
                 continue;

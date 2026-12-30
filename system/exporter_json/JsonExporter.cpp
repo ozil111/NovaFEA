@@ -567,6 +567,15 @@ bool JsonExporter::save(const std::string& filepath, const DataContext& data_con
             a_j["extrapolation"] = ec.enabled;
             a_j["extrapolation_min_increment_ratio"] = ec.min_increment_ratio;
         }
+        // *STEP, UNSYMM: 仅显式 NO/YES 写出布尔值; 缺省 Auto 不写键。
+        if (registry.all_of<Component::UnsymmControl>(e)) {
+            const auto& uc = registry.get<Component::UnsymmControl>(e);
+            if (uc.mode == Component::UnsymmMode::Symmetric) {
+                a_j["unsymm"] = false;
+            } else if (uc.mode == Component::UnsymmMode::Unsymmetric) {
+                a_j["unsymm"] = true;
+            }
+        }
         // 精确输出时刻要求 (仅在模型显式提供时写出)
         if (registry.all_of<Component::ExactOutputTimes>(e)) {
             const auto& times = registry.get<Component::ExactOutputTimes>(e);

@@ -436,7 +436,8 @@ analysis::Outcome run_nonlinearstatic_solver(DataContext& data_context) {
                 has_mortar_tie ? &tie_gap_data : nullptr,
                 has_general_contact, has_mortar_contact,
                 solver_state.accepted().u, t_new, endtime,
-                has_criteria ? &criteria : nullptr, &predictor);
+                has_criteria ? &criteria : nullptr, &predictor,
+                control.unsymm.use_full_pressure_tangent);
             if (attempt.status == nonlinearstatic::NewtonStatus::kFatal) {
                 solver_state.discard_trial();
                 return analysis::Outcome::failure(
