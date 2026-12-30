@@ -132,13 +132,11 @@ bool check_hex_configurations(const Mat83& x0, const Mat83& x_np1) {
             }
         }
     };
-    double det_ref, min_ref, det_dummy, min_dummy, det_np1, min_np1;
+    double det_ref, min_ref, det_np1, min_np1;
     check_one(x0, det_ref, min_ref);
-    check_one(x0, det_dummy, min_dummy);
     check_one(x_np1, det_np1, min_np1);
     const double ref_tol = 1.0e-12 * det_ref;
     return det_ref > ref_tol && min_ref > ref_tol
-        && det_dummy > ref_tol && min_dummy > ref_tol
         && det_np1 > ref_tol && min_np1 > ref_tol;
 }
 

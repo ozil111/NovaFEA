@@ -167,6 +167,7 @@ Result evaluate(const Eigen::Matrix3d& F,
         const double beta = term.nu / (1.0 - 2.0 * term.nu);
 
         double sum_lam_minus_1 = 0.0;
+        double lam_minus_1_arr[3];
         for (int a = 0; a < 3; ++a) {
             const double exponent = alpha * log_lam(a);
             if (!std::isfinite(exponent)) {
@@ -176,6 +177,7 @@ Result evaluate(const Eigen::Matrix3d& F,
             if (!std::isfinite(lam_minus_1)) {
                 return fail(kOverflow, "principal stretch power overflowed");
             }
+            lam_minus_1_arr[a] = lam_minus_1;
             sum_lam_minus_1 += lam_minus_1;
         }
 
@@ -202,11 +204,7 @@ Result evaluate(const Eigen::Matrix3d& F,
         // b^(alpha/2) - I computed stably in the eigenbasis.
         Eigen::Vector3d power_minus_1;
         for (int a = 0; a < 3; ++a) {
-            const double v = std::expm1(alpha * log_lam(a));
-            if (!std::isfinite(v)) {
-                return fail(kOverflow, "matrix power b^(alpha/2) overflowed");
-            }
-            power_minus_1(a) = v;
+            power_minus_1(a) = lam_minus_1_arr[a];
         }
         const Eigen::Matrix3d bpow_minus_I =
             Q * power_minus_1.asDiagonal() * Q.transpose();
@@ -218,11 +216,14 @@ Result evaluate(const Eigen::Matrix3d& F,
     }
 
     const Eigen::Matrix3d sigma = tau / J;
-    const Eigen::FullPivLU<Eigen::Matrix3d> lu(F);
-    if (!lu.isInvertible()) {
-        return fail(kNonPositiveJ, "F is numerically singular");
-    }
-    const Eigen::Matrix3d P = tau * lu.inverse().transpose();
+    const double f00 = F(0, 0), f01 = F(0, 1), f02 = F(0, 2);
+    const double f10 = F(1, 0), f11 = F(1, 1), f12 = F(1, 2);
+    const double f20 = F(2, 0), f21 = F(2, 1), f22 = F(2, 2);
+    Matrix3d finv_t;
+    finv_t << f11 * f22 - f12 * f21, f12 * f20 - f10 * f22, f10 * f21 - f11 * f20,
+              f02 * f21 - f01 * f22, f00 * f22 - f02 * f20, f01 * f20 - f00 * f21,
+              f01 * f12 - f02 * f11, f02 * f10 - f00 * f12, f00 * f11 - f01 * f10;
+    const Eigen::Matrix3d P = tau * finv_t / J;
     if (!finite_matrix(sigma) || !finite_matrix(P)) {
         return fail(kNonFiniteStress, "stress contains a non-finite component");
     }
@@ -255,7 +256,7 @@ bool equivalent_moduli(const Eigen::Matrix3d& F,
     if (!(x.allFinite() && (x.array() > 0.0).all())) return false;
 
     const double logJ = std::log(J);
-    std::vector<double> log_lam(3);
+    double log_lam[3];
     for (int a = 0; a < 3; ++a) log_lam[a] = 0.5 * std::log(x(a));
 
     double k = 0.0;
@@ -279,6 +280,33 @@ bool equivalent_moduli(const Eigen::Matrix3d& F,
         k += 2.0 * mu * sum_lam_alpha / (9.0 * J) + vol;
     }
 
+    // 每个 term 的谱导数只依赖主伸长，在 6 个剪切模式外预计算一次。
+    struct ShearTermCache {
+        double coef;
+        double phi1[3];
+        double phi2[3];
+        double dphi[3][3];
+    };
+    ShearTermCache cache[2];
+    for (size_t t = 0; t < terms.size(); ++t) {
+        const auto& term = terms[t];
+        const double mu = term.mu;
+        const double alpha = term.alpha;
+        const double p = 0.5 * alpha;
+        cache[t].coef = 2.0 * mu / (alpha * alpha);
+        for (int a = 0; a < 3; ++a) {
+            cache[t].phi1[a] = p * std::pow(x(a), p - 1.0);
+            cache[t].phi2[a] = p * (p - 1.0) * std::pow(x(a), p - 2.0);
+        }
+        for (int a = 0; a < 3; ++a) {
+            for (int bb = 0; bb < 3; ++bb) {
+                cache[t].dphi[a][bb] =
+                    (a == bb) ? cache[t].phi2[a]
+                              : divided_difference_phi1(x(a), x(bb), p);
+            }
+        }
+    }
+
     // Shear candidates: exact second variation of W under the six spatial
     // simple-shear modes F' = (I + gamma e_i e_j^T) F (i != j).
     double g_max = -std::numeric_limits<double>::infinity();
@@ -294,26 +322,20 @@ bool equivalent_moduli(const Eigen::Matrix3d& F,
             for (int a = 0; a < 3; ++a) s_v += x(a) * v(a) * v(a);
 
             double second = 0.0;
-            for (const auto& term : terms) {
-                const double mu = term.mu;
-                const double alpha = term.alpha;
-                const double p = 0.5 * alpha;
-
+            for (size_t t = 0; t < terms.size(); ++t) {
+                const auto& c = cache[t];
                 double f2 = 0.0;
                 for (int a = 0; a < 3; ++a) {
-                    const double phi1 = p * std::pow(x(a), p - 1.0);
-                    const double phi2 = p * (p - 1.0) * std::pow(x(a), p - 2.0);
                     const double a_aa = 2.0 * u(a) * v(a) * x(a);
-                    f2 += 2.0 * s_v * phi1 * u(a) * u(a);
-                    f2 += phi2 * a_aa * a_aa;
+                    f2 += 2.0 * s_v * c.phi1[a] * u(a) * u(a);
+                    f2 += c.phi2[a] * a_aa * a_aa;
                     for (int bb = a + 1; bb < 3; ++bb) {
                         const double a_ab = u(a) * v(bb) * x(bb)
                                           + u(bb) * v(a) * x(a);
-                        f2 += 2.0 * divided_difference_phi1(x(a), x(bb), p)
-                              * a_ab * a_ab;
+                        f2 += 2.0 * c.dphi[a][bb] * a_ab * a_ab;
                     }
                 }
-                second += 2.0 * mu / (alpha * alpha) * f2;
+                second += c.coef * f2;
             }
             const double candidate = second / J;
             if (!std::isfinite(candidate)) return false;
@@ -331,26 +353,94 @@ bool spatial_tangent(const Eigen::Matrix3d& F,
                      const std::vector<Component::HyperfoamTerm>& terms,
                      Eigen::Matrix<double, 6, 6>* D, Result* failure) {
     if (D == nullptr) return false;
-    const double J = F.determinant();
-    if (!(std::isfinite(J) && J > 0.0)) {
+    auto fail = [&](const char* reason, const std::string& detail) {
         if (failure != nullptr) {
             *failure = Result{};
-            failure->reason = kNonPositiveJ;
-            failure->detail = "hyperfoam tangent det F = " + std::to_string(J);
+            failure->reason = reason;
+            failure->detail = detail;
         }
         return false;
+    };
+    std::string param_why;
+    if (!validate(terms, &param_why)) return fail(kInvalidParams, param_why);
+    if (!finite_matrix(F)) {
+        return fail(kNonFiniteF, "deformation gradient F has a non-finite component");
     }
+    const double J = F.determinant();
+    if (!(std::isfinite(J) && J > 0.0)) {
+        return fail(kNonPositiveJ, "hyperfoam tangent det F = " + std::to_string(J));
+    }
+    const double logJ = std::log(J);
 
-    double scale = 1.0;
-    for (int r = 0; r < 3; ++r) {
-        for (int c = 0; c < 3; ++c) {
-            scale = std::max(scale, std::abs(F(r, c)));
+    Matrix3d b = F * F.transpose();
+    b = 0.5 * (b + b.transpose());
+    if (!finite_matrix(b)) return fail(kOverflow, "b = F F^T is not finite");
+    const Eigen::SelfAdjointEigenSolver<Matrix3d> eig(b);
+    if (eig.info() != Eigen::Success) {
+        return fail(kInvalidSpectrum, "symmetric eigen-decomposition of b failed");
+    }
+    const Eigen::Vector3d x = eig.eigenvalues();
+    const Matrix3d Q = eig.eigenvectors();
+    for (int a = 0; a < 3; ++a) {
+        if (!(std::isfinite(x(a)) && x(a) > 0.0)) {
+            return fail(kInvalidSpectrum,
+                        "b has non-positive eigenvalue " + std::to_string(x(a)));
         }
     }
-    const double h = std::cbrt(std::numeric_limits<double>::epsilon()) * scale;
-    const Eigen::Matrix3d eye = Eigen::Matrix3d::Identity();
+    Eigen::Vector3d log_lam;
+    for (int a = 0; a < 3; ++a) {
+        log_lam(a) = (x(a) == 1.0) ? 0.0 : 0.5 * std::log(x(a));
+    }
 
-    Eigen::Matrix3d directions[6];
+    // 解析空间切线: d(tau)/dh 在 F(h)=(I+hE)F 方向，按基态 J 折算。
+    // Csum 为 b^{alpha/2} 导数的谱系数，Vsum 为 J^{-alpha beta} 体积项系数。
+    Matrix3d Csum = Matrix3d::Zero();
+    double Vsum = 0.0;
+    for (const auto& term : terms) {
+        const double mu = term.mu;
+        const double alpha = term.alpha;
+        const double beta = term.nu / (1.0 - 2.0 * term.nu);
+        const double p = 0.5 * alpha;
+        const double coef_tau = 2.0 * mu / alpha;
+        double val[3];
+        for (int a = 0; a < 3; ++a) {
+            val[a] = std::exp(alpha * log_lam(a));
+            if (!std::isfinite(val[a])) {
+                return fail(kOverflow, "matrix power b^(alpha/2) overflowed");
+            }
+        }
+        for (int a = 0; a < 3; ++a) {
+            for (int b_idx = 0; b_idx < 3; ++b_idx) {
+                double dd;
+                if (a == b_idx) {
+                    dd = p * std::pow(x(a), p - 1.0);
+                } else {
+                    const double scale = std::max(x(a), x(b_idx));
+                    if (std::abs(x(a) - x(b_idx)) <= 1.0e-12 * scale) {
+                        dd = p * std::pow(0.5 * (x(a) + x(b_idx)), p - 1.0);
+                    } else {
+                        dd = (val[a] - val[b_idx]) / (x(a) - x(b_idx));
+                    }
+                }
+                if (!std::isfinite(dd)) {
+                    return fail(kOverflow, "b^(alpha/2) derivative overflowed");
+                }
+                Csum(a, b_idx) += coef_tau * dd * (x(a) + x(b_idx));
+            }
+        }
+        if (beta != 0.0) {
+            const double v = std::exp(-alpha * beta * logJ);
+            if (!std::isfinite(v)) {
+                return fail(kOverflow, "volume power J^(-alpha beta) overflowed");
+            }
+            Vsum += coef_tau * alpha * beta * v;
+        }
+    }
+    if (!finite_matrix(Csum) || !std::isfinite(Vsum)) {
+        return fail(kNonFiniteStress, "hyperfoam spatial tangent is not finite");
+    }
+
+    Matrix3d directions[6];
     for (int i = 0; i < 6; ++i) directions[i].setZero();
     directions[0](0, 0) = 1.0;
     directions[1](1, 1) = 1.0;
@@ -359,36 +449,33 @@ bool spatial_tangent(const Eigen::Matrix3d& F,
     directions[4](1, 2) = directions[4](2, 1) = 0.5;
     directions[5](0, 2) = directions[5](2, 0) = 0.5;
 
+    const double invJ = 1.0 / J;
     Eigen::Matrix<double, 6, 6> out;
     for (int col = 0; col < 6; ++col) {
-        const Eigen::Matrix3d& E = directions[col];
-        const Matrix3d fp = (eye + h * E) * F;
-        const Matrix3d fm = (eye - h * E) * F;
-        const Result rp = evaluate(fp, terms);
-        if (!rp.ok) {
-            if (failure != nullptr) *failure = rp;
-            return false;
+        const Matrix3d T = Q.transpose() * directions[col] * Q;
+        Matrix3d M;
+        for (int a = 0; a < 3; ++a) {
+            for (int b_idx = 0; b_idx < 3; ++b_idx) {
+                M(a, b_idx) = Csum(a, b_idx) * T(a, b_idx);
+            }
         }
-        const Result rm = evaluate(fm, terms);
-        if (!rm.ok) {
-            if (failure != nullptr) *failure = rm;
-            return false;
+        Matrix3d dtau = Q * M * Q.transpose();
+        const double trE = directions[col].trace();
+        if (trE != 0.0 && Vsum != 0.0) {
+            const double iso = Vsum * trE;
+            dtau(0, 0) += iso;
+            dtau(1, 1) += iso;
+            dtau(2, 2) += iso;
         }
-        const Matrix3d dtau = (rp.tau - rm.tau) / (2.0 * h * J);
-        out(0, col) = dtau(0, 0);
-        out(1, col) = dtau(1, 1);
-        out(2, col) = dtau(2, 2);
-        out(3, col) = dtau(0, 1);
-        out(4, col) = dtau(1, 2);
-        out(5, col) = dtau(0, 2);
+        out(0, col) = dtau(0, 0) * invJ;
+        out(1, col) = dtau(1, 1) * invJ;
+        out(2, col) = dtau(2, 2) * invJ;
+        out(3, col) = dtau(0, 1) * invJ;
+        out(4, col) = dtau(1, 2) * invJ;
+        out(5, col) = dtau(0, 2) * invJ;
     }
     if (!out.allFinite()) {
-        if (failure != nullptr) {
-            *failure = Result{};
-            failure->reason = kNonFiniteStress;
-            failure->detail = "hyperfoam spatial tangent is not finite";
-        }
-        return false;
+        return fail(kNonFiniteStress, "hyperfoam spatial tangent is not finite");
     }
     *D = out;
     if (failure != nullptr) *failure = Result{};
