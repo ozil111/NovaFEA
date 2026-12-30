@@ -308,3 +308,63 @@ TEST(HyperfoamKernel, SpatialTangentMatchesKirchhoffDirection) {
     EXPECT_LT((actual - expected).cwiseAbs().maxCoeff(),
               1e-7 * expected.cwiseAbs().maxCoeff());
 }
+
+TEST(HyperfoamKernel, SmallAlphaAndNearRepeatedRootShearTangentMatchesStress) {
+    auto check_tangent = [](const Matrix3d& F,
+                            const std::vector<Component::HyperfoamTerm>& terms) {
+        Eigen::Matrix<double, 6, 6> D;
+        hyperfoam_mat::Result failure;
+        ASSERT_TRUE(hyperfoam_mat::spatial_tangent(F, terms, &D, &failure))
+            << failure.detail;
+        Eigen::Matrix<double, 6, 1> e;
+        e << 0.2, -0.1, 0.05, 0.4, -0.3, 0.25;
+        Matrix3d E;
+        E << e(0), 0.5 * e(3), 0.5 * e(5),
+             0.5 * e(3), e(1), 0.5 * e(4),
+             0.5 * e(5), 0.5 * e(4), e(2);
+        const double h = 1e-6;
+        const auto rp = hyperfoam_mat::evaluate(
+            (Matrix3d::Identity() + h * E) * F, terms);
+        const auto rm = hyperfoam_mat::evaluate(
+            (Matrix3d::Identity() - h * E) * F, terms);
+        ASSERT_TRUE(rp.ok && rm.ok);
+        const Matrix3d dtau = (rp.tau - rm.tau) / (2.0 * h * F.determinant());
+        Eigen::Matrix<double, 6, 1> expected;
+        expected << dtau(0, 0), dtau(1, 1), dtau(2, 2),
+            dtau(0, 1), dtau(1, 2), dtau(0, 2);
+        const Eigen::Matrix<double, 6, 1> actual = D * e;
+        EXPECT_LT((actual - expected).cwiseAbs().maxCoeff(),
+                  1e-7 * expected.cwiseAbs().maxCoeff());
+    };
+
+    const Matrix3d Fsmall = (Eigen::Vector3d(1.1, 0.9, 1.0)).asDiagonal();
+    const std::vector<Component::HyperfoamTerm> tiny_alpha{term(1.0, 1e-16, 0.2)};
+    Eigen::Matrix<double, 6, 6> D;
+    hyperfoam_mat::Result failure;
+    ASSERT_TRUE(hyperfoam_mat::spatial_tangent(Fsmall, tiny_alpha, &D, &failure))
+        << failure.detail;
+    EXPECT_NEAR(D(3, 3), 1.02362324453, 1e-8);
+    check_tangent(Fsmall, tiny_alpha);
+    check_tangent(Fsmall, {term(1.0, 1e-10, 0.2)});
+
+    // Ordinary exponent with root spacing just above the repeated-root threshold.
+    Matrix3d Fnear = Matrix3d::Identity();
+    Fnear(0, 0) = 1.0 + 1e-11;
+    check_tangent(Fnear, {term(1.0, 1.5, 0.2)});
+
+    // Minimal nonzero shear mode: check against the closed scalar derivative.
+    const Matrix3d E3 = ([] {
+        Matrix3d m = Matrix3d::Zero();
+        m(0, 1) = m(1, 0) = 0.5;
+        return m;
+    })();
+    const double h = 1e-6;
+    const auto rp = hyperfoam_mat::evaluate(
+        (Matrix3d::Identity() + h * E3) * Fsmall, tiny_alpha);
+    const auto rm = hyperfoam_mat::evaluate(
+        (Matrix3d::Identity() - h * E3) * Fsmall, tiny_alpha);
+    ASSERT_TRUE(rp.ok && rm.ok);
+    const double dtau01 =
+        (rp.tau(0, 1) - rm.tau(0, 1)) / (2.0 * h * Fsmall.determinant());
+    EXPECT_LT(std::abs(D(3, 3) - dtau01), 1e-7 * std::abs(dtau01));
+}

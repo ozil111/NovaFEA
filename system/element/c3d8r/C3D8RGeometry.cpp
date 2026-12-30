@@ -187,41 +187,74 @@ double current_volume_delta(const Mat83& x0, const Vec24& u, double vol_0) {
     return (sum1 + sum2) / vol_0;
 }
 
-// 单元体积对节点坐标的二阶导数。2x2x2 求积对三线性六面体体积精确，
-// det(J) 对 J 的两个不同行元素求导给出下面的 Levi-Civita 形式。
-void volume_hessian(const Mat83& X, Mat2424& hessian) {
-    hessian.setZero();
-    const double g = 1.0 / std::sqrt(3.0);
-    const double pts[2] = {-g, g};
-    for (int ig = 0; ig < 2; ++ig) {
-        for (int jg = 0; jg < 2; ++jg) {
-            for (int kg = 0; kg < 2; ++kg) {
-                Mat83 dn;
-                double dxi[8], deta[8], dzeta[8];
-                element::hex8::shape_derivatives(pts[ig], pts[jg], pts[kg],
-                                                 dxi, deta, dzeta);
-                for (int a = 0; a < 8; ++a) {
-                    dn(a, 0) = dxi[a];
-                    dn(a, 1) = deta[a];
-                    dn(a, 2) = dzeta[a];
-                }
-                // J(i,j) = sum_a X(a,i) * dN_a/dxi_j
-                const Matrix3d jac = X.transpose() * dn;
-                for (int a = 0; a < 8; ++a) {
-                    const Eigen::Vector3d ga = dn.row(a).transpose();
-                    for (int b = 0; b < 8; ++b) {
-                        const Eigen::Vector3d cross = ga.cross(dn.row(b).transpose());
-                        for (int i = 0; i < 3; ++i) {
-                            for (int k = 0; k < 3; ++k) {
-                                if (i == k) continue;
-                                const int m = 3 - i - k;
-                                // Levi-Civita(i,k,m): (0,1,2) 及其轮换为 +1
-                                const double sign = ((i + 1) % 3 == k) ? 1.0 : -1.0;
-                                hessian(3 * a + i, 3 * b + k) +=
-                                    sign * cross.dot(jac.row(m).transpose());
+namespace {
+
+// volume_hessian 的系数只依赖 2x2x2 高斯点与六面体形函数，与节点坐标无关：
+// C(a,b,c) = sum_g (g_a x g_b) . dN_c/dxi，其中 g_a 为高斯点处节点 a 的自然导数。
+struct VolumeHessianCoeffs {
+    double c_table[8][8][8] = {};
+    VolumeHessianCoeffs() {
+        const double g = 1.0 / std::sqrt(3.0);
+        const double pts[2] = {-g, g};
+        for (int ig = 0; ig < 2; ++ig) {
+            for (int jg = 0; jg < 2; ++jg) {
+                for (int kg = 0; kg < 2; ++kg) {
+                    double dxi[8], deta[8], dzeta[8];
+                    element::hex8::shape_derivatives(
+                        pts[ig], pts[jg], pts[kg], dxi, deta, dzeta);
+                    double dn[8][3];
+                    for (int a = 0; a < 8; ++a) {
+                        dn[a][0] = dxi[a];
+                        dn[a][1] = deta[a];
+                        dn[a][2] = dzeta[a];
+                    }
+                    for (int a = 0; a < 8; ++a) {
+                        const double ga0 = dn[a][0], ga1 = dn[a][1], ga2 = dn[a][2];
+                        for (int b = 0; b < 8; ++b) {
+                            const double gb0 = dn[b][0], gb1 = dn[b][1], gb2 = dn[b][2];
+                            const double cr0 = ga1 * gb2 - ga2 * gb1;
+                            const double cr1 = ga2 * gb0 - ga0 * gb2;
+                            const double cr2 = ga0 * gb1 - ga1 * gb0;
+                            for (int c = 0; c < 8; ++c) {
+                                c_table[a][b][c] += cr0 * dn[c][0]
+                                                   + cr1 * dn[c][1]
+                                                   + cr2 * dn[c][2];
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+};
+
+const VolumeHessianCoeffs& volume_hessian_coeffs() {
+    static const VolumeHessianCoeffs coeffs;
+    return coeffs;
+}
+
+}  // namespace
+
+// 单元体积对节点坐标的二阶导数。2x2x2 求积对三线性六面体体积精确，
+// det(J) 对 J 的两个不同行元素求导给出下面的 Levi-Civita 形式。
+// 预计算系数后，H_(a,i),(b,k) = sign * sum_node X(node,m) * C(a,b,node)。
+void volume_hessian(const Mat83& X, Mat2424& hessian) {
+    hessian.setZero();
+    const double* const c = &volume_hessian_coeffs().c_table[0][0][0];
+    for (int a = 0; a < 8; ++a) {
+        for (int b = 0; b < 8; ++b) {
+            const double* cab = c + (a * 8 + b) * 8;
+            for (int i = 0; i < 3; ++i) {
+                for (int k = 0; k < 3; ++k) {
+                    if (i == k) continue;
+                    const int m = 3 - i - k;
+                    // Levi-Civita(i,k,m): (0,1,2) 及其轮换为 +1
+                    const double sign = ((i + 1) % 3 == k) ? 1.0 : -1.0;
+                    double s = 0.0;
+                    for (int node = 0; node < 8; ++node) {
+                        s += X(node, m) * cab[node];
+                    }
+                    hessian(3 * a + i, 3 * b + k) = sign * s;
                 }
             }
         }

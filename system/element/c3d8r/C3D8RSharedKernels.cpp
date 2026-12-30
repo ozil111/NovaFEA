@@ -270,35 +270,44 @@ void invert_6x6(const Mat66& A, int invert_method, Mat66& Ainv) {
     }
 }
 
+// 由凝聚后的 K_cond 组装 K_I：K_I[i](r,3n+q) =
+// sum_j gamma(n,j) * (K_cond[i][j] * jac_ref^T)(r,q)。
+static void compute_ki_from_cond(const Eigen::Matrix<double, 3, 3> K_cond[4][4],
+                                 const Mat84& gammas,
+                                 const Matrix3d& jac_ref,
+                                 Eigen::Matrix<double, 3, 24> K_I[4]) {
+    const Matrix3d jac_t = jac_ref.transpose();
+    Eigen::Matrix<double, 3, 3> kc_jac[4][4];
+    for (int i = 0; i < 4; ++i) {
+        for (int j = 0; j < 4; ++j) {
+            kc_jac[i][j].noalias() = K_cond[i][j] * jac_t;
+        }
+    }
+    for (int i = 0; i < 4; ++i) {
+        K_I[i].setZero();
+        for (int node = 0; node < 8; ++node) {
+            for (int r = 0; r < 3; ++r) {
+                for (int q = 0; q < 3; ++q) {
+                    double s = 0.0;
+                    for (int j = 0; j < 4; ++j) {
+                        s += gammas(node, j) * kc_jac[i][j](r, q);
+                    }
+                    K_I[i](r, 3 * node + q) = s;
+                }
+            }
+        }
+    }
+}
+
 // Fortran COMPUTE_KI_MATRICES
 void compute_ki_matrices(const Eigen::Matrix<double, 3, 3> Kmat[4][4],
                          const Eigen::Matrix<double, 6, 3> K_alpha_u[4],
                          const Mat66& K_aa_inv, const Mat84& gammas,
                          const Matrix3d& jac_ref,
                          Eigen::Matrix<double, 3, 24> K_I[4]) {
-    for (int i = 0; i < 4; ++i) {
-        K_I[i].setZero();
-        for (int j = 0; j < 4; ++j) {
-            Eigen::Matrix<double, 3, 24> gamma_j_t = Eigen::Matrix<double, 3, 24>::Zero();
-            for (int node = 0; node < 8; ++node) {
-                for (int k = 0; k < 3; ++k) {
-                    gamma_j_t(k, 3 * node + k) = gammas(node, j);
-                }
-            }
-            const Eigen::Matrix<double, 3, 6> K_au_i_t = K_alpha_u[i].transpose();
-            Eigen::Matrix<double, 3, 3> k_cond;
-            k_cond.noalias() = Kmat[i][j] - (K_au_i_t * K_aa_inv) * K_alpha_u[j];
-            Eigen::Matrix<double, 3, 24> j0t_gamma;
-            for (int k = 0; k < 3; ++k) {
-                for (int l = 0; l < 24; ++l) {
-                    double s = 0.0;
-                    for (int m = 0; m < 3; ++m) s += jac_ref(m, k) * gamma_j_t(m, l);
-                    j0t_gamma(k, l) = s;
-                }
-            }
-            K_I[i].noalias() += k_cond * j0t_gamma;
-        }
-    }
+    Eigen::Matrix<double, 3, 3> K_cond[4][4];
+    compute_condensed_kij(Kmat, K_alpha_u, K_aa_inv, K_cond);
+    compute_ki_from_cond(K_cond, gammas, jac_ref, K_I);
 }
 
 // Fortran COMPUTE_CONDENSED_KIJ
@@ -306,10 +315,13 @@ void compute_condensed_kij(const Eigen::Matrix<double, 3, 3> Kmat[4][4],
                            const Eigen::Matrix<double, 6, 3> K_alpha_u[4],
                            const Mat66& K_aa_inv,
                            Eigen::Matrix<double, 3, 3> K_cond[4][4]) {
+    Eigen::Matrix<double, 3, 6> kau_inv[4];
+    for (int i = 0; i < 4; ++i) {
+        kau_inv[i].noalias() = K_alpha_u[i].transpose() * K_aa_inv;
+    }
     for (int i = 0; i < 4; ++i) {
         for (int j = 0; j < 4; ++j) {
-            const Eigen::Matrix<double, 3, 6> K_au_i_t = K_alpha_u[i].transpose();
-            K_cond[i][j].noalias() = Kmat[i][j] - (K_au_i_t * K_aa_inv) * K_alpha_u[j];
+            K_cond[i][j].noalias() = Kmat[i][j] - kau_inv[i] * K_alpha_u[j];
         }
     }
 }
@@ -446,21 +458,16 @@ void compute_puso51_recursive_stab(const Mat83& x_start, const Vec24& du_inc,
     Mat66 K_aa_inv;
     invert_6x6(K_aa, invert_method, K_aa_inv);
 
-    Eigen::Matrix<double, 3, 24> K_I[4];
-    compute_ki_matrices(Kmat, K_alpha_u, K_aa_inv, gamma_start, j_start, K_I);
     Eigen::Matrix<double, 3, 3> K_cond[4][4];
     compute_condensed_kij(Kmat, K_alpha_u, K_aa_inv, K_cond);
+    Eigen::Matrix<double, 3, 24> K_I[4];
+    compute_ki_from_cond(K_cond, gamma_start, j_start, K_I);
     Eigen::Matrix<double, 3, 4> df_i;
     compute_delta_fi(K_I, du_inc, df_i);
     f_new = f_old + df_i;
     Eigen::Matrix<double, 3, 4> v_i;
     compute_vi_hg(gamma_start, du_inc, j_start, v_i, vtilde_i);
     compute_delta_alpha(K_aa_inv, K_alpha_u, vtilde_i, dalpha);
-    Mat2424 K_mat_hg;
-    compute_k_hg(Kmat, K_alpha_u, K_aa_inv, gamma_start, j_start, detj_start,
-                 x_start, K_mat_hg);
-
-    const Vec24 f_mat = K_mat_hg * du_inc;
     // B6 第一项: Gamma_(n-1) J_n f_(n-1)
     Vec24 f_hist;
     compute_fstab_incr(gamma_start, j_end, f_old, f_hist);
@@ -532,44 +539,140 @@ void compute_puso51_recursive_stab(const Mat83& x_start, const Vec24& du_inc,
                 }
             }
         }
+        // 预先收缩求和指标，避免在 8*3*8*3*4*3 循环内部重复求和。
+        Eigen::Matrix<double, 8, 3> dnd;
+        for (int a = 0; a < 8; ++a) {
+            for (int k = 0; k < 3; ++k) dnd(a, k) = dndxi[a][k];
+        }
+
+        // A: Σ_p γ(a,p) (j_end * K_I[p])(i, ib)
+        Eigen::Matrix<double, 3, 24> jki[4];
+        for (int p = 0; p < 4; ++p) jki[p].noalias() = j_end * K_I[p];
         for (int a = 0; a < 8; ++a) {
             for (int i = 0; i < 3; ++i) {
-                const int ia = 3 * a + i;
+                Eigen::Matrix<double, 1, 24> row = Eigen::Matrix<double, 1, 24>::Zero();
+                for (int p = 0; p < 4; ++p) {
+                    row.noalias() += gamma_start(a, p) * jki[p].row(i);
+                }
+                K_mat_exact.block<1, 24>(3 * a + i, 0).noalias() += detj_start * row;
+            }
+        }
+
+        // B: i == j 的 γ*dndxi*(df_i+f2) 项
+        const Eigen::Matrix<double, 8, 3> sf =
+            gamma_start * (df_i + f2).transpose();
+        for (int a = 0; a < 8; ++a) {
+            for (int b = 0; b < 8; ++b) {
+                for (int i = 0; i < 3; ++i) {
+                    double s = 0.0;
+                    for (int k = 0; k < 3; ++k) {
+                        s += dndxi[b][k] * sf(a, k) + dndxi[a][k] * sf(b, k);
+                    }
+                    K_mat_exact(3 * a + i, 3 * b + i) += detj_start * s;
+                }
+            }
+        }
+
+        // C: Σ_p q_mode(i,p) dndxi(a,k) K_I[p](k, ib)
+        Eigen::Matrix<double, 3, 24> T[3];
+        for (int i = 0; i < 3; ++i) {
+            T[i].setZero();
+            for (int p = 0; p < 4; ++p) T[i].noalias() += q_mode(i, p) * K_I[p];
+        }
+        for (int a = 0; a < 8; ++a) {
+            for (int i = 0; i < 3; ++i) {
+                Eigen::Matrix<double, 1, 24> row = Eigen::Matrix<double, 1, 24>::Zero();
+                for (int k = 0; k < 3; ++k) {
+                    row.noalias() += dndxi[a][k] * T[i].row(k);
+                }
+                K_mat_exact.block<1, 24>(3 * a + i, 0).noalias() += detj_start * row;
+            }
+        }
+
+        const Matrix3d dj = j_end - j_start;
+        // D1: γ(a,p) j_end(i,k) K_cond[p][r](k,l) dv2(b,j,r,l)
+        Eigen::Matrix3d kc_gamma[8][4];
+        Eigen::Matrix3d m1[8][4];
+        for (int a = 0; a < 8; ++a) {
+            for (int r = 0; r < 4; ++r) {
+                kc_gamma[a][r].setZero();
+                for (int p = 0; p < 4; ++p) {
+                    kc_gamma[a][r].noalias() += gamma_start(a, p) * K_cond[p][r];
+                }
+                m1[a][r].noalias() = j_end * kc_gamma[a][r];
+            }
+        }
+        double P1[8][3][3][3] = {};
+        double R1[8][3][3][8] = {};
+        for (int a = 0; a < 8; ++a) {
+            for (int i = 0; i < 3; ++i) {
+                for (int l = 0; l < 3; ++l) {
+                    for (int r = 0; r < 4; ++r) {
+                        const double val = m1[a][r](i, l);
+                        for (int j = 0; j < 3; ++j) {
+                            P1[a][i][l][j] += val * q_mode(j, r);
+                        }
+                        for (int b = 0; b < 8; ++b) {
+                            R1[a][i][l][b] += val * gamma_start(b, r);
+                        }
+                    }
+                }
+            }
+        }
+        for (int a = 0; a < 8; ++a) {
+            for (int i = 0; i < 3; ++i) {
                 for (int b = 0; b < 8; ++b) {
                     for (int j = 0; j < 3; ++j) {
-                        const int ib = 3 * b + j;
-                        for (int p = 0; p < 4; ++p) {
-                            for (int k = 0; k < 3; ++k) {
-                                K_mat_exact(ia, ib) += detj_start * gamma_start(a, p)
-                                    * j_end(i, k) * K_I[p](k, ib);
-                                if (i == j) {
-                                    K_mat_exact(ia, ib) += detj_start * gamma_start(a, p)
-                                        * dndxi[b][k] * df_i(k, p)
-                                        + detj_start * gamma_start(b, p)
-                                        * dndxi[a][k] * df_i(k, p);
-                                    K_mat_exact(ia, ib) += detj_start * gamma_start(a, p)
-                                        * dndxi[b][k] * f2(k, p)
-                                        + detj_start * gamma_start(b, p)
-                                        * dndxi[a][k] * f2(k, p);
-                                }
-                                K_mat_exact(ia, ib) += detj_start * q_mode(i, p)
-                                    * dndxi[a][k] * K_I[p](k, ib);
-                                if (kUseExactStrain) {
-                                    for (int r = 0; r < 4; ++r) {
-                                        for (int l = 0; l < 3; ++l) {
-                                            const double dv2 = dndxi[b][l] * q_mode(j, r)
-                                                + (j_end(j, l) - j_start(j, l)) * gamma_start(b, r);
-                                            K_mat_exact(ia, ib) += detj_start
-                                                * gamma_start(a, p) * j_end(i, k)
-                                                * K_cond[p][r](k, l) * dv2;
-                                            K_mat_exact(ia, ib) += detj_start
-                                                * q_mode(i, p) * dndxi[a][k]
-                                                * K_cond[p][r](k, l) * dv2;
-                                        }
-                                    }
-                                }
-                            }
+                        double s = 0.0;
+                        for (int l = 0; l < 3; ++l) {
+                            s += dndxi[b][l] * P1[a][i][l][j]
+                               + dj(j, l) * R1[a][i][l][b];
                         }
+                        K_mat_exact(3 * a + i, 3 * b + j) += detj_start * s;
+                    }
+                }
+            }
+        }
+
+        // D2: q_mode(i,p) dndxi(a,k) K_cond[p][r](k,l) dv2(b,j,r,l)
+        Eigen::Matrix3d kc_q[3][4];
+        Eigen::Matrix<double, 8, 3> m2[3][4];
+        for (int i = 0; i < 3; ++i) {
+            for (int r = 0; r < 4; ++r) {
+                kc_q[i][r].setZero();
+                for (int p = 0; p < 4; ++p) {
+                    kc_q[i][r].noalias() += q_mode(i, p) * K_cond[p][r];
+                }
+                m2[i][r].noalias() = dnd * kc_q[i][r];
+            }
+        }
+        double P2[3][8][3][3] = {};
+        double R2[3][8][3][8] = {};
+        for (int i = 0; i < 3; ++i) {
+            for (int a = 0; a < 8; ++a) {
+                for (int l = 0; l < 3; ++l) {
+                    for (int r = 0; r < 4; ++r) {
+                        const double val = m2[i][r](a, l);
+                        for (int j = 0; j < 3; ++j) {
+                            P2[i][a][l][j] += val * q_mode(j, r);
+                        }
+                        for (int b = 0; b < 8; ++b) {
+                            R2[i][a][l][b] += val * gamma_start(b, r);
+                        }
+                    }
+                }
+            }
+        }
+        for (int a = 0; a < 8; ++a) {
+            for (int i = 0; i < 3; ++i) {
+                for (int b = 0; b < 8; ++b) {
+                    for (int j = 0; j < 3; ++j) {
+                        double s = 0.0;
+                        for (int l = 0; l < 3; ++l) {
+                            s += dndxi[b][l] * P2[i][a][l][j]
+                               + dj(j, l) * R2[i][a][l][b];
+                        }
+                        K_mat_exact(3 * a + i, 3 * b + j) += detj_start * s;
                     }
                 }
             }
@@ -578,7 +681,7 @@ void compute_puso51_recursive_stab(const Mat83& x_start, const Vec24& du_inc,
 
     // B6 第二项及其精确对称 B7 导数
     Vec24 f_corr = Vec24::Zero();
-    k_stab = kUseExactMatVariation ? K_mat_exact : K_mat_hg;
+    k_stab = K_mat_exact;
     for (int a = 0; a < 8; ++a) {
         for (int i = 0; i < 3; ++i) {
             const int ia = 3 * a + i;
@@ -596,16 +699,9 @@ void compute_puso51_recursive_stab(const Mat83& x_start, const Vec24& du_inc,
         }
     }
     for (int i = 0; i < 24; ++i) {
-        if (kUseExactStrain) {
-            f_stab(i) = f_hist(i) + f_corr(i)
-                + f_mat_push(i) + f_mat_qcorr(i)
-                + f2_push(i) + f2_qcorr(i);
-        } else {
-            f_stab(i) = f_hist(i) + f_mat(i) + f_corr(i);
-            if (kUseExactMatVariation) {
-                f_stab(i) += f_mat_push(i) - f_mat(i) + f_mat_qcorr(i);
-            }
-        }
+        f_stab(i) = f_hist(i) + f_corr(i)
+            + f_mat_push(i) + f_mat_qcorr(i)
+            + f2_push(i) + f2_qcorr(i);
     }
 }
 
