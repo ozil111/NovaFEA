@@ -126,6 +126,12 @@ bool spatial_log_strain(const Matrix3d& F, double (&le6)[6]) {
 struct RpolyAdapter {
     mat102_rpoly::Scalars scalars;
 
+    // 非均匀体积变形的弯曲稳定化系数 (Abaqus std_bendstab_bric 实参 11/17):
+    // 本例实测为 (5/6)·(2·C10)·1，其他材料的取法尚未确认。
+    double stabilization_coefficient() const {
+        return (5.0 / 6.0) * 2.0 * scalars.c10;
+    }
+
     bool evaluate(const Matrix3d& f_bar, double j_bar, bool need_tangent,
                   Matrix3d& sigma, Mat6& dmat, const char*& reason) const {
         const mat102_rpoly::SpatialState state =
@@ -141,6 +147,9 @@ struct RpolyAdapter {
 
 struct HyperfoamAdapter {
     const Component::HyperfoamParams& params;
+
+    // Hyperfoam 的稳定化系数尚未从原生实现确认，保持 0（不施加）。
+    double stabilization_coefficient() const { return 0.0; }
 
     bool evaluate(const Matrix3d& f_bar, double /*j_bar*/, bool need_tangent,
                   Matrix3d& sigma, Mat6& dmat, const char*& reason) const {
@@ -297,6 +306,7 @@ C3D8HyperElementResult compute_element(const double* coords0,
     std::array<Matrix3d, 8> f_bar{};
     std::array<Mat6, 8> dmat{};
     double f_int[24] = {};
+    const double stab_alpha = material.stabilization_coefficient();
 
     for (int ip = 0; ip < 8; ++ip) {
         Matrix3d F = Matrix3d::Identity();
@@ -339,13 +349,17 @@ C3D8HyperElementResult compute_element(const double* coords0,
         if (need_tangent) dmat[static_cast<size_t>(ip)] = cur_dmat;
 
         const double w = det0[ip] * j_bar;  // q_i^0 * J_bar
+        const double rho = geom_end.det[ip] / w;  // J_i / J_bar
+        const double stab_r = rho * rho - 1.0;
         for (int A = 0; A < 8; ++A) {
             const Eigen::Map<const Eigen::Vector3d> g(geom_end.grad[ip][A]);
             const Eigen::Map<const Eigen::Vector3d> va(v[A]);
             const Eigen::Vector3d f =
                 ld::internal_force(cur_sigma, g, va, w);
+            const Eigen::Vector3d f_stab =
+                (stab_alpha * det0[ip] * stab_r) * (g - va);
             for (int a = 0; a < 3; ++a) {
-                f_int[3 * A + a] += f(a);
+                f_int[3 * A + a] += f(a) + f_stab(a);
             }
         }
     }
@@ -356,12 +370,16 @@ C3D8HyperElementResult compute_element(const double* coords0,
     if (need_tangent) {
         Mat24 ke = Mat24::Zero();
         double pressure_sum = 0.0;
+        double stab_r_sum = 0.0;
         for (int ip = 0; ip < 8; ++ip) {
             const double w = det0[ip] * j_bar;
             const Matrix3d& sig = sigma[static_cast<size_t>(ip)];
             const double p = (sig(0, 0) + sig(1, 1) + sig(2, 2)) / 3.0;
             const Matrix3d s = sig - p * Matrix3d::Identity();
             pressure_sum += w * p;
+            const double rho = geom_end.det[ip] / w;  // J_i / J_bar
+            const double stab_r = rho * rho - 1.0;
+            stab_r_sum += det0[ip] * stab_r;
             const Mat6& d = dmat[static_cast<size_t>(ip)];
             for (int A = 0; A < 8; ++A) {
                 const Eigen::Map<const Eigen::Vector3d> ga(geom_end.grad[ip][A]);
@@ -372,6 +390,15 @@ C3D8HyperElementResult compute_element(const double* coords0,
                     ke.block<3, 3>(3 * A, 3 * B) +=
                         ld::material_tangent_block(ga, va, gb, vb, d, w)
                         + ld::geometric_tangent_block(ga, gb, s, w);
+                    if (stab_alpha != 0.0) {
+                        // dΔf_{iA} = α q0_i [2ρ_i² (g_iA−v_A)(g_iB−v_B)ᵀ
+                        //                   − r_i g_iB g_iAᵀ] δu_B
+                        const double q0 = det0[ip];
+                        ke.block<3, 3>(3 * A, 3 * B) +=
+                            stab_alpha * q0
+                            * (2.0 * rho * rho * (ga - va) * (gb - vb).transpose()
+                               - stab_r * gb * ga.transpose());
+                    }
                 }
             }
         }
@@ -392,7 +419,8 @@ C3D8HyperElementResult compute_element(const double* coords0,
                     }
                 }
                 ke.block<3, 3>(3 * A, 3 * B) +=
-                    ld::pressure_tangent_block(pressure_sum, l_ab);
+                    ld::pressure_tangent_block(pressure_sum, l_ab)
+                    - (stab_alpha * stab_r_sum) * l_ab;
             }
         }
         for (int r = 0; r < 24; ++r) {

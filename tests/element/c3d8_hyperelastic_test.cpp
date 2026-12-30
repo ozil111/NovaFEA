@@ -176,6 +176,8 @@ ElementKinematics element_kinematics(const double* coords, const Dofs& u) {
 double rp_energy(const ElementKinematics& k,
                  const Component::ReducedPolynomialParams& p) {
     double total = 0.0;
+    const double stab_alpha =
+        (5.0 / 6.0) * 2.0 * (p.c_i0.empty() ? 0.0 : p.c_i0[0]);
     for (int ip = 0; ip < 8; ++ip) {
         const Matrix3d b = k.f_bar[ip] * k.f_bar[ip].transpose();
         const double i1_bar = std::pow(k.j_bar, -2.0 / 3.0) * b.trace();
@@ -192,6 +194,9 @@ double rp_energy(const ElementKinematics& k,
             pow_j *= jm1 * jm1;
             if (d > 0.0) w += pow_j / d;
         }
+        // 非均匀体积稳定化势: Ψ = α q0 (½ρ² − ln ρ), ρ = J_i/J_bar。
+        const double rho = k.j[ip] / k.j_bar;
+        w += stab_alpha * (0.5 * rho * rho - std::log(rho));
         total += k.weight[ip] * w;
     }
     return total;
@@ -512,4 +517,61 @@ TEST(C3D8Hyperelastic, InternalForceMatchesStrainEnergyDerivative) {
         EXPECT_NEAR(fd, f_dot_du, 1e-5 * std::max(1.0, std::abs(f_dot_du)))
             << "energy derivative " << fd << " vs f_int . du " << f_dot_du;
     }
+}
+
+TEST(C3D8Hyperelastic, V302FixedTrialForceMatchesAbaqusReference) {
+    // V302 RP Warp 压缩：增量 1 首次修正后的固定试位移（Abaqus 2019x）。
+    // 参考正内力取自 abaqus-research evidence/2026-12-30-v302-rp 的 elncrw RHS 反号。
+    Component::ReducedPolynomialParams p;
+    p.c_i0 = {4038461.5384615385};
+    p.d_i = {1.1428571428571431e-7};
+    const Dofs u = {
+        0.0, 0.0, 0.0,
+        -0.05, 0.0, 0.0,
+        -0.05, 0.014331766706708342, 0.0,
+        0.0, 0.0149532001558782, 0.0,
+        0.0, 0.0, 0.0149532001558782,
+        -0.05, 0.0, 0.01433176670670836,
+        -0.05, 0.013142308004549696, 0.013142308004549672,
+        0.0, 0.015295513750063494, 0.015295513750063485,
+    };
+    const double ref[24] = {
+        274637.7632541414, 1210.8287263348675, 1210.8287263348486,
+        -279929.2635792555, 9301.42449552337, 9301.424495523364,
+        -273609.1135419907, -3354.202752534253, 8380.477855042276,
+        269597.7515279856, -4092.2448144768614, -3922.876977446218,
+        269597.7515279856, -3922.8769774462326, -4092.2448144768646,
+        -273609.11354199075, 8380.477855042265, -3354.2027525342282,
+        -250847.55229320866, -3140.573482218811, -3140.5734822188338,
+        264161.7766463329, -4382.833050224332, -4382.833050224325,
+    };
+    const auto result = c3d8_hyper::compute_c3d8_hyperelastic_element(
+        kWarpCube, u.data(), p, true);
+    ASSERT_TRUE(result.eval_ok);
+    ASSERT_TRUE(result.tangent_valid);
+    double ref_max = 0.0;
+    for (double v : ref) ref_max = std::max(ref_max, std::abs(v));
+    const double tol = 1e-8 * ref_max;
+    for (int i = 0; i < 24; ++i) {
+        EXPECT_NEAR(result.f_int[i], ref[i], tol)
+            << "V302 trial force component " << i;
+    }
+    EXPECT_NEAR(result.f_int[7], -3354.202752534253, 1e-6)
+        << "node 3 U2 positive internal force";
+
+    MaterialModel model{
+        "ReducedPolynomialV302",
+        [p](const double* coords, const Dofs& du, bool tangent) {
+            return c3d8_hyper::compute_c3d8_hyperelastic_element(
+                coords, du.data(), p, tangent);
+        },
+        [p](const Matrix3d& f_bar, double j_bar) { return rp_stress(f_bar, j_bar, p); },
+        [p](const ElementKinematics& k) { return rp_energy(k, p); },
+        1e-4,
+    };
+    const Mat24 tangent = tangent_matrix(result.ke);
+    expect_symmetric(tangent, 1e-5);
+    const double error = tangent_relative_error(model, kWarpCube, u, 1e-6);
+    ASSERT_TRUE(std::isfinite(error));
+    EXPECT_LT(error, model.tangent_rtol) << "V302 relative tangent error " << error;
 }
