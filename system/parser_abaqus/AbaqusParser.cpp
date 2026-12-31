@@ -1605,6 +1605,17 @@ void process_step(const AbaqusBlock& block,
             ctx.registry.emplace_or_replace<Component::AnalysisType>(
                 analysis_e, is_explicit ? "DynamicExplicit" : "DynamicImplicit");
 
+            // Do not substitute runner defaults for automatic time incrementation.
+            if (is_explicit) {
+                const auto fields = sub.data_lines.empty() ? std::vector<std::string>{}
+                                                           : split_csv(sub.data_lines.front());
+                if (!sub.params.count("DIRECT USER CONTROL") || fields.size() < 2 ||
+                    trim_copy(fields[0]).empty() || trim_copy(fields[1]).empty()) {
+                    model::diagnostics(ctx.registry).add(
+                        model::Severity::Error, "DYNAMIC (line " + std::to_string(sub.line) + ")",
+                        "analysis", "explicit dynamics requires DIRECT USER CONTROL, time step and duration");
+                }
+            }
             if (!sub.data_lines.empty()) {
                 auto f = split_csv(sub.data_lines[0]);
                 if (f.size() >= 1 && !trim_copy(f[0]).empty()) {

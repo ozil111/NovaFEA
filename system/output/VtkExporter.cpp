@@ -69,7 +69,9 @@ struct ElementFieldRequest {
     bool stress = false;
     bool strain = false;
     bool vonmises = false;
-    bool any() const { return stress || strain || vonmises; }
+    bool volume = false;
+    bool logarithmic = false;
+    bool any() const { return stress || strain || vonmises || volume; }
 };
 
 ElementFieldRequest resolve_element_request(const entt::registry& registry, entt::entity output_entity) {
@@ -99,7 +101,7 @@ bool wants_displacement(const entt::registry& registry, entt::entity output_enti
 // 单元结果统一由 output/ElementResults 读取与恢复（已接受历史优先，小应变走各
 // 单元恢复内核）；本文件只负责按网格 cell 顺序取值并写文件。
 //
-// VTK/VTU 当前契约只输出 Tet4 (304)、C3D6 (306) 与 Hex8 (308) 的单元场；
+// 配置驱动的 VTK/VTU 当前契约只输出 Tet4 (304)、C3D6 (306) 与 Hex8 (308) 的单元场；
 // Tet10/Hex20 的 VTK 字段属于后续可单独验证的行为变更。覆盖范围外的 cell 与
 // 没有可用结果的 cell 一样按缺失值（零）写出。
 
@@ -116,12 +118,12 @@ using CellFields = std::vector<const output::ElementResult*>;
 
 CellFields collect_cell_fields(const entt::registry& registry,
                                const ElementFieldRequest& req,
-                               output::ElementResultCache& results) {
+                               output::ElementResultCache& results,
+                               output::ElementCoverage coverage = vtk_element_coverage()) {
     CellFields fields;
     if (!req.any())
         return fields;
 
-    const output::ElementCoverage coverage = vtk_element_coverage();
     auto cell_view = registry.view<Component::Connectivity, Component::ElementType>();
     fields.reserve(cell_view.size_hint());
     for (auto cell_entity : cell_view) {
@@ -185,9 +187,15 @@ double ip_von_mises_or_single(const output::ElementResult* result, int ip) {
 void write_legacy_cell_data(std::ostream& out, size_t count,
                             CellFields fields,
                             const ElementFieldRequest& req) {
+    const char* strain_prefix = req.logarithmic ? "L" : "";
     if (fields.size() < count)
         fields.resize(count, nullptr);
     out << "\nCELL_DATA " << count << '\n';
+    if (req.volume) {
+        out << "SCALARS EVOL float 1\nLOOKUP_TABLE default\n";
+        for (const auto* result : fields)
+            out << result->evol << '\n';
+    }
     if (req.stress) {
         for (int c = 0; c < 6; ++c) {
             out << "SCALARS " << stress_comp_name(c) << " float 1\n";
@@ -204,7 +212,7 @@ void write_legacy_cell_data(std::ostream& out, size_t count,
     }
     if (req.strain) {
         for (int c = 0; c < 6; ++c) {
-            out << "SCALARS " << strain_comp_name(c) << " float 1\n";
+            out << "SCALARS " << strain_prefix << strain_comp_name(c) << " float 1\n";
             out << "LOOKUP_TABLE default\n";
             for (const auto* result : fields)
                 out << (result != nullptr && result->valid ? result->strain[c] : 0.0) << '\n';
@@ -236,7 +244,7 @@ void write_legacy_cell_data(std::ostream& out, size_t count,
         if (req.strain) {
             for (int ip = 0; ip < max_ip; ++ip) {
                 for (int c = 0; c < 6; ++c) {
-                    out << "SCALARS " << strain_comp_name(c) << "_IP" << (ip + 1) << " float 1\n";
+                    out << "SCALARS " << strain_prefix << strain_comp_name(c) << "_IP" << (ip + 1) << " float 1\n";
                     out << "LOOKUP_TABLE default\n";
                     for (const auto* result : fields)
                         out << ip_value_or_single(result, false, ip, c) << '\n';
@@ -329,7 +337,8 @@ void write_xml_cell_data(std::ostream& out, CellFields fields,
 } // namespace
 
 bool VtkExporter::save(const std::string& filepath, const DataContext& data_context,
-                       entt::entity output_entity, output::ElementResultCache* element_results) {
+                       entt::entity output_entity, output::ElementResultCache* element_results,
+                       Fields fields) {
     const auto& registry = data_context.registry;
     auto pos_view = registry.view<Component::Position>();
     auto cell_view = registry.view<Component::Connectivity, Component::ElementType>();
@@ -343,15 +352,32 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
 
     // 单元结果必须来自已准备的离散问题 (AGENTS.md P6): 先取出全部单元结果, 未绑定
     // 的单元使整次导出失败, 不写出看似有效的部分结果。
-    output::ElementResultCache local_results(registry, vtk_element_coverage());
+    const bool snapshot = fields != Fields::Configured;
+    const auto coverage = snapshot ? output::ElementCoverage{} : vtk_element_coverage();
+    output::ElementResultCache local_results(registry, coverage);
     output::ElementResultCache& results =
         element_results != nullptr ? *element_results : local_results;
-    const ElementFieldRequest elem_req = resolve_element_request(registry, output_entity);
+    auto elem_req = snapshot ? ElementFieldRequest{true, true, true, true}
+                             : resolve_element_request(registry, output_entity);
     if (elem_req.any()) {
-        const output::ElementCoverage coverage = vtk_element_coverage();
+        bool have_measure = false;
         for (auto cell_entity : cell_view) {
             const int type_id = cell_view.get<Component::ElementType>(cell_entity).type_id;
-            if (coverage.accepts(type_id)) results.get(cell_entity);
+            if (!coverage.accepts(type_id)) {
+                if (!snapshot) continue;
+                spdlog::error("VTK snapshot: unsupported element type {}", type_id);
+                return false;
+            }
+            const auto& result = results.get(cell_entity);
+            if (snapshot) {
+                const bool logarithmic = result.strain_measure == output::StrainMeasure::LogStrain;
+                if (!result.valid || (have_measure && elem_req.logarithmic != logarithmic)) {
+                    spdlog::error("VTK snapshot: missing or incompatible fields for element {}", result.uid);
+                    return false;
+                }
+                elem_req.logarithmic = logarithmic;
+                have_measure = true;
+            }
         }
         if (results.unbound_count() > 0) {
             spdlog::error("VtkExporter: {} cell(s) are not bound in the prepared discrete "
@@ -366,6 +392,17 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
     for (auto e : pos_view)
         node_entities.push_back(e);
 
+    if (snapshot) {
+        for (auto node : node_entities) {
+            if (!registry.all_of<Component::Displacement>(node) ||
+                (fields == Fields::ExplicitSnapshot &&
+                 !registry.all_of<Component::Velocity, Component::Acceleration>(node))) {
+                spdlog::error("VTK snapshot: missing nodal state");
+                return false;
+            }
+        }
+    }
+
     std::unordered_map<entt::entity, size_t> entity_to_index;
     entity_to_index.reserve(node_entities.size());
     for (size_t i = 0; i < node_entities.size(); ++i)
@@ -377,6 +414,7 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
         return false;
     }
 
+    if (snapshot) out.precision(9);
     // Header
     out << "# vtk DataFile Version 3.0\n";
     out << "NovaFEA legacy VTK output\n";
@@ -428,7 +466,7 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
     }
 
     // PointData: Displacement vector (honours node_output configuration)
-    const bool want_disp = wants_displacement(registry, output_entity);
+    const bool want_disp = snapshot || wants_displacement(registry, output_entity);
     bool has_disp = false;
     if (want_disp) {
         for (entt::entity e : node_entities) {
@@ -451,9 +489,22 @@ bool VtkExporter::save(const std::string& filepath, const DataContext& data_cont
         }
     }
 
+    if (fields == Fields::ExplicitSnapshot) {
+        out << "VECTORS Velocity float\n";
+        for (auto e : node_entities) {
+            const auto& v = registry.get<Component::Velocity>(e);
+            out << v.vx << ' ' << v.vy << ' ' << v.vz << '\n';
+        }
+        out << "VECTORS Acceleration float\n";
+        for (auto e : node_entities) {
+            const auto& a = registry.get<Component::Acceleration>(e);
+            out << a.ax << ' ' << a.ay << ' ' << a.az << '\n';
+        }
+    }
+
     // CellData: element stress / strain / von Mises (honours element_output)
     if (elem_req.any()) {
-        write_legacy_cell_data(out, num_cells, collect_cell_fields(registry, elem_req, results), elem_req);
+        write_legacy_cell_data(out, num_cells, collect_cell_fields(registry, elem_req, results, coverage), elem_req);
     }
 
     out.flush();

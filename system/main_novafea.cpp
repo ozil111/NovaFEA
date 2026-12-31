@@ -66,7 +66,7 @@ static void print_help() {
     std::cout << "Options:" << std::endl;
     std::cout << "  --input-file, -i <file>    Specify input file (.json/.jsonc/.inp)" << std::endl;
     std::cout << "  --export, -e <file>        Export preprocessed mesh (.json/.jsonc)" << std::endl;
-    std::cout << "  --output, -o <file>        Output result file (.vtk)" << std::endl;
+    std::cout << "  --output, -o <file>        Result .vtk (default for static/explicit INP: beside input)" << std::endl;
     std::cout << "  --output-csv <prefix>      Output CSV results with given prefix (<prefix>_disp.csv, <prefix>_elements.csv)" << std::endl;
     std::cout << "  --explain                  Print the prepared discrete problem (formulations, materials, constraints, contacts, loads) and exit" << std::endl;
     std::cout << "  --output-file <file>       [deprecated] Alias for --export (.json/.jsonc)" << std::endl;
@@ -467,6 +467,7 @@ int main(int argc, char* argv[]) {
                 return 1;
             }
 
+            auto vtk_fields = VtkExporter::Fields::Configured;
             if (has_analysis) {
                 const auto& analysis =
                     data_context.registry.get<Component::AnalysisType>(data_context.analysis_entity);
@@ -476,7 +477,8 @@ int main(int argc, char* argv[]) {
 
                 formulation::AnalysisKind kind = formulation::AnalysisKind::LinearStatic;
                 bool kind_ok = true;
-                if (analysis.value == "explicit") {
+                if (analysis.value == "explicit" ||
+                    (extension == ".inp" && analysis.value == "DynamicExplicit")) {
                     kind = formulation::AnalysisKind::Explicit;
                 } else if (analysis.value == "static") {
                     kind = nlgeom ? formulation::AnalysisKind::NonlinearStatic
@@ -533,6 +535,18 @@ int main(int argc, char* argv[]) {
                                       : solver_state->accepted().increment)
                               << "\n";
                     return 0;
+                }
+
+                // Select only the final snapshot. Creating an output entity here
+                // would also enable periodic frames and affect step scheduling.
+                if (extension == ".inp" && kind != formulation::AnalysisKind::Modal) {
+                    vtk_fields = kind == formulation::AnalysisKind::Explicit
+                        ? VtkExporter::Fields::ExplicitSnapshot
+                        : VtkExporter::Fields::StaticSnapshot;
+                    if (output_result_path.empty() && output_csv_prefix.empty() && export_file_path.empty()) {
+                        output_result_path = path.replace_extension(".vtk").string();
+                        data_context.cli_output_path = output_result_path;
+                    }
                 }
 
                 // Every analysis procedure reports through the same failure
@@ -596,7 +610,7 @@ int main(int argc, char* argv[]) {
             if (!output_result_path.empty()) {
                 spdlog::info("Exporting legacy VTK result to: {}", output_result_path);
                 bool export_ok = VtkExporter::save(output_result_path, data_context,
-                                                   data_context.output_entity, element_results);
+                                                   data_context.output_entity, element_results, vtk_fields);
                 if (export_ok) {
                     spdlog::info("Successfully exported result.");
                 } else {
