@@ -416,7 +416,7 @@ TEST(LdltPivotDiagnostics, PermutationRestoresOriginalEquationAndDof) {
     const auto amd_report = solve::check_ldlt_pivots(amd, a, equation_to_dof);
     ASSERT_TRUE(amd_report.available);
     ASSERT_TRUE(amd_report.has_singular());
-    const auto& permutation = amd.permutationP();
+    const auto& inverse_permutation = amd.permutationPinv();
     const Eigen::VectorXd d = amd.vectorD();
     for (const auto& f : amd_report.findings) {
         ASSERT_GE(f.equation, 0);
@@ -425,7 +425,7 @@ TEST(LdltPivotDiagnostics, PermutationRestoresOriginalEquationAndDof) {
         EXPECT_DOUBLE_EQ(f.original_diag, a.coeff(f.equation, f.equation));
         bool found_position = false;
         for (int k = 0; k < 2; ++k) {
-            if (permutation.indices()[k] == f.equation) {
+            if (inverse_permutation.indices()[k] == f.equation) {
                 found_position = true;
                 EXPECT_DOUBLE_EQ(f.pivot, d[k]);
                 EXPECT_NEAR(f.ratio,
@@ -435,6 +435,63 @@ TEST(LdltPivotDiagnostics, PermutationRestoresOriginalEquationAndDof) {
         }
         EXPECT_TRUE(found_position);
     }
+}
+
+namespace {
+
+// Ordering whose inverse permutation is the 3-cycle [1, 2, 0]: permuted
+// position k holds original equation permutation[k].  Two equations could not
+// distinguish a permutation from its inverse; a 3-cycle can.
+struct ThreeCycleOrdering {
+    template <typename MatrixType, typename PermutationType>
+    void operator()(const MatrixType&, PermutationType& permutation) const {
+        permutation.resize(3);
+        permutation.indices() << 1, 2, 0;
+    }
+};
+
+}  // namespace
+
+TEST(LdltPivotDiagnostics, ThreeCyclePermutationUsesInverseMapping) {
+    // Original order 0, 1, 2; permuted order holds original equations 1, 2, 0.
+    // Equations 0 and 1 are nearly dependent: after eliminating original 1
+    // (first pivot), original 0 has a tiny pivot D[2], so its ratio A(0,0)/D[2]
+    // is ~1e13 while the wrong inverse mapping would read original 1's small
+    // diagonal (~1) and report a ratio ~1e7, suppressing the warning.
+    const double a00 = 1.0e6;
+    const double a11 = 1.0 + 1.0e-13;
+    const double coupling = 1.0e3;
+    Eigen::SparseMatrix<double> matrix(3, 3);
+    matrix.insert(0, 0) = a00;
+    matrix.insert(0, 1) = coupling;
+    matrix.insert(1, 0) = coupling;
+    matrix.insert(1, 1) = a11;
+    matrix.insert(2, 2) = 7.0;
+    matrix.makeCompressed();
+
+    Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>, Eigen::Lower,
+                         ThreeCycleOrdering>
+        ldlt;
+    ldlt.compute(matrix);
+    ASSERT_EQ(ldlt.info(), Eigen::Success);
+    ASSERT_EQ(ldlt.permutationPinv().size(), 3);
+    ASSERT_EQ(ldlt.permutationPinv().indices()[0], 1);
+    ASSERT_EQ(ldlt.permutationPinv().indices()[1], 2);
+    ASSERT_EQ(ldlt.permutationPinv().indices()[2], 0);
+
+    const int equation_to_dof[3] = {100, 200, 300};
+    const auto report = solve::check_ldlt_pivots(ldlt, matrix, equation_to_dof);
+    ASSERT_TRUE(report.available);
+    ASSERT_TRUE(report.has_singular());
+    ASSERT_EQ(report.findings.size(), 1u);
+    const auto& finding = report.findings[0];
+    EXPECT_EQ(finding.equation, 0);
+    EXPECT_EQ(finding.global_dof, 100);
+    EXPECT_DOUBLE_EQ(finding.original_diag, a00);
+    EXPECT_DOUBLE_EQ(finding.pivot, ldlt.vectorD()[2]);
+    EXPECT_NEAR(finding.ratio, a00 / ldlt.vectorD()[2],
+                1e-9 * (a00 / ldlt.vectorD()[2]));
+    EXPECT_EQ(report.max_ratio_equation, 0);
 }
 
 // ---------------------------------------------------------------------------

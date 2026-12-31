@@ -117,8 +117,11 @@ PivotReport check_ldlt_pivots(
     for (int i = 0; i < n; ++i) {
         original_diagonal[static_cast<size_t>(i)] = matrix.coeff(i, i);
     }
+    // Eigen's permutationP() maps the original equation index to its permuted
+    // position; the diagnostic needs the reverse (permuted position -> original
+    // equation), which is permutationPinv().
     std::vector<int> permutation(static_cast<size_t>(n));
-    const auto& p = ldlt.permutationP();
+    const auto& p = ldlt.permutationPinv();
     if (p.size() == n) {
         for (int k = 0; k < n; ++k) {
             permutation[static_cast<size_t>(k)] =
