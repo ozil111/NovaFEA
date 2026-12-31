@@ -31,7 +31,7 @@ Usage: NovaFEA_app [options]
 
 | 参数 | 简写 | 说明 |
 |------|------|------|
-| `--input-file` | `-i` | 指定输入文件（`.json`、`.jsonc`），进入批处理模式 |
+| `--input-file` | `-i` | 指定输入文件（`.inp`、`.json`、`.jsonc`），进入批处理模式 |
 | `--export` | `-e` | 导出预处理后的网格（`.json` 或 `.jsonc`） |
 | `--output` | `-o` | 指定结果输出文件（`.vtk`） |
 | `--output-file` | - | [已废弃] `--export` 的别名 |
@@ -51,6 +51,25 @@ Usage: NovaFEA_app [options]
 ```bash
 NovaFEA_app -i case/model.jsonc -e case/output.jsonc -o case/result.vtk
 ```
+
+### 直接求解 INP
+
+```powershell
+NovaFEA_app -i case/model.inp
+NovaFEA_app -i case/model.inp -o result.vtk --output-csv result
+```
+
+第一条命令对支持的静力和固定步长显式模型直接求解，在输入文件旁写入或覆盖 `case/model.vtk`。第二条命令指定 VTK 路径并同时写 CSV。单独指定 `--output-csv` 或 `--export` 时不额外生成默认 VTK。`--explain` 只检查模型。模态分析沿用 `--output-csv` 频率输出。
+
+在 ParaView 中打开终态 VTK。网格已包含位移，按实际变形查看时无需再次使用 Warp By Vector。直接 INP 求解默认写出下列场，暂不按 INP 的输出变量列表筛选。
+
+| 位置 | 字段 |
+|---|---|
+| 节点 | `Displacement`（U），显式动力学另有 `Velocity`（V）、`Acceleration`（A） |
+| 单元 | 应力 `S11` 等六分量、`VonMises`、小应变 `E11` 等或对数应变 `LE11` 等六分量、体积 `EVOL` |
+| 多积分点单元 | 应力、应变及 Mises 另有 `_IP1` 等后缀。无后缀的应力和应变取积分点算术平均，单元 Mises 由平均应力计算。混合网格中超出本单元积分点数的列沿用单元值 |
+
+显式 INP 需使用 `*DYNAMIC, EXPLICIT, DIRECT USER CONTROL` 并给出固定步长和总时长。请检查日志中的未应用选项，例如 `*BULK VISCOSITY`。默认终态输出不启用逐增量帧。
 
 ### 执行流程
 

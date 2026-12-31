@@ -23,6 +23,8 @@ class ElementResultCache;
  */
 class VtkExporter {
 public:
+    enum class Fields { Configured, StaticSnapshot, ExplicitSnapshot };
+
     /**
      * @param element_results  Optional shared element-result cache (see output/ElementResults.h).
      *                         Pass one cache when several writers read the same accepted state
@@ -31,7 +33,8 @@ public:
      */
     static bool save(const std::string& filepath, const DataContext& data_context,
                      entt::entity output_entity = entt::null,
-                     output::ElementResultCache* element_results = nullptr);
+                     output::ElementResultCache* element_results = nullptr,
+                     Fields fields = Fields::Configured);
 
     /**
      * @brief XML VTK format exporter (UnstructuredGrid, ASCII .vtu)
