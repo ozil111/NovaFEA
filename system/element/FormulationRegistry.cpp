@@ -37,7 +37,7 @@ constexpr Definition kDefinitions[] = {
     // internal-force kernel (explicit path only implemented for reduced).
     {"C3D8", "C3D8", 308, 8, 8,
      kLinearStiffness | kResidual | kTangent | kLumpedMass,
-     kLinearElastic,
+     kLinearElastic | kHyperelastic | kHyperfoam,
      StiffnessKernel::C3D8, MassKernel::Hex8, ForceKernel::None,
      NonlinearKernel::C3D8Full, &element::hex8::geometry_spec},
 
@@ -507,6 +507,14 @@ NonlinearKernel nonlinear_kernel_for(const Definition& definition,
             has_hyperfoam) {
             return NonlinearKernel::C3D8RHyperfoam;
         }
+        if (definition.nonlinear == NonlinearKernel::C3D8Full &&
+            has_hyperelastic) {
+            return NonlinearKernel::C3D8FullHyperelastic;
+        }
+        if (definition.nonlinear == NonlinearKernel::C3D8Full &&
+            has_hyperfoam) {
+            return NonlinearKernel::C3D8FullHyperfoam;
+        }
         return definition.nonlinear;
     }
 
@@ -580,6 +588,8 @@ bool supports_geometry_stress_source(NonlinearKernel kernel) {
         case NonlinearKernel::None:
         case NonlinearKernel::C3D8RHyperelastic:
         case NonlinearKernel::C3D8RHyperfoam:
+        case NonlinearKernel::C3D8FullHyperelastic:
+        case NonlinearKernel::C3D8FullHyperfoam:
         case NonlinearKernel::Tet4UL:
         case NonlinearKernel::Tet4TL:
             return false;

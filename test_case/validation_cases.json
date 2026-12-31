@@ -111,6 +111,15 @@
       "tags": [
         "nlgeom",
         "implicit",
+        "hyperelastic",
+        "c3d8"
+      ],
+      "import": "implicit/element/c3d8/hyperelastic/validation_cases.json"
+    },
+    {
+      "tags": [
+        "nlgeom",
+        "implicit",
         "hyperfoam"
       ],
       "import": "implicit/material/hyperfoam/validation_cases.json"

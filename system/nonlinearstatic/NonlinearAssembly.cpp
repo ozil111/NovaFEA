@@ -20,6 +20,7 @@
 #include "contact/ImplicitContact.h"
 #include "contact/ImplicitMortarContact.h"
 #include "element/c3d8/C3D8LargeDeformation.h"
+#include "element/c3d8/C3D8Hyperelastic.h"
 #include "element/c3d8i/C3D8ILargeDeformation.h"
 #include "element/c3d8r/C3D8RLargeDeformation.h"
 #include "element/c3d8r/C3D8RHyper53.h"
@@ -222,11 +223,12 @@ AssembleResult assemble_nonlinear(
                 }
 
                 if (law == prepare::MaterialLaw::ReducedPolynomial &&
-                    kernel != formulation::NonlinearKernel::C3D8RHyperelastic) {
+                    kernel != formulation::NonlinearKernel::C3D8RHyperelastic &&
+                    kernel != formulation::NonlinearKernel::C3D8FullHyperelastic) {
                     out.elem_ok = false;
                     out.error = "Element " + std::to_string(eid) + " (formulation '" +
                                 definition->name +
-                                "'): a hyperelastic material requires the C3D8R formulation";
+                                "'): a hyperelastic material requires the C3D8R or C3D8 formulation";
                     continue;
                 }
                 if (kernel == formulation::NonlinearKernel::None) {
@@ -303,7 +305,9 @@ AssembleResult assemble_nonlinear(
                 const auto* tet10_history = std::get_if<Component::C3D10LGState>(history);
                 const auto* hex20_history = std::get_if<Component::C3D20LGState>(history);
                 const bool matches =
-                    kernel == formulation::NonlinearKernel::C3D8Full ? full_history != nullptr :
+                    (kernel == formulation::NonlinearKernel::C3D8Full ||
+                     kernel == formulation::NonlinearKernel::C3D8FullHyperelastic ||
+                     kernel == formulation::NonlinearKernel::C3D8FullHyperfoam) ? full_history != nullptr :
                     kernel == formulation::NonlinearKernel::C3D8ILinearElastic ? incomp_history != nullptr :
                     kernel == formulation::NonlinearKernel::Tet10LinearElastic ? tet10_history != nullptr :
                     kernel == formulation::NonlinearKernel::Hex20LinearElastic ? hex20_history != nullptr :
@@ -518,6 +522,80 @@ AssembleResult assemble_nonlinear(
                             if (gi < 0 || gi >= ndof) continue;
                             for (int j = 0; j < 24; ++j) {
                                 const double v = hyper_result.ke[i * 24 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
+                }
+
+                if (kernel == formulation::NonlinearKernel::C3D8FullHyperelastic) {
+                    // C3D8 全积分超弹 (Reduced Polynomial) 内核分支
+                    out.entity = entity;
+                    const auto& hp =
+                        registry.get<Component::ReducedPolynomialParams>(mat_entity);
+                    const auto hyper_result =
+                        c3d8_hyper::compute_c3d8_hyperelastic_element(
+                            coords0.data(), u_e.data(), hp, need_tangent);
+                    if (!hyper_result.eval_ok) {
+                        out.eval_ok = false;
+                        out.evaluation_failure = hyper_result.evaluation_failure;
+                        continue;
+                    }
+                    std::copy(hyper_result.f_int, hyper_result.f_int + 24,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.full_trial_state = hyper_result.trial;
+                    out.full_lg = true;
+                    if (want_K) {
+                        for (int i = 0; i < 24; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 24; ++j) {
+                                const double v = hyper_result.ke[i * 24 + j];
+                                if (std::abs(v) > 1.0e-15) {
+                                    const int gj = dof_g[static_cast<size_t>(j)];
+                                    if (gj >= 0 && gj < ndof) {
+                                        my_triplets.emplace_back(gi, gj, v);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    out.valid = true;
+                    continue;
+                }
+
+                if (kernel == formulation::NonlinearKernel::C3D8FullHyperfoam) {
+                    // C3D8 全积分超弹 (Hyperfoam) 内核分支
+                    out.entity = entity;
+                    const auto& hf =
+                        registry.get<Component::HyperfoamParams>(mat_entity);
+                    const auto hf_result =
+                        c3d8_hyper::compute_c3d8_hyperfoam_element(
+                            coords0.data(), u_e.data(), hf, need_tangent);
+                    if (!hf_result.eval_ok) {
+                        out.eval_ok = false;
+                        out.evaluation_failure = hf_result.evaluation_failure;
+                        continue;
+                    }
+                    std::copy(hf_result.f_int, hf_result.f_int + 24,
+                              out.f_int.begin());
+                    out.dof = dof_g;
+                    out.full_trial_state = hf_result.trial;
+                    out.full_lg = true;
+                    if (want_K) {
+                        for (int i = 0; i < 24; ++i) {
+                            const int gi = dof_g[static_cast<size_t>(i)];
+                            if (gi < 0 || gi >= ndof) continue;
+                            for (int j = 0; j < 24; ++j) {
+                                const double v = hf_result.ke[i * 24 + j];
                                 if (std::abs(v) > 1.0e-15) {
                                     const int gj = dof_g[static_cast<size_t>(j)];
                                     if (gj >= 0 && gj < ndof) {

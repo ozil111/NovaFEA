@@ -190,6 +190,14 @@
     },
     {
       "tags": [
+        "c3d8",
+        "element",
+        "hyperelastic"
+      ],
+      "import": "implicit/element/c3d8/hyperelastic/test_cases.json"
+    },
+    {
+      "tags": [
         "c3d8i",
         "element"
       ],

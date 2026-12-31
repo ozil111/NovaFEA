@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/element/c3d8/hyperelastic/c3d8_hyper_v101_hf_tens50_free/c3d8_hyper_v101_hf_tens50_free.inp
+info
+save implicit/element/c3d8/hyperelastic/c3d8_hyper_v101_hf_tens50_free/c3d8_hyper_v101_hf_tens50_free.jsonc

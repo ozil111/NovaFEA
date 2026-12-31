@@ -1,0 +1,4 @@
+# NovaFEA 预处理管线: Abaqus inp -> NovaFEA jsonc
+import implicit/element/c3d8/hyperelastic/c3d8_hyper_v202_hf_nonuniform_volumetric/c3d8_hyper_v202_hf_nonuniform_volumetric.inp
+info
+save implicit/element/c3d8/hyperelastic/c3d8_hyper_v202_hf_nonuniform_volumetric/c3d8_hyper_v202_hf_nonuniform_volumetric.jsonc

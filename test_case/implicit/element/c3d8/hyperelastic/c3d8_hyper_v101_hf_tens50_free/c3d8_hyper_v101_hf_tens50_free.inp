@@ -1,0 +1,45 @@
+*HEADING
+c3d8 hyperelastic validation: c3d8_hyper_v101_hf_tens50_free
+** V101: unit cube, x=1 face U1=+0.5, lateral y/z free.
+** C3D8 full integration has no hourglass modes; no section controls needed.
+*NODE
+1, 0, 0, 0
+2, 1, 0, 0
+3, 1, 1, 0
+4, 0, 1, 0
+5, 0, 0, 1
+6, 1, 0, 1
+7, 1, 1, 1
+8, 0, 1, 1
+*ELEMENT, TYPE=C3D8
+1, 1, 2, 3, 4, 5, 6, 7, 8
+*ELSET, ELSET=EALL
+1
+*MATERIAL, NAME=MAT-1
+*HYPERFOAM, N=1
+1.0, 2.0, 0.2
+*SOLID SECTION, ELSET=EALL, MATERIAL=MAT-1
+,
+*AMPLITUDE, NAME=AMP-1
+0.0, 0.0, 1.0, 1.0
+*NSET, NSET=X0
+1, 4, 5, 8
+*NSET, NSET=X1
+2, 3, 6, 7
+*NSET, NSET=Y0
+1, 2, 5, 6
+*NSET, NSET=Z0
+1, 2, 3, 4
+*STEP, NAME=Step-1, NLGEOM=YES
+*STATIC
+0.1, 1.0, 1.0e-05, 1.0
+*BOUNDARY
+X0, 1, 1, 0.0
+Y0, 2, 2, 0.0
+Z0, 3, 3, 0.0
+*BOUNDARY, AMPLITUDE=AMP-1
+X1, 1, 1, 0.5
+*OUTPUT, FIELD, VARIABLE=ALL
+*OUTPUT, HISTORY, VARIABLE=ALL
+*RESTART, WRITE, FREQUENCY=0
+*END STEP
