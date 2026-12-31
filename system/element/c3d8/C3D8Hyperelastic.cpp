@@ -148,8 +148,13 @@ struct RpolyAdapter {
 struct HyperfoamAdapter {
     const Component::HyperfoamParams& params;
 
-    // Hyperfoam 的稳定化系数尚未从原生实现确认，保持 0（不施加）。
-    double stabilization_coefficient() const { return 0.0; }
+    // 非均匀体积变形的弯曲稳定化系数: 沿用 RP 的 (5/6)·G0，取 G0 = Σμk。
+    // 目前仅在单项 N=1 参数下与 Abaqus 对照验证。
+    double stabilization_coefficient() const {
+        double g0 = 0.0;
+        for (const auto& term : params.terms) g0 += term.mu;
+        return (5.0 / 6.0) * g0;
+    }
 
     bool evaluate(const Matrix3d& f_bar, double /*j_bar*/, bool need_tangent,
                   Matrix3d& sigma, Mat6& dmat, const char*& reason) const {

@@ -205,10 +205,16 @@ double rp_energy(const ElementKinematics& k,
 double hf_energy(const ElementKinematics& k,
                  const Component::HyperfoamParams& p) {
     double total = 0.0;
+    double g0 = 0.0;
+    for (const auto& term : p.terms) g0 += term.mu;
+    const double stab_alpha = (5.0 / 6.0) * g0;
     for (int ip = 0; ip < 8; ++ip) {
         const auto result = hyperfoam_mat::evaluate(k.f_bar[ip], p.terms);
         if (!result.ok) return std::numeric_limits<double>::quiet_NaN();
-        total += k.weight[ip] * result.W;
+        const double rho = k.j[ip] / k.j_bar;
+        const double w =
+            result.W + stab_alpha * (0.5 * rho * rho - std::log(rho));
+        total += k.weight[ip] * w;
     }
     return total;
 }
