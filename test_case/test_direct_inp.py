@@ -61,12 +61,17 @@ class DirectInpTests(unittest.TestCase):
                     self.assertAlmostEqual(float(lines[index+2]), expected, delta=abs(expected)*1e-7)
 
     def test_explicit(self):
-        shutil.copyfile(CASES / EXPLICIT, self.deck)
+        self.deck.write_bytes((CASES / EXPLICIT).read_bytes().replace(b"nlgeom=YES", b"nlgeom=NO"))
         self.solve()
         lines = self.vtk.read_text().splitlines()
         for field in ("Displacement", "Velocity", "Acceleration"):
             start = lines.index(f"VECTORS {field} float") + 1
             self.assertTrue(any(float(v) for line in lines[start:start+4] for v in line.split()))
+
+    def test_explicit_nlgeom_rejected(self):
+        shutil.copyfile(CASES / EXPLICIT, self.deck)
+        self.assertIn("NLGEOM=YES", self.solve(success=False))
+        self.assertFalse(self.vtk.exists())
 
     def test_automatic_explicit_rejected(self):
         self.deck.write_bytes((CASES / EXPLICIT).read_bytes().replace(b", direct user control", b""))

@@ -912,6 +912,18 @@ Result prepare(DataContext& data_context, formulation::AnalysisKind analysis) {
     //      非零指定位移 (含幅值曲线驱动的非零值) 与不含平动分量的约束都会被
     //      静默忽略。必须在准备阶段拒绝, 而不是悄悄改变用户声明的问题 (P6)。
     if (analysis == formulation::AnalysisKind::Explicit) {
+        const entt::entity analysis_entity = data_context.analysis_entity;
+        if (analysis_entity != entt::null && registry.valid(analysis_entity) &&
+            registry.all_of<Component::Nlgeom>(analysis_entity) &&
+            registry.get<Component::Nlgeom>(analysis_entity).value) {
+            const std::string line =
+                "prepare: explicit analysis declares NLGEOM=YES, which cannot be "
+                "applied: explicit internal forces use small-strain total-displacement "
+                "kernels, and no nonlinear explicit operator is implemented; set "
+                "NLGEOM=NO or choose an implicit analysis";
+            spdlog::error("{}", line);
+            result.errors.push_back(line);
+        }
         for (auto entity : registry.view<Component::BoundarySPC>()) {
             const auto& spc = registry.get<Component::BoundarySPC>(entity);
             std::string why;

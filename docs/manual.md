@@ -69,7 +69,7 @@ NovaFEA_app -i case/model.inp -o result.vtk --output-csv result
 | 单元 | 应力 `S11` 等六分量、`VonMises`、小应变 `E11` 等或对数应变 `LE11` 等六分量、体积 `EVOL` |
 | 多积分点单元 | 应力、应变及 Mises 另有 `_IP1` 等后缀。无后缀的应力和应变取积分点算术平均，单元 Mises 由平均应力计算。混合网格中超出本单元积分点数的列沿用单元值 |
 
-显式 INP 需使用 `*DYNAMIC, EXPLICIT, DIRECT USER CONTROL` 并给出固定步长和总时长。请检查日志中的未应用选项，例如 `*BULK VISCOSITY`。默认终态输出不启用逐增量帧。
+显式 INP 需使用 `*DYNAMIC, EXPLICIT, DIRECT USER CONTROL` 并给出固定步长和总时长，且仅支持小应变 `NLGEOM=NO`；声明 `NLGEOM=YES` 尚未实现非线性显式算子，会在准备阶段拒绝。请检查日志中的未应用选项，例如 `*BULK VISCOSITY`。默认终态输出不启用逐增量帧。
 
 ### 执行流程
 

@@ -839,6 +839,17 @@ TEST(PrepareAnalysis, RequiresOneLawAndFiniteTime) {
     }
 }
 
+TEST(PrepareAnalysis, RejectsExplicitWithNlgeom) {
+    auto f = make_nonlinear_fixture();
+    using Kind = formulation::AnalysisKind;
+    // The fixture declares NLGEOM=YES; explicit has only small-strain kernels.
+    EXPECT_TRUE(mentions(prepare::prepare(f.data, Kind::Explicit), "NLGEOM=YES"));
+    EXPECT_EQ(prepare::plan(f.data.registry), nullptr);
+    f.data.registry.get<Component::Nlgeom>(f.analysis).value = false;
+    const prepare::Result result = prepare::prepare(f.data, Kind::Explicit);
+    ASSERT_TRUE(result.ok) << (result.errors.empty() ? "" : result.errors.front());
+}
+
 TEST(PrepareAnalysis, ChecksEachLoadEvenWhenBindingCountMatches) {
     auto f = make_nonlinear_fixture();
     auto& r = f.data.registry;
