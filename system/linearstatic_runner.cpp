@@ -28,6 +28,8 @@
 #include "prepare/PrepareAnalysis.h"
 #include "prepare/SpcConstraints.h"
 #include "output/VtkExporter.h"
+#include "solve/LdltPivotDiagnostics.h"
+#include "solve/LdltPivotLog.h"
 
 #include <Eigen/SparseCholesky>
 #include <Eigen/SparseLU>
@@ -206,9 +208,11 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
                      "({} surface-to-surface, {} node-to-surface) by DOF "
                      "elimination.", rows.size(),
                      plan->tie_mortar_rows.size(), plan->tie_node_rows.size());
-        if (!tiemortar::solve_with_tie_elimination(K, F, rows,
-                                                   prescribed_dofs,
-                                                   prescribed_vals, u)) {
+        solve::PivotReport pivot_report;
+        const bool tie_solved = tiemortar::solve_with_tie_elimination(
+            K, F, rows, prescribed_dofs, prescribed_vals, u, &pivot_report);
+        solve::log_pivot_report(registry, pivot_report, "LinearStatic");
+        if (!tie_solved) {
             spdlog::error("LinearStatic: tie elimination solve failed "
                           "(invalid tie rows or singular system).");
             return analysis::Outcome::failure(
@@ -267,9 +271,13 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
 
         Eigen::VectorXd uf;
         bool solved = false;
+        solve::PivotReport pivot_report;
         if (ldlt.info() == Eigen::Success) {
+            // Reduced equation fi maps to global dof free_to_old[fi].
+            pivot_report =
+                solve::check_ldlt_pivots(ldlt, Kff, free_to_old.data());
             uf = ldlt.solve(rhs);
-            solved = (ldlt.info() == Eigen::Success);
+            solved = (ldlt.info() == Eigen::Success) && uf.allFinite();
         }
 
         if (!solved) {
@@ -279,10 +287,13 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
             lu.factorize(Kff);
             if (lu.info() == Eigen::Success) {
                 uf = lu.solve(rhs);
-                solved = (lu.info() == Eigen::Success);
+                solved = (lu.info() == Eigen::Success) && uf.allFinite();
             }
         }
 
+        // Warnings stay even when a later fallback produces the solution;
+        // they describe the LDLT attempt and do not fail the analysis.
+        solve::log_pivot_report(registry, pivot_report, "LinearStatic");
         if (!solved) {
             spdlog::error("LinearStatic: Failed to solve the linear system.");
             return analysis::Outcome::failure("LinearStatic: failed to solve the linear system.");
@@ -293,6 +304,12 @@ analysis::Outcome run_linearstatic_solver(DataContext& data_context) {
         }
     }
     }  // else (plain SPC path)
+
+    if (!u.allFinite()) {
+        spdlog::error("LinearStatic: solution contains non-finite displacement values.");
+        return analysis::Outcome::failure(
+            "LinearStatic: solution contains non-finite displacement values.");
+    }
 
     // 7) Write back displacement for output. Position stays the reference
     //    configuration: the current configuration is Position + Displacement.

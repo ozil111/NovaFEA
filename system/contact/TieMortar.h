@@ -45,6 +45,7 @@
 #include <Eigen/SparseCore>
 
 #include "contact/MortarGeometry.h"
+#include "solve/LdltPivotDiagnostics.h"
 
 namespace tiemortar {
 
@@ -613,6 +614,11 @@ private:
  * @param rows  constraint rows (one per slave scalar dof)
  * @param prescribed_dofs / prescribed_values  parallel SPC arrays
  * @param u_out  recovered full displacement vector
+ * @param pivot_report optional LDLT pivot diagnostic of the successful LDLT
+ *        attempt, with retained equation indices mapped to global dofs. The
+ *        report is unavailable when no LDLT factorization succeeded (for
+ *        example when only the SparseLU fallback solved) and is retained when
+ *        a later fallback succeeds.
  */
 bool solve_with_tie_elimination(
     const Eigen::SparseMatrix<double, Eigen::RowMajor>& K,
@@ -620,6 +626,7 @@ bool solve_with_tie_elimination(
     const std::vector<TieRow>& rows,
     const std::vector<int>& prescribed_dofs,
     const Eigen::VectorXd& prescribed_values,
-    Eigen::VectorXd& u_out);
+    Eigen::VectorXd& u_out,
+    solve::PivotReport* pivot_report = nullptr);
 
 }  // namespace tiemortar

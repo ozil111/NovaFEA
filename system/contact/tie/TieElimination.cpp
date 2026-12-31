@@ -22,6 +22,7 @@
 #include <Eigen/SparseLU>
 
 #include "contact/TieMortar.h"
+#include "solve/LdltPivotDiagnostics.h"
 
 namespace tiemortar {
 
@@ -325,7 +326,8 @@ bool solve_with_tie_elimination(
     const std::vector<TieRow>& rows,
     const std::vector<int>& prescribed_dofs,
     const Eigen::VectorXd& prescribed_values,
-    Eigen::VectorXd& u_out) {
+    Eigen::VectorXd& u_out,
+    solve::PivotReport* pivot_report) {
     const int ndof = static_cast<int>(K.rows());
     if (K.cols() != K.rows() || F.size() != ndof ||
         prescribed_dofs.size() != static_cast<size_t>(prescribed_values.size())) {
@@ -364,21 +366,29 @@ bool solve_with_tie_elimination(
     // on 3D meshes (~2x less factorization time than the AMD default).
     Eigen::VectorXd q = Eigen::VectorXd::Zero(nfree);
     bool solved = false;
+    solve::PivotReport report;
     if (nfree > 0) {
         Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>, Eigen::Lower,
                              Eigen::MetisOrdering<int>>
             ldlt;
         ldlt.compute(Kt);
         if (ldlt.info() == Eigen::Success) {
+            // Retained equation qi maps to global dof q_to_dof_[qi].
+            report = solve::check_ldlt_pivots(ldlt, Kt,
+                                              tf.retained_to_dof().data());
             q = ldlt.solve(rhs);
-            solved = (ldlt.info() == Eigen::Success);
+            solved = (ldlt.info() == Eigen::Success) && q.allFinite();
         }
         if (!solved) {
             Eigen::SimplicialLDLT<Eigen::SparseMatrix<double>> ldlt_amd;
             ldlt_amd.compute(Kt);
             if (ldlt_amd.info() == Eigen::Success) {
+                if (!report.available) {
+                    report = solve::check_ldlt_pivots(
+                        ldlt_amd, Kt, tf.retained_to_dof().data());
+                }
                 q = ldlt_amd.solve(rhs);
-                solved = (ldlt_amd.info() == Eigen::Success);
+                solved = (ldlt_amd.info() == Eigen::Success) && q.allFinite();
             }
         }
         if (!solved) {
@@ -387,8 +397,11 @@ bool solve_with_tie_elimination(
             lu.factorize(Kt);
             if (lu.info() == Eigen::Success) {
                 q = lu.solve(rhs);
-                solved = (lu.info() == Eigen::Success);
+                solved = (lu.info() == Eigen::Success) && q.allFinite();
             }
+        }
+        if (pivot_report != nullptr) {
+            *pivot_report = report;
         }
         if (!solved) {
             return false;
@@ -397,6 +410,9 @@ bool solve_with_tie_elimination(
 
     // Recover u = u0 + T q.
     u_out = u0 + tf.recover_update(q);
+    if (!u_out.allFinite()) {
+        return false;
+    }
     return true;
 }
 
